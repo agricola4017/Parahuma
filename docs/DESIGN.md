@@ -45,7 +45,7 @@
 
 | | Basic attack (`LMB`) | Skill it asks for |
 | :--- | :--- | :--- |
-| **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Dash, shift or a hit cancels | Commit at the right moment |
+| **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Shift or a hit cancels. Hold, **dash**, release for a **Draw Cut** along the path | Commit at the right moment |
 | **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
 | **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), The haymaker launches and dazes; partners cash it in. Held too long, the gauntlets **overheat** and lock until they cool. Swap in and punch a foe SNIP or RIG just hit for **FRENZY**: 3s of faster, heat-free punches | Stay on the target, then hand off |
 

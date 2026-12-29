@@ -83,6 +83,8 @@ export const HEAT_READY = 0.25; // once overheated, locked until it cools to thi
 // VON frenzy: earned by punching a foe a partner just worked over.
 export const FRENZY_SECONDS = 3;
 const PARTNER_WINDOW = 2;
+// SNIP draw cut: how long after a dash a held swing can still be released along its path.
+const DRAW_CUT_GRACE = 0.25;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -1269,7 +1271,11 @@ export class GameSimulation {
     p.chainDashCount = p.dashGrace > 0 ? Math.min(2, p.chainDashCount + 1) : 0;
 
     p.dashTimer = per.dash.duration; p.dashGrace = 0;
-    p.pendingSwing = 0;
+    // SNIP keeps a held swing through the dash; releasing it cuts everything along the way.
+    if (per.id === 'snip' && p.pendingSwing > 0) {
+      p.drawCut = per.dash.duration + DRAW_CUT_GRACE;
+      p.dashFromX = p.x; p.dashFromY = p.y;
+    } else p.pendingSwing = 0;
     p.iframes = Math.max(p.iframes, per.dash.duration + 0.07);
     p.rushHitIds.clear();
 
@@ -1602,9 +1608,28 @@ export class GameSimulation {
       this.j.addSlash(p.x, p.y, aim, rad, spread, step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false, step === 2 ? 'snipFinisher' : 'snipLight', step === 1);
       this.sfx.slash();
 
+      const cutDone = new Set();
+      if (released && p.drawCut > 0) {
+        p.drawCut = 0;
+        const cutDmg = dmg + 8;
+        this.j.addBeam(p.dashFromX, p.dashFromY, p.x, p.y, '#ffffff', 0.22);
+        this.j.addBeam(p.dashFromX, p.dashFromY, p.x, p.y, '#ff3d9a', 0.4);
+        this.j.floatText(p.x, p.y - 24, 'DRAW CUT!', '#ff3d9a', 0.8, { kind: 'word' });
+        this.j.bump(3.6, 0.04);
+        this.sfx.slice();
+        for (const e of [...this.enemies]) {
+          if (simPointToSegDist(e.x, e.y, p.dashFromX, p.dashFromY, p.x, p.y) > e.r + 14) continue;
+          cutDone.add(e.id);
+          this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5, p.dashDy * kb * 0.5, {
+            melee: true, col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 16, tearPage: full,
+            dmgClass: 'payoff', payoff: 'carve', srcX: p.dashFromX, srcY: p.dashFromY
+          });
+        }
+      }
+
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        if (!circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
+        if (cutDone.has(e.id) || !circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
         const canCarve = this.hasComboUnlocked('carve') && (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) && e.carveCd <= 0;
         if (canCarve) {
           e.carveCd = 1.0;
@@ -2499,6 +2524,7 @@ export class GameSimulation {
       if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') this.startReload();
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
+      if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
         const before = this.chargeLevel();

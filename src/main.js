@@ -215,6 +215,8 @@ function bootParahuma() {
     html += `<span><kbd>I</kbd> Loadout</span>`;
     html += `<span><kbd>Esc</kbd> Pause</span>`;
     elLegend.innerHTML = html;
+    const tReload = document.getElementById('tbtn-reload');
+    if (tReload) tReload.style.display = per.id === 'rig' ? '' : 'none';
   }
 
   function resetPanelClasses() {

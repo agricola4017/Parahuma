@@ -190,6 +190,14 @@ export class InputManager {
       if (e.pointerType === 'mouse') {
         this.touchActive = false;
         this._updateMouse(e);
+        // a HUD button eats the click (HUD space is twice the world's)
+        const b = this.hudButton;
+        const hx = this.mouseX * 2;
+        const hy = this.mouseY * 2;
+        if (e.button === 0 && b && hx >= b.x && hx <= b.x + b.w && hy >= b.y && hy <= b.y + b.h) {
+          this.bufferAction(b.act);
+          return;
+        }
         if (e.button === 0) {
           this.lmb = true;
           this.bufferAction('atk');

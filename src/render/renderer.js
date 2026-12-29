@@ -140,6 +140,7 @@ export class GameRenderer {
     this._drawToysUnder(ctx, sim);
     this._drawTraps(ctx, sim);
     this._drawDice(ctx, sim);
+    this._drawDeployTimers(ctx, sim);
     this._drawAfterimages(ctx, juice);
     this._drawNeedles(ctx, sim, 'ground');
 
@@ -644,6 +645,27 @@ export class GameRenderer {
       const f = frames[(Math.floor(sim.time * fps) + tr.id) % frames.length];
       ctx.drawImage(f, Math.round(tr.x - f.width / 2), Math.round(tr.y - f.height / 2));
     }
+  }
+
+  // Every deployable wears a small bar that drains until it expires (or rolls, or launches).
+  _drawDeployTimers(ctx, sim) {
+    const max = this._deployMax || (this._deployMax = new WeakMap());
+    const bar = (obj, left, dy) => {
+      if (!(left > 0)) return;
+      // the longest time ever seen on an object is its full bar; a refresh just raises it
+      const full = Math.max(left, max.get(obj) || 0);
+      max.set(obj, full);
+      const k = left / full;
+      const x = Math.round(obj.x) - 5;
+      const y = Math.round(obj.y) + dy;
+      const low = k < 0.3;
+      pxRect(ctx, x - 1, y - 1, 12, 4, PAL.ink);
+      pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, low ? (Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#e8432e') : '#5ee0a8');
+    };
+    for (const s of sim.slugs) if (s.team === 'p' && s.hanging && s.hangPhase === 'hover') bar(s, Math.min(s.hangTimer, s.life), 6);
+    for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) bar(tr, tr.life, 9);
+    for (const die of sim.dice) if (die.parked) bar(die, die.life, 10);
+    for (const n of sim.needles) if (n.mode === 'pin' || n.mode === 'prism') bar(n, n.life, 8);
   }
 
   _drawDice(ctx, sim) {
@@ -1152,20 +1174,41 @@ export class GameRenderer {
     const per = sim.getActivePersona();
     if (sim.dead) return;
 
-    // SNIP charging: the swing's reach grows along the aim, and turns white when full.
+    // SNIP charging: a wedge fills out to the swing's reach, and flashes when full.
     if (p.pendingSwing > 0 && !(sim.dyingTimer > 0)) {
       const k = sim.chargeLevel();
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
-      const rad = per.primary.radii[step] + Math.round(10 * k);
+      const full = k >= 1;
+      const reach = per.primary.radii[step] + 10;
       const half = per.primary.halfSpreads[step];
-      const col = k >= 1 ? (Math.floor(sim.time * 18) % 2 ? '#ffffff' : '#ffcb47') : per.accent;
-      const n = Math.round(rad * half);
-      for (let i = 0; i <= n; i++) {
-        const a = p.aim - half + (i / n) * half * 2;
-        pxRect(ctx, p.x + Math.cos(a) * rad, p.y + Math.sin(a) * rad, k >= 1 ? 2 : 1, k >= 1 ? 2 : 1, col);
+      const col = full ? (Math.floor(sim.time * 12) % 2 ? '#ffffff' : '#ffcb47') : per.accent;
+      const wedge = (radius) => {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, radius, p.aim - half, p.aim + half);
+        ctx.closePath();
+      };
+      const front = 9 + (reach - 9) * k;
+      ctx.save();
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = full ? 0.3 : 0.2;
+      wedge(front); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = full ? 2 : 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, front, p.aim - half, p.aim + half); ctx.stroke();
+      if (!full) {
+        ctx.globalAlpha = 0.3;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, reach, p.aim - half, p.aim + half); ctx.stroke();
       }
-      pxLine(ctx, p.x + Math.cos(p.aim) * 10, p.y + Math.sin(p.aim) * 10, p.x + Math.cos(p.aim) * rad, p.y + Math.sin(p.aim) * rad, col, k >= 1 ? 2 : 1);
-      pxEllipseRing(ctx, p.x, p.y + 1, Math.round(18 - 8 * k), Math.round(14 - 6 * k), col, 2, Math.floor(sim.time * 30));
+      ctx.restore();
+      // dashing with the blade drawn: show the path that letting go will cut
+      if (p.drawCut > 0) {
+        ctx.globalAlpha = 0.8;
+        pxLine(ctx, p.dashFromX, p.dashFromY, p.x, p.y, col, 2);
+        ctx.globalAlpha = 1;
+      }
     }
 
     if (sim.dyingTimer > 0) {
@@ -2054,6 +2097,24 @@ export class GameRenderer {
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');
       rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
+
+    // RIG's reload button, at the end of the strip: click it or press X.
+    let reloadBtn = null;
+    if (per.id === 'rig') {
+      const bx = 560; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
+      const busy = p.reload > 0;
+      const empty = p.ammo <= 1;
+      const full = p.ammo >= RIG_CLIP;
+      pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
+      if (busy) pxRect(ctx, bx + 2, by + bh - 6, Math.round((bw - 4) * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
+      const col = busy ? '#ffcb47' : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent);
+      pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
+      rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
+      rndHudText(ctx, busy ? '...' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
+      reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
+    }
+    if (sim.input) sim.input.hudButton = reloadBtn;
 
     // Double-bordered Stage Banner (native 640x384; hidden during curtain transitions & death sequence)
     if (sim.stageBanner && sim.stageBanner.timer > 0 && sim.stageBanner.text && !(sim.stageTransition && sim.stageTransition.timer > 0) && !(sim.dyingTimer > 0)) {
