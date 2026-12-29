@@ -33,13 +33,13 @@ export const PERSONA_LORE = {
     introRole: 'Box Office ([2:RIG])',
     qName: '[2:RIG] [K:Q] Loaded Dice',
     qDiagram: 'jackpot',
-    qDesc: 'Tosses a bouncing die that spawns bullets, mines, or big Jackpot blasts.',
+    qDesc: 'Lands a die at your cursor. It rolls bullets, mines or a Jackpot.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
     lmbDesc: 'Shoot, then punch or slice the bullet.',
     rmbQName: '[2:RIG] [K:RMB] House Chips & [K:Q] Dice',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Mines and dice. Punch them to blow up.'
+    rmbQDesc: 'Mines and dice land at your cursor. Punch them to blow up.'
   },
   von: {
     id: 'von',

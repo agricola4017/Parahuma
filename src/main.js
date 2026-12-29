@@ -1432,6 +1432,10 @@ function bootParahuma() {
   feed.className = 'combo-feed';
   const dpsBox = document.createElement('div');
   dpsBox.className = 'dps-box';
+  const dpsLabel = document.createElement('div');
+  const dpsGraph = document.createElement('canvas');
+  dpsGraph.width = 120; dpsGraph.height = 36;
+  dpsBox.append(dpsLabel, dpsGraph);
   const toasts = document.createElement('div');
   toasts.className = 'combo-toasts';
   feed.append(dpsBox, toasts);
@@ -1460,9 +1464,37 @@ function bootParahuma() {
     clearTimeout(item.timer);
     item.timer = setTimeout(() => { item.el.remove(); live.delete(kind); }, 2600);
   };
+  // Damage per second over the last 12s of play; the dashed line is this run's peak.
+  const DPS_SAMPLES = 60;
+  const dpsHistory = [];
+  let dpsTime = 0;
+  const drawDps = () => {
+    const g = dpsGraph.getContext('2d');
+    const { width: w, height: h } = dpsGraph;
+    const peak = sim.run.peakDps || 0;
+    const top = Math.max(30, peak);
+    const xAt = (i) => w - (dpsHistory.length - 1 - i) * (w / (DPS_SAMPLES - 1));
+    const yAt = (v) => h - 1 - (v / top) * (h - 3);
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#3a2335';
+    g.fillRect(0, h - 1, w, 1);
+    if (peak > 0) for (let x = 0; x < w; x += 6) { g.fillStyle = '#8a6a3a'; g.fillRect(x, Math.round(yAt(peak)), 3, 1); }
+    if (dpsHistory.length < 2) return;
+    g.beginPath();
+    dpsHistory.forEach((v, i) => (i ? g.lineTo(xAt(i), yAt(v)) : g.moveTo(xAt(i), yAt(v))));
+    g.strokeStyle = '#ffcb47'; g.lineWidth = 1.5; g.stroke();
+    g.lineTo(w, h); g.lineTo(xAt(0), h); g.closePath();
+    g.fillStyle = 'rgba(255, 203, 71, 0.18)'; g.fill();
+  };
   setInterval(() => {
+    if (sim.time === dpsTime) return; // paused: hold the graph still
+    if (sim.time < dpsTime) dpsHistory.length = 0; // new run
+    dpsTime = sim.time;
     const dps = sim.getDps();
-    dpsBox.textContent = `DPS ${Math.round(dps)} · PEAK ${Math.round(sim.run.peakDps || 0)}`;
+    dpsHistory.push(dps);
+    if (dpsHistory.length > DPS_SAMPLES) dpsHistory.shift();
+    dpsLabel.textContent = `DPS ${Math.round(dps)} · PEAK ${Math.round(sim.run.peakDps || 0)}`;
+    drawDps();
   }, 200);
 
   sim.onModalChange = showModal;

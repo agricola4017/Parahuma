@@ -229,6 +229,8 @@ export class InteractionSystem {
       const s = slugs[i];
       if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
+      // A fresh homing shot can't be cut: the blade only knocks it away, and the sim loops it back.
+      if (s.motion === 'homing' && !s.bounced && s.team === 'e') { s.team = 'p'; this.sfx.slice(); continue; }
 
       const isSuper = s.boosted || s.sliced >= 1;
       const pelletCount = isSuper ? 5 : 3;

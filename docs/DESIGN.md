@@ -51,10 +51,10 @@
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
 * **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.
-* **Feedback:** a DPS meter and the keys of each combo you land appear on the left.
+* **Feedback:** a DPS graph and the keys of each combo you land appear on the left.
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
-* **Trick shots:** curving pairs, homing seekers, boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
+* **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.

@@ -1475,6 +1475,8 @@ export class GameRenderer {
         if (s.motion === 'homing' && s.age < 2.6) {
           // a lock-on reticle while it is still steering
           rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), tint, false);
+          // second pass: an outer flashing lock, this one can be killed
+          if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
         }
         if (s.motion === 'boomerang') {
           const a = sim.time * 16;

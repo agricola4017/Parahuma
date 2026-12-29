@@ -1412,6 +1412,7 @@ kbd {
 
 .combo-feed { position: absolute; left: 6px; top: 24%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; pointer-events: none; font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
 .dps-box { font-size: 11px; font-weight: 700; color: #f2e5c6; background: rgba(11, 7, 16, 0.75); padding: 2px 6px; border: 1px solid #3a2335; }
+.dps-box canvas { display: block; margin-top: 2px; }
 .combo-toasts { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .combo-toast { background: rgba(11, 7, 16, 0.85); border-left: 3px solid #ffcb47; padding: 3px 7px 5px; color: #fff6e5; animation: toast-in 0.16s ease-out; }
 .combo-toast-name { font-size: 11px; font-weight: 700; color: #ffcb47; margin-bottom: 2px; }

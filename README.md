@@ -65,7 +65,7 @@ src/
 | Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting needles wrap **VON** (`4.5s`), blade-clamp fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `24!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
-| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
+| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) throws a brass die to the cursor (same range as his shots); it sits there, then rolls, or cracks on a body it hits. His mines (`RMB`) deploy to the cursor the same way. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
 | **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (`1.5×` faster when benched; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
 | **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards dodge-to-mark guard, route mining (`OFF BOOK!`), `STRIKE THE SET!` mine suction, `PLACES!` V-dashes, and **Touhou Spell Cards** (`LIGHTS!`, `CURTAIN CALL` spiral + **Soloist Parry Orb**, `3.5px` micro-hurtbox + focus pip) |
 | **Onboarding Ramp & Hijack** | Default `Kit: Ramp` starts with a random two of `SNIP` / `RIG` / `VON` on `LMB` + `RMB`. Counter, `Q`, `E` and `R` unlock as bonus ribbons on room rewards, and the third persona hijacks at the Intermission. Toggle `Kit: Ramp / Full` anytime |
@@ -92,10 +92,10 @@ src/
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
 * **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.
-* **Feedback:** a DPS meter and the keys of each combo you land appear on the left.
+* **Feedback:** a DPS graph and the keys of each combo you land appear on the left.
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
-* **Trick shots:** curving pairs, homing seekers, boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
+* **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.

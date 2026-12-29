@@ -1427,7 +1427,8 @@ export class GameSimulation {
         vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
         team: 'e', dmg: 1, col: '#e8432e', life: extra.life || 4, heavy: !!extra.heavy
       });
-      Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: extra.turn || 0, warp: 0, bend: extra.bend || 0, back: extra.back || 0 });
+      Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: extra.turn || 0, warp: 0, bend: extra.bend || 0, back: extra.back || 0, bounced: false,
+        home: { r: s.r, col: s.col, dmg: s.dmg, pierce: s.pierce, life: s.life } });
       this.slugs.push(s);
     };
     if (kind === 'curve') { // a pair that bows out and closes in from both sides
@@ -1450,6 +1451,19 @@ export class GameSimulation {
     this.sfx.shot();
   }
 
+  _bounceHoming(s) {
+    const p = this.player;
+    Object.assign(s, s.home, {
+      team: 'e', bounced: true, countered: false, boosted: false, explosive: false, fromEnemyBoost: false,
+      age: 0, speed: 85, dir: angleBetween(p.x, p.y, s.x, s.y) + (s.id % 2 ? 0.9 : -0.9)
+    });
+    s.vx = Math.cos(s.dir) * s.speed;
+    s.vy = Math.sin(s.dir) * s.speed;
+    s.hitIds.clear();
+    this.j.addRing(s.x, s.y, 14, '#e8432e', 0.3);
+    this.j.floatText(s.x, s.y - 14, "IT'S COMING BACK!", '#ff8a5c', 0.7, { kind: 'word' });
+  }
+
   _steerShot(s, dt) {
     const p = this.player;
     s.age += dt;
@@ -1457,7 +1471,8 @@ export class GameSimulation {
     if (s.motion === 'curve') {
       if (s.age < s.bend) s.dir += s.turn * dt;
     } else if (s.motion === 'homing') {
-      if (s.age < 2.6) s.dir = simSteerToward(s.dir, angleBetween(s.x, s.y, p.x, p.y), 1.7 * dt);
+      // Once deflected it loops back: it overshoots for a moment, then turns much harder.
+      if (s.age < 2.6 && !(s.bounced && s.age < 0.25)) s.dir = simSteerToward(s.dir, angleBetween(s.x, s.y, p.x, p.y), (s.bounced ? 3.6 : 1.7) * dt);
     } else if (s.motion === 'boomerang') {
       speed = s.speed * Math.max(-1.15, 1 - s.age / s.back); // slows, stops, comes back
     } else if (s.motion === 'accel') {
@@ -1797,11 +1812,19 @@ export class GameSimulation {
         this.registerPayoff('cash_out', 'snip');
         return;
       }
+      // Deploy to the cursor, same range as House Chips and dice: the pair lands side by side and stays.
+      const reach = this.rigReach(p);
+      const speed = wk.active ? 300 : 240;
       for (const side of [-1, 1]) {
-        const a = aim + side * 0.36;
-        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * (wk.active ? 54 : 42), p.y + Math.sin(a) * (wk.active ? 54 : 42), 8, ARENA.bounds, ARENA.pillars);
-        this.traps.push(makeTrap({ x: pt.x, y: pt.y, vx: Math.cos(a) * (wk.active ? 92 : 48), vy: Math.sin(a) * (wk.active ? 92 : 48), overcharged: wk.active }));
-        this.j.spark(pt.x, pt.y, wk.active ? '#ffcb47' : '#5ee0a8', 4, 34, 0.2);
+        const tx = p.x + Math.cos(aim) * reach - Math.sin(aim) * side * 10;
+        const ty = p.y + Math.sin(aim) * reach + Math.cos(aim) * side * 10;
+        const a = angleBetween(p.x, p.y, tx, ty);
+        const sx = p.x + Math.cos(a) * 9; const sy = p.y + Math.sin(a) * 9;
+        const trap = makeTrap({ x: sx, y: sy, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed });
+        trap.overcharged = wk.active;
+        trap.flight = Math.max(0, distBetween(sx, sy, tx, ty) / speed);
+        this.traps.push(trap);
+        this.j.spark(sx, sy, wk.active ? '#ffcb47' : '#5ee0a8', 4, 34, 0.2);
       }
       this.sfx.card();
     } else {
@@ -1915,11 +1938,13 @@ export class GameSimulation {
       this.sfx.garrote();
       this.barks.trigger('snip', 'event', 'garrote', this.sfx);
     } else if (per.id === 'rig') {
-      const sp = per.spells.w.speed * (wk.active ? 1.3 : 1);
+      // Deploys like a House Chip: flies to the cursor (same range), then sits there before it rolls.
+      const sp = wk.active ? 300 : 240;
       const die = makeDie({
         x: p.x + Math.cos(aim) * 10, y: p.y + Math.sin(aim) * 10,
         vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, life: 3.4
       });
+      die.flight = Math.max(0.02, (this.rigReach(p) - 10) / sp);
       if (wk.active) die.face = 6;
       this.dice.push(die);
       this.sfx.dice(0);
@@ -2648,7 +2673,11 @@ export class GameSimulation {
       if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; }
       if (Math.hypot(die.vx, die.vy) > 4) die.lastAngle = Math.atan2(die.vy, die.vx);
       die.x += die.vx * dt; die.y += die.vy * dt;
-      if (!die.highRoller) {
+      const flying = die.flight > 0 && !die.highRoller;
+      if (flying) {
+        die.flight -= dt;
+        if (die.flight <= 0) { die.vx = 0; die.vy = 0; die.parked = true; die.life = 1.65; }
+      } else if (!die.highRoller) {
         die.vx *= Math.pow(0.28, dt); die.vy *= Math.pow(0.28, dt);
       }
       let bounced = false;
@@ -2664,13 +2693,18 @@ export class GameSimulation {
         if (this.physics.resolveCircleAABB(die, box, false)) bounced = true;
       }
       let hitBody = false;
-      if (die.highRoller) {
+      if (die.highRoller || flying) {
         for (const e of this.enemies) {
-          if (distBetween(die.x, die.y, e.x, e.y) <= die.r + e.r + 2) { hitBody = true; break; }
+          if (distBetween(die.x, die.y, e.x, e.y) <= die.r + e.r + 2) {
+            hitBody = true;
+            // a die thrown into someone hits like a chip
+            if (!die.highRoller) this.damageEnemy(e, this.getActivePersona().primary.slugDmg || 13, die.vx * 0.15, die.vy * 0.15, { col: '#5ee0a8' });
+            break;
+          }
         }
       }
       if (bounced) { die.bounces++; this.sfx.dice(die.bounces); }
-      if (hitBody || die.sideBetTrigger || (die.highRoller && bounced) || die.life <= 0 || die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18) {
+      if (hitBody || die.sideBetTrigger || (die.highRoller && bounced) || die.life <= 0 || die.bounces >= die.maxBounces || (!die.parked && Math.hypot(die.vx, die.vy) < 18)) {
         const jp = this.fx.crackLoadedDie(
           die, !!(die.highRoller || die.sideBetTrigger), this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
@@ -2881,7 +2915,9 @@ export class GameSimulation {
         }
       }
       const preTx = tr.x; const preTy = tr.y;
-      this.physics.integrateBody(tr, dt, tr.flungTimer > 0 ? 0.0 : 0.02);
+      const gliding = tr.flungTimer > 0 || tr.flight > 0;
+      this.physics.integrateBody(tr, dt, gliding ? 1 : 0.02);
+      if (tr.flight > 0) { tr.flight -= dt; if (tr.flight <= 0) { tr.vx = 0; tr.vy = 0; } }
       this.physics.resolveBounds(tr, ARENA.bounds, false);
       for (const box of ARENA.pillars) this.physics.resolveCircleAABB(tr, box, false);
       if (tr.flungTimer > 0) {
@@ -2944,6 +2980,8 @@ export class GameSimulation {
       if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
       if (s.motion) {
+        // A homing shot shrugs off the first deflect (stealing it still works).
+        if (s.team !== 'e' && s.motion === 'homing' && !s.bounced && !s.hanging) this._bounceHoming(s);
         if (s.team !== 'e') { s.motion = null; s.warp = 0; } // a reflected shot flies straight
         else this._steerShot(s, dt);
       }
