@@ -307,9 +307,22 @@ export class GameRenderer {
   _drawTraps(ctx, sim) {
     const trapSets = this.sprites.abilities.traps;
     for (const tr of sim.traps) {
+      if (tr.threadTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = PAL.magenta;
+        ctx.setLineDash([2, 2]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.round(tr.threadX), Math.round(tr.threadY));
+        ctx.lineTo(Math.round(tr.x), Math.round(tr.y));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        pxRect(ctx, tr.threadX - 1, tr.threadY - 1, 2, 2, PAL.magenta);
+      }
       let frames = trapSets.armed;
       let fps = 8;
-      if (tr.detonateTimer >= 0 || tr.overcharged) {
+      if (tr.detonateTimer >= 0 || tr.overcharged || tr.flungTimer > 0) {
         frames = trapSets.overcharged;
         fps = 14;
       } else if (tr.armTimer > 0) {
@@ -324,22 +337,12 @@ export class GameRenderer {
   _drawDice(ctx, sim) {
     const frc = this.sprites.fracture;
 
-    // Floor tape X marks for Miss Cue's Prompt Corner (next mark pulses gold!)
-    const bossUnder = sim.getBoss();
-    if (ARENA.marks) {
-      for (let i = 0; i < ARENA.marks.length; i++) {
-        const [mx, my] = ARENA.marks[i];
-        const isNext = bossUnder && bossUnder.bossId === 'misscue' && bossUnder.nextMarkIdx === i;
-        const c = isNext ? PAL.brassLight : '#6e5b4f';
-        pxLine(ctx, mx - 5, my - 4, mx + 5, my + 4, c, 1);
-        pxLine(ctx, mx + 5, my - 4, mx - 5, my + 4, c, 1);
-        if (isNext) {
-          pxEllipseRing(ctx, mx, my, 9 + Math.round(Math.sin(sim.time * 10)), 7, PAL.brassLight, 2, Math.floor(sim.time * 12));
-        }
-      }
-    }
+    // Floor tape X marks for Miss Cue's Prompt Corner (next mark pulses gold!) — ONLY drawn in _drawEffectsUnder!
     for (const die of sim.dice) {
       pxEllipse(ctx, die.x, die.y + 6, 6, 2.5, 'rgba(6,3,12,0.52)');
+      if (die.highRoller) {
+        pxEllipseRing(ctx, die.x, die.y, 9, 7, PAL.payoffGold || PAL.brassLight, 2, Math.floor(sim.time * 18));
+      }
       const sprite = die.face === 6
         ? frc.jackpotDie
         : frc.loadedDie[Math.max(0, Math.min(5, die.face - 1))];
@@ -380,6 +383,10 @@ export class GameRenderer {
       for (let b = 0; b < e.bleedStacks; b++) {
         pxRect(ctx, e.x - 6 + b * 3, e.y - 17, 2, 2, PAL.magenta);
       }
+    }
+    if (e.cardMarkedTimer > 0) {
+      pxRect(ctx, e.x - 2, e.y - 20, 4, 4, PAL.ink);
+      pxRect(ctx, e.x - 1, e.y - 19, 2, 2, PAL.mintHi);
     }
     if (e.pinTimer > 0) {
       pxLine(ctx, e.pinX - 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
@@ -445,13 +452,13 @@ export class GameRenderer {
 
     const bx = Math.round(boss.x);
     const by = Math.round(boss.y + bob);
-    // Plum body + 1px ink outline
+    // Staff charcoal body + 1px ink outline (plum reserved strictly for VON!)
     pxEllipse(ctx, bx, by, 14, 14, PAL.ink);
-    pxEllipse(ctx, bx, by, 13, 13, boss.flash > 0 ? '#fff0d2' : (boss.stunTimer > 0 ? PAL.plumDark : PAL.plumMid));
-    // Highlight crown + bow tie
-    pxEllipse(ctx, bx - 3, by - 5, 5, 3, boss.flash > 0 ? '#ffffff' : PAL.plumLight);
-    pxRect(ctx, bx - 3, by + 7, 6, 3, PAL.vermilionDark);
-    pxRect(ctx, bx - 1, by + 7, 2, 3, PAL.brassLight);
+    pxEllipse(ctx, bx, by, 13, 13, boss.flash > 0 ? '#fff0d2' : (boss.stunTimer > 0 ? PAL.charcoalDark || '#1e1920' : PAL.charcoal));
+    // Highlight crown + parchment cravat & dull brass pin
+    pxEllipse(ctx, bx - 3, by - 5, 5, 3, boss.flash > 0 ? '#ffffff' : PAL.charcoalLight);
+    pxRect(ctx, bx - 3, by + 7, 6, 3, PAL.parchmentSh);
+    pxRect(ctx, bx - 1, by + 7, 2, 3, PAL.brass);
 
     // Eyes / brass monocle (turns X-eyes + stars when broken!)
     const lx = bx + Math.round(Math.cos(boss.facing) * 4);
@@ -481,6 +488,10 @@ export class GameRenderer {
         pxRect(ctx, bx - 7 + b * 3, by - 18, 2, 2, PAL.magenta);
       }
     }
+    if (boss.cardMarkedTimer > 0) {
+      pxRect(ctx, bx - 2, by - 23, 4, 4, PAL.ink);
+      pxRect(ctx, bx - 1, by - 22, 2, 2, PAL.mintHi);
+    }
 
     // On-body Newspaper Guard (Phase 1 front 140° arc / Phase 2 two orbiting 100° plates)
     if (boss.stunTimer <= 0 && boss.exposedTimer <= 0) {
@@ -499,27 +510,31 @@ export class GameRenderer {
     }
   }
 
+  // Stepped integer-pixel newspaper/shield arc (zero smooth canvas arcs!)
   _drawPaperArc(ctx, cx, cy, rad, centerAng, halfArc, pages) {
-    ctx.save();
-    ctx.strokeStyle = PAL.ink;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, centerAng - halfArc, centerAng + halfArc);
-    ctx.stroke();
-
-    ctx.strokeStyle = pages >= 2 ? PAL.parchmentHi : PAL.parchmentSh;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, centerAng - halfArc, centerAng + halfArc);
-    ctx.stroke();
-
-    // Red "headline" stripe & page crease lines
-    ctx.strokeStyle = PAL.vermilionDark;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, centerAng - halfArc * 0.55, centerAng + halfArc * 0.55);
-    ctx.stroke();
-    ctx.restore();
+    const start = centerAng - halfArc;
+    const end = centerAng + halfArc;
+    const steps = Math.max(8, Math.ceil((halfArc * 2 * rad) / 2.2));
+    const fillCol = pages >= 2 ? PAL.parchmentHi : PAL.parchmentSh;
+    for (let i = 0; i <= steps; i++) {
+      const a = start + ((end - start) * i) / steps;
+      const px = Math.round(cx + Math.cos(a) * rad);
+      const py = Math.round(cy + Math.sin(a) * rad);
+      pxRect(ctx, px - 2, py - 2, 5, 5, PAL.ink);
+    }
+    for (let i = 0; i <= steps; i++) {
+      const a = start + ((end - start) * i) / steps;
+      const px = Math.round(cx + Math.cos(a) * rad);
+      const py = Math.round(cy + Math.sin(a) * rad);
+      pxRect(ctx, px - 1, py - 1, 3, 3, fillCol);
+    }
+    const hStart = centerAng - halfArc * 0.55;
+    const hEnd = centerAng + halfArc * 0.55;
+    const hSteps = Math.max(4, Math.ceil(((hEnd - hStart) * rad) / 2.5));
+    for (let i = 0; i <= hSteps; i++) {
+      const a = hStart + ((hEnd - hStart) * i) / hSteps;
+      pxRect(ctx, Math.round(cx + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), 1, 1, PAL.brassDark);
+    }
   }
 
   _drawAfterimages(ctx, juice) {
@@ -687,7 +702,7 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    if (per.id === 'von') {
+    if (per.id === 'von' && !(p.oneHandTimer > 0)) {
       const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
       const rReach = p.punchSide === 1 && p.punchAnim > 0 ? 15 + punch : 16;
       const rx = p.x + aimX * rReach + perpX * 6;
@@ -695,14 +710,32 @@ export class GameRenderer {
       const rFrames = hasMantle ? gSets.bladeClamped : (p.punchSide === 1 && p.punchAnim > 0 ? gSets.punch : gSets.idle);
       this._drawGauntlet(ctx, rFrames[Math.floor(sim.time * 8 + 1) % rFrames.length], rx, ry, p.aim);
     }
+    if (p.boomerang) {
+      const bm = p.boomerang;
+      const bmFrames = hasMantle ? gSets.bladeClamped : gSets.punch;
+      this._drawGauntlet(ctx, bmFrames[Math.floor(sim.time * 18) % bmFrames.length], bm.x, bm.y, bm.angle + sim.time * 18);
+    }
+    if (p.stitchAnchor) {
+      const sa = p.stitchAnchor;
+      const pulse = Math.floor(sim.time * 16) % 2 === 0;
+      pxLine(ctx, sa.x, sa.y, p.x, p.y, PAL.magenta, 1);
+      pxRect(ctx, sa.x - 2, sa.y - 2, 5, 5, PAL.ink);
+      pxRect(ctx, sa.x - 1, sa.y - 1, 3, 3, pulse ? PAL.magenta : PAL.parchmentHi);
+    }
+    if (p.stakeState) {
+      const pct = Math.max(0, Math.min(1, p.stakeState.timer / (p.stakeState.maxTimer || 1.5)));
+      const col = Math.floor(sim.time * 14) % 2 === 0 ? PAL.payoffGold || PAL.brassLight : PAL.mintHi;
+      pxEllipseRing(ctx, p.x, p.y, 13, 10, col, 2, Math.floor(sim.time * 14));
+      pxRect(ctx, p.x - 8, p.y - 20, 16, 2, PAL.ink);
+      pxRect(ctx, p.x - 8, p.y - 20, Math.max(1, Math.round(16 * pct)), 2, col);
+    }
 
     const ax = p.x + aimX * 19;
     const ay = p.y + aimY * 19;
     pxRect(ctx, ax - 1, ay - 1, 2, 2, per.accent);
 
-    // Touhou focus micro-hurtbox core pip during Spell Card danmaku!
-    const lb = sim.getBoss();
-    if (lb && lb.danmakuActive) {
+    // Touhou focus micro-hurtbox core pip while any curtain / soloist bullet is live!
+    if (sim.hasCurtainBullets()) {
       pxRect(ctx, p.x - 2, p.y - 2, 4, 4, PAL.ink);
       pxRect(ctx, p.x - 1, p.y - 1, 2, 2, Math.floor(sim.time * 16) % 2 === 0 ? '#ffffff' : PAL.mintHi);
     }
@@ -714,7 +747,10 @@ export class GameRenderer {
       if (s.team === 'e') continue; // Drawn LAST in _drawEnemyBullets!
 
       if (s.hanging && s.hangPhase === 'hover') {
-        const blink = s.hangTimer < 0.4 && Math.floor(sim.time * 16) % 2 === 0;
+        if (s.staked) {
+          pxEllipseRing(ctx, s.x, s.y, 7, 7, Math.floor(sim.time * 14) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.mintHi);
+        }
+        const blink = !s.staked && s.hangTimer < 0.4 && Math.floor(sim.time * 16) % 2 === 0;
         if (blink) ctx.globalAlpha = 0.45;
         const f = sets.hangingHover[Math.floor(sim.time * 8 + s.id) % sets.hangingHover.length];
         ctx.drawImage(f, Math.round(s.x - f.width / 2), Math.round(s.y - f.height / 2));
@@ -814,9 +850,14 @@ export class GameRenderer {
   _drawEffectsOver(ctx, sim, juice) {
     const frc = this.sprites.fracture;
     for (const t of sim.tethers) {
-      ctx.globalAlpha = Math.max(0.25, t.life / t.max);
-      pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.magenta, 2);
-      pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.parchmentHi, 1);
+      ctx.globalAlpha = t.activeWire ? 0.92 : Math.max(0.25, t.life / t.max);
+      if (t.activeWire) {
+        const pulse = Math.floor(sim.time * 18) % 2 === 0;
+        pxLine(ctx, t.x0, t.y0, t.x1, t.y1, pulse ? PAL.magenta : PAL.parchmentHi, 1);
+      } else {
+        pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.magenta, 2);
+        pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.parchmentHi, 1);
+      }
       const hk = frc.garroteHook[Math.floor(sim.time * 16) % frc.garroteHook.length];
       ctx.save();
       ctx.translate(Math.round(t.x1), Math.round(t.y1));
@@ -864,12 +905,8 @@ export class GameRenderer {
       if (!frames) continue;
       const idx = Math.min(frames.length - 1, Math.floor((1 - b.life / b.max) * frames.length));
       const f = frames[Math.max(0, idx)];
-      const sc = b.scale || 1;
-      ctx.save();
-      ctx.translate(Math.round(b.x), Math.round(b.y));
-      if (sc !== 1) ctx.scale(sc, sc);
-      ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
-      ctx.restore();
+      // One pixel size everywhere: draw bursts at crisp 1x scale!
+      ctx.drawImage(f, Math.round(b.x - f.width / 2), Math.round(b.y - f.height / 2));
     }
 
     for (const bm of juice.beams) {
@@ -933,7 +970,7 @@ export class GameRenderer {
     if (p.fractureHeat >= 2) {
       const b = ARENA.bounds;
       const pulse = Math.sin(sim.time * 16) > 0;
-      const bc = p.unhingedReady ? (pulse ? PAL.magenta : PAL.brassLight) : (pulse ? PAL.vermilion : PAL.brass);
+      const bc = p.sceneStealReady ? (pulse ? PAL.magenta : (PAL.payoffGold || PAL.brassLight)) : (pulse ? PAL.vermilion : PAL.brass);
       const len = 10;
       pxRect(ctx, b.x, b.y, len, 2, bc);
       pxRect(ctx, b.x, b.y, 2, len, bc);
@@ -1069,15 +1106,15 @@ export class GameRenderer {
     } else if (per.id === 'rig' && prismCount > 0) {
       pxText(ctx, `PRISMS:${prismCount}`, WORLD_W - 4, 20, PAL.mint, PAL.ink, 'right');
     }
-    if (p.unhingedReady) {
-      const uc = Math.floor(sim.time * 12) % 2 === 0 ? PAL.magenta : PAL.brassLight;
-      pxText(ctx, 'FRACTURE +3', WORLD_W - 4, 28, uc, PAL.ink, 'right');
+    if (p.sceneStealReady) {
+      const uc = Math.floor(sim.time * 12) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
+      pxText(ctx, 'SCENE STEAL!', WORLD_W - 4, 28, uc, PAL.ink, 'right');
     }
 
     // Bottom-center RMB / Q / E / R Spell Strip with Cooldown Wipes & Encore Fill
     const slotKeys = ['q', 'w', 'e', 'r'];
     const labels = ['RMB', 'Q', 'E', 'R'];
-    const unhingedPulse = p.unhingedReady && Math.floor(sim.time * 10) % 2 === 0;
+    const stealPulse = p.sceneStealReady && Math.floor(sim.time * 10) % 2 === 0;
     for (let i = 0; i < slotKeys.length; i++) {
       const sk = slotKeys[i];
       const sp = per.spells[sk];
@@ -1096,7 +1133,7 @@ export class GameRenderer {
         if (fillW > 0) pxRect(ctx, sx + 2, sy + 9, fillW, 2, ready ? PAL.brassLight : PAL.plumLight);
       }
 
-      pxStrokeRect(ctx, sx, sy, 43, 12, ready ? (unhingedPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
+      pxStrokeRect(ctx, sx, sy, 43, 12, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
       const txt = (!isUlt && cd > 0) ? `${labels[i]}:${cd.toFixed(1)}` : `${labels[i]}:${sp.short}`;
       pxText(ctx, txt, sx + 21, sy + 3, ready ? PAL.parchmentHi : PAL.parchmentSh, null, 'center');
     }

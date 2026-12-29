@@ -24,7 +24,7 @@ const FRC_HERO_KEY = {
   w: PAL.parchmentHi, p: PAL.parchment, s: PAL.parchmentSh, d: PAL.parchmentDeep,
   f: '#eebf94', F: '#c4835f', D: '#7a463f', E: '#4f2228',
   m: PAL.magenta, M: PAL.magentaHi, n: PAL.magentaDark,
-  R: '#b32c62', r: PAL.carpetHi, q: PAL.carpetMain, Q: PAL.carpetOuter,
+  R: '#524452', r: '#403442', q: '#2e2431', Q: '#1e1622',
   g: PAL.mint, G: PAL.mintHi, h: PAL.mintDark,
   u: '#34675f', t: '#21423e', T: '#162e2c',
   x: PAL.charcoal, X: PAL.charcoalLight,
@@ -228,12 +228,12 @@ const FRC_VON_COAT = [
 const FRC_SKINS = {
   snip: {
     head: FRC_SNIP_HEAD, coat: FRC_SNIP_COAT, coatDx: -7,
-    pant: '#4a2338', pantSh: PAL.carpetDeep,
+    pant: '#261f2b', pantSh: '#17111b',
     boot: '#33222f', bootSh: '#21141f', bootHi: '#6b4a5a', sole: PAL.magentaDark,
-    tail: [PAL.carpetMain, PAL.carpetHi, PAL.carpetOuter, PAL.magentaDark],
+    tail: ['#2e2431', '#403442', '#1e1622', PAL.magentaDark],
     scarf: ['#3b2536', '#7d5a6c', '#21141f', PAL.magenta],
     hair: [PAL.parchmentHi, PAL.parchmentHi, PAL.parchmentSh, PAL.parchment],
-    sleeve: PAL.carpetHi, sleeveHi: '#b32c62', sleeveSh: PAL.carpetMain,
+    sleeve: '#403442', sleeveHi: '#524452', sleeveSh: '#2e2431',
     cuff: PAL.magenta, glove: ['#4a3244', '#7d5a6c', '#2c1a28'],
     eye: PAL.magenta, eyeHi: PAL.magentaHi, eyeDark: PAL.magentaDark, eyeAt: [10, 8], mouthAt: [10, 12]
   },

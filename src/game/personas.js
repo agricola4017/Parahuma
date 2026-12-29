@@ -5,7 +5,7 @@ export const PERSONAS = {
     id: 'snip',
     name: 'SNIP',
     short: 'SN',
-    role: 'COUTURIER',
+    role: 'WARDROBE',
     moveSpeed: 90,
     accent: '#ff3d9a',
     accentAlt: '#f2e5c6',
@@ -32,7 +32,7 @@ export const PERSONAS = {
     id: 'rig',
     name: 'RIG',
     short: 'RG',
-    role: 'CROUPIER',
+    role: 'BOX OFFICE',
     moveSpeed: 84,
     accent: '#5ee0a8',
     accentAlt: '#dfa43a',
@@ -48,7 +48,7 @@ export const PERSONAS = {
     spells: {
       q: { name: 'House Chips', short: 'MINE', cd: 4.0, count: 2 },
       w: { name: 'Loaded Dice', short: 'DICE', cd: 5.0, speed: 175 },
-      e: { name: 'Full House', short: 'DECK', cd: 6.0, count: 4 },
+      e: { name: 'Double or Nothing', short: 'STAKE', cd: 6.5, maxStake: 3, dur: 1.5 },
       r: { name: 'All-In Roulette', short: 'SPIN!', encoreCost: 100, slugCount: 6 }
     }
   },
@@ -56,7 +56,7 @@ export const PERSONAS = {
     id: 'von',
     name: 'VON',
     short: 'VN',
-    role: 'ARISTOCRAT',
+    role: 'ROYAL BOX',
     moveSpeed: 76,
     accent: '#dfa43a',
     accentAlt: '#9d5cff',
@@ -75,7 +75,7 @@ export const PERSONAS = {
     spells: {
       q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
       w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9 },
-      e: { name: 'Bouncers Toss', short: 'YEET', cd: 6.0, grabRange: 50, throwSpeed: 280 },
+      e: { name: 'Dismissed', short: 'DISMISS', cd: 6.0, grabRange: 50, throwSpeed: 280, boomRange: 90 },
       r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 4, dmg: 7 }
     }
   }

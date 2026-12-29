@@ -305,7 +305,9 @@ export function updateLordPanning(boss, sim, dt) {
 
   if (boss.state === 'reading') {
     boss.paperUp = boss.phase === 1 && boss.pages > 0;
-    boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    if (!(boss.lockTurnTimer > 0)) {
+      boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    }
     if (d > 48) {
       boss.x += Math.cos(targetA) * boss.speed * dt;
       boss.y += Math.sin(targetA) * boss.speed * dt;
@@ -350,7 +352,9 @@ export function updateLordPanning(boss, sim, dt) {
   // Review (Phase 1: 3 fans of 7 bullets; Phase 2: 3 offset rings of 12 bullets)
   if (boss.state === 'review_wind') {
     boss.paperUp = false;
-    boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    if (!(boss.lockTurnTimer > 0)) {
+      boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    }
     const maxT = boss.phase === 1 ? 0.6 : 0.55;
     boss.stateTimer -= dt;
     const progress = 1 - Math.max(0, boss.stateTimer) / maxT;
@@ -426,7 +430,9 @@ export function updateLordPanning(boss, sim, dt) {
   // Monologue (interruptible by Impale Lance! Hide behind pillars to break LOS!)
   if (boss.state === 'monologue') {
     boss.paperUp = boss.phase === 1 && boss.pages > 0;
-    boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    if (!(boss.lockTurnTimer > 0)) {
+      boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    }
     const maxT = boss.phase === 1 ? 2.6 : 2.2;
     boss.stateTimer -= dt;
     const los = getBossLOSPoint(boss.x, boss.y, p.x, p.y, ARENA.pillars);

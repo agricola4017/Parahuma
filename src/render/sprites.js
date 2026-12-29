@@ -42,28 +42,31 @@ export function createSpriteBank() {
   }, PAL.ink);
 
   const imp = makeOutlinedSprite(18, 20, (s) => {
-    pxRect(s, 5, 15, 3, 3, PAL.vermilionDark);
-    pxRect(s, 10, 15, 3, 3, PAL.vermilionDark);
-    pxTri(s, 3, 8, 1, 4, 5, 12, PAL.plumDark);
-    pxTri(s, 15, 8, 17, 4, 13, 12, PAL.plumDark);
-    pxEllipse(s, 9, 11, 5, 5, PAL.vermilion);
-    pxRect(s, 9, 10, 5, 5, PAL.vermilionDark);
-    pxTri(s, 4, 6, 2, 1, 7, 5, PAL.brass);
-    pxTri(s, 14, 6, 16, 1, 11, 5, PAL.brassDark);
-    pxRect(s, 6, 8, 2, 3, '#ffffff');
-    pxRect(s, 10, 8, 2, 3, '#ffffff');
-    pxRect(s, 7, 9, 1, 1, PAL.ink);
-    pxRect(s, 10, 9, 1, 1, PAL.ink);
-    pxRect(s, 7, 12, 4, 2, PAL.ink);
+    pxRect(s, 5, 15, 3, 3, PAL.charcoal);
+    pxRect(s, 10, 15, 3, 3, PAL.charcoal);
+    pxTri(s, 3, 8, 1, 4, 5, 12, PAL.charcoal);
+    pxTri(s, 15, 8, 17, 4, 13, 12, PAL.charcoal);
+    pxEllipse(s, 9, 11, 5, 5, PAL.charcoalLight);
+    pxRect(s, 9, 10, 5, 5, PAL.charcoal);
+    pxTri(s, 4, 6, 2, 1, 7, 5, PAL.brassDark);
+    pxTri(s, 14, 6, 16, 1, 11, 5, PAL.brassDeep);
+    // Parchment mask & dull brass buttons
+    pxEllipse(s, 9, 8, 4, 3, PAL.parchmentSh);
+    pxEllipse(s, 8, 8, 3, 2, PAL.parchment);
+    pxRect(s, 6, 7, 2, 2, PAL.ink);
+    pxRect(s, 10, 7, 2, 2, PAL.ink);
+    pxRect(s, 7, 10, 4, 1, PAL.ink);
+    pxRect(s, 8, 12, 2, 1, PAL.brassDark);
+    pxRect(s, 8, 14, 2, 1, PAL.brassDeep);
   }, PAL.ink);
 
   const turret = makeOutlinedSprite(18, 18, (s) => {
     pxRect(s, 5, 12, 8, 4, PAL.charcoal);
-    pxEllipse(s, 9, 8, 6, 5, PAL.plum);
-    pxEllipse(s, 9, 7, 4, 3, PAL.plumLight);
+    pxEllipse(s, 9, 8, 6, 5, PAL.charcoalLight);
+    pxEllipse(s, 9, 7, 4, 3, PAL.parchmentSh);
     pxRect(s, 6, 7, 6, 3, PAL.ink);
-    pxRect(s, 7, 8, 4, 1, PAL.magenta);
-    pxRect(s, 7, 2, 4, 2, PAL.brass);
+    pxRect(s, 7, 8, 4, 1, PAL.parchment);
+    pxRect(s, 7, 2, 4, 2, PAL.brassDark);
   }, PAL.ink);
 
   const brute = makeOutlinedSprite(24, 24, (s) => {
@@ -93,19 +96,23 @@ export function createSpriteBank() {
   const usher = makeOutlinedSprite(20, 22, (s) => {
     pxRect(s, 5, 16, 4, 4, PAL.charcoal);
     pxRect(s, 11, 16, 4, 4, PAL.charcoal);
-    pxRect(s, 4, 6, 12, 11, PAL.plum);
-    pxRect(s, 6, 7, 8, 3, PAL.brass);
+    pxRect(s, 4, 6, 12, 11, PAL.charcoalLight);
+    pxRect(s, 4, 11, 12, 6, PAL.charcoal);
+    pxRect(s, 6, 7, 8, 3, PAL.brassDark);
+    pxRect(s, 9, 10, 2, 4, PAL.brassDark);
     pxEllipse(s, 10, 4, 4, 3, PAL.parchmentSh);
+    pxEllipse(s, 9, 4, 3, 2, PAL.parchment);
     pxRect(s, 8, 3, 2, 1, PAL.ink);
     pxRect(s, 11, 3, 2, 1, PAL.ink);
   }, PAL.ink);
 
   const prompter = makeOutlinedSprite(18, 20, (s) => {
     pxRect(s, 5, 13, 8, 5, PAL.charcoal);
-    pxEllipse(s, 9, 9, 5, 5, PAL.plumMid);
+    pxEllipse(s, 9, 9, 5, 5, PAL.charcoalLight);
+    pxEllipse(s, 9, 8, 4, 3, PAL.parchmentSh);
     pxRect(s, 6, 6, 6, 4, PAL.ink);
-    pxRect(s, 7, 7, 4, 2, PAL.brassLight);
-    pxRect(s, 7, 2, 4, 2, PAL.parchmentHi);
+    pxRect(s, 7, 7, 4, 2, PAL.brassDark);
+    pxRect(s, 7, 2, 4, 2, PAL.parchment);
   }, PAL.ink);
 
   const enemies = { dummy, turretDummy, imp, understudy: imp, ticketTaker: imp, turret, heckler, usher, prompter, brute };

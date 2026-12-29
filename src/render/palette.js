@@ -22,6 +22,7 @@ export const PAL = {
   brassDeep: '#4f3310',
   brass: '#dfa43a',
   brassLight: '#f6d47a',
+  payoffGold: '#ffcb47',
   brassDark: '#7a521b',
   amber: '#f08c2e',
   ember: '#ff642e',

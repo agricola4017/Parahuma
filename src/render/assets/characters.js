@@ -21,9 +21,9 @@ const CHAR_KEY = {
   w: PAL.parchmentHi, p: PAL.parchment, s: PAL.parchmentSh, d: PAL.parchmentDeep,
   // host-body skin: lit, shade, deep shade
   f: '#eebf94', F: '#c4835f', D: '#7a463f', E: '#4f2228',
-  // SNIP cloth
+  // SNIP cloth (obsidian-slate coat with bright magenta trims)
   m: PAL.magenta, M: PAL.magentaHi, n: PAL.magentaDark,
-  R: '#b32c62', r: PAL.carpetHi, q: PAL.carpetMain, Q: PAL.carpetOuter,
+  R: '#524452', r: '#403442', q: '#2e2431', Q: '#1e1622',
   // RIG cloth & hat felt
   g: PAL.mint, G: PAL.mintHi, h: PAL.mintDark,
   u: '#34675f', t: '#21423e', T: '#162e2c',
@@ -337,11 +337,11 @@ function charDrawMouth(ctx, x, y, mode) {
 const CHAR_SKINS = {
   snip: {
     head: CHAR_SNIP_HEAD, coat: CHAR_SNIP_COAT, coatDx: -7, headDx: -8,
-    pant: '#4a2338', pantSh: PAL.carpetDeep,
+    pant: '#261f2b', pantSh: '#17111b',
     boot: CHAR_KEY.j, bootSh: '#21141f', bootHi: CHAR_KEY.J, sole: PAL.magentaDark,
-    tail: [PAL.carpetMain, PAL.carpetHi, PAL.carpetOuter, PAL.magentaDark],
+    tail: ['#2e2431', '#403442', '#1e1622', PAL.magentaDark],
     scarf: ['#3b2536', '#7d5a6c', '#21141f', PAL.magenta],
-    sleeve: PAL.carpetHi, sleeveHi: CHAR_KEY.R, sleeveSh: PAL.carpetMain,
+    sleeve: '#403442', sleeveHi: '#524452', sleeveSh: '#2e2431',
     cuff: PAL.magenta, glove: ['#4a3244', '#7d5a6c', '#2c1a28'],
     eye: PAL.magenta, eyeHi: PAL.magentaHi, eyeAt: [10, 8], mouthAt: [10, 12], smile: 'smirk'
   },

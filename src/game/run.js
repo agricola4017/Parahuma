@@ -1,4 +1,6 @@
-import { makeRelicState } from './relics.js';
+import { makeRelicState, rollFootworkChoices, rollRelicChoices } from './relics.js';
+
+export const RUN_STEPS = ['lobby', 'fork', 'scene2', 'footwork', 'dress', 'boss'];
 
 export const FORK_OPTIONS = [
   {
@@ -21,15 +23,58 @@ export const FORK_OPTIONS = [
 
 export function makeRunState() {
   return {
+    step: 'lobby',
     sceneIndex: 0,
     roomId: 'mainHall',
     pickedForkRoom: null,
     unpickedForkRoom: null,
-    pendingModal: null, // null | { kind: 'relic', choices, nextStep, healOnClose, title } | { kind: 'fork' }
+    pendingModal: null, // null | { kind: 'relic', choices, nextStep, healOnClose, title, slot? } | { kind: 'fork' }
     relics: makeRelicState(),
     clearTime: 0,
     totalPayoffs: 0
   };
+}
+
+export function makeFootworkModal(runState) {
+  return {
+    kind: 'relic',
+    slot: 'footwork',
+    title: 'FOOTWORK — CHOOSE A STAGE STEP',
+    choices: rollFootworkChoices(runState.relics),
+    nextStep: 'dress',
+    healOnClose: false
+  };
+}
+
+export function getPostClearModal(runState) {
+  if (runState.sceneIndex === 0) {
+    return {
+      kind: 'relic',
+      title: 'LOBBY CLEARED — CHOOSE A HOUSE RULE',
+      choices: rollRelicChoices(runState.relics, false),
+      nextStep: 'fork',
+      healOnClose: false
+    };
+  }
+  if (runState.sceneIndex === 1) {
+    return {
+      kind: 'relic',
+      title: 'SCENE 2 CLEARED — FILL OR UPGRADE',
+      choices: rollRelicChoices(runState.relics, true),
+      nextStep: 'footwork',
+      healOnClose: false
+    };
+  }
+  if (runState.sceneIndex === 2) {
+    return {
+      kind: 'relic',
+      title: 'REHEARSAL CLEARED (+1 HEART)',
+      choices: rollRelicChoices(runState.relics, true),
+      nextStep: 'boss',
+      healOnClose: true
+    };
+  }
+  return null;
 }
 
 export function getSceneConfig(runState) {

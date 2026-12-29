@@ -1,52 +1,61 @@
 import { PERSONAS } from './personas.js';
 
+// The Understudy voice barks.
+// BITMAP_FONT omits apostrophes, percent, multiply, and parentheses - keep all strings clean.
+// Categories supported by BarkDirector.trigger: shiftIn, interrupt, sceneSteal, fracture, event.
 const BARK_LINES = {
   shiftIn: {
-    snip: ['MY TURN TO CUT!', 'OOH, FRESH HEM!', 'HOLD STILL, DARLING!', 'SNIP-SNAP, HEHE!'],
-    rig: ['HOUSE ALWAYS WINS.', 'DEAL ME IN.', 'NICE ODDS, CHUMP.', 'READ EM & WEEP.'],
-    von: ['STEP ASIDE, PEASANTS.', 'HOW DREADFULLY MESSY.', 'MY COURT NOW.', 'KNEEL, VERMIN.']
+    snip: ['ARMS UP. BE BRAVE.', 'THIS PART WAS EXTRA.', 'I KEPT THE OLD YOU.', 'HOLD STILL. ALMOST DONE.', 'TAKING IN THE WAIST.'],
+    rig: ['I BET YOUR KNEES.', 'YOU OWE ME A TUESDAY.', 'RELAX. ITS YOUR LIFE.', 'GOOD ODDS ON YOUR NAME.', 'DOUBLE OR YOUR MEMORY.'],
+    von: ['SOMEONE HANDLE THAT.', 'I DID NOT FLINCH.', 'HANDS? WHAT HANDS.', 'POCKETS STAY BUTTONED.', 'LOOK AT THEM. NOT ME.']
   },
   interrupt: {
-    von_snip: ['QUIT SMASHING MY SEAMS!', 'MIND THE HEMLINE, BRUTE!', 'SO TACKY, DEAR!'],
-    rig_snip: ['STOP BETTING MY THREAD!', 'CHEAP TRICKS, DEALER!'],
-    snip_rig: ['EYES ON THE CARDS, PSYCHO!', 'TOO MUCH VELVET, WEIRDO!'],
-    von_rig: ['YOU SUCK AT BLUFFING.', 'LET A PRO RUN IT.'],
-    snip_von: ['UGH, QUIT BLEEDING ON ME.', 'SCISSORS? HOW DROLL.'],
-    rig_von: ['NO MORE FOLDING.', 'BORROWING THE WHEEL.']
+    von_snip: ['COLD HANDS, BOSS?', 'STOP HIDING THOSE FINGERS.', 'YOUR CUFFS ARE SHAKING.'],
+    rig_snip: ['QUIT PAWNING MY SLEEVES.', 'THAT MEMORY WAS FITTED.', 'LEAVE THEIR SPARE PARTS.'],
+    snip_rig: ['WHOSE SKIN IS THAT?', 'RETURN THE OLD VOICE.', 'PUT THE NEEDLE DOWN.'],
+    von_rig: ['SHAKY ODDS, YOUR GRACE.', 'TEN ON A FLINCH.', 'STEADY HANDS COST EXTRA.'],
+    snip_von: ['BURN THAT SCRAP HEAP.', 'DO NOT MEASURE MY WRISTS.', 'DO NOT TOUCH THE HEM.'],
+    rig_von: ['NEVER WAGER MY COAT.', 'SETTLE THAT TAB OUTSIDE.', 'LEAVE THEM A THURSDAY.']
+  },
+  // Triggered when the third persona barges in on a Heat 3 shift
+  sceneSteal: {
+    snip: ['SCENE STEAL! MY FITTING!', 'THREE ON STAGE? HOLD STILL.'],
+    rig: ['SCENE STEAL! MY POT NOW.', 'SIDE BET ON WHO BLINKS.'],
+    von: ['SCENE STEAL! MY BOX. OUT.', 'DO NOT LOOK AT MY HANDS.']
   },
   fracture: [
-    'WAIT - WHOS DRIVING?!',
-    'GET OUT OF MY HEAD!',
-    'STOP PULLING THE WHEEL!',
-    'ALL THREE?! FINE!!',
-    'MY BRAIN IS TEARING!'
+    'WAIT. WHO IS IN THE COAT?',
+    'STOP SHARING MY POCKETS.',
+    'WHO BET MY LEFT HAND?!',
+    'ALL THREE? CUE THE LIGHTS!',
+    'GIVE BACK MY TUESDAY!'
   ],
   events: {
     snip: {
-      overdrive: ['GRAND HEMLINE!!', 'ALTERATIONS COMPLETE!'],
-      counter: ['TACKY SWING!', 'FITS LIKE A SHROUD!'],
-      hurt: ['OW! MY COLLAR!'],
-      garrote: ['COME HERE, SWEETIE!'],
-      bossBreak: ['WIDE OPEN, DARLING!', 'TIME FOR FITTINGS!'],
-      bossPhase2: ['SECOND DRAFT? NO!']
+      overdrive: ['FINAL ALTERATIONS!', 'DO NOT LOOK AT THE FLOOR.'],
+      counter: ['WRONG SIZE, DEAR.', 'I FIXED THAT FOR YOU.'],
+      hurt: ['CAREFUL. THAT TEARS.', 'MIND THE LINING!'],
+      garrote: ['BACK ON THE FORM.', 'ARMS UP, SWEETHEART.'],
+      bossBreak: ['TIME FOR YOUR FITTING!', 'SO MUCH EXTRA CLOTH.'],
+      bossPhase2: ['ANOTHER DRAFT? POOR THING.']
     },
     rig: {
-      overdrive: ['ALL IN! SPIN IT!!', 'NO MORE BETS!'],
-      counter: ['RIGGED FROM START!', 'NICE TELL, PAL.'],
-      jackpot: ['SEVEN-SEVEN-SEVEN!', 'JACKPOT, BABY!'],
-      bankShot: ['OFF THE RAILS!', 'CALL THAT POCKET!'],
-      hurt: ['HEY, WATCH THE HAT!'],
-      bossBreak: ['HOUSE TAKES ALL!', 'BAD REVIEW, PAL!'],
-      bossPhase2: ['SHUFFLE IT AGAIN!']
+      overdrive: ['I BET THE WHOLE HOUSE!', 'NO REFUNDS ON YOUR PULSE.'],
+      counter: ['I BOUGHT THAT SWING.', 'NICE TELL. YOU OWE ME.'],
+      jackpot: ['PAID FROM YOUR POCKET.', 'SEVEN. YOUR LUCK, MY CUT.'],
+      bankShot: ['CALLED IT. MY COMMISSION.', 'OFF THE RAIL. PAY UP.'],
+      hurt: ['HEY, I JUST PAWNED THAT!', 'BRUISES HURT THE RESALE.'],
+      bossBreak: ['BOX OFFICE TAKES ALL!', 'PUT IT ON THEIR TAB.'],
+      bossPhase2: ['NEW SHOE. SAME DEBT.']
     },
     von: {
-      overdrive: ['BOW TO MY FISTS!!', 'UTTERLY CRUSHED!'],
-      counter: ['HOW RUDE!', 'INSOLENT WRETCH!'],
-      shatter: ['SHATTER, FILTH!', 'EXQUISITE CRACK!'],
-      jackpot: ['FREE MONEY? HMPH.'],
-      hurt: ['MY COAT!!'],
-      bossBreak: ['HOW DERIVATIVE!', 'KNEEL, CRITIC!'],
-      bossPhase2: ['MORE PAPER? TRASH!']
+      overdrive: ['OUT OF MY SIGHT, ALL OF YOU!', 'MY HANDS STAYED DOWN.'],
+      counter: ['HOW DREADFULLY LOUD.', 'DO NOT STARTLE ME.'],
+      shatter: ['SWEEP THAT UP AT ONCE.', 'NEAT. I HARDLY MOVED.'],
+      jackpot: ['KEEP THE NOISE DOWN.', 'HOW TACKY. PUT IT AWAY.'],
+      hurt: ['MY POCKETS! NO!', 'WHO ALLOWED THAT?!'],
+      bossBreak: ['NOW STOP STARING.', 'FINALLY. SOME QUIET.'],
+      bossPhase2: ['MORE NOISE? DISMISSED.']
     }
   }
 };
@@ -88,6 +97,8 @@ export class BarkDirector {
     let text = '';
     if (category === 'fracture') {
       text = this._pick('fracture', BARK_LINES.fracture);
+    } else if (category === 'sceneSteal') {
+      text = this._pick(`steal_${personaId}`, BARK_LINES.sceneSteal[personaId]);
     } else if (category === 'interrupt' && subkey && BARK_LINES.interrupt[subkey]) {
       text = this._pick(`int_${subkey}`, BARK_LINES.interrupt[subkey]);
     } else if (category === 'shiftIn') {

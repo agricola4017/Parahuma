@@ -43,7 +43,7 @@ html, body {
   color: #dfa43a;
   background: var(--card, #1a121b);
   border: 1px solid #6b183c;
-  border-radius: calc(var(--radius, 8px) - 2px);
+  border-radius: 0;
   padding: 4px 8px;
 }
 button {
@@ -52,7 +52,7 @@ button {
   font-size: 10.5px;
   font-weight: 600;
   padding: 4px 9px;
-  border-radius: calc(var(--radius, 8px) - 2px);
+  border-radius: 0;
   border: 1px solid var(--border, #382736);
   background: var(--secondary, #241923);
   color: var(--muted-foreground, #b8a3b5);
@@ -77,7 +77,7 @@ button.on {
 .stage {
   position: relative;
   width: 100%;
-  border-radius: var(--radius, 8px);
+  border-radius: 0;
   overflow: hidden;
   border: 1px solid var(--border, #4a2a3f);
   background: #0b0710;
@@ -102,7 +102,7 @@ button.on {
   color: var(--muted-foreground, #b59fb2);
   background: var(--card, #181119);
   border: 1px solid var(--border, #322230);
-  border-radius: calc(var(--radius, 8px) - 2px);
+  border-radius: 0;
   padding: 5px 8px;
 }
 .legend span {
@@ -115,7 +115,7 @@ kbd {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 9.5px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--secondary, #261b26);
   border: 1px solid var(--border, #463043);
   color: var(--foreground, #f2e8f2);
@@ -128,7 +128,7 @@ kbd {
   padding: 8px 10px;
   background: var(--card, #181119);
   border: 1px solid var(--border, #322230);
-  border-radius: var(--radius, 8px);
+  border-radius: 0;
   touch-action: none;
 }
 .touch.show { display: flex; }
@@ -163,7 +163,7 @@ kbd {
   padding: 10px 2px;
   font-size: 10px;
   text-align: center;
-  border-radius: 7px;
+  border-radius: 0;
   background: #241923;
   border: 1px solid #52394a;
   color: #f7e9d4;
@@ -178,20 +178,22 @@ kbd {
 
 .relic-bar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 .rslot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px 6px;
+  min-width: 0;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 9.5px;
   color: #8f7a8c;
   background: #140d16;
   border: 1px dashed #3a2738;
-  border-radius: 6px;
+  border-radius: 0;
   padding: 4px 8px;
 }
 .rslot.filled {
@@ -205,7 +207,7 @@ kbd {
 .rslot .rlv {
   font-size: 8.5px;
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: 0;
   background: #3b2a14;
   color: #ffcb47;
 }
@@ -218,37 +220,41 @@ kbd {
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: rgba(9, 5, 13, 0.84);
-  backdrop-filter: blur(2px);
+  background: rgba(11, 7, 16, 0.88);
 }
 .modal.show { display: flex; }
 .modal-panel {
   width: 100%;
   max-width: 760px;
-  background: #170f19;
-  border: 2px solid #dfa43a;
-  border-radius: 10px;
-  padding: 14px;
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
+  background: #160f16;
+  border: 3px double #dfa43a;
+  outline: 2px solid #6b183c;
+  outline-offset: 2px;
+  border-radius: 0;
+  padding: 16px;
 }
 .modal-title {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   color: #ffcb47;
   text-align: center;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #6b183c;
 }
 .modal-sub {
   font-size: 11px;
   color: #b8a3b5;
   text-align: center;
-  margin: 4px 0 12px;
+  margin: 6px 0 12px;
 }
 .modal-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 .mcard {
   display: flex;
@@ -256,18 +262,21 @@ kbd {
   align-items: flex-start;
   gap: 6px;
   text-align: left;
-  min-height: 112px;
+  min-height: 116px;
   padding: 10px;
-  border-radius: 8px;
-  border: 1px solid #4d3549;
-  background: #211624;
+  border-radius: 0;
+  border: 3px double #8a224d;
+  outline: 1px solid #7a521b;
+  outline-offset: 1px;
+  background: #21161f;
   color: #f2e5c6;
   cursor: pointer;
 }
 .mcard:hover, .mcard:focus-visible {
-  border-color: #ffcb47;
+  border-color: #dfa43a;
+  outline-color: #ffcb47;
   background: #2c1d30;
-  outline: none;
+  outline-style: solid;
 }
 .mcard-head {
   display: flex;
@@ -281,8 +290,8 @@ kbd {
   height: 28px;
   image-rendering: pixelated;
   background: #120b14;
-  border: 1px solid #3c2939;
-  border-radius: 4px;
+  border: 1px solid #7a521b;
+  border-radius: 0;
   flex-shrink: 0;
 }
 .mcard-name {
@@ -295,9 +304,9 @@ kbd {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 9px;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   background: #130c15;
-  border: 1px solid #52394a;
+  border: 1px solid #6b183c;
   color: #ffcb47;
 }
 .mcard-desc {
@@ -309,6 +318,9 @@ kbd {
 }
 .mcard-key {
   margin-top: auto;
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px dashed #6b4c24;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 9px;
   color: #9e8a9c;
@@ -320,7 +332,10 @@ kbd {
   margin-top: 12px;
 }
 @media (max-width: 600px) {
-  .relic-bar { grid-template-columns: 1fr; }
+  .relic-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modal-cards { grid-template-columns: 1fr; }
   .mcard { min-height: 64px; }
+}
+@media (max-width: 380px) {
+  .relic-bar { grid-template-columns: 1fr; }
 }

@@ -1,7 +1,7 @@
 import { angleBetween, circleHitsArc, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA } from './world.js';
-import { makeDie, makeSlug } from './entities.js';
+import { makeDie, makeSlug, makeTrap } from './entities.js';
 import { getRelicLevel } from './relics.js';
 
 export const MAX_SLICE_DEPTH = 2;
@@ -155,7 +155,8 @@ export class InteractionSystem {
   }
 
   // SNIP slash hook: cut a Chip-Mine fuse to slide it forward overcharged!
-  cutFuseTraps(ox, oy, arcAngle, arcRadius, halfSpread, traps) {
+  cutFuseTraps(ox, oy, arcAngle, arcRadius, halfSpread, traps, relics = null) {
+    const lfLv = getRelicLevel(relics, 'long_fuse');
     let slid = 0;
     for (let i = 0; i < traps.length; i++) {
       const tr = traps[i];
@@ -164,6 +165,11 @@ export class InteractionSystem {
       tr.vx += Math.cos(arcAngle) * 195;
       tr.vy += Math.sin(arcAngle) * 195;
       tr.overcharged = true;
+      if (lfLv >= 1) {
+        tr.threadTimer = 1.2;
+        tr.threadX = ox;
+        tr.threadY = oy;
+      }
       slid++;
       this.j.spark(tr.x, tr.y, '#ff3d9a', 6, 56, 0.22);
       this.j.floatText(tr.x, tr.y - 10, 'CUT FUSE!', '#ff3d9a', 0.56, { kind: 'word' });
@@ -204,7 +210,8 @@ export class InteractionSystem {
           sliced: MAX_SLICE_DEPTH, // shrapnel itself cannot recursively split
           bleedOnHit: 1,
           pierce: 1,
-          isShrapnel: true
+          isShrapnel: true,
+          comped: !!s.comped
         }));
       }
 
@@ -240,7 +247,8 @@ export class InteractionSystem {
         sliced: MAX_SLICE_DEPTH,
         bleedOnHit: 1,
         pierce: 1,
-        isShrapnel: true
+        isShrapnel: true,
+        comped: !!slug.comped
       }));
     }
     this.j.spark(slug.x, slug.y, '#ff3d9a', 6, 56, 0.22);
@@ -298,7 +306,7 @@ export class InteractionSystem {
     if ((trap.chainDepth || 0) >= 1 && clLv >= 1 && slugs) {
       const pt = pushPointOutOfBlocks(trap.x, trap.y, 6, ARENA.bounds, ARENA.pillars);
       const sl = makeSlug({
-        x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4
+        x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: true
       });
       sl.hangPhase = 'hover';
       sl.hangTimer = 1.8;
@@ -430,6 +438,7 @@ export class InteractionSystem {
   // and snaps straight into a Chip-Mine (BANK-BOOM!) or enemy (BANK-SHOT!)
   triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onPayoff = null, relics = null, slugs = null) {
     const heLv = getRelicLevel(relics, 'house_edge');
+    const mdLv = getRelicLevel(relics, 'marked_deck');
     const hopRange = 165 + (heLv >= 2 ? 35 : 0);
     const visited = new Set([hitNeedle.id]);
     const chain = [hitNeedle];
@@ -464,32 +473,47 @@ export class InteractionSystem {
     this.j.spark(hitNeedle.x, hitNeedle.y, '#5ee0a8', 6, 56, 0.22);
     this.sfx.ricochet(extraHops);
 
-    let bestTrap = null;
-    let bestTrapD = 105;
-    for (const tr of traps) {
-      if (tr.detonateTimer >= 0) continue;
-      const d = distBetween(end.x, end.y, tr.x, tr.y);
-      if (d < bestTrapD) { bestTrapD = d; bestTrap = tr; }
-    }
-    if (bestTrap) {
-      this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.26);
-      this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72, { kind: 'word' });
-      this.queueTrapDetonation(bestTrap, true, 0);
-      if (onPayoff) onPayoff('bank', 'snip', end.x, end.y);
-      this.j.bump(2.6, 0.024);
-      return;
+    let markedTarget = null;
+    if (mdLv >= 1) {
+      let bestMarkedD = Infinity;
+      for (const e of enemies) {
+        if ((e.hp <= 0 && !e.isDummy) || !(e.cardMarkedTimer > 0)) continue;
+        const d = distBetween(end.x, end.y, e.x, e.y);
+        if (d < bestMarkedD) { bestMarkedD = d; markedTarget = e; }
+      }
     }
 
-    let bestEnemy = null;
-    let bestEnemyD = 190;
-    for (const e of enemies) {
-      const d = distBetween(end.x, end.y, e.x, e.y);
-      if (d < bestEnemyD) { bestEnemyD = d; bestEnemy = e; }
+    if (!markedTarget) {
+      let bestTrap = null;
+      let bestTrapD = 105;
+      for (const tr of traps) {
+        if (tr.detonateTimer >= 0) continue;
+        const d = distBetween(end.x, end.y, tr.x, tr.y);
+        if (d < bestTrapD) { bestTrapD = d; bestTrap = tr; }
+      }
+      if (bestTrap) {
+        this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.26);
+        this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72, { kind: 'word' });
+        this.queueTrapDetonation(bestTrap, true, 0);
+        if (onPayoff) onPayoff('bank', 'snip', end.x, end.y);
+        this.j.bump(2.6, 0.024);
+        return;
+      }
+    }
+
+    let bestEnemy = markedTarget;
+    if (!bestEnemy) {
+      let bestEnemyD = 190;
+      for (const e of enemies) {
+        const d = distBetween(end.x, end.y, e.x, e.y);
+        if (d < bestEnemyD) { bestEnemyD = d; bestEnemy = e; }
+      }
     }
     if (bestEnemy) {
       const dmg = 12 + extraHops * 4;
       const a = angleBetween(end.x, end.y, bestEnemy.x, bestEnemy.y);
       this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.24);
+      if (mdLv >= 2 && bestEnemy.cardMarkedTimer > 0) bestEnemy.lockTurnTimer = 0.5;
       onDamageEnemy(bestEnemy, dmg, Math.cos(a) * 95, Math.sin(a) * 95, {
         col: '#5ee0a8',
         crit: true,
@@ -504,7 +528,7 @@ export class InteractionSystem {
       if (heLv >= 1 && slugs) {
         const pt = pushPointOutOfBlocks(bestEnemy.x - Math.cos(a) * 16, bestEnemy.y - Math.sin(a) * 16, 6, ARENA.bounds, ARENA.pillars);
         const drop = makeSlug({
-          x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, noBank: true
+          x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, noBank: true, comped: true
         });
         drop.hangPhase = 'hover';
         drop.hangTimer = 1.9;
@@ -539,7 +563,7 @@ export class InteractionSystem {
         added.push(makeDie({
           x: die.x, y: die.y,
           vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
-          life: 3.2, face: f, isSplit: true, sharedPayoffKey: key, noMine: k === 1
+          life: 3.2, face: f, isSplit: true, sharedPayoffKey: key, noMine: k === 1, comped: true
         }));
       }
       dice.splice(i, 1);
@@ -553,12 +577,13 @@ export class InteractionSystem {
   }
 
   // Cracking RIG's Loaded Die (natural stop OR VON FORCE punch for instant JACKPOT!)
-  crackLoadedDie(die, forcedJackpot, enemies, slugs, traps, onDamageEnemy, onPayoff = null, sharedSeen = null) {
+  crackLoadedDie(die, forcedJackpot, enemies, slugs, traps, onDamageEnemy, onPayoff = null, sharedSeen = null, player = null, relics = null) {
     if (die.cracked) return false;
     die.cracked = true;
     const roll = forcedJackpot ? 6 : die.face;
     const baseA = die.lastAngle ?? 0;
     const dmg = die.isSplit ? 10 : 16;
+    const hrLv = getRelicLevel(relics, 'high_roller');
 
     if (roll >= 5 || forcedJackpot) {
       this.j.addBurst('mineExplosion', die.x, die.y, 0.36, 1.0);
@@ -590,18 +615,20 @@ export class InteractionSystem {
         if (die.sharedPayoffKey && sharedSeen) sharedSeen.add(die.sharedPayoffKey);
         onPayoff('jackpot', 'rig', die.x, die.y);
       }
+      const returnToPlayer = hrLv >= 2 && die.highRoller && player;
+      const slugBaseA = returnToPlayer ? angleBetween(die.x, die.y, player.x, player.y) : baseA;
+      const slugSpread = returnToPlayer ? 0.18 : 0.55;
       for (const side of [-1, 1]) {
-        const a = baseA + side * 0.55;
+        const a = slugBaseA + side * slugSpread;
         slugs.push(makeSlug({
           x: die.x, y: die.y, vx: Math.cos(a) * 155, vy: Math.sin(a) * 155,
-          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: !!die.comped
         }));
       }
       if (!die.noMine) {
-        traps.push({
-          id: die.id + 50000, tag: 'TRAP', x: die.x, y: die.y, vx: 0, vy: 0,
-          r: 6.5, life: 8.5, armTimer: 0.25, detonateTimer: -1, overcharged: false, chainDepth: 0
-        });
+        traps.push(makeTrap({
+          x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped
+        }));
       }
       return true;
     }
@@ -611,7 +638,7 @@ export class InteractionSystem {
         const a = baseA + i * 0.45;
         slugs.push(makeSlug({
           x: die.x, y: die.y, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
-          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.2
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.2, comped: !!die.comped
         }));
       }
       this.j.floatText(die.x, die.y - 12, `ROLL ${roll}: +3`, '#5ee0a8', 0.68, { kind: 'word' });
@@ -620,10 +647,9 @@ export class InteractionSystem {
     }
 
     if (!die.noMine) {
-      traps.push({
-        id: die.id + 50000, tag: 'TRAP', x: die.x, y: die.y, vx: 0, vy: 0,
-        r: 6.5, life: 8.5, armTimer: 0.15, detonateTimer: -1, overcharged: false, chainDepth: 0
-      });
+      traps.push(makeTrap({
+        x: die.x, y: die.y, life: 8.5, armTimer: 0.15, comped: !!die.comped
+      }));
     }
     this.j.floatText(die.x, die.y - 12, `ROLL ${roll}: MINE`, '#dfa43a', 0.62, { kind: 'word' });
     this.sfx.dice(2);

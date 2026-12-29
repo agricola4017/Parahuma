@@ -8,11 +8,16 @@ import {
 const envW = 320;
 const envH = 192;
 
-// Dark -> light stone ramp; flagstones pick a base index and shade up/down from it.
-const envStoneRamp = [
-  PAL.grout, PAL.stoneDeep, PAL.stoneA, PAL.stoneMid, PAL.stoneB, PAL.stoneWarm, PAL.stoneHi
+// Dark oiled walnut ramp for 8px stage floorboards; quiet low-luminance so loud actors pop.
+const envWoodRamp = [
+  PAL.grout,  // 0: seam / deepest recess
+  '#140e0e',  // 1: oiled dark grain / bevel shadow
+  '#191110',  // 2: dark walnut A
+  '#1e1413',  // 3: mid oiled walnut
+  '#241815',  // 4: warm dark walnut B
+  '#2c1e19',  // 5: subtle satin lip / grain highlight
+  '#35241e'   // 6: rare worn edge glint
 ];
-const envMoss = ['#17241f', '#1f3a2f'];
 
 const envBayer = [
   [0, 8, 2, 10],
@@ -81,83 +86,53 @@ function envInEllipse(dx, dy, rx, ry) {
   return nx * nx + ny * ny <= 1;
 }
 
-function envStone(i) {
-  return envStoneRamp[Math.max(0, Math.min(envStoneRamp.length - 1, i))];
+function envWood(i) {
+  return envWoodRamp[Math.max(0, Math.min(envWoodRamp.length - 1, i))];
 }
 
-/* -------------------------------------------------------------- flagstones */
+/* ------------------------------------------------------ wooden floorboards */
 
-// Crack polylines in tile-local pixels; each point is a single crack pixel run.
-const envCracks = [
-  [[3, 0], [3, 1], [4, 2], [4, 3], [5, 4], [6, 5], [6, 6], [7, 7], [9, 7], [10, 8], [5, 7], [4, 8], [4, 9]],
-  [[14, 5], [13, 6], [12, 6], [11, 7], [10, 8], [9, 8], [8, 9], [8, 10], [7, 11], [7, 12], [6, 13], [6, 14], [10, 10], [11, 11]],
-  [[0, 10], [1, 10], [2, 9], [3, 9], [4, 8], [5, 8], [6, 9], [7, 10], [8, 10], [5, 7], [5, 6], [6, 5]],
-  [[9, 14], [9, 13], [10, 12], [10, 11], [11, 10], [12, 9], [13, 9], [14, 8], [9, 10], [8, 9]]
-];
-
-function envDrawFlagstone(ctx, x0, y0, w, h, col, row) {
+function envDrawPlank(ctx, x0, y0, w, h, col, row, bx, bw) {
   const seed = envHash(col, row, 1);
-  const base = seed < 0.16 ? 2 : seed < 0.55 ? 3 : seed < 0.9 ? 4 : 5;
+  const base = seed < 0.24 ? 2 : seed < 0.68 ? 3 : 4;
+  const xStart = Math.max(bx, x0);
+  const xEnd = Math.min(bx + bw, x0 + w);
+  const grainOffset = envHash(col, row, 17) * 40;
 
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const wx = x0 + x;
-      const wy = y0 + y;
-      if (x === w - 1 || y === h - 1) {
+    const wy = y0 + y;
+    const isSeamY = y === h - 1;
+    const isTopLip = y === 0;
+    const isBotLip = y === h - 2;
+    for (let wx = xStart; wx < xEnd; wx++) {
+      const lx = wx - x0;
+      if (isSeamY || lx === w - 1) {
         envPx(ctx, wx, wy, PAL.grout);
         continue;
       }
       let i = base;
-      // Broad worn patches with an ordered-dither edge, then a few pits and glints.
-      const wear = envNoise(wx, wy, 7, 3);
-      if (envDither(wx, wy, (wear - 0.62) * 3)) i += 1;
-      else if (envDither(wx, wy, (0.36 - wear) * 3)) i -= 1;
-      const grit = envHash(wx, wy, 5);
-      if (grit < 0.025) i -= 1;
-      else if (grit > 0.985) i += 1;
+      // Stretched horizontal grain and broad quiet oil-sheen variation.
+      const grain = envNoise(wx + grainOffset, wy * 3.5, 14, 3);
+      if (grain > 0.68) i += 1;
+      else if (grain < 0.30) i -= 1;
+      const sheen = envNoise(wx, wy * 1.4, 24, 9);
+      if (envDither(wx, wy, (sheen - 0.68) * 2.2)) i += 1;
+      else if (envDither(wx, wy, (0.30 - sheen) * 2.2)) i -= 1;
 
-      if (y === h - 2) i = base - 1;
-      if (x === w - 2) i = base - 1;
-      if (x === 0 && envHash(wx, wy, 7) > 0.18) i = base + 1;
-      if (y === 0 && envHash(wx, wy, 8) > 0.12) i = base + 2;
-      envPx(ctx, wx, wy, envStone(i));
+      if (isTopLip && envHash(wx, wy, 8) > 0.28) i = Math.min(5, base + 1);
+      else if (isBotLip) i = base - 1;
+      if (lx === w - 2) i -= 1;
+      else if (lx === 0 && envHash(wx, wy, 7) > 0.45) i += 1;
+      envPx(ctx, wx, wy, envWood(Math.min(5, i)));
     }
   }
 
-  // Knocked-off corners keep the grid from reading as machine-cut.
-  const corners = [[0, 0], [w - 2, 0], [0, h - 2], [w - 2, h - 2]];
-  corners.forEach(([cx, cy], n) => {
-    if (envHash(col, row, 20 + n) < 0.55) envPx(ctx, x0 + cx, y0 + cy, PAL.grout);
-  });
-
-  // Edge chip: a notch bitten out of the top or left lip with a lit lower edge.
-  if (envHash(col, row, 30) < 0.34) {
-    const at = 3 + Math.floor(envHash(col, row, 31) * (w - 8));
-    pxRect(ctx, x0 + at, y0, 3, 1, PAL.grout);
-    envPx(ctx, x0 + at + 1, y0 + 1, PAL.crack);
-    envPx(ctx, x0 + at, y0 + 1, envStone(base + 2));
-    envPx(ctx, x0 + at + 2, y0 + 1, envStone(base + 1));
-  }
-
-  if (w >= 15 && envHash(col, row, 40) < 0.3) {
-    const crack = envCracks[Math.floor(envHash(col, row, 41) * envCracks.length)];
-    for (const [cx, cy] of crack) {
-      if (cx + 1 < w - 1 && cy + 1 < h - 1) envPx(ctx, x0 + cx + 1, y0 + cy + 1, envStone(base + 1));
-    }
-    for (const [cx, cy] of crack) envPx(ctx, x0 + cx, y0 + cy, PAL.grout);
-  } else if (envHash(col, row, 42) < 0.12) {
-    // Old iron rivets left in the slab.
-    for (const [rx, ry] of [[2, 2], [w - 4, 2], [2, h - 4], [w - 4, h - 4]]) {
-      envPx(ctx, x0 + rx, y0 + ry, PAL.charcoalLight);
-      envPx(ctx, x0 + rx + 1, y0 + ry + 1, PAL.grout);
-    }
-  } else if (envHash(col, row, 43) < 0.2) {
-    // Boot / claw scuffs.
-    const sx = x0 + 4 + Math.floor(envHash(col, row, 44) * 4);
-    const sy = y0 + 5 + Math.floor(envHash(col, row, 45) * 4);
-    for (let n = 0; n < 4; n++) {
-      envPx(ctx, sx + n, sy - (n >> 1), envStone(base + 1));
-      if (n < 3) envPx(ctx, sx + n + 1, sy + 3 - (n >> 1), envStone(base + 1));
+  // Muted stage nails near each plank butt joint.
+  for (const nx of [x0 + 1, x0 + w - 3]) {
+    if (nx < bx + 1 || nx >= bx + bw - 1) continue;
+    for (const ny of [y0 + 2, y0 + 4]) {
+      envPx(ctx, nx, ny, envWood(1));
+      if (envHash(nx, ny, 41) > 0.55) envPx(ctx, nx + 1, ny, envWood(5));
     }
   }
 }
@@ -166,37 +141,18 @@ function envDrawFloor(ctx, arena) {
   const { x: bx, y: by, w: bw, h: bh } = arena.bounds;
   pxRect(ctx, 0, by, envW, envH - by, PAL.grout);
 
-  for (let row = 0; by + row * 16 < by + bh; row++) {
-    const y0 = by + row * 16;
-    let x0 = bx - (row & 1 ? 8 : 0);
+  const plankH = 8;
+  const lengths = [32, 40, 48, 64];
+  for (let row = 0; by + row * plankH < by + bh; row++) {
+    const y0 = by + row * plankH;
+    const h = Math.min(plankH, by + bh - y0);
+    let x0 = bx - Math.floor(envHash(row, 0, 12) * 32);
     let col = 0;
     while (x0 < bx + bw) {
-      // Mostly 16px slabs, with the odd double slab or split pair for hand-laid rhythm.
-      const pick = envHash(col, row, 2);
-      if (pick < 0.12) {
-        envDrawFlagstone(ctx, x0, y0, 32, 16, col, row);
-        x0 += 32;
-      } else if (pick > 0.9) {
-        envDrawFlagstone(ctx, x0, y0, 16, 8, col, row);
-        envDrawFlagstone(ctx, x0, y0 + 8, 16, 8, col + 50, row);
-        x0 += 16;
-      } else {
-        envDrawFlagstone(ctx, x0, y0, 16, 16, col, row);
-        x0 += 16;
-      }
+      const len = lengths[Math.floor(envHash(col, row, 2) * lengths.length)];
+      envDrawPlank(ctx, x0, y0, len, h, col, row, bx, bw);
+      x0 += len;
       col++;
-    }
-  }
-
-  // Moss creeps along grout, thickest near the outer walls.
-  for (let y = by + 6; y < by + bh; y++) {
-    for (let x = bx; x < bx + bw; x++) {
-      const edge = Math.min(x - bx, bx + bw - 1 - x, by + bh - 1 - y);
-      const damp = envNoise(x, y, 11, 9) - Math.min(edge, 40) * 0.006;
-      const onGrout = (y - by) % 16 >= 14 || (y - by) % 16 === 0;
-      if (damp > 0.68 && envHash(x, y, 10) < (onGrout ? 0.6 : 0.09)) {
-        envPx(ctx, x, y, envMoss[envHash(x, y, 11) > 0.72 ? 1 : 0]);
-      }
     }
   }
 }
@@ -274,13 +230,6 @@ function envDrawCarpet(ctx, arena) {
 
 /* ---------------------------------------------------------------- medallion */
 
-const envRunes = [
-  ['B.B', '.B.', 'BB.'],
-  ['BB.', '.BB', 'B..'],
-  ['.B.', 'BBB', 'B.B'],
-  ['B.B', 'BB.', '..B']
-];
-
 function envDrawMedallion(ctx, cx, cy) {
   const rings = [
     [26, 18, () => PAL.ink],
@@ -300,10 +249,11 @@ function envDrawMedallion(ctx, cx, cy) {
     }
   }
 
-  // Eight rune glyphs seated in the dark velvet band.
+  // Eight brass rosette studs seated in the dark velvet band.
   const seats = [[17, -6], [10, -11], [-10, -11], [-17, -6], [-17, 6], [-10, 11], [10, 11], [17, 6]];
-  seats.forEach(([dx, dy], n) => {
-    drawPixelGrid(ctx, cx + dx - 1, cy + dy - 1, envRunes[n % envRunes.length], { B: PAL.brassDark });
+  seats.forEach(([dx, dy]) => {
+    envPx(ctx, cx + dx - 1, cy + dy, PAL.brassDark);
+    envPx(ctx, cx + dx + 1, cy + dy, PAL.brassDark);
     envPx(ctx, cx + dx, cy + dy, PAL.brass);
   });
 
@@ -348,7 +298,118 @@ function envArchInside(dx, dy) {
   return Math.abs(dx) <= envArchHalf[Math.min(dy, envArchHalf.length - 1)];
 }
 
+function envDrawBoxSeat(ctx, cx, topY, botY) {
+  const half = 11;
+  // Recessed interior with dim warm house-light bounce so watching silhouettes read cleanly.
+  for (let y = topY; y < botY; y++) {
+    const dy = y - topY;
+    for (let dx = -half; dx <= half; dx++) {
+      const x = cx + dx;
+      const edge = Math.abs(dx) === half;
+      if (edge) {
+        envPx(ctx, x, y, dx < 0 ? PAL.wallTrim : PAL.wallDark);
+        continue;
+      }
+      if (dy <= 11) {
+        const dist = Math.hypot(dx * 0.85, dy - 7);
+        const col = dist < 5 ? '#36211c' : dist < 8 ? '#241514' : PAL.wallDeep;
+        envPx(ctx, x, y, col);
+      } else {
+        envPx(ctx, x, y, PAL.wallDeep);
+      }
+    }
+  }
+
+  // Watching silhouettes leaning over the balcony rail (deterministic per box).
+  const layout = envHash(cx, 1, 77);
+  const drawPatron = (px, headY, hat) => {
+    // Shoulders
+    pxRect(ctx, px - 3, headY + 4, 7, 5, PAL.ink);
+    pxRect(ctx, px - 2, headY + 5, 5, 4, PAL.wallDeep);
+    // Head
+    pxRect(ctx, px - 1, headY, 3, 4, PAL.ink);
+    pxRect(ctx, px - 2, headY + 1, 5, 2, PAL.ink);
+    if (hat === 'top') {
+      pxRect(ctx, px - 2, headY, 5, 1, PAL.ink);
+      pxRect(ctx, px - 1, headY - 3, 3, 3, PAL.ink);
+      envPx(ctx, px - 1, headY - 2, PAL.charcoalLight);
+    } else if (hat === 'plume') {
+      pxRect(ctx, px - 2, headY, 5, 1, PAL.ink);
+      envPx(ctx, px + 2, headY - 1, PAL.parchmentDeep);
+      envPx(ctx, px + 3, headY - 2, PAL.parchmentSh);
+    } else if (hat === 'glasses') {
+      envPx(ctx, px - 1, headY + 2, PAL.brassDark);
+      envPx(ctx, px + 1, headY + 2, PAL.brassDark);
+    }
+  };
+  if (layout < 0.34) {
+    drawPatron(cx - 4, topY + 6, 'top');
+    drawPatron(cx + 4, topY + 7, 'plume');
+  } else if (layout < 0.67) {
+    drawPatron(cx - 3, topY + 7, 'glasses');
+    drawPatron(cx + 4, topY + 6, 'top');
+  } else {
+    drawPatron(cx - 5, topY + 7, 'plume');
+    drawPatron(cx + 1, topY + 6, 'glasses');
+  }
+
+  // Draped crimson side curtains with brass tie-backs inside the box jambs.
+  for (let y = topY + 1; y < topY + 14; y++) {
+    const dy = y - topY;
+    const pinch = Math.abs(dy - 9) < 2 ? 2 : dy < 6 ? 4 : 3;
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < pinch; k++) {
+        const dx = side * (half - 1 - k);
+        const fold = k % 2 === 0 ? PAL.carpetMain : PAL.carpetOuter;
+        envPx(ctx, cx + dx, y, dy === 9 && k === pinch - 1 ? PAL.brassLight : fold);
+      }
+      if (dy === 9) {
+        envPx(ctx, cx + side * (half - 1), y, PAL.brass);
+        envPx(ctx, cx + side * (half - 2), y, PAL.brassDark);
+      }
+    }
+  }
+
+  // Scalloped velvet valance curtain and brass fringe across the top of the box.
+  pxRect(ctx, cx - half, topY - 1, half * 2 + 1, 1, PAL.ink);
+  pxRect(ctx, cx - half, topY, half * 2 + 1, 1, PAL.brass);
+  pxRect(ctx, cx + 1, topY, half, 1, PAL.brassDark);
+  envPx(ctx, cx - half, topY, PAL.brassLight);
+  for (let dx = -half + 1; dx <= half - 1; dx++) {
+    const scallop = Math.abs(envMod(dx + 10, 7) - 3);
+    const drop = 4 - Math.floor(scallop / 1.5);
+    for (let dy = 1; dy <= drop; dy++) {
+      let col;
+      if (dy === drop) col = dx <= 0 ? PAL.brass : PAL.brassDark;
+      else if (dy === 1) col = PAL.carpetDeep;
+      else col = envMod(dx + 10, 3) === 0 ? PAL.carpetHi : envMod(dx + 10, 3) === 1 ? PAL.carpetMain : PAL.carpetOuter;
+      envPx(ctx, cx + dx, topY + dy, col);
+    }
+    envPx(ctx, cx + dx, topY + drop + 1, PAL.ink);
+  }
+
+  // Brass railing, balusters, and plush crimson box apron.
+  const railY = topY + 13;
+  pxRect(ctx, cx - half + 1, railY - 1, half * 2 - 1, 1, PAL.ink);
+  pxRect(ctx, cx - half + 1, railY, half * 2 - 1, 1, PAL.brass);
+  pxRect(ctx, cx - half + 1, railY, 8, 1, PAL.brassLight);
+  pxRect(ctx, cx + 4, railY, half - 4, 1, PAL.brassDark);
+  for (let dx = -half + 2; dx <= half - 2; dx += 3) {
+    envPx(ctx, cx + dx, railY + 1, PAL.brass);
+    envPx(ctx, cx + dx, railY + 2, PAL.brassDark);
+  }
+  pxRect(ctx, cx - half + 1, railY + 3, half * 2 - 1, 1, PAL.carpetMain);
+  pxRect(ctx, cx - half + 1, railY + 4, half * 2 - 1, 1, PAL.carpetOuter);
+  pxRect(ctx, cx - half + 1, railY + 5, half * 2 - 1, 1, PAL.carpetDeep);
+  envPx(ctx, cx, railY + 4, PAL.brassDark);
+  pxRect(ctx, cx - half, botY - 1, half * 2 + 1, 1, PAL.wallTrim);
+}
+
 function envDrawArch(ctx, cx, topY, botY, kind) {
+  if (kind === 'box') {
+    envDrawBoxSeat(ctx, cx, topY, botY);
+    return;
+  }
   for (let y = topY - 2; y < botY; y++) {
     for (let dx = -12; dx <= 12; dx++) {
       const dy = y - topY;
@@ -370,38 +431,6 @@ function envDrawArch(ctx, cx, topY, botY, kind) {
         envPx(ctx, x, y, envMod(dy, 5) === 4 ? PAL.wallMid : dx <= 0 ? PAL.wallTrim : PAL.wallLit);
       } else if (far) envPx(ctx, x, y, dx <= 0 ? PAL.wallLit : PAL.wallDeep);
     }
-  }
-
-  if (kind === 'window') {
-    // Dead stained glass: plum lozenges behind iron tracery.
-    for (let dy = 3; dy < 17; dy++) {
-      for (let dx = -6; dx <= 6; dx++) {
-        if (!envArchInside(Math.abs(dx) + 2, dy)) continue;
-        const lead = dx === 0 || envMod(dx + dy, 5) === 0 || envMod(dx - dy, 5) === 0;
-        const pane = envHash(Math.floor((dx + dy) / 5) + cx, Math.floor((dx - dy) / 5), 70);
-        envPx(ctx, cx + dx, topY + dy, lead ? PAL.ink : pane < 0.25 ? PAL.carpetOuter : pane > 0.8 ? PAL.plum : PAL.plumDark);
-      }
-    }
-    pxRect(ctx, cx - 8, topY + 17, 17, 1, PAL.wallTrim);
-    pxRect(ctx, cx - 8, topY + 18, 17, 1, PAL.wallMid);
-  } else if (kind === 'niche') {
-    // Horned gargoyle bust brooding on a plinth.
-    drawPixelGrid(ctx, cx - 6, topY + 5, [
-      '.t.........m.',
-      '.tm.......mg.',
-      '..tm.ttm.mg..',
-      '...ttttmmg...',
-      '...tkttkmg...',
-      '...trttrmg...',
-      '....ttmmg....',
-      '....tkkmg....',
-      '..tttmmmmgg..',
-      '.ttmtmmgmggg.',
-      '.tmgmmmgggdg.',
-      '...kkkkkkk...',
-      '..tttttmmmg..',
-      '..mggggggdd..'
-    ], envLegend);
   }
 }
 
@@ -461,7 +490,7 @@ const envCrestGrand = [
   '.BLB.BBb.',
   '..LBBBb..',
   '..BkBkb..',
-  '..BrBrb..',
+  '..BLBLb..',
   '...BBb...',
   '...kbk...',
   '....b....'
@@ -483,12 +512,12 @@ function envDrawNorthWall(ctx, wallH) {
     }
   }
 
-  // Nine bays, symmetric around the arena centre.
+  // Nine bays, symmetric around the arena centre: four theatre box seats flanking banners.
   const bay = 36;
   for (let n = -4; n <= 4; n++) {
     const cx = 160 + n * bay;
     const ring = Math.abs(n);
-    envDrawArch(ctx, cx, 6, 25, ring % 2 === 0 ? 'plain' : ring === 1 ? 'window' : 'niche');
+    envDrawArch(ctx, cx, 6, 25, ring % 2 === 0 ? 'plain' : 'box');
   }
 
   // Clustered pilasters between bays.
@@ -613,29 +642,65 @@ function envDrawBorder(ctx, arena) {
   }
   for (let x = bx + 18; x < right - 12; x += 20) envPx(ctx, x, bottom + 2, PAL.brass);
 
-  // Portcullis gates where the runner meets the side walls.
+  // Draped crimson wing curtains with brass tie-backs where the runner meets the side walls.
   for (const side of [0, 1]) {
     const at = (i) => (side ? envW - 1 - i : i);
+    const gateH = gateBot - gateTop;
+    const tieY = gateTop + 21;
     for (let y = gateTop; y <= gateBot; y++) {
-      const d = Math.min(y - gateTop, gateBot - y);
+      const dy = y - gateTop;
+      const distFromTie = Math.abs(y - tieY);
+      // Curtain swells full at top rod and brass-fringed hem, pinches neatly at the tie-back.
+      const curtainEnd = dy <= 3 ? bx - 1 : Math.min(bx - 2, Math.max(6, Math.round(5.6 + (distFromTie / 20) * 4.4)));
       for (let i = 0; i < bx; i++) {
         let col;
-        if (d === 0) col = PAL.ink;
-        else if (d <= 3) {
-          // Stone jamb with a brass cap.
-          col = d === 1 ? PAL.wallTrim : d === 2 ? PAL.wallLit : PAL.wallDark;
-          if (i >= bx - 4 && i < bx - 1) col = d === 1 ? PAL.brass : PAL.brassDark;
-          if (i === bx - 1) col = PAL.ink;
-        } else if (d === 4) col = PAL.ink;
-        else {
-          const bar = envMod(y - gateTop, 5);
-          if (i === bx - 1) col = PAL.ink;
-          else if (i === bx - 2) col = bar === 0 ? PAL.parchmentDeep : PAL.charcoalLight;
-          else if (i === bx - 3) col = bar === 0 ? PAL.charcoalLight : PAL.charcoal;
-          else if (i === 4) col = PAL.charcoal;
-          else if (bar === 0) col = PAL.charcoalLight;
-          else if (bar === 1) col = PAL.ink;
-          else col = envDither(at(i), y, i / 14) ? PAL.carpetDeep : PAL.wallDeep;
+        if (dy === 0 || dy === gateH) {
+          col = PAL.ink;
+        } else if (dy === 1 || dy === 2) {
+          // Brass wing rod and header bracket.
+          if (i === bx - 1) col = PAL.brassLight;
+          else if (dy === 1) col = i === 0 ? PAL.ink : PAL.brass;
+          else col = i === 0 ? PAL.ink : PAL.brassDark;
+        } else if (dy === 3) {
+          // Shadow under the wing header.
+          col = i === 0 ? PAL.ink : PAL.carpetDeep;
+        } else if (i === bx - 1) {
+          // Open backstage edge next to the runner.
+          col = envDither(at(i), y, 0.35) ? PAL.wallDeep : PAL.ink;
+        } else if (i > curtainEnd) {
+          // Dark backstage wing slit revealed by the pulled-back curtain.
+          col = envDither(at(i), y, (bx - i) / 6) ? PAL.carpetDeep : PAL.ink;
+        } else if (i === curtainEnd) {
+          // Curtain inner edge caught by warm stage light / ink trim.
+          col = dy === gateH - 1 ? PAL.brassDark : PAL.ink;
+        } else if (i === 0) {
+          col = PAL.ink;
+        } else if (dy >= gateH - 2) {
+          // Flared bottom hem trimmed in brass fringe.
+          col = dy === gateH - 1
+            ? (envMod(i, 2) === 0 ? PAL.brass : PAL.brassDark)
+            : PAL.carpetDeep;
+        } else {
+          // Pleated velvet folds narrowing smoothly into the brass tie-back.
+          const foldCoord = (i / Math.max(1, curtainEnd)) * 3.4;
+          const phase = envMod(Math.floor(foldCoord * 2), 4);
+          if (distFromTie <= 2) col = phase === 0 ? PAL.carpetMain : phase === 1 ? PAL.carpetMid : PAL.carpetOuter;
+          else if (phase === 0) col = PAL.carpetHi;
+          else if (phase === 1) col = PAL.carpetMain;
+          else if (phase === 2) col = PAL.carpetMid;
+          else col = PAL.carpetOuter;
+          // Deep crease under the tie-back knot.
+          if (distFromTie === 2 && phase === 3) col = PAL.carpetDeep;
+        }
+        // Gleaming brass tie-back cord wrapping the pinched waist.
+        if (i >= 1 && i <= curtainEnd && y >= tieY - 1 && y <= tieY + 1) {
+          if (y === tieY) col = i === curtainEnd ? PAL.brassLight : PAL.brass;
+          else if (y === tieY - 1) col = i >= curtainEnd - 2 ? PAL.brassLight : PAL.brassDark;
+          else col = PAL.brassDeep;
+        }
+        // Small dangling brass tassel just off the tie-back edge.
+        if (i === Math.min(bx - 2, curtainEnd) && y >= tieY + 2 && y <= tieY + 5) {
+          col = y === tieY + 2 ? PAL.brassLight : y === tieY + 5 ? PAL.brassDeep : PAL.brass;
         }
         envPx(ctx, at(i), y, col);
       }

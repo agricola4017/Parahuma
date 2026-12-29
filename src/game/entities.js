@@ -63,7 +63,14 @@ export function makePlayer(x, y) {
     shiftDirY: 0,
     fractureHeat: 0,
     fractureTimer: 0,
-    unhingedReady: false,
+    sceneStealReady: false,
+    refundCd: { snip: 0, rig: 0, von: 0 },
+    stakeState: null,
+    stitchAnchor: null,
+    oneHandTimer: 0,
+    boomerang: null,
+    carryObj: null,
+    quickChangeUsed: false,
     // VON R Sovereign Barrage state
     barrageTimer: 0,
     barrageTicks: 0,
@@ -133,6 +140,8 @@ export function makeEnemy(kind, x, y) {
     bleedStacks: 0,
     bleedTimer: 0,
     bleedTick: 0.45,
+    cardMarkedTimer: 0,
+    lockTurnTimer: 0,
     splatCd: 0,
     pinTimer: 0,
     pinX: x,
@@ -179,6 +188,9 @@ export function makeSlug(opts) {
     poiseCredited: !!opts.poiseCredited,
     payoffCredited: !!opts.payoffCredited,
     noBank: !!opts.noBank,
+    comped: !!opts.comped,
+    staked: false,
+    shovedOnce: false,
     isCurtain: !!opts.isCurtain,
     isSoloist: !!opts.isSoloist
   };
@@ -208,6 +220,9 @@ export function makeNeedle(opts) {
     ricochetCharges: opts.ricochetCharges ?? 2,
     shieldCharges: 1,
     fromLooseThread: !!opts.fromLooseThread,
+    comped: !!opts.comped,
+    returnStitchUsed: !!opts.returnStitchUsed,
+    shovedOnce: false,
     payoffCredited: false
   };
 }
@@ -226,7 +241,14 @@ export function makeTrap(opts) {
     armTimer: opts.armTimer ?? 0.25,
     detonateTimer: -1,
     overcharged: false,
-    chainDepth: opts.chainDepth ?? 0
+    chainDepth: opts.chainDepth ?? 0,
+    comped: !!opts.comped,
+    threadTimer: 0,
+    threadX: opts.x,
+    threadY: opts.y,
+    flungTimer: 0,
+    dragEnemyId: null,
+    shovedOnce: false
   };
 }
 
@@ -248,6 +270,8 @@ export function makeDie(opts) {
     cracked: false,
     isSplit: !!opts.isSplit,
     sharedPayoffKey: opts.sharedPayoffKey ?? null,
-    noMine: !!opts.noMine
+    noMine: !!opts.noMine,
+    highRoller: false,
+    comped: !!opts.comped
   };
 }

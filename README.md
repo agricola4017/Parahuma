@@ -1,6 +1,6 @@
 # Parahuma
 
-Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where one protagonist shifts between chaotic split personalities (**SNIP**, **RIG**, **VON**) sharing a single Energy pool and triggering physical cross-persona combos.
+Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where **The Understudy** shifts between three hijacking theatre departments (**SNIP** Wardrobe, **RIG** Box Office, **VON** Royal Box), sharing cooldown-driven kits, combo-only **Encore**, and **Scene Steal** hijacks.
 
 ## Play Online (GitHub Pages)
 
@@ -38,8 +38,8 @@ src/
     personas.js      # Data-driven definitions for SNIP, RIG, VON (per-persona CDs + Encore R)
     entities.js      # Entity factories (Ticket-Taker, Heckler, Usher, Prompter, Brute, etc.)
     barks.js         # Multi-persona quotes, Fracture barks, boss break/phase2 cues
-    relics.js        # 3-Persona-Pair levelled relics (hard cap: 1 per pair, max Lv.2)
-    run.js           # Act 1 "Opening Night" 4-room Playbill Fork & scene director
+    relics.js        # 3-Persona-Pair levelled relics (12 total) + 4th Footwork slot (2 total), max Lv.2
+    run.js           # Act 1 "Opening Night" Playbill Fork, Footwork reward & scene director
     interactions.js  # Systemic combo physics + all 6 relic hooks + Volley Falloff
     boss.js          # Lord Panning, The Critic + generalized elite guard checks
     misscue.js       # Miss Cue, The Stage Manager + Touhou movement Spell Cards
@@ -68,10 +68,11 @@ src/
 | `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
 | **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (`1.5×` faster when benched; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
 | **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards dodge-to-mark guard, route mining (`OFF BOOK!`), `STRIKE THE SET!` mine suction, `PLACES!` V-dashes, and **Touhou Spell Cards** (`LIGHTS!`, `CURTAIN CALL` spiral + **Soloist Parry Orb**, `3.5px` micro-hurtbox + focus pip) |
-| **Run Mode — Act 1: Opening Night** | 4-room run (*Lobby* → Fork *Orchestra Pit* / *Cloakroom* → *Dress Rehearsal* in the unpicked room → *Lord Panning* Finale) with HTML relic picker & fork modals |
-| **3-Pair Levelled Relics** | Hard cap of **1 relic per Persona Pair** (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`), max **`Lv.2`** (*Loose Thread*, *Coat Check*, *Double Booking*, *Chain Letter*, *House Edge*, *Split the Pot*) |
-| **Lord Panning, The Critic** (`Boss` Mode) | Directional/orbiting Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
-| Rapid Shifts → **Fracture Heat** | Heat climbs when a payoff landed since the last shift, firing split-soul glitch frames, corner brackets, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
+| **Run Mode — Act 1: Opening Night** | 4-room run (*Lobby* → Fork *Orchestra Pit* / *Cloakroom* → **Footwork** pick → *Dress Rehearsal* in the unpicked room → *Lord Panning* Finale) with square-cornered Playbill/Ticket-Stub modals |
+| **3-Pair Relics + Footwork Slot** | Hard cap of **1 relic per Persona Pair** (`SNIP×VON`, `RIG×VON`, `SNIP×RIG` — `12` relics) + 4th **`FOOTWORK`** movement slot (`Quick Change`, `Stage Left`), max **`Lv.2`** |
+| **Lord Panning, The Critic** (`Boss` Mode) | Charcoal/parchment/brass staff critic with stepped-pixel Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
+| **Scene Steal** (Fracture Heat 3) | Replaces `FRACTURE +3`: at Heat `3`, the next shift makes the *third* persona barge in with one free primary strike along your aim (no cooldown refund, no Heat) |
+| **Persona Kit Upgrades** | **RIG `E` (*Double or Nothing*):** stake up to `3` hovering slugs (`1.5s`; dodge = double up to `6`, hit = lose). **RIG *Card-Slide*:** carries first mine/slug `14px` ahead. **VON `E` (*Dismissed*):** boomerang gauntlet (`90px` out/back) when empty-handed. **VON `Q` (*Royal Decree*):** trimmed to bodies/dice/mines. **SNIP `Q` (*Silk Garrote*):** `1.0s` taut slice wire. **SNIP `E` (*Cross-Stitch*):** `1.0s` free snap-back anchor |
 | **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
 
 ## Movement Tech

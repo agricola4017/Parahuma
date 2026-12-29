@@ -2,7 +2,7 @@ import { SoundFX } from './engine/audio.js';
 import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
-import { PAIR_META, RELICS, RELIC_PAIRS } from './game/relics.js';
+import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { FORK_OPTIONS } from './game/run.js';
 import { GameSimulation } from './game/simulation.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
@@ -47,6 +47,18 @@ function drawRelicIconCanvas(kind, accent) {
     g.fillRect(3, 7, 10, 2);
     g.fillStyle = '#f2e5c6';
     g.fillRect(6, 6, 4, 4);
+  } else if (kind === 'boot' || kind === 'dash') {
+    g.fillRect(4, 9, 9, 4);
+    g.fillRect(6, 4, 4, 5);
+    g.fillStyle = '#f2e5c6';
+    g.fillRect(2, 10, 2, 1);
+    g.fillRect(1, 12, 3, 1);
+  } else if (kind === 'shove' || kind === 'kick') {
+    g.fillRect(3, 6, 6, 4);
+    g.fillRect(9, 4, 2, 8);
+    g.fillRect(11, 6, 2, 4);
+    g.fillStyle = '#ffcb47';
+    g.fillRect(4, 7, 4, 2);
   } else {
     g.fillRect(3, 3, 10, 10);
     g.fillStyle = '#0b0710';
@@ -89,21 +101,21 @@ function bootParahuma() {
 
   function syncRelicBar() {
     elRelicBar.innerHTML = '';
-    for (const pair of RELIC_PAIRS) {
-      const slot = sim.run.relics.slots[pair];
+    for (const slotKey of ALL_SLOTS) {
+      const slot = sim.run.relics.slots[slotKey];
       const div = document.createElement('div');
-      div.className = 'rslot' + (slot ? ' filled' : '');
+      div.className = 'rslot' + (slot ? ' filled' : '') + (slotKey === 'footwork' ? ' footwork' : '');
       const left = document.createElement('span');
       if (slot) {
         const def = RELICS[slot.id];
-        left.innerHTML = `<span class="rpair">${PAIR_META[pair].label}</span> <span class="rname" style="color:${def.accent}">${def.name}</span>`;
+        left.innerHTML = `<span class="rpair">${PAIR_META[slotKey].label}</span> <span class="rname" style="color:${def.accent}">${def.name}</span>`;
         const lv = document.createElement('span');
         lv.className = 'rlv';
         lv.textContent = `Lv.${slot.level}`;
         div.appendChild(left);
         div.appendChild(lv);
       } else {
-        left.innerHTML = `<span class="rpair">${PAIR_META[pair].label}</span> EMPTY`;
+        left.innerHTML = `<span class="rpair">${PAIR_META[slotKey].label}</span> EMPTY`;
         div.appendChild(left);
       }
       elRelicBar.appendChild(div);
@@ -129,9 +141,12 @@ function bootParahuma() {
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
-    if (modal.kind === 'relic') {
-      elModalTitle.textContent = modal.title || 'CHOOSE A HOUSE RULE';
-      elModalSub.textContent = 'Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or 1–3.';
+    if (modal.kind === 'relic' || modal.kind === 'footwork') {
+      const isFootwork = modal.kind === 'footwork';
+      elModalTitle.textContent = modal.title || (isFootwork ? 'CHOOSE FOOTWORK' : 'CHOOSE A HOUSE RULE');
+      elModalSub.textContent = isFootwork
+        ? '4th Movement Slot: max Lv.2. Works with nothing on the floor. Pick with click or 1-2.'
+        : 'Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or 1-3.';
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -148,7 +163,8 @@ function bootParahuma() {
         leftWrap.appendChild(nm);
         const pill = document.createElement('span');
         pill.className = 'mcard-pill';
-        pill.textContent = choice.isUpgrade ? 'LV.2 UPGRADE' : PAIR_META[choice.pair].label;
+        const slotKey = choice.pair || choice.slot || (isFootwork ? 'footwork' : 'snip_von');
+        pill.textContent = choice.isUpgrade ? 'LV.2 UPGRADE' : PAIR_META[slotKey].label;
         head.appendChild(leftWrap);
         head.appendChild(pill);
 
