@@ -1412,7 +1412,7 @@ export class GameSimulation {
       e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
       if (e.trickTimer > 0) continue;
       e.trickTimer = boss ? (e.phase === 2 ? 2.6 : 3.6) : 5;
-      const kinds = boss ? ['curve', 'boomerang', 'accel', 'portal'] : ['curve', 'accel'];
+      const kinds = boss ? ['curve', 'homing', 'boomerang', 'accel', 'portal'] : ['curve', 'homing', 'accel'];
       e.trickIdx = ((e.trickIdx ?? -1) + 1) % kinds.length;
       this.fireTrickShot(e, kinds[e.trickIdx]);
     }
@@ -1441,6 +1441,9 @@ export class GameSimulation {
       shot(aim, 150, { life: back * 2 + 0.4, heavy: true, back });
     } else if (kind === 'accel') {
       for (const off of [-0.24, 0, 0.24]) shot(aim + off, 22, { life: 3.6 });
+    } else if (kind === 'homing') {
+      // slow seekers: outturn them, or parry them
+      for (const side of [-1, 1]) shot(aim + side * 1.1, 62, { life: 4.2 });
     } else if (kind === 'portal') {
       shot(aim, 70, { life: 5 });
     }
@@ -1453,6 +1456,8 @@ export class GameSimulation {
     let speed = s.speed;
     if (s.motion === 'curve') {
       if (s.age < s.bend) s.dir += s.turn * dt;
+    } else if (s.motion === 'homing') {
+      if (s.age < 2.6) s.dir = simSteerToward(s.dir, angleBetween(s.x, s.y, p.x, p.y), 1.7 * dt);
     } else if (s.motion === 'boomerang') {
       speed = s.speed * Math.max(-1.15, 1 - s.age / s.back); // slows, stops, comes back
     } else if (s.motion === 'accel') {
@@ -1506,14 +1511,23 @@ export class GameSimulation {
     return { e: target, d: best, la, x: pt.x, y: pt.y };
   }
 
-  doPrimary(aim, released = false) {
+  // 0 = a tap, 1 = fully charged.
+  chargeLevel() {
+    const p = this.player;
+    const prim = this.getActivePersona().primary;
+    if (!(p.pendingSwing > 0) || !prim.chargeTime) return 0;
+    return clampVal((p.chargeT - prim.windup) / prim.chargeTime, 0, 1);
+  }
+
+  doPrimary(aim, released = false, charge = 0) {
     const p = this.player;
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
     // Heavy weapons commit first and hit later; dashing, swapping or being hit cancels.
     if (!released && per.primary.windup) {
-      p.pendingSwing = p.windupMax = per.primary.windup;
+      p.pendingSwing = 1; // charging until released (see step)
+      p.chargeT = 0;
       p.aim = aim; p.flip = Math.cos(aim) < 0;
       return;
     }
@@ -1528,10 +1542,18 @@ export class GameSimulation {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 2 ? per.primary.finisherCooldown : per.primary.cooldown;
-      const rad = per.primary.radii[step] + (wk.active ? 5 : 0);
+      const full = charge >= 1;
+      const rad = per.primary.radii[step] + Math.round(10 * charge) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
-      const kb = per.primary.knockback[step] * wk.mult;
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 2.2 * charge));
+      const kb = per.primary.knockback[step] * wk.mult * (1 + 1.2 * charge);
+      if (full) {
+        p.atkCd = per.primary.finisherCooldown;
+        this.j.bump(5.5, 0.09);
+        this.j.addRing(p.x, p.y, rad + 8, '#ffffff', 0.22);
+        this.j.floatText(p.x, p.y - 24, 'SHEAR!', '#ffffff', 0.55, { kind: 'word' });
+        this.sfx.slice();
+      }
 
       // CARVE lunge: the preview reticle shows this target before you click.
       const carve = this.findCarveTarget(aim);
@@ -1559,13 +1581,13 @@ export class GameSimulation {
         const canCarve = this.hasComboUnlocked('carve') && (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) && e.carveCd <= 0;
         if (canCarve) {
           e.carveCd = 1.0;
-          this.damageEnemy(e, 24 + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
             melee: true,
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 12,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
           });
           this.registerPayoff('carve', 'von');
-          this.j.floatText(e.x, e.y - 19, 'CARVE! 24!', '#ffcb47', 0.72, { kind: 'word' });
+          this.j.floatText(e.x, e.y - 19, `CARVE! ${Math.round(24 * (1 + charge))}!`, '#ffcb47', 0.72, { kind: 'word' });
           this.sfx.slice();
           this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
@@ -1573,7 +1595,7 @@ export class GameSimulation {
             melee: true,
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
             bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y,
-            crit: step === 2, hitstop: true, poise: step === 2 ? 14 : 4, tearPage: step === 2
+            crit: step === 2 || full, hitstop: true, poise: full ? 24 : (step === 2 ? 14 : 4), tearPage: step === 2 || full
           });
         }
       }
@@ -1655,7 +1677,7 @@ export class GameSimulation {
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
       const kb = per.primary.knockback[step] * wk.mult;
 
-      p.vx += Math.cos(aim) * 30; p.vy += Math.sin(aim) * 30;
+      p.vx += Math.cos(aim) * 20; p.vy += Math.sin(aim) * 20;
       this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (haymaker ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
       this.sfx.punch();
 
@@ -1683,7 +1705,7 @@ export class GameSimulation {
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           melee: true,
           col: didShatter ? '#ff3d9a' : '#dfa43a',
-          crit: haymaker || didShatter, hitstop: haymaker, thrown: haymaker, stun: daze ? 0.75 : 0,
+          crit: haymaker || didShatter, hitstop: didShatter, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
           dmgClass: didShatter ? 'payoff' : 'basic',
           payoff: didShatter ? 'shatter' : null,
@@ -2418,8 +2440,19 @@ export class GameSimulation {
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.pendingSwing > 0) {
-        p.pendingSwing -= dt * (1 + 0.1 * this.phraseRank());
-        if (p.pendingSwing <= 0) { p.pendingSwing = 0; this.doPrimary(aim, true); }
+        const prim = this.getActivePersona().primary;
+        const before = this.chargeLevel();
+        p.chargeT += dt * (1 + 0.1 * this.phraseRank());
+        p.comboStepTimer = p.comboStepTimer > 0 ? Math.max(p.comboStepTimer, 0.3) : 0; // charging keeps the chain
+        if (before < 1 && this.chargeLevel() >= 1) {
+          this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
+          this.j.addRing(p.x, p.y, 20, '#ffffff', 0.18);
+        }
+        if (p.chargeT >= prim.windup && !this.input.isPrimaryHeld()) {
+          const charge = this.chargeLevel();
+          p.pendingSwing = 0;
+          this.doPrimary(aim, true, charge);
+        }
       }
       const canSwing = p.atkCd <= 0 && p.ctrWhiff <= 0.08 && !(p.pendingSwing > 0);
       if (canSwing && (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld())) this.doPrimary(aim);
@@ -2508,7 +2541,7 @@ export class GameSimulation {
         }
       }
     } else {
-      const slow = p.ctrWhiff > 0.08 ? 0.55 : 1;
+      const slow = p.ctrWhiff > 0.08 ? 0.55 : (p.pendingSwing > 0 ? 0.65 : 1);
       const t = Math.min(1, (moveVec.len > 0.1 ? 18 : 14) * dt);
       p.moveVx += (moveVec.x * curPer.moveSpeed * slow - p.moveVx) * t;
       p.moveVy += (moveVec.y * curPer.moveSpeed * slow - p.moveVy) * t;

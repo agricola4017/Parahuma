@@ -13,11 +13,12 @@ export const PERSONAS = {
     dash: { name: 'Silk Blink', speed: 200, duration: 0.14, passDmg: 3 },
     primary: {
       name: 'Shear Slash',
-      style: 'Slow and heavy: each swing winds up first. Dash to cancel. The third swing tears guards.',
-      windup: 0.16,
+      style: 'Heavy: tap for a quick cut, hold to charge a huge one that tears guards. Dash to cancel.',
+      windup: 0.12,
+      chargeTime: 0.55,
       cooldown: 0.42,
-      finisherCooldown: 0.7,
-      damages: [16, 16, 30],
+      finisherCooldown: 0.65,
+      damages: [12, 12, 20],
       radii: [29, 29, 36],
       halfSpreads: [1.22, 1.22, 1.55],
       knockback: [80, 85, 190],
@@ -68,12 +69,12 @@ export const PERSONAS = {
     primary: {
       name: 'Haunted Fist',
       style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',
-      cooldown: 0.14,
-      finisherCooldown: 0.26,
-      damages: [4, 4, 9],
+      cooldown: 0.11,
+      finisherCooldown: 0.22,
+      damages: [3, 3, 7],
       radii: [25, 25, 31],
       halfSpreads: [1.1, 1.1, 1.3],
-      knockback: [35, 40, 235],
+      knockback: [22, 26, 200],
       stepWindow: 0.55
     },
     spells: {

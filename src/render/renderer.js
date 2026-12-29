@@ -176,6 +176,7 @@ export class GameRenderer {
     drawQueue.sort((a, b) => a.y - b.y);
     for (let i = 0; i < drawQueue.length; i++) drawQueue[i].draw();
     this._drawAimAids(ctx, sim);
+    this._drawBuffs(ctx, sim);
 
     // Subtle behind-pillar boss silhouette outline so the critic stays readable behind cover
     const boss = sim.getBoss();
@@ -1041,6 +1042,31 @@ export class GameRenderer {
     }
   }
 
+  // Every temporary buff, with how long it has left, right under your feet.
+  _drawBuffs(ctx, sim) {
+    const p = sim.player;
+    if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
+    const buffs = [];
+    const blades = sim.needles.filter((n) => n.mode === 'mantle' && n.life > 0);
+    if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
+    if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
+    if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push([`FRENZY ${p.frenzy}/6`, p.frenzyTimer / 0.9, '#f0b64a']);
+    if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
+    if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
+    if (!buffs.length) return;
+    ctx.save();
+    ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+    const cx = Math.round(p.x * RND_SCALE);
+    let y = Math.round((p.y + 17) * RND_SCALE);
+    for (const [label, frac, col] of buffs) {
+      rndHudText(ctx, label, cx, y, col, 9, 'center');
+      pxRect(ctx, cx - 27, y + 11, 54, 5, PAL.ink);
+      pxRect(ctx, cx - 26, y + 12, Math.round(52 * Math.max(0, Math.min(1, frac))), 3, col);
+      y += 18;
+    }
+    ctx.restore();
+  }
+
   // Where the next click will go: RIG's range bubble and landing mark, SNIP's carve target.
   _drawAimAids(ctx, sim) {
     const p = sim.player;
@@ -1115,11 +1141,20 @@ export class GameRenderer {
     const per = sim.getActivePersona();
     if (sim.dead) return;
 
-    // SNIP's wind-up: a ring closing in and a blade line along the aim.
+    // SNIP charging: the swing's reach grows along the aim, and turns white when full.
     if (p.pendingSwing > 0 && !(sim.dyingTimer > 0)) {
-      const k = p.pendingSwing / (p.windupMax || 0.16);
-      pxEllipseRing(ctx, p.x, p.y + 1, Math.round(9 + 12 * k), Math.round(7 + 9 * k), k < 0.3 ? '#ffffff' : per.accent, 2, Math.floor(sim.time * 30));
-      pxLine(ctx, p.x + Math.cos(p.aim) * 10, p.y + Math.sin(p.aim) * 10, p.x + Math.cos(p.aim) * (30 - 10 * k), p.y + Math.sin(p.aim) * (30 - 10 * k), per.accent, 1);
+      const k = sim.chargeLevel();
+      const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
+      const rad = per.primary.radii[step] + Math.round(10 * k);
+      const half = per.primary.halfSpreads[step];
+      const col = k >= 1 ? (Math.floor(sim.time * 18) % 2 ? '#ffffff' : '#ffcb47') : per.accent;
+      const n = Math.round(rad * half);
+      for (let i = 0; i <= n; i++) {
+        const a = p.aim - half + (i / n) * half * 2;
+        pxRect(ctx, p.x + Math.cos(a) * rad, p.y + Math.sin(a) * rad, k >= 1 ? 2 : 1, k >= 1 ? 2 : 1, col);
+      }
+      pxLine(ctx, p.x + Math.cos(p.aim) * 10, p.y + Math.sin(p.aim) * 10, p.x + Math.cos(p.aim) * rad, p.y + Math.sin(p.aim) * rad, col, k >= 1 ? 2 : 1);
+      pxEllipseRing(ctx, p.x, p.y + 1, Math.round(18 - 8 * k), Math.round(14 - 6 * k), col, 2, Math.floor(sim.time * 30));
     }
 
     if (sim.dyingTimer > 0) {
@@ -1436,6 +1471,10 @@ export class GameRenderer {
             pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, tint);
           }
           ctx.globalAlpha = 1;
+        }
+        if (s.motion === 'homing' && s.age < 2.6) {
+          // a lock-on reticle while it is still steering
+          rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), tint, false);
         }
         if (s.motion === 'boomerang') {
           const a = sim.time * 16;

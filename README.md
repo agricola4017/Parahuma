@@ -86,16 +86,16 @@ src/
 
 | | Basic attack (`LMB`) | Skill it asks for |
 | :--- | :--- | :--- |
-| **SNIP** (sword) | Slow and heavy: `0.16s` wind-up, `16 / 16 / 30`; third swing tears guards. Dash, shift or a hit cancels | Commit at the right moment |
+| **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Dash, shift or a hit cancels | Commit at the right moment |
 | **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
-| **VON** (fist) | Fast jab, jab, **HAYMAKER** (`4 / 4 / 9`), speeding up while they land (**FRENZY**). The haymaker launches and dazes; partners cash it in | Stay on the target, then hand off |
+| **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), speeding up while they land (**FRENZY**). The haymaker launches and dazes; partners cash it in | Stay on the target, then hand off |
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
 * **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.
 * **Feedback:** a DPS meter and the keys of each combo you land appear on the left.
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
-* **Trick shots:** curving pairs, boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
+* **Trick shots:** curving pairs, homing seekers, boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.
