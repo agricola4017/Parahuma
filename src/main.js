@@ -1374,6 +1374,7 @@ function bootParahuma() {
           const ce = COMBO_CODEX[cid];
           const row = el('end-bar-row', '', bars);
           el('end-bar-name', ce.name, row);
+          el('end-bar-keys', ce.formula, row);
           const bar = el('end-bar', '', row);
           const fill = el('end-bar-fill', '', bar);
           fill.style.width = `${Math.max(4, (runCombos[cid] / runCombos[triggered[0]]) * 100)}%`;
