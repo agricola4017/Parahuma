@@ -46,6 +46,39 @@ export class SoundFX {
     else fire();
   }
 
+  // Filtered white noise: the sharp crack that an oscillator can't make.
+  playNoise(dur, freq, vol, delaySec = 0) {
+    if (!this.enabled) return;
+    try {
+      if (!this.ctx) {
+        const Ctor = window.AudioContext || window.webkitAudioContext;
+        if (!Ctor) return;
+        this.ctx = new Ctor();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const at = this.ctx.currentTime + delaySec;
+      const buf = this.ctx.createBuffer(1, Math.ceil(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const src = this.ctx.createBufferSource();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      src.buffer = buf;
+      filter.type = 'bandpass'; filter.frequency.value = freq; filter.Q.value = 0.7;
+      gain.gain.setValueAtTime(vol, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
+      src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+      src.start(at);
+    } catch (_) {}
+  }
+
+  clap() {
+    if (!this._canPlay('clap', 80)) return;
+    this.playNoise(0.05, 1500, 0.5);
+    this.playNoise(0.22, 1100, 0.45, 0.018);
+    this.playTone(150, 45, 0.24, 'sawtooth', 0.16);
+  }
+
   // Core combat SFX (throttled to keep multi-hits crisp & lag-free)
   slash() { if (this._canPlay('slash', 45)) this.playTone(540, 190, 0.08, 'sawtooth', 0.042); }
   shot() { if (this._canPlay('shot', 45)) this.playTone(320, 105, 0.09, 'square', 0.04); }

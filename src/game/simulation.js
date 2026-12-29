@@ -1832,8 +1832,9 @@ export class GameSimulation {
       const cy = p.y + Math.sin(aim) * 26;
       const rad = Math.round(per.spells.q.radius * (wk.active ? 1.28 : 1));
       this.j.addRing(cx, cy, rad, wk.active ? '#ffcb47' : '#dfa43a', 0.26);
-      this.j.bump(3.0, 0.03);
-      this.sfx.punch();
+      this.j.addRing(cx, cy, Math.round(rad * 0.55), '#f2e5c6', 0.18);
+      this.j.bump(4.4, 0.045);
+      this.sfx.clap();
       for (const e of this.enemies) {
         if (distBetween(cx, cy, e.x, e.y) <= rad + e.r) {
           const pa = angleBetween(e.x, e.y, cx, cy);
