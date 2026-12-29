@@ -300,10 +300,10 @@ export class InteractionSystem {
         });
       }
     }
-    if (trap.overcharged && hitAny && onPayoff) onPayoff('boom', 'rig', trap.x, trap.y);
+    if (trap.overcharged && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
 
     // Chain Letter relic: chained blasts (depth >= 1) spawn a hovering slug & Lv.2 shoves nearby mines
-    if ((trap.chainDepth || 0) >= 1 && clLv >= 1 && slugs) {
+    if (!trap.comped && (trap.chainDepth || 0) >= 1 && clLv >= 1 && slugs) {
       const pt = pushPointOutOfBlocks(trap.x, trap.y, 6, ARENA.bounds, ARENA.pillars);
       const sl = makeSlug({
         x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: true
@@ -470,6 +470,7 @@ export class InteractionSystem {
 
     const extraHops = chain.length - 1;
     const end = chain[chain.length - 1];
+    const isComped = !!(slug.comped || hitNeedle.comped);
     this.j.spark(hitNeedle.x, hitNeedle.y, '#5ee0a8', 6, 56, 0.22);
     this.sfx.ricochet(extraHops);
 
@@ -495,7 +496,7 @@ export class InteractionSystem {
         this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.26);
         this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72, { kind: 'word' });
         this.queueTrapDetonation(bestTrap, true, 0);
-        if (onPayoff) onPayoff('bank', 'snip', end.x, end.y);
+        if (onPayoff) onPayoff('bank', 'snip', { comped: isComped });
         this.j.bump(2.6, 0.024);
         return;
       }
@@ -525,7 +526,7 @@ export class InteractionSystem {
         srcY: end.y
       });
       // House Edge relic: spawn 1 hovering slug beside the hit enemy (cannot bank again!)
-      if (heLv >= 1 && slugs) {
+      if (!isComped && heLv >= 1 && slugs) {
         const pt = pushPointOutOfBlocks(bestEnemy.x - Math.cos(a) * 16, bestEnemy.y - Math.sin(a) * 16, 6, ARENA.bounds, ARENA.pillars);
         const drop = makeSlug({
           x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, noBank: true, comped: true
@@ -534,7 +535,7 @@ export class InteractionSystem {
         drop.hangTimer = 1.9;
         slugs.push(drop);
       }
-      if (onPayoff) onPayoff('bank', 'snip', end.x, end.y);
+      if (onPayoff) onPayoff('bank', 'snip', { comped: isComped });
       this.j.floatText(bestEnemy.x, bestEnemy.y - 19, extraHops > 0 ? `BANK X${chain.length}!` : 'BANK-SHOT!', '#5ee0a8', 0.68, { kind: 'word' });
       this.j.bump(2.4, 0.024);
       return;
@@ -563,7 +564,7 @@ export class InteractionSystem {
         added.push(makeDie({
           x: die.x, y: die.y,
           vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
-          life: 3.2, face: f, isSplit: true, sharedPayoffKey: key, noMine: k === 1, comped: true
+          life: 3.2, face: f, isSplit: true, sharedPayoffKey: key, noMine: k === 1, comped: k === 1 || !!die.comped
         }));
       }
       dice.splice(i, 1);
@@ -613,7 +614,7 @@ export class InteractionSystem {
       const alreadyCredited = die.sharedPayoffKey && sharedSeen && sharedSeen.has(die.sharedPayoffKey);
       if (hitAny && onPayoff && !alreadyCredited) {
         if (die.sharedPayoffKey && sharedSeen) sharedSeen.add(die.sharedPayoffKey);
-        onPayoff('jackpot', 'rig', die.x, die.y);
+        onPayoff('jackpot', 'rig', { comped: !!die.comped });
       }
       const returnToPlayer = hrLv >= 2 && die.highRoller && player;
       const slugBaseA = returnToPlayer ? angleBetween(die.x, die.y, player.x, player.y) : baseA;

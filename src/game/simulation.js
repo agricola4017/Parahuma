@@ -1365,7 +1365,7 @@ export class GameSimulation {
           this.fx.triggerBankShot(
             { x: p.x, y: p.y, baseAngle: aim }, n, this.needles, this.enemies, this.traps,
             (e, d, kx, ky, o) => this.damageEnemy(e, d + bonus, kx, ky, o),
-            (kind, setup) => this.registerPayoff(kind, setup),
+            (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
             this.run.relics, this.slugs
           );
         }
@@ -1899,7 +1899,7 @@ export class GameSimulation {
         if (res.hitWall) {
           this.j.spark(n.x, n.y, '#ff3d9a', 9, 70, 0.25);
           this.sfx.pin();
-          if (getRelicLevel(this.run.relics, 'return_stitch') >= 1 && !n.returnStitchUsed) {
+          if (getRelicLevel(this.run.relics, 'return_stitch') >= 1 && !n.returnStitchUsed && !n.comped && !n.fromLooseThread) {
             const pt = pushPointOutOfBlocks(n.x, n.y, 7, ARENA.bounds, ARENA.pillars);
             n.mode = 'pin';
             n.x = pt.x; n.y = pt.y;
@@ -1946,7 +1946,7 @@ export class GameSimulation {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-              (kind, setup) => this.registerPayoff(kind, setup),
+              (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
               this.run.relics, this.slugs
             );
             this.barks.trigger('rig', 'event', 'bankShot', this.sfx);
@@ -2097,7 +2097,7 @@ export class GameSimulation {
         return null;
       });
       if (stepRes.hitWall) {
-        if (s.boosted && !s.fromEnemyBoost && !s.bouncedOnce && dbLv >= 1) {
+        if (s.boosted && !s.comped && !s.fromEnemyBoost && !s.bouncedOnce && dbLv >= 1) {
           const nx = stepRes.nx ?? 0;
           const ny = stepRes.ny ?? 0;
           const dot = s.vx * nx + s.vy * ny;
