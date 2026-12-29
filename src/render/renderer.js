@@ -1216,14 +1216,20 @@ export class GameRenderer {
     for (let i = 0; i < 6; i++) {
       drawHeartPx(ctx, 54 + i * 6, 7, i < p.hp, PAL.vermilion);
     }
+    const rUnlocked = isSlotUnlocked(sim.prog, 'r');
     const encPct = Math.max(0, Math.min(1, p.encore / p.maxEncore));
     const encReady = encPct >= 1;
-    pxRect(ctx, 34, 16, 50, 6, '#261c24');
-    if (encPct > 0) {
-      pxRect(ctx, 34, 16, Math.round(50 * encPct), 6, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
-      if (encPct > 0.08) pxRect(ctx, 34, 16, Math.round(50 * encPct), 1, encReady ? '#ffffff' : PAL.brassLight);
+    if (!rUnlocked) {
+      pxRect(ctx, 34, 16, 50, 6, '#1d1520');
+      pxText(ctx, 'ENC:LOCK', 59, 16, '#554457', null, 'center');
+    } else {
+      pxRect(ctx, 34, 16, 50, 6, '#261c24');
+      if (encPct > 0) {
+        pxRect(ctx, 34, 16, Math.round(50 * encPct), 6, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
+        if (encPct > 0.08) pxRect(ctx, 34, 16, Math.round(50 * encPct), 1, encReady ? '#ffffff' : PAL.brassLight);
+      }
+      if (encReady) pxText(ctx, 'R!', 86, 16, PAL.brassLight, null);
     }
-    if (encReady && isSlotUnlocked(sim.prog, 'r')) pxText(ctx, 'R!', 86, 16, PAL.brassLight, null);
 
     // Comic Quote Bark Banner (only appears on payoffs/breaks/fracture during Boss fights!)
     const bark = sim.barks.current;
@@ -1393,16 +1399,21 @@ export class GameRenderer {
       const bTxt = String(sim.stageBanner.text).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
       if (bTxt) {
         const bCol = sim.stageBanner.col || PAL.brassLight;
-        const bw = pxTextWidth(bTxt) + 16;
+        const bw = pxTextWidth(bTxt) + 20;
         const bx = Math.round(WORLD_W / 2 - bw / 2);
-        const by = 54;
+        const by = 44;
         ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
-        pxRect(ctx, bx, by, bw, 13, PAL.hudBg);
-        pxStrokeRect(ctx, bx, by, bw, 13, bCol);
-        pxText(ctx, bTxt, WORLD_W / 2, by + 4, bCol, PAL.ink, 'center');
+        pxRect(ctx, bx, by, bw, 16, PAL.hudBg);
+        pxStrokeRect(ctx, bx, by, bw, 16, bCol);
+        pxStrokeRect(ctx, bx + 2, by + 2, bw - 4, 12, PAL.wallTrim);
+        pxRect(ctx, bx, by, 2, 2, '#ffffff');
+        pxRect(ctx, bx + bw - 2, by, 2, 2, '#ffffff');
+        pxRect(ctx, bx, by + 14, 2, 2, '#ffffff');
+        pxRect(ctx, bx + bw - 2, by + 14, 2, 2, '#ffffff');
+        pxText(ctx, bTxt, WORLD_W / 2, by + 5, bCol, PAL.ink, 'center');
         if (sim.stageBanner.sub) {
           const bSub = String(sim.stageBanner.sub).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
-          if (bSub) pxText(ctx, bSub, WORLD_W / 2, by + 15, PAL.parchment, PAL.ink, 'center');
+          if (bSub) pxText(ctx, bSub, WORLD_W / 2, by + 18, PAL.parchment, PAL.ink, 'center');
         }
         ctx.globalAlpha = 1;
       }

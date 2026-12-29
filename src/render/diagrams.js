@@ -454,6 +454,28 @@ function DGM_render(g, id, accent) {
       DGM_slug(g, 53, 14, DGM_PAL.rig, false);
       DGM_slug(g, 53, 21, DGM_PAL.rig, false);
       break;
+    case 'unlock_r':
+      DGM_blast(g, 32, 11, 10, DGM_PAL.snip);
+      pxRect(g, 24, 3, 16, 15, DGM_PAL.ink);
+      pxStrokeRect(g, 24, 3, 16, 15, DGM_PAL.gold);
+      DGM_drawGlyphER(g, 30, 8, 'R', DGM_PAL.gold);
+      pxRect(g, 11, 21, 42, 4, DGM_PAL.ink);
+      pxRect(g, 12, 22, 40, 2, DGM_PAL.gold);
+      pxRect(g, 12, 22, 14, 2, DGM_PAL.snipHi);
+      pxLine(g, 10, 10, 21, 10, DGM_PAL.gold, 1);
+      pxLine(g, 43, 10, 54, 10, DGM_PAL.gold, 1);
+      break;
+    case 'unlock_e':
+      DGM_thread(g, 5, 19, 20, 9, DGM_PAL.snip);
+      DGM_pin(g, 10, 18, DGM_PAL.snip, false);
+      pxRect(g, 22, 5, 20, 18, DGM_PAL.ink);
+      pxStrokeRect(g, 22, 5, 20, 18, DGM_PAL.rig);
+      DGM_drawGlyphER(g, 30, 12, 'E', DGM_PAL.rigHi);
+      DGM_slug(g, 26, 22, DGM_PAL.gold, false);
+      DGM_slug(g, 38, 22, DGM_PAL.gold, false);
+      DGM_arrow(g, 44, 14, 55, 14, DGM_PAL.von);
+      DGM_fist(g, 55, 14, DGM_PAL.von);
+      break;
     case 'unlock_e_r':
       pxRect(g, 9, 5, 19, 18, DGM_PAL.ink);
       pxStrokeRect(g, 9, 5, 19, 18, DGM_PAL.rig);

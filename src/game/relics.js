@@ -442,8 +442,8 @@ export function rollBridgeChoices(state) {
   return picked.map((id) => RLC_makeCard(id, 'bridge', 1, { isBridge: true }));
 }
 
-function RLC_replaceNonBias(choices, card, biasPair) {
-  if (choices.length < 3) {
+function RLC_replaceNonBias(choices, card, biasPair, maxChoices = 2) {
+  if (choices.length < maxChoices) {
     choices.push(card);
     return;
   }
@@ -459,7 +459,13 @@ function RLC_replaceNonBias(choices, card, biasPair) {
 }
 
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
+  const maxChoices = Math.max(1, (opts && opts.maxChoices) || 2);
   const biasPair = opts && opts.biasPair && RELIC_PAIRS.includes(opts.biasPair) ? opts.biasPair : null;
+  const preferPairs = opts && Array.isArray(opts.preferPairs)
+    ? opts.preferPairs.filter((pair) => RELIC_PAIRS.includes(pair))
+    : null;
+  const preferQRecast = !!(opts && opts.preferQRecast);
+  const preferRelicId = opts && opts.preferRelicId ? opts.preferRelicId : null;
   const allowRecast = !!(opts && opts.allowRecast);
   const prog = opts && opts.prog ? opts.prog : null;
   const choices = [];
@@ -469,64 +475,107 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
     .map((pair) => state.slots[pair])
     .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog));
 
-  // Fill open pairs with 1 Lv.1 choice each
-  for (let i = 0; i < openPairs.length; i++) {
-    const pair = openPairs[i];
-    const pool = allowedPool(pair);
-    const pickId = pool[Math.floor(Math.random() * pool.length)];
-    choices.push(RLC_makeCard(pickId, pair, 1));
-  }
-
-  // Add up to 1 Lv.2 upgrade card for an already-equipped Lv.1 relic
-  if (upgradeable.length > 0 && (choices.length < 3 || preferUpgrade)) {
-    const biasUp = biasPair ? upgradeable.find((entry) => RELICS[entry.id] && RELICS[entry.id].pair === biasPair) : null;
-    const up = biasUp || upgradeable[Math.floor(Math.random() * upgradeable.length)];
-    const def = RELICS[up.id];
-    const card = RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true });
-    RLC_replaceNonBias(choices, card, biasPair);
-  }
-
-  // If fewer than 3 cards (e.g. only Lv.2 upgrades left), add any remaining Lv.2 upgrades
-  for (let i = 0; i < upgradeable.length && choices.length < 3; i++) {
-    const up = upgradeable[i];
-    if (choices.some((c) => c.id === up.id)) continue;
-    const def = RELICS[up.id];
-    choices.push(RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true }));
-  }
-
-  // Ensure at least 1 card belongs to biasPair if open or upgradeable
-  if (biasPair && !choices.some((c) => c.pair === biasPair)) {
-    const cur = state.slots[biasPair];
-    if (!cur) {
-      const pool = allowedPool(biasPair);
-      if (pool.length > 0) {
-        const pickId = pool[Math.floor(Math.random() * pool.length)];
-        RLC_replaceNonBias(choices, RLC_makeCard(pickId, biasPair, 1), null);
+  // Special Scene 1-2 Q-unlock roll: Card 1 = Lv.2 upgrade of equipped rig_von relic, Card 2 = Recast into a newly unlocked Q relic
+  if (openPairs.length === 0 && allowRecast && preferQRecast && upgradeable.length > 0) {
+    const cur = state.slots.rig_von || upgradeable[0];
+    if (cur && RELICS[cur.id] && cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2)) {
+      const def = RELICS[cur.id];
+      choices.push(RLC_makeCard(cur.id, def.pair, cur.level + 1, { isUpgrade: true }));
+    }
+    const rvCur = state.slots.rig_von;
+    if (rvCur) {
+      const qAlts = allowedPool('rig_von').filter((id) => {
+        if (id === rvCur.id) return false;
+        const req = RELICS[id] && RELICS[id].requires;
+        return !!(req && req.slots && req.slots.includes('w'));
+      });
+      if (qAlts.length > 0) {
+        const pickId = (preferRelicId && qAlts.includes(preferRelicId))
+          ? preferRelicId
+          : qAlts[Math.floor(Math.random() * qAlts.length)];
+        choices.push(RLC_makeCard(pickId, 'rig_von', rvCur.level, { isRecast: true }));
       }
-    } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog)) {
-      RLC_replaceNonBias(choices, RLC_makeCard(cur.id, biasPair, cur.level + 1, { isUpgrade: true }), null);
+    }
+  } else {
+    // 1. Prioritize explicitly preferred open pairs (e.g. SNIP pairs right after Hijack)
+    if (preferPairs && preferPairs.length > 0) {
+      for (let i = 0; i < preferPairs.length && choices.length < maxChoices; i++) {
+        const pair = preferPairs[i];
+        if (!openPairs.includes(pair)) continue;
+        const pool = allowedPool(pair);
+        const pickId = pool[Math.floor(Math.random() * pool.length)];
+        choices.push(RLC_makeCard(pickId, pair, 1));
+      }
+    }
+
+    // 2. Fill remaining slots with 1 Lv.1 choice from other open pairs
+    const otherOpen = RLC_shuffle(openPairs.filter((pair) => !choices.some((c) => c.pair === pair)));
+    for (let i = 0; i < otherOpen.length && choices.length < maxChoices; i++) {
+      const pair = otherOpen[i];
+      const pool = allowedPool(pair);
+      const pickId = pool[Math.floor(Math.random() * pool.length)];
+      choices.push(RLC_makeCard(pickId, pair, 1));
+    }
+
+    // 3. Add up to 1 Lv.2 upgrade card for an already-equipped Lv.1 relic
+    if (upgradeable.length > 0 && (choices.length < maxChoices || (preferUpgrade && !(preferPairs && preferPairs.length > 0)))) {
+      const biasUp = biasPair ? upgradeable.find((entry) => RELICS[entry.id] && RELICS[entry.id].pair === biasPair) : null;
+      const up = biasUp || upgradeable[Math.floor(Math.random() * upgradeable.length)];
+      const def = RELICS[up.id];
+      const card = RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true });
+      if (!choices.some((c) => c.id === card.id)) {
+        RLC_replaceNonBias(choices, card, biasPair, maxChoices);
+      }
+    }
+
+    // 4. Add remaining Lv.2 upgrades if still under maxChoices
+    for (let i = 0; i < upgradeable.length && choices.length < maxChoices; i++) {
+      const up = upgradeable[i];
+      if (choices.some((c) => c.id === up.id)) continue;
+      const def = RELICS[up.id];
+      choices.push(RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true }));
+    }
+
+    // 5. Ensure at least 1 card belongs to biasPair if open or upgradeable
+    if (biasPair && !choices.some((c) => c.pair === biasPair)) {
+      const cur = state.slots[biasPair];
+      if (!cur) {
+        const pool = allowedPool(biasPair);
+        if (pool.length > 0) {
+          const pickId = (preferRelicId && pool.includes(preferRelicId))
+            ? preferRelicId
+            : pool[Math.floor(Math.random() * pool.length)];
+          RLC_replaceNonBias(choices, RLC_makeCard(pickId, biasPair, 1), null, maxChoices);
+        }
+      } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog)) {
+        RLC_replaceNonBias(choices, RLC_makeCard(cur.id, biasPair, cur.level + 1, { isUpgrade: true }), null, maxChoices);
+      }
+    }
+
+    // 6. Optionally include 1 Recast card swapping any filled pair slot to a different allowed relic at the same level
+    if (allowRecast) {
+      const recastablePairs = RELIC_PAIRS.filter((pair) => {
+        const cur = state.slots[pair];
+        if (!cur) return false;
+        return allowedPool(pair).some((id) => id !== cur.id && !choices.some((c) => c.id === id));
+      });
+      if (recastablePairs.length > 0) {
+        const recastPair = (biasPair && recastablePairs.includes(biasPair))
+          ? biasPair
+          : recastablePairs[Math.floor(Math.random() * recastablePairs.length)];
+        const cur = state.slots[recastPair];
+        const alts = allowedPool(recastPair).filter((id) => id !== cur.id && !choices.some((c) => c.id === id));
+        const altId = (preferRelicId && alts.includes(preferRelicId))
+          ? preferRelicId
+          : alts[Math.floor(Math.random() * alts.length)];
+        const recastCard = RLC_makeCard(altId, recastPair, cur.level, { isRecast: true });
+        RLC_replaceNonBias(choices, recastCard, biasPair, maxChoices);
+      }
     }
   }
 
-  // Optionally include 1 Recast card swapping any filled pair slot to a different allowed relic at the same level
-  if (allowRecast) {
-    const recastablePairs = RELIC_PAIRS.filter((pair) => {
-      const cur = state.slots[pair];
-      if (!cur) return false;
-      return allowedPool(pair).some((id) => id !== cur.id);
-    });
-    if (recastablePairs.length > 0) {
-      const recastPair = recastablePairs[Math.floor(Math.random() * recastablePairs.length)];
-      const cur = state.slots[recastPair];
-      const alts = allowedPool(recastPair).filter((id) => id !== cur.id);
-      const altId = alts[Math.floor(Math.random() * alts.length)];
-      const recastCard = RLC_makeCard(altId, recastPair, cur.level, { isRecast: true });
-      RLC_replaceNonBias(choices, recastCard, biasPair);
-    }
-  }
-
-  // When fewer than 3 pairs are unlocked, fill up to 3 distinct choices from open unlocked pairs
-  if (choices.length < 3 && openPairs.length > 0) {
+  // 7. Fill up to maxChoices distinct cards from open unlocked pairs when fewer pairs are open
+  if (choices.length < maxChoices && openPairs.length > 0) {
     const extras = [];
     for (let i = 0; i < openPairs.length; i++) {
       const pair = openPairs[i];
@@ -537,17 +586,23 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
       }
     }
     const shuffled = RLC_shuffle(extras);
-    for (let i = 0; i < shuffled.length && choices.length < 3; i++) {
+    for (let i = 0; i < shuffled.length && choices.length < maxChoices; i++) {
       choices.push(RLC_makeCard(shuffled[i].id, shuffled[i].pair, 1));
     }
   }
 
-  // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card
-  if (choices.length === 0) {
-    choices.push(RLC_makeHealFallback('snip_von', 'All relic pairs maxed! Restore +2 Hearts and +50 Encore.'));
+  // Deduplicate and enforce maxChoices cap
+  const unique = [];
+  for (let i = 0; i < choices.length && unique.length < maxChoices; i++) {
+    if (!unique.some((c) => c.id === choices[i].id)) unique.push(choices[i]);
   }
 
-  return choices;
+  // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card
+  if (unique.length === 0) {
+    unique.push(RLC_makeHealFallback('snip_von', 'All relic pairs maxed! Restore +2 Hearts and +50 Encore.'));
+  }
+
+  return unique;
 }
 
 export function rollFootworkChoices(state) {

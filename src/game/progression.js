@@ -185,30 +185,58 @@ export function isCounterUnlocked(prog) {
   return !prog || prog.fullKit || !!prog.counter;
 }
 
-export function unlockScene1Milestone(prog) {
+export function makeOpeningIntroModal() {
+  return {
+    kind: 'intro',
+    title: 'PARAHUMA — OPENING NIGHT',
+    sub: 'ACT I · THE UNDERSTUDY',
+    lines: [
+      'You are the Understudy — an empty actor onstage.',
+      'Two theatre departments hijacked your head: RIG (Box Office) and VON (Royal Box).',
+      'One seat in the skull is still empty. Survive the Critic.'
+    ],
+    tip: 'Shoot with RIG, punch & blast with VON. Press F or Scroll to shift.',
+    cta: '[Space / Enter] STEP ONTO STAGE'
+  };
+}
+
+export function unlockCounterMilestone(prog) {
   if (prog) {
-    prog.slots.w = true;
     prog.counter = true;
     saveProgression(prog);
   }
   return {
     kind: 'unlock',
-    title: 'CURTAIN CALL — NEW KIT UNLOCKED',
-    sub: 'Timing Counter + Q Spells are now active for RIG & VON.',
+    compact: true,
+    title: 'NEW SKILL — TIMING COUNTER',
+    sub: 'Deflect shots and break attackers right before impact.',
     items: [
-      { name: 'Timing Counter [Shift]', diagram: 'counter', accent: '#5ee0a8', desc: '0.22s parry reflects shots & staggers melee.' },
-      { name: 'Loaded Dice [RIG Q]', diagram: 'jackpot', accent: '#5ee0a8', desc: 'Bouncing die spawns slugs, mines, or Jackpots.' },
-      { name: 'Royal Decree [VON Q]', diagram: 'table_flip', accent: '#dfa43a', desc: 'Shockwave slam stuns foes & blasts mines.' }
+      { name: 'Timing Counter [Shift]', diagram: 'counter', accent: '#5ee0a8', desc: '0.22s parry reflects bullets & staggers melee attackers.' }
     ],
     nextStep: 'relic_after_s1'
   };
 }
 
-export function unlockScene2Hijack(prog) {
+export function unlockQSpellsMilestone(prog) {
+  if (prog) {
+    prog.slots.w = true;
+    saveProgression(prog);
+  }
+  return {
+    kind: 'unlock',
+    title: 'NEW SLOT — Q SPELLS UNLOCKED',
+    sub: 'RIG and VON unlock their signature Q setups.',
+    items: [
+      { name: 'Loaded Dice [RIG Q]', diagram: 'jackpot', accent: '#5ee0a8', desc: 'Bouncing die spawns slugs, mines, or Jackpot blasts.' },
+      { name: 'Royal Decree [VON Q]', diagram: 'table_flip', accent: '#dfa43a', desc: 'Shockwave slam stuns foes & detonates nearby mines.' }
+    ],
+    nextStep: 'relic_after_s2'
+  };
+}
+
+export function unlockSnipHijack(prog) {
   if (prog) {
     prog.personas.snip = true;
-    prog.slots.e = true;
-    prog.slots.r = true;
     saveProgression(prog);
   }
   return {
@@ -216,13 +244,46 @@ export function unlockScene2Hijack(prog) {
     personaId: 'snip',
     quote: 'TERRIBLE FIT. MOVE OVER.',
     title: 'HIJACK! SNIP TAKES THE STAGE',
-    sub: 'Wardrobe hijacks the host — unlocking SNIP, E Spells & R Encore Overdrives!',
+    sub: 'Wardrobe claims the empty seat right before Lord Panning!',
     items: [
-      { name: 'Pin Cushion [SNIP RMB]', diagram: 'impale', accent: '#ff3d9a', desc: 'Drops 3 spinning Pins. VON punches launch Impale lances.' },
       { name: 'Shear Slash [SNIP LMB]', diagram: 'slice', accent: '#ff3d9a', desc: 'Slices bullets into bleed fans & reverses enemy fire.' },
-      { name: 'E Spells & R Encore', diagram: 'unlock_e_r', accent: '#ffcb47', desc: 'Cross-Stitch, Double or Nothing, Dismissed & 100-Encore R!' }
+      { name: 'Pin Cushion [RMB] & Garrote [Q]', diagram: 'impale', accent: '#ff3d9a', desc: 'Drops 3 spinning Pins for VON Impale & reels guards open.' }
     ],
-    nextStep: 'relic_after_s2'
+    nextStep: 'relic_after_s3'
+  };
+}
+
+export function unlockEncoreMilestone(prog) {
+  if (prog) {
+    prog.slots.r = true;
+    saveProgression(prog);
+  }
+  return {
+    kind: 'unlock',
+    compact: true,
+    title: 'ENCORE EARNED — R OVERDRIVES',
+    sub: 'Silencing the Critic unlocks the 100-Encore ultimate meter.',
+    items: [
+      { name: 'Encore Overdrives [R]', diagram: 'unlock_r', accent: '#ffcb47', desc: 'Land payoffs to fill Encore to 100, then unleash R.' }
+    ],
+    nextStep: 'intermission'
+  };
+}
+
+export function unlockESpellsMilestone(prog) {
+  if (prog) {
+    prog.slots.e = true;
+    saveProgression(prog);
+  }
+  return {
+    kind: 'unlock',
+    compact: true,
+    title: 'NEW SLOT — E SPELLS UNLOCKED',
+    sub: 'Full backstage kit unlocked for all three personas.',
+    items: [
+      { name: 'Signature E Spells [E]', diagram: 'unlock_e', accent: '#5ee0a8', desc: 'Cross-Stitch snap-back, Double or Nothing stake, Dismissed gauntlet.' }
+    ],
+    nextStep: 'relic_after_2_1'
   };
 }
 

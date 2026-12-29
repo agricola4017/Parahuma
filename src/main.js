@@ -26,6 +26,7 @@ function bootParahuma() {
   const elStick = document.getElementById('stick');
   const elKnob = document.getElementById('knob');
   const elModal = document.getElementById('modal');
+  const elModalPanel = elModal.querySelector('.modal-panel');
   const elModalTitle = document.getElementById('modal-title');
   const elModalSub = document.getElementById('modal-sub');
   const elModalCards = document.getElementById('modal-cards');
@@ -45,24 +46,34 @@ function bootParahuma() {
   let activeModalKind = null;
   let activePickHandlers = [];
   let toastTimer = null;
+  let toastQueue = [];
+  let toastActive = false;
 
-  function showDiscoveryToast(entry) {
-    if (!entry || !elToast) return;
+  function drainToastQueue() {
+    if (!elToast || toastActive || toastQueue.length === 0) return;
+    const entry = toastQueue.shift();
+    toastActive = true;
+    const durMs = toastQueue.length > 0 ? 2600 : 4600;
+    const accent = entry.accent || '#ffcb47';
+
     elToast.innerHTML = '';
+    elToast.style.borderColor = accent;
+    elToast.style.boxShadow = `0 0 26px ${accent}73, 0 10px 24px rgba(0, 0, 0, 0.88)`;
+
     const kicker = document.createElement('div');
     kicker.className = 'toast-kicker';
-    kicker.textContent = 'NEW COMBO DISCOVERED';
+    kicker.textContent = '★ NEW COMBO DISCOVERED';
     elToast.appendChild(kicker);
 
     const body = document.createElement('div');
     body.className = 'toast-body';
-    body.appendChild(drawDiagramCanvas(entry.diagram || entry.id, entry.accent));
+    body.appendChild(drawDiagramCanvas(entry.diagram || entry.id, accent));
 
     const text = document.createElement('div');
     text.className = 'toast-text';
     const title = document.createElement('div');
     title.className = 'toast-title';
-    title.style.color = entry.accent || '#ffcb47';
+    title.style.color = accent;
     title.textContent = entry.name;
     const formula = document.createElement('div');
     formula.className = 'toast-formula';
@@ -76,12 +87,32 @@ function bootParahuma() {
     body.appendChild(text);
     elToast.appendChild(body);
 
+    const barWrap = document.createElement('div');
+    barWrap.className = 'toast-bar-wrap';
+    const bar = document.createElement('div');
+    bar.className = 'toast-bar';
+    bar.style.background = accent;
+    bar.style.animationDuration = `${(durMs / 1000).toFixed(2)}s`;
+    barWrap.appendChild(bar);
+    elToast.appendChild(barWrap);
+
+    elToast.classList.remove('show');
+    void elToast.offsetWidth;
     elToast.classList.add('show');
+
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       elToast.classList.remove('show');
       toastTimer = null;
-    }, 3800);
+      toastActive = false;
+      drainToastQueue();
+    }, durMs);
+  }
+
+  function showDiscoveryToast(entry) {
+    if (!entry || !elToast) return;
+    toastQueue.push(entry);
+    drainToastQueue();
   }
 
   function syncRelicBar() {
@@ -159,23 +190,24 @@ function bootParahuma() {
     codexOpen = false;
     activeModalKind = null;
     activePickHandlers = [];
+    if (elModalPanel) elModalPanel.classList.remove('compact');
     elModal.classList.remove('show');
     input.clearTransient();
     syncLegendAndButtons();
     canvas.focus({ preventScroll: true });
   }
 
-  function drawHijackPortraitCanvas(personaId) {
+  function drawPersonaPortraitCanvas(personaId, cls = 'hijack-portrait', pose = 'attack') {
     const c = document.createElement('canvas');
     c.width = 48;
     c.height = 48;
-    c.className = 'hijack-portrait';
+    c.className = cls;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#0d0912';
     g.fillRect(0, 0, 48, 48);
     const pData = sprites.chars.personas[personaId] || sprites.chars.personas.snip;
-    const portrait = pData && pData.portraits && pData.portraits.attack;
+    const portrait = pData && pData.portraits && (pData.portraits[pose] || pData.portraits.normal);
     if (portrait) {
       g.drawImage(portrait, 0, 0, 48, 48);
     }
@@ -187,6 +219,7 @@ function bootParahuma() {
     codexOpen = true;
     activeModalKind = 'codex';
     activePickHandlers = [];
+    if (elModalPanel) elModalPanel.classList.remove('compact');
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
@@ -260,7 +293,7 @@ function bootParahuma() {
         const spiel = document.createElement('div');
         spiel.className = 'codex-card-spiel';
         if (discovered) spiel.textContent = entry.spiel;
-        else if (!hasPersonas) spiel.textContent = id === 'counter' ? 'Clear Scene 1-1 to unlock Timing Counter.' : 'Unlock these personas to discover this combo.';
+        else if (!hasPersonas) spiel.textContent = id === 'counter' ? 'Clear Scene 1-1 to unlock Timing Counter.' : 'Clear Dress Rehearsal (1-3) to unlock SNIP.';
         else if (entry.tier === 'relic' && !unlocked) spiel.textContent = 'Equip a matching House Rule relic to unlock.';
         else spiel.textContent = 'Trigger in combat to record on the Playbill.';
         card.appendChild(spiel);
@@ -306,18 +339,101 @@ function bootParahuma() {
     codexOpen = false;
     activeModalKind = modal.kind;
     activePickHandlers = [];
+    if (elModalPanel) elModalPanel.classList.toggle('compact', !!(modal.kind === 'intro' || modal.compact));
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
-    if (modal.kind === 'relic' || modal.kind === 'footwork' || modal.kind === 'bridge') {
+    if (modal.kind === 'intro') {
+      elModalTitle.textContent = modal.title || 'PARAHUMA — OPENING NIGHT';
+      elModalSub.textContent = modal.sub || 'ACT I · THE UNDERSTUDY';
+
+      const wrap = document.createElement('div');
+      wrap.style.gridColumn = '1 / -1';
+
+      const cast = document.createElement('div');
+      cast.className = 'intro-cast';
+
+      const rigSlot = document.createElement('div');
+      rigSlot.className = 'intro-slot';
+      const rigPort = drawPersonaPortraitCanvas('rig', 'intro-portrait', 'normal');
+      rigPort.style.borderColor = '#5ee0a8';
+      const rigLbl = document.createElement('div');
+      rigLbl.className = 'intro-label';
+      rigLbl.style.color = '#5ee0a8';
+      rigLbl.textContent = 'RIG';
+      rigSlot.appendChild(rigPort);
+      rigSlot.appendChild(rigLbl);
+
+      const emptySlot = document.createElement('div');
+      emptySlot.className = 'intro-slot';
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'intro-empty';
+      emptyBox.textContent = '???';
+      const emptyLbl = document.createElement('div');
+      emptyLbl.className = 'intro-label';
+      emptyLbl.style.color = '#ff85c0';
+      emptyLbl.textContent = 'EMPTY SEAT';
+      emptySlot.appendChild(emptyBox);
+      emptySlot.appendChild(emptyLbl);
+
+      const vonSlot = document.createElement('div');
+      vonSlot.className = 'intro-slot';
+      const vonPort = drawPersonaPortraitCanvas('von', 'intro-portrait', 'normal');
+      vonPort.style.borderColor = '#dfa43a';
+      const vonLbl = document.createElement('div');
+      vonLbl.className = 'intro-label';
+      vonLbl.style.color = '#dfa43a';
+      vonLbl.textContent = 'VON';
+      vonSlot.appendChild(vonPort);
+      vonSlot.appendChild(vonLbl);
+
+      cast.appendChild(rigSlot);
+      cast.appendChild(emptySlot);
+      cast.appendChild(vonSlot);
+      wrap.appendChild(cast);
+
+      const linesBox = document.createElement('div');
+      linesBox.className = 'intro-lines';
+      (modal.lines || []).forEach((line) => {
+        const p = document.createElement('div');
+        p.className = 'intro-line';
+        p.textContent = line;
+        linesBox.appendChild(p);
+      });
+      wrap.appendChild(linesBox);
+
+      if (modal.tip) {
+        const tip = document.createElement('div');
+        tip.className = 'intro-tip';
+        tip.textContent = modal.tip;
+        wrap.appendChild(tip);
+      }
+
+      elModalCards.appendChild(wrap);
+
+      const startBtn = document.createElement('button');
+      startBtn.type = 'button';
+      startBtn.className = 'accent';
+      startBtn.style.cssText = 'padding:10px 18px;font-size:12px;';
+      startBtn.textContent = modal.cta || '[Space / Enter] STEP ONTO STAGE';
+      const startGame = () => {
+        sim.dismissIntroModal();
+        syncLegendAndButtons();
+        syncRelicBar();
+      };
+      startBtn.addEventListener('click', startGame);
+      activePickHandlers.push(startGame);
+      elModalActions.appendChild(startBtn);
+    } else if (modal.kind === 'relic' || modal.kind === 'footwork' || modal.kind === 'bridge') {
       const isFootwork = modal.kind === 'footwork';
       const isBridge = modal.kind === 'bridge';
+      const pickRange = modal.choices.length <= 1 ? '1' : `1-${modal.choices.length}`;
       elModalTitle.textContent = modal.title || (isBridge ? 'CHOOSE A BRIDGE RELIC' : (isFootwork ? 'CHOOSE FOOTWORK' : 'CHOOSE A HOUSE RULE'));
       elModalSub.textContent = modal.sub || (isBridge
-        ? '5th Bridge Slot: links cross-persona payoffs. Pick with click or 1-3.'
+        ? `5th Bridge Slot: links cross-persona payoffs. Pick with click or ${pickRange}.`
         : (isFootwork
-          ? '4th Movement Slot: max Lv.2. Works with nothing on the floor. Pick with click or 1-2.'
-          : 'Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or 1-3.'));
+          ? `4th Movement Slot: max Lv.2. Works with nothing on the floor. Pick with click or ${pickRange}.`
+          : `Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or ${pickRange}.`));
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -383,7 +499,7 @@ function bootParahuma() {
         const hero = document.createElement('div');
         hero.className = 'hijack-hero';
         hero.style.gridColumn = '1 / -1';
-        hero.appendChild(drawHijackPortraitCanvas(modal.personaId || 'snip'));
+        hero.appendChild(drawPersonaPortraitCanvas(modal.personaId || 'snip', 'hijack-portrait', 'attack'));
         const quote = document.createElement('div');
         quote.className = 'hijack-quote';
         quote.textContent = modal.quote || 'TERRIBLE FIT. MOVE OVER.';
@@ -563,6 +679,7 @@ function bootParahuma() {
 
   sim.onModalChange = showModal;
   sim.onDiscovery = showDiscoveryToast;
+  if (sim.run && sim.run.pendingModal) showModal(sim.run.pendingModal);
 
   // Intercept modal keys cleanly so gameplay actions never leak while paused!
   window.addEventListener('keydown', (e) => {
@@ -575,7 +692,7 @@ function bootParahuma() {
       }
       return;
     }
-    if (activeModalKind === 'unlock' || activeModalKind === 'hijack') {
+    if (activeModalKind === 'intro' || activeModalKind === 'unlock' || activeModalKind === 'hijack') {
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         e.stopImmediatePropagation();

@@ -1,5 +1,10 @@
 import { makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
-import { unlockScene1Milestone, unlockScene2Hijack } from './progression.js';
+import {
+  unlockCounterMilestone,
+  unlockESpellsMilestone,
+  unlockQSpellsMilestone,
+  unlockSnipHijack
+} from './progression.js';
 
 export const RUN_STEPS = ['lobby', 'fork', 'scene2', 'footwork', 'dress', 'boss'];
 
@@ -8,21 +13,21 @@ export const FORK_OPTIONS_ACT1 = [
     roomId: 'orchestraPit',
     title: 'Orchestra Pit',
     tag: '4 SYMMETRICAL PILLARS',
-    rewardTag: 'SNIP × RIG RELIC BIAS',
-    bonus: { biasPair: 'snip_rig' },
+    rewardTag: 'HIGH ROLLER Q-RELIC BIAS',
+    bonus: { biasPair: 'rig_von', preferRelicId: 'high_roller' },
     enemies: 'Hecklers · Prompter · Ticket-Takers (2 waves)',
     accent: '#5ee0a8',
-    desc: 'Tight bank-shot lanes and pillar cover. Best for ranged bounces and LOS games.'
+    desc: 'Tight pillar cover and lanes. Favors ranged shots & Loaded Dice setups.'
   },
   {
     roomId: 'cloakroom',
     title: 'The Cloakroom',
     tag: 'SPACED RACK BLOCKS',
-    rewardTag: 'SNIP × VON BIAS + 1 HEART',
-    bonus: { biasPair: 'snip_von', healBonus: 1 },
+    rewardTag: 'TABLE FLIP BIAS + 1 HEART',
+    bonus: { biasPair: 'rig_von', preferRelicId: 'table_flip', healBonus: 1 },
     enemies: 'Usher · Brute · Heckler · Ticket-Takers (2 waves)',
     accent: '#dfa43a',
-    desc: 'Close quarters with plenty of corners for Wall-Splats, Wall-Pins, and Mine chains.'
+    desc: 'Close quarters with plenty of corners for Wall-Splats and Mine chains.'
   }
 ];
 
@@ -31,8 +36,8 @@ export const FORK_OPTIONS_ACT2 = [
     roomId: 'propFoundry',
     title: 'Prop Foundry',
     tag: '2 FLASH POTS',
-    rewardTag: 'RIG × VON RECAST · FLASH POTS',
-    bonus: { biasPair: 'rig_von', allowRecast: true },
+    rewardTag: 'FLASH POTS · +1 HEART',
+    bonus: { biasPair: 'rig_von', healBonus: 1, allowRecast: true },
     enemies: 'Choreographer · Puller · Clerk · Ticket-Takers (2 waves)',
     accent: '#dfa43a',
     desc: 'Claim explosive Flash Pots before enemy fire lights their fuse.'
@@ -41,7 +46,7 @@ export const FORK_OPTIONS_ACT2 = [
     roomId: 'flyGallery',
     title: 'Fly Gallery',
     tag: '3 HANGING SANDBAGS',
-    rewardTag: 'FOOTWORK LV.2 · SANDBAGS',
+    rewardTag: 'SANDBAGS · FOOTWORK LV.2',
     bonus: { upgradeFootwork: true, allowRecast: true },
     enemies: 'Pullers · Prompter · Clerk · Ticket-Takers (2 waves)',
     accent: '#5ee0a8',
@@ -97,11 +102,21 @@ export function makeIntermissionModal(runState) {
 }
 
 export function makePostSceneRelicModal(runState, sceneIdx, prog = null) {
+  const act = runState.act || 1;
+  if (act === 2 && sceneIdx === 0) {
+    return {
+      kind: 'relic',
+      title: 'TRAP ROOM CLEARED — PICK 1 OF 2',
+      choices: rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog }),
+      nextStep: 'fork',
+      healOnClose: false
+    };
+  }
   if (sceneIdx === 0) {
     return {
       kind: 'relic',
-      title: 'LOBBY CLEARED — PICK YOUR FIRST HOUSE RULE',
-      choices: rollRelicChoices(runState.relics, false, { prog }),
+      title: 'LOBBY CLEARED — PICK 1 OF 2 HOUSE RULES',
+      choices: rollRelicChoices(runState.relics, false, { maxChoices: 2, prog }),
       nextStep: 'fork',
       healOnClose: false
     };
@@ -112,11 +127,31 @@ export function makePostSceneRelicModal(runState, sceneIdx, prog = null) {
     const biasPair = bonus ? bonus.biasPair : null;
     return {
       kind: 'relic',
-      title: healBonus ? 'SCENE 2 CLEARED — FILL OR UPGRADE (+' + healBonus + ' HEART)' : 'SCENE 2 CLEARED — FILL OR UPGRADE',
-      choices: rollRelicChoices(runState.relics, true, { biasPair, prog }),
-      nextStep: 'footwork',
+      title: healBonus ? 'SCENE 2 CLEARED — UPGRADE OR RECAST (+' + healBonus + ' HEART)' : 'SCENE 2 CLEARED — UPGRADE OR RECAST',
+      choices: rollRelicChoices(runState.relics, true, {
+        biasPair,
+        allowRecast: true,
+        preferQRecast: true,
+        preferRelicId: bonus ? bonus.preferRelicId : null,
+        maxChoices: 2,
+        prog
+      }),
+      nextStep: 'dress',
       healOnClose: healBonus > 0,
       healAmount: healBonus
+    };
+  }
+  if (sceneIdx === 2) {
+    return {
+      kind: 'relic',
+      title: 'REHEARSAL CLEARED — SNIP HOUSE RULE (+1 HEART)',
+      choices: rollRelicChoices(runState.relics, false, {
+        preferPairs: ['snip_von', 'snip_rig'],
+        maxChoices: 2,
+        prog
+      }),
+      nextStep: 'boss',
+      healOnClose: true
     };
   }
   return null;
@@ -129,35 +164,35 @@ export function getPostClearModal(runState, prog = null) {
 
   if (act === 2) {
     if (idx === 0) {
-      return {
-        kind: 'relic',
-        title: 'TRAP ROOM CLEARED — UPGRADE OR RECAST',
-        choices: rollRelicChoices(runState.relics, true, { allowRecast: true, prog }),
-        nextStep: 'fork',
-        healOnClose: false
-      };
+      if (prog && !prog.fullKit && !prog.slots.e) return unlockESpellsMilestone(prog);
+      return makePostSceneRelicModal(runState, 0, prog);
     }
     if (idx === 1) {
-      if (bonus && bonus.upgradeFootwork) {
-        return makeFootworkModal(runState, 'dress');
-      }
+      const healBonus = bonus && bonus.healBonus ? bonus.healBonus : 0;
       return {
-        kind: 'relic',
-        title: 'SCENE 2-2 CLEARED — UPGRADE OR RECAST',
-        choices: rollRelicChoices(runState.relics, true, {
-          biasPair: bonus ? bonus.biasPair : null,
-          allowRecast: true,
-          prog
-        }),
+        kind: 'footwork',
+        slot: 'footwork',
+        title: healBonus ? 'SCENE 2-2 CLEARED — PICK FOOTWORK (+' + healBonus + ' HEART)' : 'SCENE 2-2 CLEARED — PICK FOOTWORK',
+        choices: rollFootworkChoices(runState.relics),
         nextStep: 'dress',
-        healOnClose: false
+        healOnClose: healBonus > 0,
+        healAmount: healBonus
       };
     }
     if (idx === 2) {
+      const fw = runState.relics && runState.relics.slots ? runState.relics.slots.footwork : null;
+      let choices;
+      if (bonus && bonus.upgradeFootwork && fw && fw.level < 2) {
+        const fwUp = rollFootworkChoices(runState.relics).slice(0, 1);
+        const pairPick = rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 1, prog });
+        choices = fwUp.concat(pairPick).slice(0, 2);
+      } else {
+        choices = rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog });
+      }
       return {
         kind: 'relic',
         title: 'TECH REHEARSAL CLEARED (+1 HEART)',
-        choices: rollRelicChoices(runState.relics, true, { allowRecast: true, prog }),
+        choices,
         nextStep: 'boss',
         healOnClose: true
       };
@@ -166,21 +201,16 @@ export function getPostClearModal(runState, prog = null) {
   }
 
   if (idx === 0) {
-    if (prog && !prog.fullKit && !prog.slots.w) return unlockScene1Milestone(prog);
+    if (prog && !prog.fullKit && !prog.counter) return unlockCounterMilestone(prog);
     return makePostSceneRelicModal(runState, 0, prog);
   }
   if (idx === 1) {
-    if (prog && !prog.fullKit && !prog.personas.snip) return unlockScene2Hijack(prog);
+    if (prog && !prog.fullKit && !prog.slots.w) return unlockQSpellsMilestone(prog);
     return makePostSceneRelicModal(runState, 1, prog);
   }
   if (idx === 2) {
-    return {
-      kind: 'relic',
-      title: 'REHEARSAL CLEARED (+1 HEART)',
-      choices: rollRelicChoices(runState.relics, true, { prog }),
-      nextStep: 'boss',
-      healOnClose: true
-    };
+    if (prog && !prog.fullKit && !prog.personas.snip) return unlockSnipHijack(prog);
+    return makePostSceneRelicModal(runState, 2, prog);
   }
   return null;
 }

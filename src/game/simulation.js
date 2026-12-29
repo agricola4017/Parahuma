@@ -21,8 +21,10 @@ import {
   isCounterUnlocked,
   isPersonaUnlocked,
   isSlotUnlocked,
+  makeOpeningIntroModal,
   makeProgression,
-  recordComboDiscovery
+  recordComboDiscovery,
+  unlockEncoreMilestone
 } from './progression.js';
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 
@@ -77,6 +79,7 @@ export class GameSimulation {
     this.time = 0;
     this.lastSimMs = 0;
     this.fullKitPref = false;
+    this._introShown = false;
     this.onModalChange = null;
     this.onDiscovery = null;
     this.reset('run');
@@ -129,8 +132,17 @@ export class GameSimulation {
   _notifyDiscovery(rawKind) {
     const entry = recordComboDiscovery(this.prog, rawKind);
     if (!entry) return;
+    if (this.sfx && this.sfx.discovery) this.sfx.discovery();
+    this.j.addRing(this.player.x, this.player.y, 44, entry.accent || '#ffcb47', 0.34);
     this.j.bump(1.6, 0.028);
     if (this.onDiscovery) this.onDiscovery(entry);
+  }
+
+  dismissIntroModal() {
+    const m = this.run.pendingModal;
+    if (!m || m.kind !== 'intro') return;
+    this._setPendingModal(null);
+    if (this.sfx && this.sfx.wave) this.sfx.wave();
   }
 
   continueUnlockModal() {
@@ -142,11 +154,19 @@ export class GameSimulation {
       this._setPendingModal(makePostSceneRelicModal(this.run, 0, this.prog));
     } else if (next === 'relic_after_s2') {
       this._setPendingModal(makePostSceneRelicModal(this.run, 1, this.prog));
+    } else if (next === 'relic_after_s3') {
+      this._setPendingModal(makePostSceneRelicModal(this.run, 2, this.prog));
+    } else if (next === 'intermission') {
+      this._setPendingModal(makeIntermissionModal(this.run));
+    } else if (next === 'relic_after_2_1') {
+      this._setPendingModal(makePostSceneRelicModal(this.run, 0, this.prog));
     }
   }
 
   _setPendingModal(modal) {
     this.run.pendingModal = modal;
+    if (modal && modal.kind === 'hijack' && this.sfx && this.sfx.hijack) this.sfx.hijack();
+    else if (modal && modal.kind === 'unlock' && this.sfx && this.sfx.unlock) this.sfx.unlock();
     if (this.onModalChange) this.onModalChange(modal);
   }
 
@@ -192,7 +212,12 @@ export class GameSimulation {
     this.pullerWallCd = 0;
     this.stageBanner = null;
     this.setupModeEntities();
-    this._setPendingModal(null);
+    if (this.mode === 'run' && !this._introShown) {
+      this._introShown = true;
+      this._setPendingModal(makeOpeningIntroModal());
+    } else {
+      this._setPendingModal(null);
+    }
   }
 
   _spawnRoomEnemy(kind, sx, sy) {
@@ -461,7 +486,7 @@ export class GameSimulation {
     const base = ENCORE_REWARDS[kind] || 0;
     const repeat = kind !== 'break' && p.recentPayoffs.includes(kind);
     const gain = repeat ? Math.round(base * 0.5) : base;
-    if (gain > 0) p.encore = clampVal(p.encore + gain, 0, p.maxEncore);
+    if (gain > 0 && isSlotUnlocked(this.prog, 'r')) p.encore = clampVal(p.encore + gain, 0, p.maxEncore);
     if (kind !== 'break') {
       p.recentPayoffs.push(kind);
       if (p.recentPayoffs.length > 2) p.recentPayoffs.shift();
@@ -754,7 +779,12 @@ export class GameSimulation {
           this.j.bump(5.0, 0.032);
           this.sfx.jackpot();
           this.j.floatText(e.x, e.y - 20, 'ACT 1 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
-          this._setPendingModal(makeIntermissionModal(this.run));
+          if (this.prog && !this.prog.fullKit && !this.prog.slots.r) {
+            this.player.encore = 50;
+            this._setPendingModal(unlockEncoreMilestone(this.prog));
+          } else {
+            this._setPendingModal(makeIntermissionModal(this.run));
+          }
         } else {
           if (this.mode === 'run' && this.run.act === 2) {
             this.run.act2Time = Math.max(0, this.time - (this.run.act1Time || 0));

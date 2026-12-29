@@ -104,8 +104,29 @@ export class SoundFX {
   }
   hurt() { this.playTone(145, 50, 0.16, 'sawtooth', 0.065); }
   wave() {
-    this.playTone(440, 660, 0.11, 'square', 0.04);
-    this.playTone(660, 880, 0.14, 'square', 0.035, 85);
+    this.playTone(440, 660, 0.13, 'square', 0.075);
+    this.playTone(660, 880, 0.16, 'square', 0.065, 85);
+  }
+  discovery() {
+    this.playTone(587, 784, 0.12, 'triangle', 0.11, 0);
+    this.playTone(784, 988, 0.12, 'triangle', 0.10, 55);
+    this.playTone(988, 1175, 0.14, 'square', 0.095, 110);
+    this.playTone(1175, 1568, 0.24, 'triangle', 0.115, 165);
+    this.playTone(1568, 1568, 0.2, 'square', 0.07, 165);
+  }
+  unlock() {
+    this.playTone(392, 523, 0.14, 'sawtooth', 0.095, 0);
+    this.playTone(523, 659, 0.14, 'triangle', 0.105, 70);
+    this.playTone(659, 784, 0.16, 'sawtooth', 0.10, 140);
+    this.playTone(784, 1046, 0.28, 'triangle', 0.115, 210);
+    this.playTone(523, 1046, 0.24, 'square', 0.08, 210);
+  }
+  hijack() {
+    this.playTone(880, 210, 0.18, 'sawtooth', 0.12, 0);
+    this.playTone(220, 1180, 0.16, 'square', 0.10, 30);
+    this.playTone(622, 622, 0.24, 'sawtooth', 0.11, 90);
+    this.playTone(932, 932, 0.26, 'square', 0.095, 90);
+    setTimeout(() => this.voiceSnip(true), 120);
   }
 
   // New spell SFX
