@@ -1077,11 +1077,15 @@ export class GameSimulation {
       }
     }
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
+    p.hitFx = 0.45; p.hitDmg = dmg;
+    this.j.addRing(p.x, p.y, 30, '#ffffff', 0.22);
+    this.j.addRing(p.x, p.y, 46, '#e8432e', 0.36);
     const ka = angleBetween(sx, sy, p.x, p.y);
     p.vx += Math.cos(ka) * 90; p.vy += Math.sin(ka) * 90;
     this.j.spark(p.x, p.y, '#e8432e', 9, 64, 0.28);
     this.j.floatText(p.x, p.y - 16, this.mode === 'sandbox' ? 'HIT' : `-${dmg}`, '#e8432e', 0.65, { kind: this.mode === 'sandbox' ? 'word' : 'num' });
-    this.j.bump(3.6, 0.028);
+    this.j.bump(5.5, 0);
+    this.j.hitstop = Math.max(this.j.hitstop, 0.09); // longer than combat hitstop so a hit on you reads
     this.sfx.hurt();
     this.barks.trigger(this.getActivePersona().id, 'event', 'hurt', this.sfx);
     return true;
@@ -2110,6 +2114,7 @@ export class GameSimulation {
     p.atkAnimTimer = Math.max(0, p.atkAnimTimer - dt);
     p.atkPortraitTimer = Math.max(0, p.atkPortraitTimer - dt);
     p.hurtPortraitTimer = Math.max(0, p.hurtPortraitTimer - dt);
+    p.hitFx = Math.max(0, (p.hitFx || 0) - dt);
     if (p.fractureTimer > 0) {
       p.fractureTimer -= dt;
       if (p.fractureTimer <= 0) p.fractureHeat = Math.max(0, p.fractureHeat - 1);

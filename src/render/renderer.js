@@ -164,7 +164,28 @@ export class GameRenderer {
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
     this._drawFloatsHiRes(ctx, juice);
+    this._drawHitFlash(ctx, sim);
     this._drawHud(ctx, sim);
+  }
+
+  // Red screen edge when you take a hit; fades over 0.45s, wider for 2-heart hits
+  _drawHitFlash(ctx, sim) {
+    const p = sim.player;
+    if (!(p.hitFx > 0) || sim.dead || sim.dyingTimer > 0) return;
+    const w = ctx.canvas.width;
+    const h = ctx.canvas.height;
+    const k = p.hitFx / 0.45;
+    const depth = p.hitDmg > 1 ? 72 : 52;
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const t = Math.round(depth * (1 - i / 4));
+      ctx.fillStyle = `rgba(232,40,30,${(0.24 * k).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, t);
+      ctx.fillRect(0, h - t, w, t);
+      ctx.fillRect(0, t, t, h - 2 * t);
+      ctx.fillRect(w - t, t, t, h - 2 * t);
+    }
+    ctx.restore();
   }
 
   _drawArena(ctx, t) {
@@ -1070,12 +1091,13 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    if (!blink) {
+    {
       const baseFrame = this.sprites.getPlayerFrame(per.id, p.animState, p.animTime);
       const drawFrame = (p.flash > 0 || p.shiftFlash > 0.18)
         ? this.sprites.chars.getFlashCanvas(baseFrame)
         : baseFrame;
       ctx.save();
+      if (blink) ctx.globalAlpha = 0.4; // dim rather than vanish, so you never lose yourself
       ctx.translate(Math.round(p.x), Math.round(p.y + 8));
       if (p.flip) ctx.scale(-1, 1);
       if (isShifting && (1 - p.shiftTransTimer / p.shiftTransMax) < 0.45) {
@@ -1460,6 +1482,10 @@ export class GameRenderer {
     rndHudText(ctx, `[${p.personaIndex + 1}] ${per.name}`, 68, 13, per.accent, 11, 'left', null);
     for (let i = 0; i < 6; i++) {
       rndDrawHeart2x(ctx, 126 + i * 12, 13, i < p.hp, PAL.vermilion);
+    }
+    // Flash the hearts you just lost
+    if (p.hitFx > 0 && Math.floor(p.hitFx * 14) % 2 === 0) {
+      for (let i = p.hp; i < Math.min(6, p.hp + (p.hitDmg || 1)); i++) rndDrawHeart2x(ctx, 126 + i * 12, 13, true, '#ffffff');
     }
 
     const rUnlocked = isSlotUnlocked(sim.prog, 'r');

@@ -102,7 +102,10 @@ export class SoundFX {
     this.playTone(330, 82, 0.34, 'square', 0.05, 45);
     this.playTone(880, 220, 0.22, 'triangle', 0.045, 110);
   }
-  hurt() { this.playTone(145, 50, 0.16, 'sawtooth', 0.065); }
+  hurt() {
+    this.playTone(520, 130, 0.07, 'square', 0.11);
+    this.playTone(145, 45, 0.22, 'sawtooth', 0.14, 30);
+  }
   wave() {
     this.playTone(440, 660, 0.13, 'square', 0.075);
     this.playTone(660, 880, 0.16, 'square', 0.065, 85);
