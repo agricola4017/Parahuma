@@ -36,6 +36,7 @@ export function makePlayer(x, y) {
     heat: 0, // VON's gauntlets: 0..1
     overheated: false,
     heatHold: 0,
+    tagT: 0, // tag-in: swap right after a partner's hit and the first strike is stronger
     drawCut: 0, // SNIP: time left in which releasing a held swing cuts the whole dash path
     dashFromX: 0,
     dashFromY: 0,

@@ -94,6 +94,17 @@ export const DISARM_SECONDS = 4.5; // phase 2 runs longer
 // RIG up close: a shot that lands with the foe this near hits harder and comes back to the clip.
 export const POINT_BLANK = 36; // gap between RIG and the foe's edge
 const POINT_BLANK_MULT = 1.25;
+// What each combo hands back. All of it is something spamming runs out of; none of it is health.
+const COMBO_REFUND = {
+  boom: 'ammo', jackpot: 'ammo', boost: 'ammo', cash_out: 'ammo',
+  impale: 'heat', mantle: 'heat',
+  carve: 'dash', counter: 'dash',
+  bank: 'cds', slice: 'cds', cut_fuse: 'cds'
+};
+const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
+const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
+const TAG_WINDOW = 1.5;
+const TAG_MULT = 1.5;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -317,6 +328,7 @@ export class GameSimulation {
     this.dyingMax = DEATH_SECONDS;
     this.exits = [];
     this.dpsLog = [];
+    this.roses = [];
     this.carvePreview = null;
     this.actCleared = false;
     this.bossVictory = false;
@@ -344,6 +356,7 @@ export class GameSimulation {
     this.slugs = [];
     this.exits = [];
     this.dpsLog = [];
+    this.roses = [];
     this.carvePreview = null;
     this.needles = [];
     this.traps = [];
@@ -401,6 +414,7 @@ export class GameSimulation {
     this.slugs = [];
     this.exits = [];
     this.dpsLog = [];
+    this.roses = [];
     this.carvePreview = null;
     this.needles = [];
     this.traps = [];
@@ -430,6 +444,7 @@ export class GameSimulation {
     p.ammo = RIG_CLIP; p.reload = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = false;
     p.disarmed = false; this.disarm = null;
+    p.tagT = 0; this.roses = []; this.refundAt = {};
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
@@ -645,6 +660,7 @@ export class GameSimulation {
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
     if (kind !== 'break' && this.onCombo) this.onCombo(kind);
+    if (!opts.comped && !this._inSceneSteal) this._comboRefund(kind);
     if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
     if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
@@ -657,6 +673,31 @@ export class GameSimulation {
         sc.e = Math.max(0, sc.e - 1.0);
       }
     }
+  }
+
+  _comboRefund(kind) {
+    const what = COMBO_REFUND[kind];
+    if (!what) return;
+    const at = this.refundAt || (this.refundAt = {});
+    if (this.time - (at[kind] ?? -9) < REFUND_EVERY) return;
+    const p = this.player;
+    let text = null;
+    if (what === 'ammo' && (p.ammo < RIG_CLIP || p.reload > 0)) { p.ammo = RIG_CLIP; p.reload = 0; text = 'RELOADED'; }
+    else if (what === 'heat' && (p.heat > 0.05 || p.overheated)) { p.heat = 0; p.overheated = false; text = 'COOLED'; }
+    else if (what === 'dash' && p.dashCharges < 1) { p.dashCharges = 1; p.dashRecharge = 0; text = 'DASH BACK'; }
+    else if (what === 'cds') text = this._shaveCooldowns(1) ? 'COOLDOWNS -1s' : null;
+    if (!text) return;
+    at[kind] = this.time;
+    this.j.floatText(p.x, p.y + 16, text, '#7df9ff', 0.8, { kind: 'word' });
+    this.sfx.playTone(880, 1320, 0.07, 'triangle', 0.06);
+  }
+
+  _shaveCooldowns(sec) {
+    let any = false;
+    for (const cds of Object.values(this.player.cds)) {
+      for (const k of ['q', 'w', 'e']) if (cds[k] > 0) { cds[k] = Math.max(0, cds[k] - sec); any = true; }
+    }
+    return any;
   }
 
   consumeUnhingedBonus() {
@@ -802,6 +843,18 @@ export class GameSimulation {
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
     if (this.getActivePersona().id !== 'von') e.partnerHitAt = this.time;
+    if (!opts.silent) {
+      const who = this.getActivePersona().id;
+      const pl = this.player;
+      if (pl.tagT > 0 && dmg > 0) {
+        pl.tagT = 0;
+        dmg = Math.round(dmg * TAG_MULT);
+        this.j.floatText(e.x, e.y - 28, 'TAG IN!', '#7df9ff', 0.8, { kind: 'word' });
+        this.j.addRing(e.x, e.y, 22, '#7df9ff', 0.25);
+        this.j.bump(2.6, 0.03);
+      }
+      e.hitBy = who; e.hitAt = this.time;
+    }
 
     // PUNISH: SNIP / VON swings on a foe recovering from a missed attack hit hard and ignore its guard
     if (opts.melee && e.recoverTimer > 0) {
@@ -1232,6 +1285,7 @@ export class GameSimulation {
     p.payoffSinceShift = false;
     p.quickChangeUsed = false;
 
+    p.tagT = this.enemies.some((e) => e.hitBy === oldPer.id && this.time - e.hitAt < TAG_SETUP_AGE) ? TAG_WINDOW : 0;
     p.prevPersonaId = oldPer.id;
     p.personaIndex = next;
     p.shiftCd = 0.16; p.shiftFlash = 0.24;
@@ -2468,6 +2522,12 @@ export class GameSimulation {
     }
 
     p.phraseTimer = Math.max(0, (p.phraseTimer || 0) - dt);
+    p.tagT = Math.max(0, p.tagT - dt);
+    for (const rose of this.roses) {
+      rose.life -= dt;
+      if (rose.y < rose.floor) rose.y = Math.min(rose.floor, rose.y + rose.vy * dt);
+    }
+    if (this.roses.length) this.roses = this.roses.filter((r) => r.life > 0);
     p.atkCd = Math.max(0, p.atkCd - dt * (1 + 0.1 * this.phraseRank()));
     p.comboStepTimer = Math.max(0, p.comboStepTimer - dt);
     p.frenzyTimer = Math.max(0, (p.frenzyTimer || 0) - dt);
@@ -3499,7 +3559,16 @@ export class GameSimulation {
     const live = p.phraseTimer > 0;
     if (live && this.time - p.phraseAt < 0.2) return; // one swing, one link
     const who = this.getActivePersona().id;
-    if (live && (who === p.phraseWho || p.phraseChain.slice(-2).includes(kind))) return;
+    if (live && p.phraseChain.slice(-2).includes(kind)) {
+      // the same trick again: the crowd cools off a step
+      if (this.time - p.phraseAt > 0.6 && p.phraseRank > 0) {
+        p.phraseRank--; p.phraseAt = this.time;
+        this.j.floatText(p.x, p.y - 30, 'ENCORE? NO.', '#9c8899', 0.6, { kind: 'word' });
+      }
+      return;
+    }
+    if (live && who === p.phraseWho) return;
+    const was = live ? p.phraseRank : 0;
     p.phraseWho = who;
     p.phraseChain = live ? [...p.phraseChain, kind].slice(-5) : [kind];
     p.phraseRank = live ? Math.min(4, (p.phraseRank || 0) + 1) : 0;
@@ -3507,9 +3576,29 @@ export class GameSimulation {
     p.phraseAt = this.time;
     if (p.phraseRank > 0) {
       this.run.bestPhrase = Math.max(this.run.bestPhrase || 0, p.phraseRank);
-      this.j.floatText(p.x, p.y - 30, `PHRASE ${p.phraseRank}!`, '#7df9ff', 0.7, { kind: 'word' });
-      this.sfx.playTone(440 + p.phraseRank * 140, 660 + p.phraseRank * 180, 0.12, 'triangle', 0.09);
+      // a rising note per link, and a short freeze so it lands
+      const step = [1, 1.125, 1.25, 1.5, 2][p.phraseRank];
+      this.sfx.playTone(523 * step, 523 * step * 1.02, 0.16, 'triangle', 0.11);
+      this.sfx.playTone(1046 * step, 1046 * step, 0.1, 'square', 0.035, 50);
+      this.j.bump(2 + p.phraseRank * 0.6, 0.03);
+      this.roomBestRank = Math.max(this.roomBestRank || 0, p.phraseRank);
+      if (p.phraseRank >= 3 && p.phraseRank > was) this._crowdCheer(p.phraseRank);
     }
+  }
+
+  _crowdCheer(rank) {
+    const p = this.player;
+    this.j.floatText(p.x, p.y - 42, rank >= 4 ? 'BRAVO!!' : 'BRAVO!', '#ff8ab8', 1.0, { kind: 'word' });
+    this.sfx.playNoise(0.9, 1800, rank >= 4 ? 0.16 : 0.1);
+    this.sfx.playNoise(0.6, 900, 0.08, 0.15);
+    const n = rank >= 4 ? 12 : 6;
+    for (let i = 0; i < n; i++) {
+      this.roses.push({
+        x: ARENA.bounds.x + 12 + Math.random() * (ARENA.bounds.w - 24), y: ARENA.bounds.y - 8 - Math.random() * 30,
+        floor: ARENA.bounds.y + 16 + Math.random() * (ARENA.bounds.h - 24), vy: 55 + Math.random() * 35, life: 3.2
+      });
+    }
+    if (this.roses.length > 40) this.roses.splice(0, this.roses.length - 40);
   }
 
   _startRecovery(e, sec) {

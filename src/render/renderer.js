@@ -141,6 +141,7 @@ export class GameRenderer {
     this._drawTraps(ctx, sim);
     this._drawDice(ctx, sim);
     this._drawDeployTimers(ctx, sim);
+    this._drawRoses(ctx, sim);
     this._drawAfterimages(ctx, juice);
     this._drawNeedles(ctx, sim, 'ground');
 
@@ -205,6 +206,7 @@ export class GameRenderer {
     ctx.imageSmoothingEnabled = false;
     this._drawFloatsHiRes(ctx, juice);
     this._drawHitFlash(ctx, sim);
+    if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
     this._drawHud(ctx, sim);
   }
 
@@ -648,6 +650,48 @@ export class GameRenderer {
   }
 
   // Every deployable wears a small bar that drains until it expires (or rolls, or launches).
+  _drawRoses(ctx, sim) {
+    for (const r of sim.roses) {
+      if (r.life < 0.8 && Math.floor(sim.time * 12) % 2) continue;
+      const x = Math.round(r.x); const y = Math.round(r.y);
+      pxRect(ctx, x - 1, y - 1, 3, 3, '#e8432e');
+      pxRect(ctx, x, y - 2, 1, 1, '#ff8ab8');
+      pxRect(ctx, x, y + 2, 1, 3, '#3f9a5a');
+    }
+  }
+
+  // The next key to press, over whatever is set up, with the time left on it. Drawn in HUD space.
+  _drawPrompts(ctx, sim) {
+    const has = (id) => isPersonaUnlocked(sim.prog, id);
+    const max = this._promptMax || (this._promptMax = new WeakMap());
+    const taken = [];
+    const show = (obj, key, num, col, left) => {
+      if (!(left > 0) || taken.length >= 4) return;
+      const x = obj.x * RND_SCALE; const y = obj.y * RND_SCALE - (obj.r || 6) * RND_SCALE - 30;
+      if (taken.some((t) => Math.abs(t.x - x) < 36 && Math.abs(t.y - y) < 22)) return;
+      taken.push({ x, y });
+      const full = Math.max(left, max.get(obj) || 0);
+      max.set(obj, full);
+      const w = rndKeyCapWidth(ctx, num, key);
+      const left0 = Math.round(x - w / 2);
+      rndKeyCap(ctx, left0, Math.round(y), num, key, col);
+      pxRect(ctx, left0, Math.round(y) + 19, Math.max(1, Math.round(w * (left / full))), 2, col);
+    };
+    const snip = '#ff3d9a'; const rig = '#5ee0a8'; const von = '#dfa43a';
+    for (const e of sim.enemies) {
+      if (e.isDummy) continue;
+      const open = Math.max(e.thrownTimer || 0, e.pinTimer || 0, e.stunTimer || 0, e.bleedStacks >= 2 ? e.bleedTimer : 0);
+      if (open > 0.15 && !(e.carveCd > 0) && has('snip') && sim.hasComboUnlocked('carve')) show(e, 'LMB', '1', snip, open);
+      else if (has('rig') && sim.hasComboUnlocked('cash_out') && (e.bleedStacks > 0 || e.cardMarkedTimer > 0)) show(e, 'RMB', '2', rig, Math.max(e.bleedTimer || 0, e.cardMarkedTimer || 0));
+    }
+    if (has('von')) {
+      const near = (o) => sim.enemies.some((e) => !e.isDummy && Math.hypot(e.x - o.x, e.y - o.y) < 60);
+      if (sim.hasComboUnlocked('impale')) for (const n of sim.needles) if (n.mode === 'pin' && near(n)) show(n, 'LMB', '3', von, n.life);
+      if (sim.hasComboUnlocked('boom')) for (const tr of sim.traps) if (tr.detonateTimer < 0 && near(tr)) show(tr, 'LMB', '3', von, tr.life);
+      if (sim.hasComboUnlocked('jackpot')) for (const die of sim.dice) if (die.parked && near(die)) show(die, 'LMB', '3', von, die.life);
+    }
+  }
+
   _drawDeployTimers(ctx, sim) {
     const max = this._deployMax || (this._deployMax = new WeakMap());
     const bar = (obj, left, dy) => {
@@ -1901,14 +1945,20 @@ export class GameRenderer {
       for (let i = 1; i < sim.stageTotal; i++) pxRect(ctx, x + Math.round((w * i) / sim.stageTotal), 60, 1, 7, PAL.ink);
       rndHudText(ctx, left === 0 ? 'CLEAR' : `${left} LEFT`, x + w + 8, 58, '#f2e5c6', 10);
     }
-    if (sim.phraseRank() > 0) {
-      const names = p.phraseChain.map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase())).join(' > ');
-      const label = `PHRASE ${p.phraseRank}  ${names}`;
-      const w = Math.min(440, label.length * 6 + 24);
-      pxRect(ctx, 320 - w / 2, 326, w, 20, PAL.ink);
-      pxRect(ctx, 320 - w / 2, 344, Math.round(w * (p.phraseTimer / 2.5)), 2, '#7df9ff');
-      rndHudText(ctx, label, 320, 330, '#7df9ff', 10, 'center', null);
+    // Style rank: D to S, draining; the chain that earned it underneath.
+    if (p.phraseTimer > 0) {
+      const rank = p.phraseRank || 0;
+      const letter = ['D', 'C', 'B', 'A', 'S'][rank];
+      const col = ['#c9b6c6', '#5ee0a8', '#7df9ff', '#ffcb47', '#ff3d9a'][rank];
+      const bx = 586; const by = 78;
+      pxRect(ctx, bx, by, 46, 46, PAL.ink);
+      pxStrokeRect(ctx, bx, by, 46, 46, rank >= 4 && Math.floor(sim.time * 8) % 2 ? '#ffffff' : col);
+      rndHudText(ctx, letter, bx + 23, by + 6, col, 28, 'center', null);
+      pxRect(ctx, bx + 4, by + 40, Math.round(38 * (p.phraseTimer / 2.5)), 3, col);
+      const names = p.phraseChain.slice(-3).map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase()));
+      names.forEach((n, i) => rndHudText(ctx, n, bx + 46, by + 50 + i * 11, i === names.length - 1 ? col : '#9c8899', 9, 'right', PAL.ink));
     }
+    if (p.tagT > 0) rndHudText(ctx, 'TAG IN READY', p.x * RND_SCALE, p.y * RND_SCALE + 30, '#7df9ff', 9, 'center', PAL.ink);
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {
