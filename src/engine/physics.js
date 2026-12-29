@@ -3,16 +3,19 @@ import { clampVal, pointInRect } from './math.js';
 export const FIXED_DT = 1 / 60;
 export const WALL_SPLAT_SPEED = 140;
 export const BOWLING_SPEED = 115;
+export const WALL_KICK_SPEED = 125;
 
 export class PhysicsEngine {
   constructor() {
     this.wallSplats = [];
     this.bowlingHits = [];
+    this.playerWallHits = [];
   }
 
   beginStep() {
     this.wallSplats.length = 0;
     this.bowlingHits.length = 0;
+    this.playerWallHits.length = 0;
   }
 
   integrateBody(body, dt, drag = 0.015) {
@@ -25,7 +28,7 @@ export class PhysicsEngine {
     if (Math.abs(body.vy) < 0.25) body.vy = 0;
   }
 
-  resolveBounds(body, bounds, canSplat = false) {
+  resolveBounds(body, bounds, canSplat = false, recordWallKick = false) {
     const minX = bounds.x + body.r;
     const maxX = bounds.x + bounds.w - body.r;
     const minY = bounds.y + body.r;
@@ -37,12 +40,18 @@ export class PhysicsEngine {
       if (canSplat && impact >= WALL_SPLAT_SPEED && body.splatCd <= 0) {
         this.wallSplats.push({ body, nx: 1, ny: 0, speed: impact });
       }
+      if (recordWallKick && (impact > 35 || body.dashTimer > 0)) {
+        this.playerWallHits.push({ nx: 1, ny: 0, x: body.x, y: body.y });
+      }
       body.vx = Math.abs(body.vx) * 0.35;
     } else if (body.x > maxX) {
       const impact = body.vx;
       body.x = maxX;
       if (canSplat && impact >= WALL_SPLAT_SPEED && body.splatCd <= 0) {
         this.wallSplats.push({ body, nx: -1, ny: 0, speed: impact });
+      }
+      if (recordWallKick && (impact > 35 || body.dashTimer > 0)) {
+        this.playerWallHits.push({ nx: -1, ny: 0, x: body.x, y: body.y });
       }
       body.vx = -Math.abs(body.vx) * 0.35;
     }
@@ -53,6 +62,9 @@ export class PhysicsEngine {
       if (canSplat && impact >= WALL_SPLAT_SPEED && body.splatCd <= 0) {
         this.wallSplats.push({ body, nx: 0, ny: 1, speed: impact });
       }
+      if (recordWallKick && (impact > 35 || body.dashTimer > 0)) {
+        this.playerWallHits.push({ nx: 0, ny: 1, x: body.x, y: body.y });
+      }
       body.vy = Math.abs(body.vy) * 0.35;
     } else if (body.y > maxY) {
       const impact = body.vy;
@@ -60,11 +72,14 @@ export class PhysicsEngine {
       if (canSplat && impact >= WALL_SPLAT_SPEED && body.splatCd <= 0) {
         this.wallSplats.push({ body, nx: 0, ny: -1, speed: impact });
       }
+      if (recordWallKick && (impact > 35 || body.dashTimer > 0)) {
+        this.playerWallHits.push({ nx: 0, ny: -1, x: body.x, y: body.y });
+      }
       body.vy = -Math.abs(body.vy) * 0.35;
     }
   }
 
-  resolveCircleAABB(body, box, canSplat = false) {
+  resolveCircleAABB(body, box, canSplat = false, recordWallKick = false) {
     const cx = clampVal(body.x, box.x, box.x + box.w);
     const cy = clampVal(body.y, box.y, box.y + box.h);
     const dx = body.x - cx;
@@ -97,6 +112,9 @@ export class PhysicsEngine {
     body.y += ny * pen;
 
     const vn = body.vx * nx + body.vy * ny;
+    if (recordWallKick && (vn < -35 || body.dashTimer > 0)) {
+      this.playerWallHits.push({ nx, ny, x: body.x, y: body.y });
+    }
     if (vn < 0) {
       const impact = -vn;
       if (canSplat && impact >= WALL_SPLAT_SPEED && body.splatCd <= 0) {

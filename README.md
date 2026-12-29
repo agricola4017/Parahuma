@@ -41,10 +41,24 @@ src/
 | Interaction | Effect |
 | --- | --- |
 | `FORCE` → `SLUG` | **Hyper-Boost:** Redirects any bullet at `420 px/s` piercing `16!` rail-slug (detonates traps & walls) |
+| `FORCE` → `BLADE` (Pin) | **Impale Harpoon:** Launches hovering needle at `460 px/s` (`15!` pierce, **Wall-Pins** enemies for `1.35s`!) |
 | `BLADE` → `SLUG` | **Multi-Slice Spray:** Splits bullet into a `3`-pellet bleed fan (`5` pellets on 2nd slice; capped) |
-| `FORCE` / `Boosted SLUG` / `Flying Enemy` → `TRAP` | **Overcharged Detonation:** `18!` AoE blast, strong knockback, `0.06s` chain-detonates adjacent traps |
-| Shift with active `BLADE` needles | **Blade-Mantle:** Orbiting needles wrap the active persona (`4.5s`), `+2` bleed on melee & shred 1 weak bullet each |
+| `TRAP` + (`FORCE` / `Boosted SLUG` / `Lance` / `Flying Enemy`) | **Overcharged Detonation:** `18!` AoE blast, strong knockback, `0.06s` chain-detonates adjacent traps |
+| Shift with active `BLADE` needles | **Blade-Mantle:** Orbiting needles wrap the active persona (`4.5s`), blade-clamp **VON**'s fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
+| **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
+| **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
 | **Timing Counter** (`Shift`/`F`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
+
+## Movement Tech
+
+* **Smooth Momentum + Dash-Strike:** Weighted acceleration/deceleration, `65%` dash momentum carry into a `0.14s` glide window where attacks get `+2` dmg.
+* **Chain-Dash:** Tapping `Space` cleanly inside the `0.14s` glide window triggers **1 free faster rhythmic Chain-Dash** (rising pitch).
+* **Wall-Kick / Pillar-Bounce:** Dashing into outer walls or brass pillars reflects cleanly with 35% steering blend toward movement/aim and refunds dash recharge.
+* **Persona Shift-Step:** Shifting cancels recovery with a directional `+135 px/s` snap-step, outgoing ghost afterimage, and brief i-frames.
+* **Signature Persona Dashes:**
+  * **SNIP (*Silk Blink*):** Slices through enemies (`3` dmg + bleed); dashing through a Pin-Needle triggers **Thread-Zip** (`+1` dash charge).
+  * **RIG (*Card-Slide*):** Fires Hanging Slugs mid-slide without stopping; crossing an armed trap triggers **Mine-Hop** (`+55 px/s` boost).
+  * **VON (*Brimstone Rush*):** Live front `FORCE` rush shoulder-boosts Slugs, Impales Needles, and rams enemies (`6` dmg + knockback).
 
 ## Controls
 

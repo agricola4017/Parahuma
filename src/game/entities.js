@@ -13,6 +13,7 @@ export function makePlayer(x, y) {
     id: nextId(),
     x, y,
     vx: 0, vy: 0,
+    moveVx: 0, moveVy: 0,
     r: 7,
     aim: 0,
     flip: false,
@@ -24,6 +25,12 @@ export function makePlayer(x, y) {
     dashCharges: 2,
     dashRecharge: 0,
     dashTimer: 0,
+    dashGrace: 0,
+    chainDashCount: 0,
+    wallKickCd: 0,
+    rushHitIds: new Set(),
+    lastDashDirX: 1,
+    lastDashDirY: 0,
     dashDx: 1,
     dashDy: 0,
     iframes: 0,
@@ -73,6 +80,10 @@ export function makeEnemy(kind, x, y) {
     bleedTimer: 0,
     bleedTick: 0.45,
     splatCd: 0,
+    pinTimer: 0,
+    pinX: x,
+    pinY: y,
+    impaledByLance: false,
     isThrown: false,
     thrownTimer: 0,
     hitByBowling: new Set(),
@@ -121,10 +132,14 @@ export function makeNeedle(opts) {
     spin: opts.spin ?? 11,
     life: opts.life ?? 4.2,
     maxLife: opts.life ?? 4.2,
-    mode: opts.mode || 'pin', // pin | mantle
+    mode: opts.mode || 'pin', // pin | mantle | lance
     orbitAngle: opts.orbitAngle ?? 0,
     orbitRadius: opts.orbitRadius ?? 21,
     hitCooldown: new Map(),
+    hitIds: new Set(),
+    pierce: opts.pierce ?? 2,
+    dmg: opts.dmg ?? 4,
+    zipUsed: false,
     shieldCharges: 1
   };
 }

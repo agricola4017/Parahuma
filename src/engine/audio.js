@@ -62,7 +62,23 @@ export class SoundFX {
   }
   whiff() { this.playTone(190, 120, 0.08, 'sine', 0.035); }
   shift() { this.playTone(390, 740, 0.08, 'square', 0.038); }
-  dash() { this.playTone(260, 520, 0.08, 'sine', 0.038); }
+  dash(chain = 0) {
+    this.playTone(260 + chain * 90, 520 + chain * 130, 0.08, 'sine', 0.04);
+  }
+  wallKick() {
+    this.playTone(420, 920, 0.08, 'square', 0.045);
+    this.playTone(620, 1080, 0.06, 'triangle', 0.03, 24);
+  }
+  zip() {
+    this.playTone(660, 1380, 0.09, 'sawtooth', 0.042);
+  }
+  shatter() {
+    this.playTone(1240, 260, 0.14, 'sawtooth', 0.055);
+    this.playTone(180, 52, 0.16, 'triangle', 0.065);
+  }
+  pin() {
+    this.playTone(880, 240, 0.11, 'square', 0.05);
+  }
   hurt() { this.playTone(145, 50, 0.16, 'sawtooth', 0.065); }
   wave() {
     this.playTone(440, 660, 0.11, 'square', 0.04);

@@ -3,15 +3,18 @@ import { makeSlug } from './entities.js';
 
 export const MAX_SLICE_DEPTH = 2;
 export const BOOST_SPEED = 420;
+export const LANCE_SPEED = 460;
 export const TRAP_BLAST_RADIUS = 36;
 export const TRAP_CHAIN_DELAY = 0.06;
 
 /**
  * Implements Parahuma's 4-tag systemic physics rules:
  * SLUG + FORCE  -> Hyper-Boosted fiery rail-slug (420 px/s, piercing 16!)
+ * BLADE + FORCE -> Impale Harpoon lance (460 px/s, piercing 15!, wall-pins enemies!)
  * SLUG + BLADE  -> Multi-Slice shrapnel bleed fan (3 -> 5 pellets, capped at 2)
  * TRAP + (FORCE | Boosted SLUG | Flying Enemy) -> Overcharged chain detonation (18!)
  * Active BLADE Needles on Persona Shift -> Orbiting Blade-Mantle (4.5s, bleed + shred 1 weak bullet)
+ * VON Heavy Fist / Clap & Crush vs Bleed / Mantle -> Crimson Shatter burst!
  */
 export class InteractionSystem {
   constructor(juice, sfx) {
@@ -19,10 +22,11 @@ export class InteractionSystem {
     this.sfx = sfx;
   }
 
-  // FORCE arc (e.g., VON fist punch or Clap & Crush) interacting with live arena SLUGs & TRAPs
-  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, dmgMult = 1) {
+  // FORCE arc (e.g., VON fist punch, Clap & Crush, or Brimstone Rush) interacting with SLUGs, TRAPs, and BLADEs
+  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, needles = [], dmgMult = 1) {
     let boosted = 0;
     let triggered = 0;
+    let impaled = 0;
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
@@ -40,7 +44,62 @@ export class InteractionSystem {
       triggered++;
     }
 
-    return { boosted, triggered };
+    for (let i = 0; i < needles.length; i++) {
+      const n = needles[i];
+      if (n.mode !== 'pin') continue;
+      if (!circleHitsArc(n.x, n.y, n.r + 4, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
+      this.launchNeedleLance(n, arcAngle, dmgMult);
+      impaled++;
+    }
+
+    return { boosted, triggered, impaled };
+  }
+
+  launchNeedleLance(needle, dirAngle, dmgMult = 1) {
+    needle.mode = 'lance';
+    needle.vx = Math.cos(dirAngle) * LANCE_SPEED;
+    needle.vy = Math.sin(dirAngle) * LANCE_SPEED;
+    needle.angle = dirAngle;
+    needle.spin = 0;
+    needle.life = 1.25;
+    needle.maxLife = 1.25;
+    needle.dmg = Math.round(15 * dmgMult);
+    needle.pierce = 2;
+    needle.hitIds.clear();
+
+    this.j.spark(needle.x, needle.y, '#ff3d9a', 8, 86, 0.28);
+    this.j.spark(needle.x, needle.y, '#ffcb47', 6, 72, 0.24);
+    this.j.floatText(needle.x, needle.y - 10, 'IMPALE!', '#ff3d9a', 0.65);
+    this.j.bump(3.4, 0.05);
+    this.sfx.boost();
+    this.sfx.slice();
+  }
+
+  tryBladeShatter(enemy, mantleCount) {
+    if (enemy.bleedStacks <= 0 && mantleCount <= 0) return 0;
+    const bonus = Math.min(18, enemy.bleedStacks * 5 + (mantleCount > 0 ? 4 : 0));
+    enemy.bleedStacks = 0;
+    enemy.bleedTimer = 0;
+
+    this.j.addRing(enemy.x, enemy.y, 24, '#ff3d9a', 0.24);
+    this.j.spark(enemy.x, enemy.y, '#ff3d9a', 11, 95, 0.34);
+    this.j.spark(enemy.x, enemy.y, '#f2e5c6', 7, 82, 0.26);
+    this.j.floatText(enemy.x, enemy.y - 17, `SHATTER! +${bonus}`, '#ff3d9a', 0.78);
+    this.j.bump(3.8, 0.055);
+    this.sfx.shatter();
+    return bonus;
+  }
+
+  triggerNeedleZip(needle, player) {
+    needle.zipUsed = true;
+    player.dashCharges = Math.min(2, player.dashCharges + 1);
+    player.dashRecharge = 0;
+    player.vx += player.dashDx * 65;
+    player.vy += player.dashDy * 65;
+    this.j.addRing(needle.x, needle.y, 16, '#ff3d9a', 0.2);
+    this.j.spark(needle.x, needle.y, '#f2e5c6', 7, 68, 0.24);
+    this.j.floatText(player.x, player.y - 18, 'ZIP!', '#ff3d9a', 0.56);
+    this.sfx.zip();
   }
 
   hyperBoostSlug(slug, dirAngle, dmgMult = 1) {
@@ -186,16 +245,17 @@ export class InteractionSystem {
     }
   }
 
-  // On Persona Shift: convert active BLADE needles into an orbiting Blade-Mantle!
+  // On Persona Shift: convert pinned BLADE needles into an orbiting Blade-Mantle! (leave flying lances alone)
   convertNeedlesToMantle(needles, player) {
     let count = 0;
     for (let i = 0; i < needles.length; i++) {
       const n = needles[i];
+      if (n.mode === 'lance') continue;
       n.mode = 'mantle';
       n.life = 4.5;
       n.maxLife = 4.5;
       n.shieldCharges = 1;
-      n.orbitAngle = (i / Math.max(1, needles.length)) * Math.PI * 2;
+      n.orbitAngle = (count / Math.max(1, needles.length)) * Math.PI * 2;
       n.orbitRadius = 21;
       count++;
     }

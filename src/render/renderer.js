@@ -175,7 +175,14 @@ export class GameRenderer {
           pxRect(ctx, e.x - 6 + b * 3, e.y - 17, 2, 2, PAL.magenta);
         }
       }
-      if (e.stunTimer > 0) pxText(ctx, '!', e.x, e.y - 20, PAL.brassLight, PAL.ink, 'center');
+      // Pinned enemy crimson silk threads!
+      if (e.pinTimer > 0) {
+        pxLine(ctx, e.pinX - 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
+        pxLine(ctx, e.pinX + 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
+        pxText(ctx, 'PIN', e.x, e.y - 21, PAL.magenta, PAL.ink, 'center');
+      } else if (e.stunTimer > 0) {
+        pxText(ctx, '!', e.x, e.y - 20, PAL.brassLight, PAL.ink, 'center');
+      }
     }
   }
 
@@ -193,8 +200,18 @@ export class GameRenderer {
 
   _drawNeedles(ctx, sim, foreground) {
     for (const n of sim.needles) {
-      const isFront = n.mode !== 'mantle' || Math.sin(n.orbitAngle) >= 0;
+      const isFront = n.mode === 'lance' || n.mode !== 'mantle' || Math.sin(n.orbitAngle) >= 0;
       if (isFront !== foreground) continue;
+      if (n.mode === 'lance') {
+        const sp = Math.hypot(n.vx, n.vy) || 1;
+        const tx = n.x - (n.vx / sp) * 20;
+        const ty = n.y - (n.vy / sp) * 20;
+        pxLine(ctx, tx, ty, n.x, n.y, PAL.magenta, 4);
+        pxLine(ctx, tx, ty, n.x, n.y, PAL.brassLight, 2);
+        pxLine(ctx, tx, ty, n.x, n.y, '#ffffff', 1);
+      } else if (n.mode === 'pin' && !n.zipUsed) {
+        pxEllipseRing(ctx, n.x, n.y, 7 + Math.round(Math.sin(sim.time * 8)), 6, PAL.magenta, 2, Math.floor(sim.time * 10));
+      }
       ctx.save();
       ctx.translate(Math.round(n.x), Math.round(n.y));
       ctx.rotate(n.angle);
@@ -233,6 +250,15 @@ export class GameRenderer {
       const ry = p.y - 2 + aimY * rReach + perpY * 6 + Math.cos(sim.time * 3.5) * 1.4;
       ctx.drawImage(this.sprites.gauntlet, Math.round(lx - 8), Math.round(ly - 6));
       ctx.drawImage(this.sprites.gauntlet, Math.round(rx - 8), Math.round(ry - 6));
+      // Blade-Clamped Gauntlets visual when wearing SNIP's Blade-Mantle!
+      if (sim.countMantleNeedles() > 0) {
+        for (const [fx, fy] of [[lx, ly], [rx, ry]]) {
+          for (const dy of [-4, 0, 4]) {
+            pxLine(ctx, fx + aimX * 6, fy + dy, fx + aimX * 11, fy + dy, PAL.magenta, 2);
+            pxRect(ctx, fx + aimX * 11, fy + dy, 1, 1, PAL.parchment);
+          }
+        }
+      }
     }
 
     const blink = p.iframes > 0 && Math.floor(sim.time * 24) % 2 === 0;
@@ -304,9 +330,15 @@ export class GameRenderer {
     for (const b of ARENA.pillars) pxStrokeRect(ctx, b.x, b.y, b.w, b.h, '#ffe047');
     pxStrokeRect(ctx, ARENA.bounds.x, ARENA.bounds.y, ARENA.bounds.w, ARENA.bounds.h, 'rgba(255,224,71,0.55)');
 
-    // Player collider + velocity + counter ring
+    // Player collider + momentum vector + dashGrace / counter rings
     const p = sim.player;
     pxEllipseRing(ctx, p.x, p.y, p.r, p.r, '#3ee08e');
+    const pvX = p.vx + p.moveVx;
+    const pvY = p.vy + p.moveVy;
+    if (Math.hypot(pvX, pvY) > 6) {
+      pxLine(ctx, p.x, p.y, p.x + pvX * 0.14, p.y + pvY * 0.14, '#5ee0a8');
+    }
+    if (p.dashGrace > 0) pxEllipseRing(ctx, p.x, p.y, p.r + 4, p.r + 4, '#ffcb47');
     if (p.ctrActive > 0) pxEllipseRing(ctx, p.x, p.y, p.r + 7, p.r + 7, '#ffffff');
     if (p.ctrWhiff > 0) pxEllipseRing(ctx, p.x, p.y, p.r + 5, p.r + 5, '#e8432e');
 
@@ -324,10 +356,11 @@ export class GameRenderer {
 
     // Telemetry strip at bottom
     const entTotal = 1 + sim.enemies.length + sim.slugs.length + sim.needles.length + sim.traps.length;
-    pxRect(ctx, 4, WORLD_H - 13, 212, 10, 'rgba(11,7,16,0.9)');
+    const per = sim.getActivePersona();
+    pxRect(ctx, 4, WORLD_H - 13, 286, 10, 'rgba(11,7,16,0.9)');
     pxText(
       ctx,
-      `SIM:${sim.lastSimMs.toFixed(1)}MS ENT:${entTotal} SLG:${sim.slugs.length} BLD:${sim.needles.length} TRP:${sim.traps.length}`,
+      `SIM:${sim.lastSimMs.toFixed(1)}MS ENT:${entTotal} SLG:${sim.slugs.length} BLD:${sim.needles.length} TRP:${sim.traps.length} | ${per.dash.name}`,
       8, WORLD_H - 10, '#5ee0a8', null
     );
   }
