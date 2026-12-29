@@ -2,7 +2,67 @@
 
 export const PERSIST_UNLOCKS = false;
 
-export const COMBO_ORDER = ['boost', 'boom', 'counter', 'impale', 'slice', 'bank', 'mantle', 'jackpot', 'carve', 'cut_fuse'];
+export const PERSONA_LORE = {
+  snip: {
+    id: 'snip',
+    num: 1,
+    name: 'SNIP',
+    dept: 'Wardrobe',
+    accent: '#ff3d9a',
+    token: '[1:SNIP]',
+    quote: 'TERRIBLE REVIEW. MOVE OVER.',
+    introRole: 'Wardrobe ([1:SNIP])',
+    qName: '[1:SNIP] [K:Q] Silk Garrote',
+    qDiagram: 'impale',
+    qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
+    lmbName: '[1:SNIP] [K:LMB] Shear Slash',
+    lmbDiagram: 'slice',
+    lmbDesc: 'Slices incoming enemy bullets back into a bleeding fan.',
+    rmbQName: '[1:SNIP] [K:RMB] Pin Cushion & [K:Q] Garrote',
+    rmbQDiagram: 'impale',
+    rmbQDesc: 'Drops 3 spinning Pins for [3:VON] lances or [2:RIG] bank-shots, plus guard-breaking hook.'
+  },
+  rig: {
+    id: 'rig',
+    num: 2,
+    name: 'RIG',
+    dept: 'Box Office',
+    accent: '#5ee0a8',
+    token: '[2:RIG]',
+    quote: 'TERRIBLE ODDS. MOVE OVER.',
+    introRole: 'Box Office ([2:RIG])',
+    qName: '[2:RIG] [K:Q] Loaded Dice',
+    qDiagram: 'jackpot',
+    qDesc: 'Tosses a bouncing die that spawns bullets, mines, or big Jackpot blasts.',
+    lmbName: '[2:RIG] [K:LMB] Revolver & Card',
+    lmbDiagram: 'boost',
+    lmbDesc: 'Fires hovering bullets ready to be punched by [3:VON] or sliced by [1:SNIP].',
+    rmbQName: '[2:RIG] [K:RMB] House Chips & [K:Q] Dice',
+    rmbQDiagram: 'boom',
+    rmbQDesc: 'Places explosive Chip-Mines and bouncing Loaded Dice for armor-breaking blasts.'
+  },
+  von: {
+    id: 'von',
+    num: 3,
+    name: 'VON',
+    dept: 'Royal Box',
+    accent: '#dfa43a',
+    token: '[3:VON]',
+    quote: 'TERRIBLE FORM. MOVE OVER.',
+    introRole: 'Royal Box ([3:VON])',
+    qName: '[3:VON] [K:Q] Royal Decree',
+    qDiagram: 'table_flip',
+    qDesc: 'Shockwave slam that stuns nearby enemies and detonates [2:RIG] [K:RMB] Chip-Mines.',
+    lmbName: '[3:VON] [K:LMB] Haunted Fist',
+    lmbDiagram: 'boost',
+    lmbDesc: 'Punches [2:RIG] bullets into rail-shots, [1:SNIP] pins into lances, and detonates mines.',
+    rmbQName: '[3:VON] [K:RMB] Clap & Crush & [K:Q] Decree',
+    rmbQDiagram: 'boom',
+    rmbQDesc: 'Pulls enemies and setups together, then slams them for massive armor break.'
+  }
+};
+
+export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'mantle', 'carve', 'cut_fuse'];
 
 export const COMBO_CODEX = {
   boost: {
@@ -10,9 +70,11 @@ export const COMBO_CODEX = {
     name: 'BOOST',
     tier: 'core',
     personas: ['rig', 'von'],
-    formula: 'RIG SLUG + VON FIST',
+    formula: '[2:RIG] [K:LMB] + [3:VON] [K:LMB]',
     diagram: 'boost',
-    spiel: 'Fast 16! rail-slug pierces 3 foes & blasts mines.',
+    how: 'Shoot a bullet with [2:RIG] [K:LMB], then punch it mid-air with [3:VON] [K:LMB].',
+    effect: 'Launches a fast 16-damage piercing shot that also detonates mines.',
+    spiel: 'Launches a fast 16-damage piercing shot that also detonates mines.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -21,9 +83,11 @@ export const COMBO_CODEX = {
     name: 'BOOM',
     tier: 'core',
     personas: ['rig', 'von'],
-    formula: 'FORCE / BOOST + CHIP-MINE',
+    formula: '[2:RIG] [K:RMB] + [3:VON] [K:LMB]',
     diagram: 'boom',
-    spiel: 'Armor breaker. Tears shields & boss pages from any angle.',
+    how: 'Drop a Chip-Mine with [2:RIG] [K:RMB], then punch ([3:VON] [K:LMB]) or slam ([3:VON] [K:Q]) it.',
+    effect: 'Big blast that shatters shields and boss armor from any angle.',
+    spiel: 'Big blast that shatters shields and boss armor from any angle.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -31,11 +95,26 @@ export const COMBO_CODEX = {
     id: 'counter',
     name: 'COUNTER',
     tier: 'core',
-    personas: ['rig', 'von', 'snip'],
-    formula: 'SHIFT PARRY',
+    personas: ['snip', 'rig', 'von'],
+    formula: '[K:Shift] PARRY',
     diagram: 'counter',
-    spiel: '0.22s parry negates hits, reflects shots & staggers melee.',
+    how: 'Tap [K:Shift] right before an enemy bullet or melee swing hits you.',
+    effect: 'Blocks the hit, reflects bullets back, and stuns melee attackers.',
+    spiel: 'Blocks the hit, reflects bullets back, and stuns melee attackers.',
     accent: '#5ee0a8',
+    relicIds: []
+  },
+  jackpot: {
+    id: 'jackpot',
+    name: 'FORCE JACKPOT',
+    tier: 'core',
+    personas: ['rig', 'von'],
+    formula: '[2:RIG] [K:Q] + [3:VON] [K:LMB]',
+    diagram: 'jackpot',
+    how: 'Toss a Loaded Die with [2:RIG] [K:Q], then punch it with [3:VON] [K:LMB].',
+    effect: 'Detonates the die immediately for a 42px blast and drops a free mine.',
+    spiel: 'Detonates the die immediately for a 42px blast and drops a free mine.',
+    accent: '#dfa43a',
     relicIds: []
   },
   impale: {
@@ -43,9 +122,11 @@ export const COMBO_CODEX = {
     name: 'IMPALE',
     tier: 'core',
     personas: ['snip', 'von'],
-    formula: 'SNIP PIN + VON FIST',
+    formula: '[1:SNIP] [K:RMB] + [3:VON] [K:LMB]',
     diagram: 'impale',
-    spiel: 'Harpoon lance silences channels & pins foes to walls.',
+    how: 'Drop Pins with [1:SNIP] [K:RMB], then punch them with [3:VON] [K:LMB].',
+    effect: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
+    spiel: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -54,9 +135,11 @@ export const COMBO_CODEX = {
     name: 'SLICE',
     tier: 'core',
     personas: ['snip', 'rig'],
-    formula: 'BULLET / SLUG + SNIP BLADE',
+    formula: '[1:SNIP] [K:LMB] + BULLET',
     diagram: 'slice',
-    spiel: 'Splits bullets into a bleed fan & reverses enemy fire.',
+    how: 'Slash incoming enemy bullets or hovering [2:RIG] slugs with [1:SNIP] [K:LMB].',
+    effect: 'Reverses enemy fire and splits shots into a bleeding fan.',
+    spiel: 'Reverses enemy fire and splits shots into a bleeding fan.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -65,9 +148,11 @@ export const COMBO_CODEX = {
     name: 'BANK-SHOT',
     tier: 'relic',
     personas: ['snip', 'rig'],
-    formula: 'PIN (RIG) + SLUG',
+    formula: '[1:SNIP] [K:RMB] + [2:RIG] [K:LMB]',
     diagram: 'bank',
-    spiel: 'Ricochets through prisms to flank shields & cover.',
+    how: 'Drop Pins with [1:SNIP] [K:RMB], switch to [2:RIG], and shoot them with [K:LMB].',
+    effect: 'Ricochets shots through prisms to flank shields and hit around pillars.',
+    spiel: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     accent: '#5ee0a8',
     relicIds: ['house_edge', 'marked_deck']
   },
@@ -76,31 +161,24 @@ export const COMBO_CODEX = {
     name: 'BLADE MANTLE',
     tier: 'relic',
     personas: ['snip', 'von'],
-    formula: 'NEAR PINS + SHIFT VON',
+    formula: '[1:SNIP] [K:RMB] + SHIFT [3:VON]',
     diagram: 'mantle',
-    spiel: 'Orbiting blades shred shots & detonate via Shatter.',
+    how: 'Stand near [1:SNIP] [K:RMB] Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
+    effect: 'Blocks enemy shots and explodes via Shatter on your next punch.',
+    spiel: 'Blocks enemy shots and explodes via Shatter on your next punch.',
     accent: '#ff3d9a',
     relicIds: ['coat_check', 'lined_coat']
-  },
-  jackpot: {
-    id: 'jackpot',
-    name: 'FORCE JACKPOT',
-    tier: 'relic',
-    personas: ['rig', 'von'],
-    formula: 'LOADED DIE + VON FIST',
-    diagram: 'jackpot',
-    spiel: 'Launches die into an instant 42px blast & mine.',
-    accent: '#dfa43a',
-    relicIds: ['high_roller', 'split_pot']
   },
   carve: {
     id: 'carve',
     name: 'CARVE',
     tier: 'relic',
     personas: ['snip', 'von'],
-    formula: 'BROKEN FOE + SNIP BLADE',
+    formula: 'STUN ([3:VON]) + [1:SNIP] [K:LMB]',
     diagram: 'carve',
-    spiel: '14! cash-out hit on stunned foes; drops a fresh Pin.',
+    how: 'Stun or break an enemy with [3:VON], then slash them with [1:SNIP] [K:LMB].',
+    effect: 'Deals a heavy 14-damage crit and drops a fresh Pin on the floor.',
+    spiel: 'Deals a heavy 14-damage crit and drops a fresh Pin on the floor.',
     accent: '#ff3d9a',
     relicIds: ['loose_thread', 'return_stitch']
   },
@@ -109,20 +187,39 @@ export const COMBO_CODEX = {
     name: 'CUT FUSE',
     tier: 'relic',
     personas: ['snip', 'rig'],
-    formula: 'CHIP-MINE + SNIP BLADE',
+    formula: '[2:RIG] [K:RMB] + [1:SNIP] [K:LMB]',
     diagram: 'cut_fuse',
-    spiel: 'Slides mine overcharged with a 40px snare thread.',
+    how: 'Drop a Chip-Mine with [2:RIG] [K:RMB], then slash it with [1:SNIP] [K:LMB].',
+    effect: 'Slides the armed mine forward trailing an enemy-snaring silk thread.',
+    spiel: 'Slides the armed mine forward trailing an enemy-snaring silk thread.',
     accent: '#ff3d9a',
     relicIds: ['long_fuse']
   }
 };
 
 const PRG_STORE_KEY = 'parahuma_prog_v1';
+const PRG_ALL_PERSONAS = ['snip', 'rig', 'von'];
 
-export function makeProgression(fullKit = false) {
+export function makeProgression(fullKit = false, lockedOverride = null) {
+  let locked = null;
+  if (!fullKit) {
+    locked = PRG_ALL_PERSONAS.includes(lockedOverride)
+      ? lockedOverride
+      : PRG_ALL_PERSONAS[Math.floor(Math.random() * PRG_ALL_PERSONAS.length)];
+  }
+  const startingPersonas = fullKit
+    ? PRG_ALL_PERSONAS.slice()
+    : PRG_ALL_PERSONAS.filter((id) => id !== locked);
+
   const prog = {
     fullKit: !!fullKit,
-    personas: { snip: !!fullKit, rig: true, von: true },
+    personas: {
+      snip: fullKit || locked !== 'snip',
+      rig: fullKit || locked !== 'rig',
+      von: fullKit || locked !== 'von'
+    },
+    startingPersonas,
+    hijackPersona: locked,
     slots: { q: true, w: !!fullKit, e: !!fullKit, r: !!fullKit },
     counter: !!fullKit,
     discovered: new Set()
@@ -136,8 +233,8 @@ export function makeProgression(fullKit = false) {
         if (saved && typeof saved === 'object') {
           if (saved.personas && typeof saved.personas === 'object') {
             prog.personas.snip = !!saved.personas.snip;
-            prog.personas.rig = saved.personas.rig !== false;
-            prog.personas.von = saved.personas.von !== false;
+            prog.personas.rig = !!saved.personas.rig;
+            prog.personas.von = !!saved.personas.von;
           }
           if (saved.slots && typeof saved.slots === 'object') {
             prog.slots.q = saved.slots.q !== false;
@@ -185,17 +282,24 @@ export function isCounterUnlocked(prog) {
   return !prog || prog.fullKit || !!prog.counter;
 }
 
-export function makeOpeningIntroModal() {
+export function makeOpeningIntroModal(prog = null) {
+  const startIds = (prog && Array.isArray(prog.startingPersonas) && prog.startingPersonas.length >= 2)
+    ? prog.startingPersonas
+    : ['rig', 'von'];
+  const pA = PERSONA_LORE[startIds[0]] || PERSONA_LORE.rig;
+  const pB = PERSONA_LORE[startIds[1]] || PERSONA_LORE.von;
+  const locked = (prog && prog.hijackPersona && PERSONA_LORE[prog.hijackPersona]) ? PERSONA_LORE[prog.hijackPersona] : null;
   return {
     kind: 'intro',
+    lockedPersona: locked ? locked.id : null,
     title: 'PARAHUMA — OPENING NIGHT',
     sub: 'ACT I · THE UNDERSTUDY',
     lines: [
       'You are the Understudy — an empty actor onstage.',
-      'Two theatre departments hijacked your head: RIG (Box Office) and VON (Royal Box).',
-      'One seat in the skull is still empty. Survive the Critic.'
+      `Tonight, ${pA.introRole} and ${pB.introRole} hijacked your head.`,
+      locked ? `Seat ${locked.num} in your skull is still empty. Survive the Critic.` : 'All three seats are occupied. Survive the Critic.'
     ],
-    tip: 'Shoot with RIG, punch & blast with VON. Press F or Scroll to shift.',
+    tip: `Attack with [K:LMB], cast with [K:RMB]. Press [K:F] to shift, [K:Space] near walls to Wall-Kick, and [K:Esc] to pause.`,
     cta: '[Space / Enter] STEP ONTO STAGE'
   };
 }
@@ -209,11 +313,16 @@ export function unlockCounterMilestone(prog) {
     kind: 'unlock',
     compact: true,
     title: 'NEW SKILL — TIMING COUNTER',
-    sub: 'Deflect shots and break attackers right before impact.',
+    sub: 'Deflect shots and stun attackers right before impact.',
     items: [
-      { name: 'Timing Counter [Shift]', diagram: 'counter', accent: '#5ee0a8', desc: '0.22s parry reflects bullets & staggers melee attackers.' }
+      {
+        name: 'Timing Counter [K:Shift]',
+        diagram: 'counter',
+        accent: '#5ee0a8',
+        desc: 'Press [K:Shift] just before a hit lands to reflect bullets back and stagger melee enemies.'
+      }
     ],
-    nextStep: 'relic_after_s1'
+    nextStep: 'scene_1_2'
   };
 }
 
@@ -222,34 +331,68 @@ export function unlockQSpellsMilestone(prog) {
     prog.slots.w = true;
     saveProgression(prog);
   }
+  const duo = (prog && Array.isArray(prog.startingPersonas) && prog.startingPersonas.length > 0)
+    ? prog.startingPersonas.slice(0, 2)
+    : ['rig', 'von'];
   return {
     kind: 'unlock',
-    title: 'NEW SLOT — Q SPELLS UNLOCKED',
-    sub: 'RIG and VON unlock their signature Q setups.',
-    items: [
-      { name: 'Loaded Dice [RIG Q]', diagram: 'jackpot', accent: '#5ee0a8', desc: 'Bouncing die spawns slugs, mines, or Jackpot blasts.' },
-      { name: 'Royal Decree [VON Q]', diagram: 'table_flip', accent: '#dfa43a', desc: 'Shockwave slam stuns foes & detonates nearby mines.' }
-    ],
-    nextStep: 'relic_after_s2'
+    title: 'NEW SLOT — [K:Q] SPELLS UNLOCKED',
+    sub: 'Your active personas unlock their signature [K:Q] setups. (+1 Heart)',
+    items: duo.map((pid) => {
+      const L = PERSONA_LORE[pid] || PERSONA_LORE.rig;
+      return { name: L.qName, diagram: L.qDiagram, accent: L.accent, desc: L.qDesc };
+    }),
+    healAmount: 1,
+    nextStep: 'scene_1_4'
   };
 }
 
-export function unlockSnipHijack(prog) {
+export function unlockHijackPersona(prog) {
+  const hid = (prog && prog.hijackPersona && PERSONA_LORE[prog.hijackPersona])
+    ? prog.hijackPersona
+    : 'snip';
   if (prog) {
-    prog.personas.snip = true;
+    prog.personas[hid] = true;
+    saveProgression(prog);
+  }
+  const L = PERSONA_LORE[hid];
+  return {
+    kind: 'hijack',
+    personaId: hid,
+    accent: L.accent,
+    quote: L.quote,
+    title: `HIJACK! ${L.name} TAKES THE STAGE`,
+    sub: `Lord Panning is down — ${L.dept} claims Seat ${L.num}! (+3 Hearts)`,
+    items: [
+      { name: L.lmbName, diagram: L.lmbDiagram, accent: L.accent, desc: L.lmbDesc },
+      { name: L.rmbQName, diagram: L.rmbQDiagram, accent: L.accent, desc: L.rmbQDesc }
+    ],
+    healAmount: 3,
+    nextStep: 'act2_start'
+  };
+}
+
+export const unlockSnipHijack = unlockHijackPersona;
+
+export function unlockESpellsMilestone(prog) {
+  if (prog) {
+    prog.slots.e = true;
     saveProgression(prog);
   }
   return {
-    kind: 'hijack',
-    personaId: 'snip',
-    quote: 'TERRIBLE FIT. MOVE OVER.',
-    title: 'HIJACK! SNIP TAKES THE STAGE',
-    sub: 'Wardrobe claims the empty seat right before Lord Panning!',
+    kind: 'unlock',
+    compact: true,
+    title: 'NEW SLOT — [K:E] SPELLS UNLOCKED',
+    sub: 'Every persona gains a signature movement or gamble tool.',
     items: [
-      { name: 'Shear Slash [SNIP LMB]', diagram: 'slice', accent: '#ff3d9a', desc: 'Slices bullets into bleed fans & reverses enemy fire.' },
-      { name: 'Pin Cushion [RMB] & Garrote [Q]', diagram: 'impale', accent: '#ff3d9a', desc: 'Drops 3 spinning Pins for VON Impale & reels guards open.' }
+      {
+        name: 'Signature [K:E] Spells',
+        diagram: 'unlock_e',
+        accent: '#5ee0a8',
+        desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing stakes bullets. [3:VON] [K:E] Dismissed throws enemies or your gauntlet.'
+      }
     ],
-    nextStep: 'relic_after_s3'
+    nextStep: 'scene_2_3'
   };
 }
 
@@ -261,29 +404,18 @@ export function unlockEncoreMilestone(prog) {
   return {
     kind: 'unlock',
     compact: true,
-    title: 'ENCORE EARNED — R OVERDRIVES',
-    sub: 'Silencing the Critic unlocks the 100-Encore ultimate meter.',
+    title: 'ENCORE EARNED — [K:R] OVERDRIVES',
+    sub: 'Fill Encore to 100 by landing combos, then unleash [K:R]. (+1 Heart)',
     items: [
-      { name: 'Encore Overdrives [R]', diagram: 'unlock_r', accent: '#ffcb47', desc: 'Land payoffs to fill Encore to 100, then unleash R.' }
+      {
+        name: 'Encore Overdrives [K:R]',
+        diagram: 'unlock_r',
+        accent: '#ffcb47',
+        desc: 'Unlocks your 100-Encore ultimate for [1:SNIP] [K:R], [2:RIG] [K:R], and [3:VON] [K:R]. You start Madam Misscue at 50 Encore.'
+      }
     ],
-    nextStep: 'intermission'
-  };
-}
-
-export function unlockESpellsMilestone(prog) {
-  if (prog) {
-    prog.slots.e = true;
-    saveProgression(prog);
-  }
-  return {
-    kind: 'unlock',
-    compact: true,
-    title: 'NEW SLOT — E SPELLS UNLOCKED',
-    sub: 'Full backstage kit unlocked for all three personas.',
-    items: [
-      { name: 'Signature E Spells [E]', diagram: 'unlock_e', accent: '#5ee0a8', desc: 'Cross-Stitch snap-back, Double or Nothing stake, Dismissed gauntlet.' }
-    ],
-    nextStep: 'relic_after_2_1'
+    healAmount: 1,
+    nextStep: 'scene_2_4'
   };
 }
 

@@ -36,6 +36,8 @@ export function makePlayer(x, y) {
     dashGrace: 0,
     chainDashCount: 0,
     wallKickCd: 0,
+    wallKickBoostTimer: 0,
+    wallKickStacks: 0,
     rushHitIds: new Set(),
     lastDashDirX: 1,
     lastDashDirY: 0,

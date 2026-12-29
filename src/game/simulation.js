@@ -14,8 +14,8 @@ import {
   triggerBossPhase2,
   updateLordPanning
 } from './boss.js';
-import { applyRelicChoice, getRelicLevel, rollFootworkChoices, rollRelicChoices } from './relics.js';
-import { getForkOptions, getPostClearModal, getSceneConfig, makeIntermissionModal, makePostSceneRelicModal, makeRunState } from './run.js';
+import { applyRelicChoice, getRelicLevel } from './relics.js';
+import { getPostClearModal, getSceneConfig, makeIntermissionModal, makeRunState } from './run.js';
 import {
   COMBO_CODEX,
   isCounterUnlocked,
@@ -24,7 +24,7 @@ import {
   makeOpeningIntroModal,
   makeProgression,
   recordComboDiscovery,
-  unlockEncoreMilestone
+  unlockHijackPersona
 } from './progression.js';
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 
@@ -145,27 +145,61 @@ export class GameSimulation {
     if (this.sfx && this.sfx.wave) this.sfx.wave();
   }
 
+  _advanceRunStep(next) {
+    if (!next) return;
+    if (next === 'scene_1_2') {
+      this.run.sceneIndex = 1;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'scene_1_3') {
+      this.run.sceneIndex = 2;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'scene_1_4' || next === 'boss') {
+      this.run.sceneIndex = 3;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'act2_start') {
+      this.run.act = 2;
+      this.run.sceneIndex = 0;
+      this.run.pickedForkRoom = null;
+      this.run.unpickedForkRoom = null;
+      this.run.pendingForkBonus = null;
+      this.actCleared = false;
+      this.bossVictory = false;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'scene_2_2') {
+      this.run.sceneIndex = 1;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'scene_2_3') {
+      this.run.sceneIndex = 2;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (next === 'scene_2_4') {
+      this.run.sceneIndex = 3;
+      if (this.prog && this.prog.slots.r && this.player.encore < 50) {
+        this.player.encore = 50;
+      }
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    }
+  }
+
   continueUnlockModal() {
     const m = this.run.pendingModal;
     if (!m || (m.kind !== 'unlock' && m.kind !== 'hijack')) return;
+    if (m.healAmount) this.player.hp = Math.min(this.player.maxHp, this.player.hp + m.healAmount);
+    else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
     this._setPendingModal(null);
-    if (next === 'relic_after_s1') {
-      this._setPendingModal(makePostSceneRelicModal(this.run, 0, this.prog));
-    } else if (next === 'relic_after_s2') {
-      this._setPendingModal(makePostSceneRelicModal(this.run, 1, this.prog));
-    } else if (next === 'relic_after_s3') {
-      this._setPendingModal(makePostSceneRelicModal(this.run, 2, this.prog));
-    } else if (next === 'intermission') {
-      this._setPendingModal(makeIntermissionModal(this.run));
-    } else if (next === 'relic_after_2_1') {
-      this._setPendingModal(makePostSceneRelicModal(this.run, 0, this.prog));
-    }
+    this._advanceRunStep(next);
   }
 
   _setPendingModal(modal) {
     this.run.pendingModal = modal;
-    if (modal && modal.kind === 'hijack' && this.sfx && this.sfx.hijack) this.sfx.hijack();
+    if (modal && modal.kind === 'hijack' && this.sfx && this.sfx.hijack) this.sfx.hijack(modal.personaId);
     else if (modal && modal.kind === 'unlock' && this.sfx && this.sfx.unlock) this.sfx.unlock();
     if (this.onModalChange) this.onModalChange(modal);
   }
@@ -195,6 +229,12 @@ export class GameSimulation {
     this.splitSeen = new Set();
     setArena(this.mode === 'misscue' ? 'promptCorner' : 'mainHall');
     this.player = makePlayer(this.mode === 'misscue' ? 84 : (this.mode === 'boss' ? 74 : 78), 102);
+    if (!isPersonaUnlocked(this.prog, PERSONA_ORDER[this.player.personaIndex])) {
+      const startId = (this.prog.startingPersonas && this.prog.startingPersonas[0]) || 'rig';
+      const idx = Math.max(0, PERSONA_ORDER.indexOf(startId));
+      this.player.personaIndex = idx;
+      this.player.prevPersonaId = PERSONA_ORDER[idx];
+    }
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
@@ -214,7 +254,7 @@ export class GameSimulation {
     this.setupModeEntities();
     if (this.mode === 'run' && !this._introShown) {
       this._introShown = true;
-      this._setPendingModal(makeOpeningIntroModal());
+      this._setPendingModal(makeOpeningIntroModal(this.prog));
     } else {
       this._setPendingModal(null);
     }
@@ -273,6 +313,7 @@ export class GameSimulation {
     p.y = 102;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
+    p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = 0.6; p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
     p.refundCd = { snip: 0, rig: 0, von: 0 };
@@ -300,55 +341,14 @@ export class GameSimulation {
     else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
     this._setPendingModal(null);
-
-    if (next === 'fork') {
-      this._setPendingModal({ kind: 'fork' });
-      return;
-    }
-    if (next === 'footwork') {
-      this._setPendingModal({
-        kind: 'footwork',
-        title: 'SCENE 2 CLEARED — PICK FOOTWORK',
-        choices: rollFootworkChoices(this.run.relics),
-        nextStep: 'dress',
-        healOnClose: false
-      });
-      return;
-    }
-    if (next === 'dress') {
-      this.run.sceneIndex = 2;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-      return;
-    }
-    if (next === 'boss') {
-      this.run.sceneIndex = 3;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-      return;
-    }
-    if (next === 'act2_start') {
-      this.run.act = 2;
-      this.run.sceneIndex = 0;
-      this.run.pickedForkRoom = null;
-      this.run.unpickedForkRoom = null;
-      this.run.pendingForkBonus = null;
-      this.actCleared = false;
-      this.bossVictory = false;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    }
+    this._advanceRunStep(next);
   }
 
   chooseFork(roomId) {
+    // Kept as a safe no-op fallback if called externally
     const m = this.run.pendingModal;
     if (!m || m.kind !== 'fork') return;
-    const opts = getForkOptions(this.run.act);
-    const picked = opts.find((o) => o.roomId === roomId) || opts[0];
-    const other = opts.find((o) => o.roomId !== picked.roomId) || opts[1];
-    this.run.pickedForkRoom = picked.roomId;
-    this.run.unpickedForkRoom = other ? other.roomId : picked.roomId;
-    this.run.pendingForkBonus = picked.bonus || null;
+    this.run.pickedForkRoom = roomId;
     this.run.sceneIndex = 1;
     this._setPendingModal(null);
     const cfg = getSceneConfig(this.run);
@@ -512,6 +512,22 @@ export class GameSimulation {
     return 0;
   }
 
+  consumeWallKickMomentum() {
+    const p = this.player;
+    if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) {
+      const stacks = p.wallKickStacks;
+      const mult = stacks >= 2 ? 1.6 : 1.3;
+      p.wallKickBoostTimer = 0;
+      p.wallKickStacks = 0;
+      if (this.sfx && this.sfx.momentumBoost) this.sfx.momentumBoost();
+      this.j.addRing(p.x, p.y, 26, stacks >= 2 ? '#ffcb47' : '#5ee0a8', 0.24);
+      this.j.spark(p.x, p.y, stacks >= 2 ? '#ffcb47' : '#5ee0a8', 10, 78, 0.26);
+      this.j.floatText(p.x, p.y - 24, `MOMENTUM X${mult.toFixed(1)}!`, stacks >= 2 ? '#ffcb47' : '#5ee0a8', 0.65, { kind: 'word' });
+      return { mult, stacks, active: true };
+    }
+    return { mult: 1.0, stacks: 0, active: false };
+  }
+
   _performSceneSteal(personaId, aim, sprites = null) {
     const p = this.player;
     const stealPer = PERSONAS[personaId];
@@ -669,7 +685,7 @@ export class GameSimulation {
               this.sfx.pageTear();
             }
           } else if (opts.payoff === 'boost') {
-            e.hp = Math.max(e.isBoss && !e.phase2Triggered ? 270 : 0, e.hp - 4);
+            e.hp = Math.max(e.isBoss && !e.phase2Triggered ? (e.phase2Hp ?? 210) : 0, e.hp - 4);
             e.flash = 0.09;
             this.j.spark(e.x, e.y, '#f2e5c6', 4, 42, 0.18);
             this.j.floatText(e.x, e.y - 14, '4', '#f2e5c6', 0.55, { kind: 'num', targetId: e.id, amount: 4 });
@@ -707,6 +723,9 @@ export class GameSimulation {
     }
 
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
+    if (!e.isDummy && finalDmg > 0) {
+      this.run.dmgDealt = (this.run.dmgDealt || 0) + finalDmg;
+    }
     const kbMult = e.kbMult ?? 1;
     e.vx += kx * kbMult;
     e.vy += ky * kbMult;
@@ -758,11 +777,11 @@ export class GameSimulation {
     if (e.maxPoise > 0 && opts.poise > 0 && !skipPoise) this.applyPoise(e, opts.poise, opts.payoff || null);
 
     if (e.isBoss) {
-      if (e.bossId === 'panning' && !e.understudiesSpawned && e.hp <= 405 && e.hp > 270) {
+      const p2Hp = e.phase2Hp ?? 210;
+      if (e.bossId === 'panning' && !e.understudiesSpawned && e.hp <= Math.round(e.maxHp * 0.75) && e.hp > p2Hp) {
         e.understudiesSpawned = true;
         spawnBossUnderstudies(this, 2);
       }
-      const p2Hp = e.phase2Hp ?? 270;
       if (!e.phase2Triggered && e.hp <= p2Hp) {
         if (e.bossId === 'misscue') triggerMissCuePhase2(e, this);
         else triggerBossPhase2(e, this);
@@ -770,6 +789,8 @@ export class GameSimulation {
       }
       if (e.hp <= 0) {
         e.hp = 0;
+        this.run.kills = (this.run.kills || 0) + 1;
+        this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
         if (this.mode === 'run' && this.run.act === 1 && e.bossId === 'panning') {
           this.run.act1Time = this.time;
           this.actCleared = true;
@@ -779,9 +800,8 @@ export class GameSimulation {
           this.j.bump(5.0, 0.032);
           this.sfx.jackpot();
           this.j.floatText(e.x, e.y - 20, 'ACT 1 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
-          if (this.prog && !this.prog.fullKit && !this.prog.slots.r) {
-            this.player.encore = 50;
-            this._setPendingModal(unlockEncoreMilestone(this.prog));
+          if (this.prog && !this.prog.fullKit && this.prog.hijackPersona && !this.prog.personas[this.prog.hijackPersona]) {
+            this._setPendingModal(unlockHijackPersona(this.prog));
           } else {
             this._setPendingModal(makeIntermissionModal(this.run));
           }
@@ -801,6 +821,7 @@ export class GameSimulation {
         }
       }
     } else if (e.hp <= 0 && !e.isDummy) {
+      this.run.kills = (this.run.kills || 0) + 1;
       this.j.spark(e.x, e.y, '#ff3d9a', 12, 74, 0.34);
       this.j.bump(2.4, 0.02);
     }
@@ -814,6 +835,7 @@ export class GameSimulation {
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.iframes = Math.max(p.iframes, 0.32);
     this.combo++; this.comboTimer = 3.0;
+    this.run.counters = (this.run.counters || 0) + 1;
     this.registerPayoff('counter', null);
 
     this.j.addRing(p.x, p.y, 26, '#ffcb47', 0.26);
@@ -910,7 +932,16 @@ export class GameSimulation {
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.dead = true;
-        this.j.floatText(160, 88, 'FRACTURED', '#e8432e', 1.3, { kind: 'word' });
+        this.run.killedBy = attackerEnemy
+          ? (attackerEnemy.name || String(attackerEnemy.kind || 'ENEMY').toUpperCase())
+          : (projectile ? 'ENEMY FIRE' : 'STAGE HAZARD');
+        this.j.addRing(p.x, p.y, 64, '#e8432e', 0.48);
+        this.j.spark(p.x, p.y, '#e8432e', 18, 92, 0.45);
+        this.j.bump(6.0, 0.06);
+        this.j.floatText(160, 88, 'MIND FRACTURED', '#e8432e', 1.3, { kind: 'word' });
+        if (this.sfx && this.sfx.death) this.sfx.death();
+        else this.sfx.hurt();
+        return true;
       }
     }
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
@@ -954,7 +985,8 @@ export class GameSimulation {
     } else if (p.payoffSinceShift) {
       p.fractureHeat = p.fractureTimer > 0 ? Math.min(3, p.fractureHeat + 1) : 1;
       p.fractureTimer = 3.2;
-      if (p.fractureHeat >= 3) p.sceneStealReady = true;
+      const allUnlocked = PERSONA_ORDER.every((id) => isPersonaUnlocked(this.prog, id));
+      if (allUnlocked && p.fractureHeat >= 3) p.sceneStealReady = true;
     }
     p.payoffSinceShift = false;
     p.quickChangeUsed = false;
@@ -988,7 +1020,7 @@ export class GameSimulation {
 
     if (triggerSceneSteal) {
       const thirdId = PERSONA_ORDER.find((id) => id !== oldPer.id && id !== per.id);
-      if (thirdId) this._performSceneSteal(thirdId, p.aim, sprites);
+      if (thirdId && isPersonaUnlocked(this.prog, thirdId)) this._performSceneSteal(thirdId, p.aim, sprites);
     } else if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
     } else if (this.mode !== 'boss' && this.mode !== 'misscue' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
@@ -1155,15 +1187,16 @@ export class GameSimulation {
     const mantleCount = this.countMantleNeedles();
     const mantleBonus = mantleCount > 0 ? 1 : 0;
     const dashBonus = (p.dashGrace > 0 || (p.dashTimer > 0 && per.id !== 'rig')) ? 2 : 0;
+    const wk = this.consumeWallKickMomentum();
 
     if (per.id === 'snip') {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 2 ? per.primary.finisherCooldown : per.primary.cooldown;
-      const rad = per.primary.radii[step];
+      const rad = per.primary.radii[step] + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      const dmg = per.primary.damages[step] + dashBonus;
-      const kb = per.primary.knockback[step];
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
+      const kb = per.primary.knockback[step] * wk.mult;
 
       p.vx += Math.cos(aim) * (step === 2 ? 78 : 42);
       p.vy += Math.sin(aim) * (step === 2 ? 78 : 42);
@@ -1233,7 +1266,7 @@ export class GameSimulation {
           });
         }
       }
-      let slugSpeed = 190;
+      let slugSpeed = wk.active ? 247 : 190;
       let slugHang = 0.16;
       let bestPrismD = 166;
       for (const n of this.needles) {
@@ -1241,13 +1274,13 @@ export class GameSimulation {
         const d = distBetween(p.x, p.y, n.x, n.y);
         if (d > 165 || d >= bestPrismD) continue;
         const diff = Math.abs(simWrapAngle(angleBetween(p.x, p.y, n.x, n.y) - aim));
-        if (diff <= 0.245) { bestPrismD = d; slugSpeed = 245; slugHang = Math.min(0.65, d / 245); }
+        if (diff <= 0.245) { bestPrismD = d; slugSpeed = wk.active ? 295 : 245; slugHang = Math.min(0.65, d / slugSpeed); }
       }
       const rSlug = makeSlug({
         x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
         vx: Math.cos(aim) * slugSpeed, vy: Math.sin(aim) * slugSpeed,
-        team: 'p', dmg: per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0),
-        col: '#5ee0a8', hanging: true, life: 3.0
+        team: 'p', dmg: Math.round((per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0)) * wk.mult),
+        col: wk.active ? '#ffcb47' : '#5ee0a8', hanging: true, life: 3.0
       });
       rSlug.hangTimer = slugHang;
       this.slugs.push(rSlug);
@@ -1257,10 +1290,10 @@ export class GameSimulation {
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 1 ? per.primary.finisherCooldown : per.primary.cooldown;
       p.punchAnim = 0.18; p.punchSide = step;
-      const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0);
+      const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      const dmg = per.primary.damages[step] + dashBonus;
-      const kb = per.primary.knockback[step];
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
+      const kb = per.primary.knockback[step] * wk.mult;
 
       p.vx += Math.cos(aim) * 52; p.vy += Math.sin(aim) * 52;
       this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
@@ -1291,7 +1324,7 @@ export class GameSimulation {
           srcX: p.x, srcY: p.y
         });
       }
-      this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, step === 1 ? 1.15 : 1);
+      this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, (step === 1 ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
     }
@@ -1302,29 +1335,31 @@ export class GameSimulation {
     const per = this.getActivePersona();
     if (!this.tryUseSpellCooldown(per.id, 'q')) return;
     const bonus = this.consumeUnhingedBonus();
+    const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
     p.atkAnimTimer = 0.24; p.atkPortraitTimer = 0.36;
 
     if (per.id === 'snip') {
-      for (let i = -1; i <= 1; i++) {
-        const a = aim + i * 0.28;
-        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, 4.5, false, 4 + bonus);
-        if (n) this.j.spark(n.x, n.y, '#ff3d9a', 5, 40, 0.22);
+      const half = 1 + (wk.active ? wk.stacks : 0);
+      for (let i = -half; i <= half; i++) {
+        const a = aim + i * (wk.active ? 0.24 : 0.28);
+        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, 4.5, false, Math.round((4 + bonus) * wk.mult));
+        if (n) this.j.spark(n.x, n.y, wk.active ? '#ffcb47' : '#ff3d9a', 5, 40, 0.22);
       }
       this.sfx.slice();
     } else if (per.id === 'rig') {
       for (const side of [-1, 1]) {
         const a = aim + side * 0.36;
-        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 42, p.y + Math.sin(a) * 42, 8, ARENA.bounds, ARENA.pillars);
-        this.traps.push(makeTrap({ x: pt.x, y: pt.y, vx: Math.cos(a) * 48, vy: Math.sin(a) * 48 }));
-        this.j.spark(pt.x, pt.y, '#5ee0a8', 4, 34, 0.2);
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * (wk.active ? 54 : 42), p.y + Math.sin(a) * (wk.active ? 54 : 42), 8, ARENA.bounds, ARENA.pillars);
+        this.traps.push(makeTrap({ x: pt.x, y: pt.y, vx: Math.cos(a) * (wk.active ? 92 : 48), vy: Math.sin(a) * (wk.active ? 92 : 48), overcharged: wk.active }));
+        this.j.spark(pt.x, pt.y, wk.active ? '#ffcb47' : '#5ee0a8', 4, 34, 0.2);
       }
       this.sfx.card();
     } else {
       const cx = p.x + Math.cos(aim) * 26;
       const cy = p.y + Math.sin(aim) * 26;
-      const rad = per.spells.q.radius;
-      this.j.addRing(cx, cy, rad, '#dfa43a', 0.26);
+      const rad = Math.round(per.spells.q.radius * (wk.active ? 1.28 : 1));
+      this.j.addRing(cx, cy, rad, wk.active ? '#ffcb47' : '#dfa43a', 0.26);
       this.j.bump(3.0, 0.03);
       this.sfx.punch();
       for (const e of this.enemies) {
@@ -1332,7 +1367,7 @@ export class GameSimulation {
           const pa = angleBetween(e.x, e.y, cx, cy);
           const shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
           if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
-          this.damageEnemy(e, per.spells.q.dmg + bonus + shatterBonus, Math.cos(pa) * 140, Math.sin(pa) * 140, {
+          this.damageEnemy(e, Math.round((per.spells.q.dmg + bonus) * wk.mult) + shatterBonus, Math.cos(pa) * 140 * wk.mult, Math.sin(pa) * 140 * wk.mult, {
             col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a', crit: shatterBonus > 0, stun: 0.35,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
@@ -1375,11 +1410,12 @@ export class GameSimulation {
     const per = this.getActivePersona();
     if (!this.tryUseSpellCooldown(per.id, 'w')) return;
     const bonus = this.consumeUnhingedBonus();
+    const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
     p.atkAnimTimer = 0.24; p.atkPortraitTimer = 0.36;
 
     if (per.id === 'snip') {
-      const range = per.spells.w.range;
+      const range = per.spells.w.range * (wk.active ? 1.35 : 1);
       let target = null;
       let bestScore = Infinity;
       for (const e of this.enemies) {
@@ -1408,7 +1444,7 @@ export class GameSimulation {
           target.exposedTimer = Math.max(target.exposedTimer, 1.2);
           this.j.floatText(target.x, target.y - 22, 'GUARD SNATCHED!', '#ff3d9a', 0.72, { kind: 'word' });
         }
-        this.damageEnemy(target, per.spells.w.dmg + bonus, Math.cos(pullA) * 210, Math.sin(pullA) * 210, {
+        this.damageEnemy(target, Math.round((per.spells.w.dmg + bonus) * wk.mult), Math.cos(pullA) * 210 * wk.mult, Math.sin(pullA) * 210 * wk.mult, {
           col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell',
           spendsCueCard: target.bossId === 'misscue',
           ignorePaper: target.bossId === 'panning' || target.hasShield,
@@ -1430,16 +1466,18 @@ export class GameSimulation {
       this.sfx.garrote();
       this.barks.trigger('snip', 'event', 'garrote', this.sfx);
     } else if (per.id === 'rig') {
-      const sp = per.spells.w.speed;
-      this.dice.push(makeDie({
+      const sp = per.spells.w.speed * (wk.active ? 1.3 : 1);
+      const die = makeDie({
         x: p.x + Math.cos(aim) * 10, y: p.y + Math.sin(aim) * 10,
         vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, life: 3.4
-      }));
+      });
+      if (wk.active) die.face = 6;
+      this.dice.push(die);
       this.sfx.dice(0);
     } else {
-      const rad = per.spells.w.radius;
+      const rad = Math.round(per.spells.w.radius * (wk.active ? 1.25 : 1));
       this.craters.push({ x: p.x, y: p.y, life: 0.45, max: 0.45 });
-      this.j.addRing(p.x, p.y, rad, '#dfa43a', 0.28);
+      this.j.addRing(p.x, p.y, rad, wk.active ? '#ffcb47' : '#dfa43a', 0.28);
       this.j.bump(3.8, 0.032);
       this.sfx.slam();
       for (const e of this.enemies) {
@@ -1447,7 +1485,7 @@ export class GameSimulation {
           const oa = angleBetween(p.x, p.y, e.x, e.y);
           const shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
           if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
-          this.damageEnemy(e, per.spells.w.dmg + bonus + shatterBonus, Math.cos(oa) * 210, Math.sin(oa) * 210, {
+          this.damageEnemy(e, Math.round((per.spells.w.dmg + bonus) * wk.mult) + shatterBonus, Math.cos(oa) * 210 * wk.mult, Math.sin(oa) * 210 * wk.mult, {
             col: '#ffcb47', crit: true, thrown: true, stun: 0.35,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
@@ -1507,16 +1545,18 @@ export class GameSimulation {
 
     if (!this.tryUseSpellCooldown(per.id, 'e')) return;
     const bonus = this.consumeUnhingedBonus();
+    const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
     p.atkAnimTimer = 0.26; p.atkPortraitTimer = 0.4;
 
     if (per.id === 'snip') {
       const sx = p.x, sy = p.y;
-      const pt = pushPointOutOfBlocks(p.x + Math.cos(aim) * per.spells.e.dashDist, p.y + Math.sin(aim) * per.spells.e.dashDist, p.r, ARENA.bounds, ARENA.pillars);
+      const dDist = per.spells.e.dashDist * (wk.active ? 1.3 : 1);
+      const pt = pushPointOutOfBlocks(p.x + Math.cos(aim) * dDist, p.y + Math.sin(aim) * dDist, p.r, ARENA.bounds, ARENA.pillars);
       p.x = pt.x; p.y = pt.y;
       p.stitchAnchor = { x: sx, y: sy, timer: 1.0, maxTimer: 1.0 };
       p.iframes = Math.max(p.iframes, 0.25);
-      this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 32, 1.5, '#ff3d9a', 0.24, true);
+      this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 32, 1.5, wk.active ? '#ffcb47' : '#ff3d9a', 0.24, true);
       this.sfx.slice();
       for (let i = 0; i < 2; i++) {
         const u = i === 0 ? 0.35 : 0.72;
@@ -1524,7 +1564,7 @@ export class GameSimulation {
       }
       for (const e of this.enemies) {
         if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
-          this.damageEnemy(e, per.spells.e.dmg + bonus, Math.cos(aim) * 90, Math.sin(aim) * 90, {
+          this.damageEnemy(e, Math.round((per.spells.e.dmg + bonus) * wk.mult), Math.cos(aim) * 90 * wk.mult, Math.sin(aim) * 90 * wk.mult, {
             col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', srcX: sx, srcY: sy
           });
         }
@@ -1555,7 +1595,7 @@ export class GameSimulation {
         this.sfx.whiff();
         return;
       }
-      const dur = per.spells.e.dur || 1.5;
+      const dur = Math.max(0.55, (per.spells.e.dur || 1.5) - (wk.active ? 0.35 : 0));
       const ids = [];
       for (const s of candidates) {
         s.staked = true;
@@ -1581,9 +1621,9 @@ export class GameSimulation {
         }
       }
       if (target) {
-        const sp = per.spells.e.throwSpeed;
+        const sp = per.spells.e.throwSpeed * wk.mult;
         if (target.kind === 'enemy') {
-          this.damageEnemy(target.ref, 10 + bonus, Math.cos(aim) * sp, Math.sin(aim) * sp, {
+          this.damageEnemy(target.ref, Math.round((10 + bonus) * wk.mult), Math.cos(aim) * sp, Math.sin(aim) * sp, {
             col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', srcX: p.x, srcY: p.y
           });
         } else {
@@ -1593,11 +1633,11 @@ export class GameSimulation {
         this.sfx.boost();
       } else {
         // Dismissed: boomerang gauntlet flies 90px out & back, boosting & impaling!
-        const sp = per.spells.e.throwSpeed || 280;
+        const sp = (per.spells.e.throwSpeed || 280) * wk.mult;
         p.boomerang = {
           x: p.x, y: p.y,
           vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp,
-          angle: aim, phase: 'out', dist: 0, maxDist: per.spells.e.boomRange || 90,
+          angle: aim, phase: 'out', dist: 0, maxDist: (per.spells.e.boomRange || 90) * wk.mult,
           hitIds: new Set(), life: 1.2
         };
         p.oneHandTimer = 0.6;
@@ -1616,7 +1656,9 @@ export class GameSimulation {
     }
     const per = this.getActivePersona();
     if (!this.tryUseEncore()) return;
-    const bonus = this.consumeUnhingedBonus();
+    const wk = this.consumeWallKickMomentum();
+    const bonus = this.consumeUnhingedBonus() + (wk.active ? Math.round(6 * (wk.mult - 1) * 3) : 0);
+    if (wk.active) this.j.addRing(p.x, p.y, 44, '#ffcb47', 0.34);
     p.aim = aim; p.flip = Math.cos(aim) < 0;
     p.atkAnimTimer = 0.34; p.atkPortraitTimer = 0.55;
     this.sfx.overdrive();
@@ -1710,6 +1752,11 @@ export class GameSimulation {
       p.refundCd[pid] = Math.max(0, (p.refundCd[pid] || 0) - dt);
     }
     p.oneHandTimer = Math.max(0, (p.oneHandTimer || 0) - dt);
+    p.wallKickBoostTimer = Math.max(0, (p.wallKickBoostTimer || 0) - dt);
+    if (p.wallKickBoostTimer <= 0) p.wallKickStacks = 0;
+    else if (Math.hypot(p.moveVx + p.vx, p.moveVy + p.vy) > 35 && Math.random() < 0.38) {
+      this.j.spark(p.x, p.y + 4, p.wallKickStacks >= 2 ? '#ffcb47' : '#5ee0a8', 1, 22, 0.22);
+    }
     if (p.stitchAnchor) {
       p.stitchAnchor.timer -= dt;
       if (p.stitchAnchor.timer <= 0) p.stitchAnchor = null;
@@ -2030,9 +2077,15 @@ export class GameSimulation {
       p.vx = p.dashDx * 140; p.vy = p.dashDy * 140;
       if (p.dashCharges === 0) p.dashCharges = 1;
       else p.dashRecharge = Math.min(1.29, p.dashRecharge + 0.75);
+      this.run.wallKicks = (this.run.wallKicks || 0) + 1;
+      p.wallKickStacks = Math.min(2, (p.wallKickStacks || 0) + 1);
+      p.wallKickBoostTimer = 1.8;
+      const wkMult = p.wallKickStacks >= 2 ? 1.6 : 1.3;
+      const wkCol = p.wallKickStacks >= 2 ? '#ffcb47' : '#5ee0a8';
       this.j.addRing(hit.x, hit.y, 14, '#f2e5c6', 0.18);
-      this.j.spark(hit.x, hit.y, '#dfa43a', 7, 65, 0.22);
-      this.j.floatText(p.x, p.y - 18, 'WALL-KICK!', '#f2e5c6', 0.56, { kind: 'word' });
+      this.j.addRing(p.x, p.y, 22, wkCol, 0.24);
+      this.j.spark(hit.x, hit.y, wkCol, 10, 82, 0.26);
+      this.j.floatText(p.x, p.y - 18, `WALL-KICK X${wkMult.toFixed(1)}!`, wkCol, 0.68, { kind: 'word' });
       this.sfx.wallKick();
       const slLv = getRelicLevel(this.run.relics, 'stage_left');
       if (slLv >= 1) {
@@ -2636,6 +2689,7 @@ export class GameSimulation {
         this.stageBanner = { text: 'WAVE 2!', timer: 1.0, max: 1.0 };
         this.sfx.wave();
       } else if (this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Spawns.length === 0 || this.wave2Triggered)) {
+        this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
         const post = getPostClearModal(this.run, this.prog);
         if (post) this._setPendingModal(post);
       }

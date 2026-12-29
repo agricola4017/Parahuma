@@ -28,8 +28,8 @@ export const RELICS = {
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks CARVE! (14!). Wall-Splats drop a Pin.',
-    desc2: 'Dropped Pins last +2.5s & deal +3.'
+    desc1: 'Unlocks Carve! Slamming enemies into walls drops a [1:SNIP] Pin.',
+    desc2: 'Dropped [1:SNIP] Pins last +2.5s longer and deal +3 damage.'
   },
   coat_check: {
     id: 'coat_check',
@@ -42,8 +42,8 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Unlocks MANTLE! Leaving VON flings needles 60px.',
-    desc2: 'Flung Pins apply bleed & tug slugs.'
+    desc1: 'Unlocks Mantle! Shifting off [3:VON] ([K:F]) flings worn Pins forward.',
+    desc2: 'Flung [1:SNIP] Pins apply bleed and pull nearby bullets inward.'
   },
   return_stitch: {
     id: 'return_stitch',
@@ -56,8 +56,8 @@ export const RELICS = {
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks CARVE! Wall-hit lances stick as Pins.',
-    desc2: 'Garrote reels stuck Pins to you.'
+    desc1: 'Unlocks Carve! [3:VON] lances that hit walls stick as fresh Pins.',
+    desc2: '[1:SNIP] [K:Q] Silk Garrote reels stuck Pins straight back to you.'
   },
   lined_coat: {
     id: 'lined_coat',
@@ -70,8 +70,8 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Unlocks MANTLE! Shredded bullets drop a Pin.',
-    desc2: 'Dropped Pin lands 30px toward shooter.'
+    desc1: 'Unlocks Mantle! Blocking a bullet with worn blades drops a Pin.',
+    desc2: 'Dropped [1:SNIP] Pin lands 30px closer to the shooter.'
   },
   double_booking: {
     id: 'double_booking',
@@ -84,8 +84,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'Boosted slugs bounce once off walls & pillars.',
-    desc2: 'Rebounds add +1 pierce & blast mines.'
+    desc1: 'Boosted bullets ([2:RIG] [K:LMB] + [3:VON] [K:LMB]) bounce off walls once.',
+    desc2: 'Bounced shots pierce +1 extra enemy and detonate mines.'
   },
   chain_letter: {
     id: 'chain_letter',
@@ -98,8 +98,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Chained mine blasts drop a hovering slug.',
-    desc2: 'Blasts shove nearby mines toward foes.'
+    desc1: 'Chained [2:RIG] [K:RMB] mine blasts spawn a free hovering bullet.',
+    desc2: 'Mine blasts shove nearby Chip-Mines closer to enemies.'
   },
   high_roller: {
     id: 'high_roller',
@@ -108,12 +108,12 @@ export const RELICS = {
     name: 'High Roller',
     icon: 'dice',
     diagram: 'high_roller',
-    triggerTag: 'UNLOCKS JACKPOT',
-    unlocksCombo: 'jackpot',
+    triggerTag: 'DIE UPGRADE',
+    unlocksCombo: null,
     requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#dfa43a',
-    desc1: 'Punching a Die launches it into a JACKPOT blast.',
-    desc2: 'Jackpot slugs fly back toward VON.'
+    desc1: 'Punching [2:RIG] [K:Q] Loaded Die with [3:VON] [K:LMB] launches it far.',
+    desc2: 'Jackpot bonus bullets fly back toward [3:VON] for easy boosts.'
   },
   table_flip: {
     id: 'table_flip',
@@ -126,8 +126,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#5ee0a8',
-    desc1: 'Royal Decree flings mines 70px outward.',
-    desc2: 'Flung mine drags first non-boss foe.'
+    desc1: '[3:VON] [K:Q] Royal Decree flings [2:RIG] [K:RMB] Chip-Mines 70px outward.',
+    desc2: 'Flung mines drag the first non-boss enemy along for the blast.'
   },
   house_edge: {
     id: 'house_edge',
@@ -140,8 +140,8 @@ export const RELICS = {
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Unlocks BANK-SHOT! Bank hits drop a slug.',
-    desc2: 'Bank-Shot chains +35px farther.'
+    desc1: 'Unlocks Bank-Shot! Shooting [1:SNIP] prisms with [2:RIG] [K:LMB] spawns a bullet.',
+    desc2: 'Bank-Shot ricochets jump +35px farther between prisms.'
   },
   split_pot: {
     id: 'split_pot',
@@ -150,12 +150,12 @@ export const RELICS = {
     name: 'Split the Pot',
     icon: 'dice',
     diagram: 'split_pot',
-    triggerTag: 'UNLOCKS JACKPOT',
-    unlocksCombo: 'jackpot',
+    triggerTag: 'DIE UPGRADE',
+    unlocksCombo: null,
     requires: { personas: ['snip', 'rig'], slots: ['w'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks JACKPOT! Slash a Die to split into 2.',
-    desc2: 'Split dice start rolling at 4+.'
+    desc1: 'Slashing [2:RIG] [K:Q] Loaded Die with [1:SNIP] [K:LMB] splits it in two.',
+    desc2: 'Split dice start rolling on face 4+ for faster Jackpots.'
   },
   marked_deck: {
     id: 'marked_deck',
@@ -168,8 +168,8 @@ export const RELICS = {
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Unlocks BANK-SHOT! Card hits mark homing targets.',
-    desc2: 'Banked mark cannot turn for 0.5s.'
+    desc1: 'Unlocks Bank-Shot! [2:RIG] [K:LMB] card hits mark enemies for homing shots.',
+    desc2: 'Bank-Shots hitting a marked enemy lock its facing for 0.5s.'
   },
   long_fuse: {
     id: 'long_fuse',
@@ -182,8 +182,8 @@ export const RELICS = {
     unlocksCombo: 'cut_fuse',
     requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks CUT FUSE! Slashed mines trail snare thread.',
-    desc2: 'Slash thread to detonate on demand.'
+    desc1: 'Unlocks Cut Fuse! Slashing [2:RIG] [K:RMB] mines with [1:SNIP] [K:LMB] trails a snare.',
+    desc2: 'Slash the silk thread again with [1:SNIP] [K:LMB] to detonate.'
   },
   quick_change: {
     id: 'quick_change',
@@ -196,8 +196,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#5ee0a8',
-    desc1: 'Shift-Step through bullets to steal as slugs.',
-    desc2: 'Dashes steal too (max 2 live).'
+    desc1: 'Shifting ([K:F]) through enemy bullets steals one as a hovering bullet.',
+    desc2: 'Dashing ([K:Space]) steals bullets too (max 2 live).'
   },
   stage_left: {
     id: 'stage_left',
@@ -210,8 +210,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#f2e5c6',
-    desc1: 'Wall-Kick shoves nearby setups 50px forward.',
-    desc2: 'Shoved objects last +1.0s once.'
+    desc1: 'Wall-Kicking ([K:Space] near walls) shoves nearby bullets, pins, and mines 50px.',
+    desc2: 'Shoved objects last +1.0s longer (once per object).'
   },
   plus_one: {
     id: 'plus_one',
@@ -226,7 +226,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Impale lance boosts first crossed slug (1.5s CD).',
+    desc1: '[3:VON] Impale lances also boost the first [2:RIG] bullet crossed (1.5s CD).',
     desc2: ''
   },
   trapdoor_clause: {
@@ -242,7 +242,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Wall-Pins drop an armed Chip-Mine (1.5s CD).',
+    desc1: 'Pinning an enemy to a wall drops an armed [2:RIG] Chip-Mine (1.5s CD).',
     desc2: ''
   },
   lost_property: {
@@ -258,7 +258,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Spent Trick-Pins revert to Pins for 2.5s (1.5s CD).',
+    desc1: 'Spent [2:RIG] prisms turn back into [1:SNIP] Pins for 2.5s (1.5s CD).',
     desc2: ''
   },
   coat_tails: {
@@ -274,7 +274,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Blade Shatter drops its needle behind target (1.5s CD).',
+    desc1: '[3:VON] Blade Shatter drops its needle behind the target (1.5s CD).',
     desc2: ''
   },
   side_bet: {
@@ -290,7 +290,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Bank-Shots can trigger Loaded Die Jackpots (1.5s CD).',
+    desc1: '[2:RIG] Bank-Shots can target [2:RIG] [K:Q] Loaded Dice for Jackpots (1.5s CD).',
     desc2: ''
   },
   refund_window: {
@@ -306,7 +306,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Overcharged blasts convert 3 bullets to slugs (1.5s CD).',
+    desc1: 'Overcharged [2:RIG] [K:RMB] blasts turn 3 enemy bullets into yours (1.5s CD).',
     desc2: ''
   }
 };
@@ -438,7 +438,7 @@ export function rollBridgeChoices(state) {
     if ((counts[sp] || 0) >= 2) preferred.push(id);
     else others.push(id);
   }
-  const picked = RLC_shuffle(preferred).concat(RLC_shuffle(others)).slice(0, 3);
+  const picked = RLC_shuffle(preferred).concat(RLC_shuffle(others)).slice(0, 2);
   return picked.map((id) => RLC_makeCard(id, 'bridge', 1, { isBridge: true }));
 }
 

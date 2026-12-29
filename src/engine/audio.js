@@ -121,12 +121,27 @@ export class SoundFX {
     this.playTone(784, 1046, 0.28, 'triangle', 0.115, 210);
     this.playTone(523, 1046, 0.24, 'square', 0.08, 210);
   }
-  hijack() {
+  hijack(personaId = 'snip') {
     this.playTone(880, 210, 0.18, 'sawtooth', 0.12, 0);
     this.playTone(220, 1180, 0.16, 'square', 0.10, 30);
     this.playTone(622, 622, 0.24, 'sawtooth', 0.11, 90);
     this.playTone(932, 932, 0.26, 'square', 0.095, 90);
-    setTimeout(() => this.voiceSnip(true), 120);
+    setTimeout(() => {
+      if (personaId === 'rig') this.voiceRig(true);
+      else if (personaId === 'von') this.voiceVon(true);
+      else this.voiceSnip(true);
+    }, 120);
+  }
+  death() {
+    this.playTone(420, 95, 0.45, 'sawtooth', 0.12, 0);
+    this.playTone(1120, 280, 0.14, 'square', 0.085, 40);
+    this.playTone(120, 36, 0.36, 'triangle', 0.13, 120);
+    this.playTone(196, 130, 0.42, 'sawtooth', 0.09, 240);
+  }
+  momentumBoost() {
+    if (!this._canPlay('momentumBoost', 45)) return;
+    this.playTone(520, 1280, 0.12, 'triangle', 0.075, 0);
+    this.playTone(880, 1560, 0.09, 'sine', 0.055, 25);
   }
 
   // New spell SFX

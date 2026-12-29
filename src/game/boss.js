@@ -74,7 +74,7 @@ export function makeLordPanning() {
     bossId: 'panning',
     name: 'LORD PANNING',
     victoryTitle: 'CRITIC SILENCED!',
-    phase2Hp: 270,
+    phase2Hp: 210,
     hasDerivative: true,
     danmakuActive: false,
     spellTitle: null,
@@ -85,8 +85,8 @@ export function makeLordPanning() {
     vx: 0,
     vy: 0,
     r: 13,
-    hp: 540,
-    maxHp: 540,
+    hp: 420,
+    maxHp: 420,
     poise: 100,
     maxPoise: 100,
     poiseRegenDelay: 0,
@@ -216,7 +216,7 @@ export function spawnBossUnderstudies(sim, maxCount = 2) {
 export function triggerBossPhase2(boss, sim) {
   boss.phase = 2;
   boss.phase2Triggered = true;
-  boss.hp = 270;
+  boss.hp = boss.phase2Hp ?? 210;
   boss.invulnTimer = 2.0;
   boss.poise = boss.maxPoise;
   boss.poiseRegenDelay = 2.5;

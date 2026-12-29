@@ -2,20 +2,65 @@ import { SoundFX } from './engine/audio.js';
 import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
-import { COMBO_CODEX, COMBO_ORDER, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './game/progression.js';
+import { PERSONAS, PERSONA_ORDER } from './game/personas.js';
+import { COMBO_CODEX, COMBO_ORDER, PERSONA_LORE, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './game/progression.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
-import { getForkOptions } from './game/run.js';
 import { GameSimulation } from './game/simulation.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
 import { createSpriteBank } from './render/sprites.js';
 
+const RICH_TOKEN_RE = /\[(1:SNIP|2:RIG|3:VON|K:[^\]]+)\]/g;
+
+function renderRichText(container, text) {
+  const s = String(text || '');
+  let last = 0;
+  let m;
+  RICH_TOKEN_RE.lastIndex = 0;
+  while ((m = RICH_TOKEN_RE.exec(s)) !== null) {
+    if (m.index > last) {
+      container.appendChild(document.createTextNode(s.slice(last, m.index)));
+    }
+    const tok = m[1];
+    if (tok === '1:SNIP' || tok === '2:RIG' || tok === '3:VON') {
+      const [num, name] = tok.split(':');
+      const chip = document.createElement('span');
+      chip.className = `kchip ${name.toLowerCase()}`;
+      const kb = document.createElement('kbd');
+      kb.textContent = num;
+      chip.appendChild(kb);
+      chip.appendChild(document.createTextNode(` ${name}`));
+      container.appendChild(chip);
+    } else if (tok.startsWith('K:')) {
+      const keyName = tok.slice(2);
+      const cap = document.createElement('kbd');
+      cap.className = 'kcap';
+      cap.textContent = keyName;
+      container.appendChild(cap);
+    } else {
+      container.appendChild(document.createTextNode(m[0]));
+    }
+    last = RICH_TOKEN_RE.lastIndex;
+  }
+  if (last < s.length) {
+    container.appendChild(document.createTextNode(s.slice(last)));
+  }
+}
+
+function makeRichEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  renderRichText(el, text);
+  return el;
+}
+
 function bootParahuma() {
   const canvas = document.getElementById('game');
   const btnMode = document.getElementById('btn-mode');
   const btnKit = document.getElementById('btn-kit');
   const btnCodex = document.getElementById('btn-codex');
+  const btnPause = document.getElementById('btn-pause');
   const btnDebug = document.getElementById('btn-debug');
   const btnSfx = document.getElementById('btn-sfx');
   const btnTouch = document.getElementById('btn-touch');
@@ -31,7 +76,6 @@ function bootParahuma() {
   const elModalSub = document.getElementById('modal-sub');
   const elModalCards = document.getElementById('modal-cards');
   const elModalActions = document.getElementById('modal-actions');
-  const elToast = document.getElementById('toast');
 
   const sfx = new SoundFX();
   const juice = new JuiceSystem();
@@ -43,77 +87,13 @@ function bootParahuma() {
 
   let modalOpen = false;
   let codexOpen = false;
+  let pauseOpen = false;
+  let returnToPause = false;
   let activeModalKind = null;
+  let activeCodexFilter = 'all';
   let activePickHandlers = [];
-  let toastTimer = null;
-  let toastQueue = [];
-  let toastActive = false;
-
-  function drainToastQueue() {
-    if (!elToast || toastActive || toastQueue.length === 0) return;
-    const entry = toastQueue.shift();
-    toastActive = true;
-    const durMs = toastQueue.length > 0 ? 2600 : 4600;
-    const accent = entry.accent || '#ffcb47';
-
-    elToast.innerHTML = '';
-    elToast.style.borderColor = accent;
-    elToast.style.boxShadow = `0 0 26px ${accent}73, 0 10px 24px rgba(0, 0, 0, 0.88)`;
-
-    const kicker = document.createElement('div');
-    kicker.className = 'toast-kicker';
-    kicker.textContent = '★ NEW COMBO DISCOVERED';
-    elToast.appendChild(kicker);
-
-    const body = document.createElement('div');
-    body.className = 'toast-body';
-    body.appendChild(drawDiagramCanvas(entry.diagram || entry.id, accent));
-
-    const text = document.createElement('div');
-    text.className = 'toast-text';
-    const title = document.createElement('div');
-    title.className = 'toast-title';
-    title.style.color = accent;
-    title.textContent = entry.name;
-    const formula = document.createElement('div');
-    formula.className = 'toast-formula';
-    formula.textContent = entry.formula || '';
-    const spiel = document.createElement('div');
-    spiel.className = 'toast-spiel';
-    spiel.textContent = entry.spiel || '';
-    text.appendChild(title);
-    text.appendChild(formula);
-    text.appendChild(spiel);
-    body.appendChild(text);
-    elToast.appendChild(body);
-
-    const barWrap = document.createElement('div');
-    barWrap.className = 'toast-bar-wrap';
-    const bar = document.createElement('div');
-    bar.className = 'toast-bar';
-    bar.style.background = accent;
-    bar.style.animationDuration = `${(durMs / 1000).toFixed(2)}s`;
-    barWrap.appendChild(bar);
-    elToast.appendChild(barWrap);
-
-    elToast.classList.remove('show');
-    void elToast.offsetWidth;
-    elToast.classList.add('show');
-
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      elToast.classList.remove('show');
-      toastTimer = null;
-      toastActive = false;
-      drainToastQueue();
-    }, durMs);
-  }
-
-  function showDiscoveryToast(entry) {
-    if (!entry || !elToast) return;
-    toastQueue.push(entry);
-    drainToastQueue();
-  }
+  let modalUnlockAt = 0;
+  let discoveryQueue = [];
 
   function syncRelicBar() {
     elRelicBar.innerHTML = '';
@@ -164,6 +144,7 @@ function bootParahuma() {
     btnKit.textContent = fullKit ? 'Kit: Full' : 'Kit: Ramp';
     btnKit.classList.toggle('on', fullKit);
     btnCodex.classList.toggle('on', codexOpen);
+    if (btnPause) btnPause.classList.toggle('on', pauseOpen);
     btnDebug.classList.toggle('on', renderer.debug);
     btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
     btnSfx.classList.toggle('on', sfx.enabled);
@@ -179,47 +160,270 @@ function bootParahuma() {
       `<span><kbd>${spellKeys}</kbd> Spells</span>`;
     if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;
     html += `<span><kbd>F/1-3/Wheel</kbd> Shift</span>`;
-    html += `<span><kbd>Space</kbd> Dash</span>`;
-    if (hasCtr) html += `<span><kbd>Shift</kbd> Counter</span>`;
+    html += `<span><kbd>Space</kbd> Dash/Wall-Kick</span>`;
+    if (hasCtr) html += `<span><kbd>Shift</kbd> Parry</span>`;
     html += `<span><kbd>C</kbd> Playbill</span>`;
+    html += `<span><kbd>Esc</kbd> Pause</span>`;
     elLegend.innerHTML = html;
+  }
+
+  function resetPanelClasses() {
+    if (!elModalPanel) return;
+    elModalPanel.classList.remove('compact', 'playbill-panel');
+  }
+
+  function drawPersonaPortraitCanvas(personaId, cls = 'hijack-portrait', pose = 'attack') {
+    const c = document.createElement('canvas');
+    c.width = 56;
+    c.height = 56;
+    c.className = cls;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#0d0912';
+    g.fillRect(0, 0, 56, 56);
+    const pData = sprites.chars.personas[personaId] || sprites.chars.personas.snip;
+    const portrait = pData && pData.portraits && (pData.portraits[pose] || pData.portraits.normal);
+    if (portrait) {
+      g.drawImage(portrait, 0, 0, 56, 56);
+    }
+    return c;
+  }
+
+  function openNextDiscovery() {
+    if (discoveryQueue.length === 0) return false;
+    const entry = discoveryQueue.shift();
+    showDiscoveryModal(entry);
+    return true;
   }
 
   function closeModal() {
     modalOpen = false;
     codexOpen = false;
+    pauseOpen = false;
     activeModalKind = null;
     activePickHandlers = [];
-    if (elModalPanel) elModalPanel.classList.remove('compact');
+    resetPanelClasses();
     elModal.classList.remove('show');
     input.clearTransient();
+    if (!sim.run.pendingModal && discoveryQueue.length > 0) {
+      openNextDiscovery();
+      return;
+    }
     syncLegendAndButtons();
     canvas.focus({ preventScroll: true });
   }
 
-  function drawPersonaPortraitCanvas(personaId, cls = 'hijack-portrait', pose = 'attack') {
-    const c = document.createElement('canvas');
-    c.width = 48;
-    c.height = 48;
-    c.className = cls;
-    const g = c.getContext('2d');
-    g.imageSmoothingEnabled = false;
-    g.fillStyle = '#0d0912';
-    g.fillRect(0, 0, 48, 48);
-    const pData = sprites.chars.personas[personaId] || sprites.chars.personas.snip;
-    const portrait = pData && pData.portraits && (pData.portraits[pose] || pData.portraits.normal);
-    if (portrait) {
-      g.drawImage(portrait, 0, 0, 48, 48);
+  function showDiscoveryModal(entry) {
+    if (!entry) return;
+    modalOpen = true;
+    codexOpen = false;
+    pauseOpen = false;
+    activeModalKind = 'discovery';
+    activePickHandlers = [];
+    modalUnlockAt = performance.now() + 350;
+    resetPanelClasses();
+    if (elModalPanel) elModalPanel.classList.add('compact');
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+
+    const accent = entry.accent || '#ffcb47';
+    elModalTitle.textContent = '★ NEW COMBO DISCOVERED — PAUSED';
+    elModalSub.textContent = 'Added to your Combo Playbill [C].';
+
+    const box = document.createElement('div');
+    box.className = 'disc-box';
+    box.style.borderColor = accent;
+
+    const diag = drawDiagramCanvas(entry.diagram || entry.id, accent);
+    diag.className = 'disc-diagram';
+    diag.style.borderColor = accent;
+    box.appendChild(diag);
+
+    const nm = document.createElement('div');
+    nm.className = 'disc-name';
+    nm.style.color = accent;
+    nm.textContent = entry.name;
+    box.appendChild(nm);
+
+    const formula = makeRichEl('div', 'disc-formula', entry.formula || '');
+    box.appendChild(formula);
+
+    const rows = document.createElement('div');
+    rows.className = 'disc-rows';
+
+    const howRow = document.createElement('div');
+    howRow.className = 'disc-row';
+    const howLbl = document.createElement('span');
+    howLbl.className = 'disc-label';
+    howLbl.textContent = 'HOW';
+    const howCopy = makeRichEl('div', 'disc-copy', entry.how || entry.formula || '');
+    howRow.appendChild(howLbl);
+    howRow.appendChild(howCopy);
+    rows.appendChild(howRow);
+
+    const effRow = document.createElement('div');
+    effRow.className = 'disc-row';
+    const effLbl = document.createElement('span');
+    effLbl.className = 'disc-label eff';
+    effLbl.textContent = 'EFFECT';
+    const effCopy = makeRichEl('div', 'disc-copy', entry.effect || entry.spiel || '');
+    effRow.appendChild(effLbl);
+    effRow.appendChild(effCopy);
+    rows.appendChild(effRow);
+
+    box.appendChild(rows);
+    if (discoveryQueue.length > 0) {
+      const note = document.createElement('div');
+      note.className = 'disc-note';
+      note.textContent = `+${discoveryQueue.length} more combo${discoveryQueue.length > 1 ? 's' : ''} queued`;
+      box.appendChild(note);
     }
-    return c;
+
+    elModalCards.appendChild(box);
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'accent';
+    okBtn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+    okBtn.textContent = discoveryQueue.length > 0 ? '[Space / Enter / Esc] NEXT COMBO' : '[Space / Enter / Esc] GOT IT — RESUME';
+    const dismiss = () => {
+      if (performance.now() < modalUnlockAt) return;
+      if (discoveryQueue.length > 0) openNextDiscovery();
+      else closeModal();
+    };
+    okBtn.addEventListener('click', dismiss);
+    activePickHandlers.push(dismiss);
+    elModalActions.appendChild(okBtn);
+
+    elModal.classList.add('show');
+    syncLegendAndButtons();
   }
 
-  function showCodexModal() {
+  function queueDiscovery(entry) {
+    if (!entry) return;
+    discoveryQueue.push(entry);
+    if (!modalOpen) openNextDiscovery();
+  }
+
+  function showPauseModal() {
+    modalOpen = true;
+    codexOpen = false;
+    pauseOpen = true;
+    returnToPause = false;
+    activeModalKind = 'pause';
+    activePickHandlers = [];
+    resetPanelClasses();
+    if (elModalPanel) elModalPanel.classList.add('compact');
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+
+    elModalTitle.textContent = 'GAME PAUSED';
+    elModalSub.textContent = `${sim.getRoomLabel()} · ${sim.run.kills || 0} slain · ${sim.time.toFixed(1)}s`;
+
+    const grid = document.createElement('div');
+    grid.className = 'pause-grid';
+    const controls = [
+      ['[K:WASD]', 'Move'],
+      ['[K:LMB]', 'Primary Attack'],
+      ['[K:RMB]', 'Spell 1 (Setup)'],
+      ['[K:Q]', 'Spell 2 (Special)'],
+      ['[K:E]', 'Spell 3 (Signature)'],
+      ['[K:R]', 'Encore Overdrive (100)'],
+      ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
+      ['[K:Space]', 'Dash & Wall-Kick (X1.3/X1.6)'],
+      ['[K:Shift]', 'Timing Parry'],
+      ['[K:C] / [K:Esc]', 'Playbill / Pause']
+    ];
+    controls.forEach(([keys, act]) => {
+      const row = document.createElement('div');
+      row.className = 'pause-row';
+      row.appendChild(makeRichEl('span', '', keys));
+      const lbl = document.createElement('span');
+      lbl.className = 'pause-act';
+      lbl.textContent = act;
+      row.appendChild(lbl);
+      grid.appendChild(row);
+    });
+    elModalCards.appendChild(grid);
+
+    const resumeBtn = document.createElement('button');
+    resumeBtn.type = 'button';
+    resumeBtn.className = 'accent';
+    resumeBtn.style.cssText = 'padding:9px 18px;font-size:12px;';
+    resumeBtn.textContent = '[Esc] RESUME';
+    resumeBtn.addEventListener('click', closeModal);
+
+    const codexBtn = document.createElement('button');
+    codexBtn.type = 'button';
+    codexBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
+    codexBtn.textContent = '[C] COMBO PLAYBILL';
+    codexBtn.addEventListener('click', () => {
+      returnToPause = true;
+      showCodexModal(activeCodexFilter);
+    });
+
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
+    restartBtn.textContent = 'RESTART RUN';
+    restartBtn.addEventListener('click', () => {
+      discoveryQueue = [];
+      returnToPause = false;
+      sim.reset();
+      syncLegendAndButtons();
+      syncRelicBar();
+    });
+
+    activePickHandlers.push(closeModal);
+    elModalActions.appendChild(resumeBtn);
+    elModalActions.appendChild(codexBtn);
+    elModalActions.appendChild(restartBtn);
+
+    elModal.classList.add('show');
+    syncLegendAndButtons();
+  }
+
+  function togglePause() {
+    if (pauseOpen) {
+      closeModal();
+      return;
+    }
+    if (codexOpen) {
+      if (returnToPause) showPauseModal();
+      else closeModal();
+      return;
+    }
+    if (activeModalKind === 'discovery') {
+      if (performance.now() < modalUnlockAt) return;
+      if (discoveryQueue.length > 0) openNextDiscovery();
+      else closeModal();
+      return;
+    }
+    if (modalOpen) return;
+    if (sim.dead || sim.bossVictory) return;
+    showPauseModal();
+  }
+
+  function matchesCodexFilter(entry, discoveredSet, filter) {
+    if (filter === 'all') return true;
+    if (filter === 'core') return entry.tier === 'core';
+    if (filter === 'relic') return entry.tier === 'relic';
+    if (filter === 'found') return discoveredSet.has(entry.id);
+    if (filter === 'snip' || filter === 'rig' || filter === 'von') {
+      return Array.isArray(entry.personas) && entry.personas.includes(filter);
+    }
+    return true;
+  }
+
+  function showCodexModal(filter = activeCodexFilter) {
+    activeCodexFilter = filter;
     modalOpen = true;
     codexOpen = true;
+    pauseOpen = false;
     activeModalKind = 'codex';
     activePickHandlers = [];
-    if (elModalPanel) elModalPanel.classList.remove('compact');
+    resetPanelClasses();
+    if (elModalPanel) elModalPanel.classList.add('playbill-panel');
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
@@ -230,89 +434,143 @@ function bootParahuma() {
     }
 
     elModalTitle.textContent = 'COMBO PLAYBILL';
-    elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos discovered. Press C or Esc to close.`;
+    elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos discovered · Scroll to browse · [C] or [Esc] to close.`;
 
-    const wrap = document.createElement('div');
-    wrap.style.gridColumn = '1 / -1';
-
-    const sections = [
-      { title: 'CORE PHYSICS', tier: 'core' },
-      { title: 'RELIC-UNLOCKED COMBOS', tier: 'relic' }
+    const filterDefs = [
+      { id: 'all', label: 'ALL' },
+      { id: 'core', label: 'CORE' },
+      { id: 'relic', label: 'RELIC' },
+      { id: 'snip', label: '1: SNIP' },
+      { id: 'rig', label: '2: RIG' },
+      { id: 'von', label: '3: VON' },
+      { id: 'found', label: 'FOUND' }
     ];
 
-    sections.forEach((sec) => {
-      const box = document.createElement('div');
-      box.className = 'codex-section';
+    const filterBar = document.createElement('div');
+    filterBar.className = 'codex-filters';
+    filterDefs.forEach((f) => {
+      const count = COMBO_ORDER.filter((id) => COMBO_CODEX[id] && matchesCodexFilter(COMBO_CODEX[id], discoveredSet, f.id)).length;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cfilter' + (f.id === activeCodexFilter ? ' active' : '');
+      btn.textContent = `${f.label} (${count})`;
+      btn.addEventListener('click', () => showCodexModal(f.id));
+      filterBar.appendChild(btn);
+    });
+    elModalCards.appendChild(filterBar);
+
+    const scroller = document.createElement('div');
+    scroller.className = 'codex-scroll';
+    const grid = document.createElement('div');
+    grid.className = 'codex-grid';
+
+    const items = COMBO_ORDER
+      .map((id) => COMBO_CODEX[id])
+      .filter((entry) => entry && matchesCodexFilter(entry, discoveredSet, activeCodexFilter));
+
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'codex-empty';
+      empty.textContent = 'No combos match this filter yet — keep experimenting!';
+      grid.appendChild(empty);
+    }
+
+    items.forEach((entry) => {
+      const id = entry.id;
+      const discovered = discoveredSet.has(id);
+      const lockedPersonas = (entry.personas || []).filter((pid) => !isPersonaUnlocked(sim.prog, pid));
+      const hasPersonas = id === 'counter'
+        ? isCounterUnlocked(sim.prog)
+        : lockedPersonas.length === 0;
+      const unlocked = sim.hasComboUnlocked(id);
+
+      const card = document.createElement('div');
+      card.className = 'codex-card' + (discovered ? '' : ' undiscovered');
+      if (discovered && entry.accent) card.style.borderColor = entry.accent;
+
       const head = document.createElement('div');
-      head.className = 'codex-heading';
-      head.textContent = sec.title;
-      box.appendChild(head);
+      head.className = 'codex-card-head';
+      const title = document.createElement('div');
+      title.className = 'codex-card-title';
+      if (discovered && entry.accent) title.style.color = entry.accent;
+      title.textContent = discovered ? entry.name : '???';
+      head.appendChild(title);
 
-      const grid = document.createElement('div');
-      grid.className = 'codex-grid';
+      const status = document.createElement('span');
+      status.className = 'mcard-tag' + (discovered ? ' unlock' : '');
+      if (discovered) status.textContent = entry.tier === 'core' ? 'CORE · FOUND' : 'RELIC · FOUND';
+      else if (!hasPersonas) status.textContent = 'LOCKED';
+      else if (entry.tier === 'relic' && !unlocked) status.textContent = 'NEEDS RELIC';
+      else status.textContent = 'UNDISCOVERED';
+      head.appendChild(status);
+      card.appendChild(head);
 
-      COMBO_ORDER.forEach((id) => {
-        const entry = COMBO_CODEX[id];
-        if (!entry || entry.tier !== sec.tier) return;
-        const discovered = discoveredSet.has(id);
-        const hasPersonas = id === 'counter'
-          ? isCounterUnlocked(sim.prog)
-          : (entry.personas || []).every((pid) => isPersonaUnlocked(sim.prog, pid));
-        const unlocked = sim.hasComboUnlocked(id);
+      const body = document.createElement('div');
+      body.className = 'codex-card-body';
+      const diag = drawDiagramCanvas(entry.diagram || id, discovered ? entry.accent : '#554457');
+      diag.className = 'codex-diagram';
+      body.appendChild(diag);
 
-        const card = document.createElement('div');
-        card.className = 'codex-card' + (discovered ? '' : ' undiscovered');
-        if (discovered && entry.accent) card.style.borderColor = entry.accent;
+      const info = document.createElement('div');
+      info.className = 'codex-info';
 
-        const top = document.createElement('div');
-        top.className = 'codex-card-top';
-        top.appendChild(drawDiagramCanvas(entry.diagram || id, discovered ? entry.accent : '#554457'));
+      if (discovered) {
+        info.appendChild(makeRichEl('div', 'codex-card-formula', entry.formula || ''));
+        const how = document.createElement('div');
+        how.className = 'codex-line';
+        const hk = document.createElement('span');
+        hk.className = 'codex-k';
+        hk.textContent = 'HOW:';
+        how.appendChild(hk);
+        renderRichText(how, entry.how || '');
+        info.appendChild(how);
 
-        const status = document.createElement('span');
-        status.className = 'mcard-tag' + (discovered ? ' unlock' : '');
-        if (discovered) status.textContent = 'ACTIVE';
-        else if (!hasPersonas) status.textContent = 'LOCKED';
-        else if (entry.tier === 'relic' && !unlocked) status.textContent = 'NEEDS RELIC';
-        else status.textContent = 'UNDISCOVERED';
-        top.appendChild(status);
-        card.appendChild(top);
+        const eff = document.createElement('div');
+        eff.className = 'codex-line';
+        const ek = document.createElement('span');
+        ek.className = 'codex-k eff';
+        ek.textContent = 'EFFECT:';
+        eff.appendChild(ek);
+        renderRichText(eff, entry.effect || entry.spiel || '');
+        info.appendChild(eff);
+      } else {
+        const personaHint = id === 'counter'
+          ? '[K:Shift] PARRY = ???'
+          : `${(entry.personas || []).map((pid) => (PERSONA_LORE[pid] && PERSONA_LORE[pid].token) || pid.toUpperCase()).join(' + ')} = ???`;
+        info.appendChild(makeRichEl('div', 'codex-card-formula', personaHint));
+        const hint = document.createElement('div');
+        hint.className = 'codex-line';
+        if (!hasPersonas) {
+          if (id === 'counter') renderRichText(hint, 'Clear Scene 1-1 to unlock Timing Counter ([K:Shift]).');
+          else {
+            const needTokens = lockedPersonas.map((pid) => (PERSONA_LORE[pid] && PERSONA_LORE[pid].token) || pid.toUpperCase()).join(' / ');
+            renderRichText(hint, `Defeat Lord Panning (Act 1) to unlock ${needTokens}.`);
+          }
+        } else if (entry.tier === 'relic' && !unlocked) {
+          renderRichText(hint, 'Equip a matching House Rule relic to unlock this combo.');
+        } else {
+          renderRichText(hint, 'Trigger this combo in combat to record it on the Playbill.');
+        }
+        info.appendChild(hint);
+      }
 
-        const title = document.createElement('div');
-        title.className = 'codex-card-title';
-        if (discovered && entry.accent) title.style.color = entry.accent;
-        title.textContent = discovered ? entry.name : '???';
-        card.appendChild(title);
-
-        const formula = document.createElement('div');
-        formula.className = 'codex-card-formula';
-        formula.textContent = discovered
-          ? entry.formula
-          : (id === 'counter' ? 'SHIFT PARRY = ???' : `${(entry.personas || []).map((pid) => pid.toUpperCase()).join(' + ')} = ???`);
-        card.appendChild(formula);
-
-        const spiel = document.createElement('div');
-        spiel.className = 'codex-card-spiel';
-        if (discovered) spiel.textContent = entry.spiel;
-        else if (!hasPersonas) spiel.textContent = id === 'counter' ? 'Clear Scene 1-1 to unlock Timing Counter.' : 'Clear Dress Rehearsal (1-3) to unlock SNIP.';
-        else if (entry.tier === 'relic' && !unlocked) spiel.textContent = 'Equip a matching House Rule relic to unlock.';
-        else spiel.textContent = 'Trigger in combat to record on the Playbill.';
-        card.appendChild(spiel);
-
-        grid.appendChild(card);
-      });
-
-      box.appendChild(grid);
-      wrap.appendChild(box);
+      body.appendChild(info);
+      card.appendChild(body);
+      grid.appendChild(card);
     });
 
-    elModalCards.appendChild(wrap);
+    scroller.appendChild(grid);
+    elModalCards.appendChild(scroller);
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'accent';
-    closeBtn.style.cssText = 'padding:8px 16px;font-size:11px;';
-    closeBtn.textContent = '[C / Esc] Close Playbill';
-    closeBtn.addEventListener('click', closeModal);
+    closeBtn.style.cssText = 'padding:9px 18px;font-size:12px;';
+    closeBtn.textContent = returnToPause ? '[Esc] Back to Pause' : '[C / Esc] Close Playbill';
+    closeBtn.addEventListener('click', () => {
+      if (returnToPause) showPauseModal();
+      else closeModal();
+    });
     elModalActions.appendChild(closeBtn);
 
     elModal.classList.add('show');
@@ -320,9 +578,19 @@ function bootParahuma() {
   }
 
   function toggleCodex() {
-    if (modalOpen && !codexOpen) return;
-    if (codexOpen) closeModal();
-    else showCodexModal();
+    if (codexOpen) {
+      if (returnToPause) showPauseModal();
+      else closeModal();
+      return;
+    }
+    if (pauseOpen) {
+      returnToPause = true;
+      showCodexModal(activeCodexFilter);
+      return;
+    }
+    if (modalOpen) return;
+    returnToPause = false;
+    showCodexModal(activeCodexFilter);
   }
 
   function showModal(modal) {
@@ -332,14 +600,18 @@ function bootParahuma() {
       return;
     }
     if (modal.kind === 'codex') {
-      showCodexModal();
+      showCodexModal(activeCodexFilter);
       return;
     }
     modalOpen = true;
     codexOpen = false;
+    pauseOpen = false;
     activeModalKind = modal.kind;
     activePickHandlers = [];
-    if (elModalPanel) elModalPanel.classList.toggle('compact', !!(modal.kind === 'intro' || modal.compact));
+    resetPanelClasses();
+    if (elModalPanel && (modal.kind === 'intro' || modal.compact)) {
+      elModalPanel.classList.add('compact');
+    }
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
@@ -350,71 +622,61 @@ function bootParahuma() {
       const wrap = document.createElement('div');
       wrap.style.gridColumn = '1 / -1';
 
+      // Strictly 1 | 2 | 3 order matching top-center HUD tabs!
       const cast = document.createElement('div');
       cast.className = 'intro-cast';
-
-      const rigSlot = document.createElement('div');
-      rigSlot.className = 'intro-slot';
-      const rigPort = drawPersonaPortraitCanvas('rig', 'intro-portrait', 'normal');
-      rigPort.style.borderColor = '#5ee0a8';
-      const rigLbl = document.createElement('div');
-      rigLbl.className = 'intro-label';
-      rigLbl.style.color = '#5ee0a8';
-      rigLbl.textContent = 'RIG';
-      rigSlot.appendChild(rigPort);
-      rigSlot.appendChild(rigLbl);
-
-      const emptySlot = document.createElement('div');
-      emptySlot.className = 'intro-slot';
-      const emptyBox = document.createElement('div');
-      emptyBox.className = 'intro-empty';
-      emptyBox.textContent = '???';
-      const emptyLbl = document.createElement('div');
-      emptyLbl.className = 'intro-label';
-      emptyLbl.style.color = '#ff85c0';
-      emptyLbl.textContent = 'EMPTY SEAT';
-      emptySlot.appendChild(emptyBox);
-      emptySlot.appendChild(emptyLbl);
-
-      const vonSlot = document.createElement('div');
-      vonSlot.className = 'intro-slot';
-      const vonPort = drawPersonaPortraitCanvas('von', 'intro-portrait', 'normal');
-      vonPort.style.borderColor = '#dfa43a';
-      const vonLbl = document.createElement('div');
-      vonLbl.className = 'intro-label';
-      vonLbl.style.color = '#dfa43a';
-      vonLbl.textContent = 'VON';
-      vonSlot.appendChild(vonPort);
-      vonSlot.appendChild(vonLbl);
-
-      cast.appendChild(rigSlot);
-      cast.appendChild(emptySlot);
-      cast.appendChild(vonSlot);
+      PERSONA_ORDER.forEach((pid, idx) => {
+        const num = idx + 1;
+        const L = PERSONA_LORE[pid] || PERSONA_LORE.rig;
+        const unlocked = isPersonaUnlocked(sim.prog, pid);
+        const slot = document.createElement('div');
+        slot.className = 'intro-slot';
+        if (unlocked) {
+          const port = drawPersonaPortraitCanvas(pid, 'intro-portrait', 'normal');
+          port.style.borderColor = L.accent;
+          slot.appendChild(port);
+          const lbl = document.createElement('div');
+          lbl.className = 'intro-label';
+          lbl.style.color = L.accent;
+          const kb = document.createElement('kbd');
+          kb.textContent = String(num);
+          lbl.appendChild(kb);
+          lbl.appendChild(document.createTextNode(L.name));
+          slot.appendChild(lbl);
+        } else {
+          const empty = document.createElement('div');
+          empty.className = 'intro-empty';
+          empty.textContent = '???';
+          slot.appendChild(empty);
+          const lbl = document.createElement('div');
+          lbl.className = 'intro-label';
+          lbl.style.color = '#ff85c0';
+          const kb = document.createElement('kbd');
+          kb.textContent = String(num);
+          lbl.appendChild(kb);
+          lbl.appendChild(document.createTextNode('EMPTY SEAT'));
+          slot.appendChild(lbl);
+        }
+        cast.appendChild(slot);
+      });
       wrap.appendChild(cast);
 
       const linesBox = document.createElement('div');
       linesBox.className = 'intro-lines';
       (modal.lines || []).forEach((line) => {
-        const p = document.createElement('div');
-        p.className = 'intro-line';
-        p.textContent = line;
-        linesBox.appendChild(p);
+        linesBox.appendChild(makeRichEl('div', 'intro-line', line));
       });
       wrap.appendChild(linesBox);
 
       if (modal.tip) {
-        const tip = document.createElement('div');
-        tip.className = 'intro-tip';
-        tip.textContent = modal.tip;
-        wrap.appendChild(tip);
+        wrap.appendChild(makeRichEl('div', 'intro-tip', modal.tip));
       }
-
       elModalCards.appendChild(wrap);
 
       const startBtn = document.createElement('button');
       startBtn.type = 'button';
       startBtn.className = 'accent';
-      startBtn.style.cssText = 'padding:10px 18px;font-size:12px;';
+      startBtn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
       startBtn.textContent = modal.cta || '[Space / Enter] STEP ONTO STAGE';
       const startGame = () => {
         sim.dismissIntroModal();
@@ -430,10 +692,10 @@ function bootParahuma() {
       const pickRange = modal.choices.length <= 1 ? '1' : `1-${modal.choices.length}`;
       elModalTitle.textContent = modal.title || (isBridge ? 'CHOOSE A BRIDGE RELIC' : (isFootwork ? 'CHOOSE FOOTWORK' : 'CHOOSE A HOUSE RULE'));
       elModalSub.textContent = modal.sub || (isBridge
-        ? `5th Bridge Slot: links cross-persona payoffs. Pick with click or ${pickRange}.`
+        ? `5th Bridge Slot: links cross-persona payoffs. Click or press ${pickRange}.`
         : (isFootwork
-          ? `4th Movement Slot: max Lv.2. Works with nothing on the floor. Pick with click or ${pickRange}.`
-          : `Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or ${pickRange}.`));
+          ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
+          : `Max 1 relic per pair, up to Lv.2. Click or press ${pickRange}.`));
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -470,18 +732,16 @@ function bootParahuma() {
           btn.appendChild(tag);
         }
 
-        const desc = document.createElement('div');
-        desc.className = 'mcard-desc';
-        desc.textContent = (choice.isUpgrade || (choice.isRecast && choice.level >= 2))
+        const rawDesc = (choice.isUpgrade || (choice.isRecast && choice.level >= 2))
           ? (choice.def.desc2 || choice.def.desc1)
           : choice.def.desc1;
+        btn.appendChild(makeRichEl('div', 'mcard-desc', rawDesc));
 
         const keyHint = document.createElement('div');
         keyHint.className = 'mcard-key';
         keyHint.textContent = `[${idx + 1}] Select`;
-
-        btn.appendChild(desc);
         btn.appendChild(keyHint);
+
         const pick = () => {
           sim.chooseRelic(choice.id, { recast: !!choice.isRecast });
           syncRelicBar();
@@ -492,17 +752,24 @@ function bootParahuma() {
       });
     } else if (modal.kind === 'unlock' || modal.kind === 'hijack') {
       const isHijack = modal.kind === 'hijack';
-      elModalTitle.textContent = modal.title || (isHijack ? 'HIJACK! SNIP TAKES THE STAGE' : 'NEW KIT UNLOCKED');
-      elModalSub.textContent = modal.sub || '';
+      modalUnlockAt = performance.now() + 350;
+      elModalTitle.textContent = modal.title || (isHijack ? 'HIJACK! NEW PERSONA JOINS' : 'NEW KIT UNLOCKED');
+      elModalSub.innerHTML = '';
+      renderRichText(elModalSub, modal.sub || '');
 
       if (isHijack) {
+        const accent = modal.accent || '#ff3d9a';
         const hero = document.createElement('div');
         hero.className = 'hijack-hero';
+        hero.style.borderColor = accent;
         hero.style.gridColumn = '1 / -1';
-        hero.appendChild(drawPersonaPortraitCanvas(modal.personaId || 'snip', 'hijack-portrait', 'attack'));
+        const port = drawPersonaPortraitCanvas(modal.personaId || 'snip', 'hijack-portrait', 'attack');
+        port.style.borderColor = accent;
+        hero.appendChild(port);
         const quote = document.createElement('div');
         quote.className = 'hijack-quote';
-        quote.textContent = modal.quote || 'TERRIBLE FIT. MOVE OVER.';
+        quote.style.color = accent;
+        quote.textContent = modal.quote || 'MOVE OVER.';
         hero.appendChild(quote);
         elModalCards.appendChild(hero);
       }
@@ -515,29 +782,23 @@ function bootParahuma() {
 
         const head = document.createElement('div');
         head.className = 'mcard-head';
-        const nm = document.createElement('div');
-        nm.className = 'mcard-name';
+        const nm = makeRichEl('div', 'mcard-name', item.name || '');
         nm.style.color = item.accent || '#ffcb47';
-        nm.textContent = item.name;
         head.appendChild(nm);
         card.appendChild(head);
 
         card.appendChild(drawDiagramCanvas(item.diagram || item.name, item.accent || '#ffcb47'));
-
-        const desc = document.createElement('div');
-        desc.className = 'mcard-desc';
-        desc.textContent = item.desc || '';
-        card.appendChild(desc);
-
+        card.appendChild(makeRichEl('div', 'mcard-desc', item.desc || ''));
         elModalCards.appendChild(card);
       });
 
       const contBtn = document.createElement('button');
       contBtn.type = 'button';
       contBtn.className = 'accent';
-      contBtn.style.cssText = 'padding:10px 18px;font-size:12px;';
+      contBtn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
       contBtn.textContent = isHijack ? '[Space / Enter] TAKE THE STAGE' : '[Space / Enter] CONTINUE';
       const goNext = () => {
+        if (performance.now() < modalUnlockAt) return;
         sim.continueUnlockModal();
         syncLegendAndButtons();
         syncRelicBar();
@@ -545,77 +806,31 @@ function bootParahuma() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
-    } else if (modal.kind === 'fork') {
-      const act = (sim.run && sim.run.act) || 1;
-      elModalTitle.textContent = modal.title || `ACT ${act} PLAYBILL FORK — PICK NEXT SCENE`;
-      elModalSub.textContent = modal.sub || 'The room you skip becomes Scene 3 (Dress Rehearsal).';
-      getForkOptions(act).forEach((opt, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mcard';
-        btn.style.borderColor = opt.accent;
-
-        const head = document.createElement('div');
-        head.className = 'mcard-head';
-        const nm = document.createElement('span');
-        nm.className = 'mcard-name';
-        nm.style.color = opt.accent;
-        nm.textContent = opt.title;
-        const pill = document.createElement('span');
-        pill.className = 'mcard-pill';
-        pill.textContent = opt.tag;
-        head.appendChild(nm);
-        head.appendChild(pill);
-        btn.appendChild(head);
-
-        if (opt.rewardTag) {
-          const rw = document.createElement('div');
-          rw.className = 'mcard-reward';
-          rw.textContent = opt.rewardTag;
-          btn.appendChild(rw);
-        }
-
-        const desc = document.createElement('div');
-        desc.className = 'mcard-desc';
-        const strong = document.createElement('strong');
-        strong.textContent = opt.enemies;
-        desc.appendChild(strong);
-        desc.appendChild(document.createElement('br'));
-        desc.appendChild(document.createTextNode(opt.desc));
-        btn.appendChild(desc);
-
-        const keyHint = document.createElement('div');
-        keyHint.className = 'mcard-key';
-        keyHint.textContent = `[${idx + 1}] Enter Scene 2`;
-        btn.appendChild(keyHint);
-
-        const pick = () => sim.chooseFork(opt.roomId);
-        btn.addEventListener('click', pick);
-        activePickHandlers.push(pick);
-        elModalCards.appendChild(btn);
-      });
     } else if (modal.kind === 'end') {
+      const run = sim.run || {};
       elModalTitle.textContent = modal.victory ? (sim.victoryTitle || 'CRITIC SILENCED!') : 'MIND FRACTURED';
       elModalSub.textContent = modal.victory
         ? `Cleared in ${modal.time.toFixed(1)}s · ${modal.payoffs} unique payoffs used.`
-        : `Fell at ${sim.getRoomLabel()} · ${sim.bossPayoffKinds.size} unique payoffs used.`;
+        : `Fell at ${sim.getRoomLabel()} after ${sim.time.toFixed(1)}s.`;
 
       const summary = document.createElement('div');
       summary.className = 'run-summary';
       const stats = document.createElement('div');
       stats.className = 'sum-stats';
-      const run = sim.run || {};
-      const act1Val = run.act1Time > 0
-        ? `${run.act1Time.toFixed(1)}s`
-        : (modal.victory && modal.time > 0 && !(run.act2Time > 0) ? `${modal.time.toFixed(1)}s` : '--');
+
+      const totalTime = modal.victory && modal.time > 0 ? modal.time : sim.time;
       const statItems = [
-        { label: 'ACT 1 TIME', val: act1Val }
+        { label: 'REACHED', val: sim.getRoomLabel() },
+        ...(modal.victory ? [] : [{ label: 'FELLED BY', val: run.killedBy || 'ENEMY FIRE', danger: true }]),
+        { label: 'TIME', val: `${totalTime.toFixed(1)}s` },
+        ...(run.act1Time > 0 ? [{ label: 'ACT 1 TIME', val: `${run.act1Time.toFixed(1)}s` }] : []),
+        ...(run.act2Time > 0 ? [{ label: 'ACT 2 TIME', val: `${run.act2Time.toFixed(1)}s` }] : []),
+        { label: 'FOES SLAIN', val: String(run.kills || 0) },
+        { label: 'DAMAGE DEALT', val: String(run.dmgDealt || 0) },
+        { label: 'UNIQUE PAYOFFS', val: String(modal.victory && modal.payoffs != null ? modal.payoffs : sim.bossPayoffKinds.size) },
+        { label: 'MAX COMBO', val: String(run.maxCombo || 0) },
+        { label: 'PARRIES / KICKS', val: `${run.counters || 0} / ${run.wallKicks || 0}` }
       ];
-      if (run.act2Time > 0) {
-        statItems.push({ label: 'ACT 2 TIME', val: `${run.act2Time.toFixed(1)}s` });
-      }
-      statItems.push({ label: 'UNIQUE PAYOFFS', val: String(modal.victory && modal.payoffs != null ? modal.payoffs : sim.bossPayoffKinds.size) });
-      statItems.push({ label: 'MAX COMBO', val: String(run.maxCombo || 0) });
 
       statItems.forEach((st) => {
         const box = document.createElement('div');
@@ -624,7 +839,7 @@ function bootParahuma() {
         lbl.className = 'sum-label';
         lbl.textContent = st.label;
         const val = document.createElement('span');
-        val.className = 'sum-val';
+        val.className = 'sum-val' + (st.danger ? ' danger' : '');
         val.textContent = st.val;
         box.appendChild(lbl);
         box.appendChild(val);
@@ -634,6 +849,14 @@ function bootParahuma() {
 
       const relicsWrap = document.createElement('div');
       relicsWrap.className = 'sum-relics';
+      PERSONA_ORDER.forEach((pid) => {
+        if (!isPersonaUnlocked(sim.prog, pid)) return;
+        const L = PERSONA_LORE[pid];
+        if (!L) return;
+        const chip = makeRichEl('span', 'sum-relic', L.token);
+        chip.style.borderColor = L.accent;
+        relicsWrap.appendChild(chip);
+      });
       const slots = (run.relics && run.relics.slots) || {};
       let equippedCount = 0;
       for (const slotKey of ALL_SLOTS) {
@@ -651,7 +874,7 @@ function bootParahuma() {
       if (equippedCount === 0) {
         const empty = document.createElement('span');
         empty.className = 'sum-relic';
-        empty.style.color = '#8f7a8c';
+        empty.style.color = '#9f8a9c';
         empty.textContent = 'No relics equipped';
         relicsWrap.appendChild(empty);
       }
@@ -661,9 +884,11 @@ function bootParahuma() {
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'accent';
-      retry.style.cssText = 'padding:10px 18px;font-size:12px;';
+      retry.style.cssText = 'padding:10px 20px;font-size:12.5px;';
       retry.textContent = modal.victory ? 'Play Again' : 'Retry';
       retry.addEventListener('click', () => {
+        discoveryQueue = [];
+        returnToPause = false;
         sim.reset();
         syncLegendAndButtons();
         syncRelicBar();
@@ -678,7 +903,7 @@ function bootParahuma() {
   }
 
   sim.onModalChange = showModal;
-  sim.onDiscovery = showDiscoveryToast;
+  sim.onDiscovery = queueDiscovery;
   if (sim.run && sim.run.pendingModal) showModal(sim.run.pendingModal);
 
   // Intercept modal keys cleanly so gameplay actions never leak while paused!
@@ -688,7 +913,31 @@ function bootParahuma() {
       if (e.code === 'Escape' || e.code === 'KeyC') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        if (returnToPause) showPauseModal();
+        else closeModal();
+      }
+      return;
+    }
+    if (pauseOpen) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         closeModal();
+      } else if (e.code === 'KeyC') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        returnToPause = true;
+        showCodexModal(activeCodexFilter);
+      }
+      return;
+    }
+    if (activeModalKind === 'discovery') {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (performance.now() < modalUnlockAt) return;
+        if (discoveryQueue.length > 0) openNextDiscovery();
+        else closeModal();
       }
       return;
     }
@@ -711,18 +960,20 @@ function bootParahuma() {
   let lastPersonaIdx = sim.player.personaIndex;
   let lastEndState = false;
   const doToggleDebug = () => { renderer.toggleDebug(); syncLegendAndButtons(); canvas.focus({ preventScroll: true }); };
-  const doToggleMode = () => { sim.toggleMode(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
-  const doToggleKit = () => { sim.setFullKit(!sim.prog.fullKit); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
-  const doReset = () => { sim.reset(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
+  const doToggleMode = () => { discoveryQueue = []; returnToPause = false; sim.toggleMode(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
+  const doToggleKit = () => { discoveryQueue = []; returnToPause = false; sim.setFullKit(!sim.prog.fullKit); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
+  const doReset = () => { discoveryQueue = []; returnToPause = false; sim.reset(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
 
   input.on('debug', doToggleDebug);
   input.on('mode', doToggleMode);
   input.on('codex', toggleCodex);
+  input.on('pause', togglePause);
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);
   btnMode.addEventListener('click', doToggleMode);
   btnKit.addEventListener('click', doToggleKit);
   btnCodex.addEventListener('click', toggleCodex);
+  if (btnPause) btnPause.addEventListener('click', togglePause);
   btnReset.addEventListener('click', doReset);
   btnSfx.addEventListener('click', () => {
     sfx.setEnabled(!sfx.enabled);

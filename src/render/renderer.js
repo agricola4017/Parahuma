@@ -15,6 +15,47 @@ const SLASH_PIVOT_X = {
   vonMantleFist: 5
 };
 
+const RND_SCALE = 2;
+const RND_HUD_W = WORLD_W * RND_SCALE;
+const RND_HUD_H = WORLD_H * RND_SCALE;
+const RND_HUD_FONT = 'ui-monospace, Consolas, "Courier New", monospace';
+
+function rndHudText(ctx, str, x, y, fill = '#f2e5c6', size = 10, align = 'left', outline = '#0b0710') {
+  const s = String(str);
+  ctx.font = `700 ${size}px ${RND_HUD_FONT}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'top';
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  if (outline) {
+    ctx.fillStyle = outline;
+    ctx.fillText(s, rx - 1, ry);
+    ctx.fillText(s, rx + 1, ry);
+    ctx.fillText(s, rx, ry - 1);
+    ctx.fillText(s, rx, ry + 1);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(s, rx, ry);
+  ctx.textAlign = 'left';
+}
+
+function rndHudTextWidth(ctx, str, size = 10) {
+  ctx.font = `700 ${size}px ${RND_HUD_FONT}`;
+  return Math.ceil(ctx.measureText(String(str)).width);
+}
+
+function rndDrawHeart2x(ctx, x, y, filled, col = '#e8432e') {
+  const rows = ['.r.r.', 'rrrrr', 'rrwrr', '.rrr.', '..r..'];
+  for (let r = 0; r < rows.length; r++) {
+    for (let c = 0; c < 5; c++) {
+      const ch = rows[r][c];
+      if (ch === '.') continue;
+      ctx.fillStyle = filled ? (ch === 'w' ? '#fff0e6' : col) : '#2e202c';
+      ctx.fillRect(Math.round(x + c * 2), Math.round(y + r * 2), 2, 2);
+    }
+  }
+}
+
 function rndCornerBrackets(ctx, x, y, r, col, solid) {
   const rx = Math.round(x);
   const ry = Math.round(y);
@@ -54,7 +95,9 @@ export class GameRenderer {
 
   render(sim, juice) {
     const ctx = this.ctx;
+    ctx.imageSmoothingEnabled = false;
     ctx.save();
+    ctx.scale(RND_SCALE, RND_SCALE);
     if (juice.shake > 0.1) {
       ctx.translate(
         Math.round((Math.random() - 0.5) * juice.shake * 2),
@@ -117,8 +160,10 @@ export class GameRenderer {
     this._drawEnemyBullets(ctx, sim);
 
     if (this.debug) this._drawDebugOverlay(ctx, sim);
-    // Unshaken HUD drawn AFTER ctx.restore()!
+    // Unshaken native 640x384 floats & HUD drawn AFTER ctx.restore()!
     ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    this._drawFloatsHiRes(ctx, juice);
     this._drawHud(ctx, sim);
   }
 
@@ -816,6 +861,26 @@ export class GameRenderer {
       pxEllipseRing(ctx, p.x, p.y, 11, 8, PAL.vermilionDark, 2, Math.floor(sim.time * 16));
     }
 
+    // Wall-Kick Momentum visual aura + trailing wind streaks
+    if (p.wallKickBoostTimer > 0) {
+      const stacks = p.wallKickStacks || 1;
+      const wkCol = stacks >= 2 ? (PAL.payoffGold || PAL.brassLight) : PAL.mintHi;
+      const pulse = Math.floor(sim.time * 16) % 2 === 0;
+      pxEllipseRing(ctx, p.x, p.y + 1, 13, 10, pulse ? '#ffffff' : wkCol, 2, Math.floor(sim.time * 18));
+      if (stacks >= 2) {
+        pxEllipseRing(ctx, p.x, p.y + 1, 17, 13, wkCol, 3, -Math.floor(sim.time * 22));
+      }
+      const dirX = p.dashDx || Math.cos(p.aim);
+      const dirY = p.dashDy || Math.sin(p.aim);
+      for (let i = -1; i <= 1; i++) {
+        const ox = -dirY * i * 5;
+        const oy = dirX * i * 5;
+        const x0 = p.x - dirX * 6 + ox;
+        const y0 = p.y - dirY * 6 + oy;
+        pxLine(ctx, x0, y0, x0 - dirX * (stacks >= 2 ? 10 : 7), y0 - dirY * (stacks >= 2 ? 10 : 7), i === 0 ? '#ffffff' : wkCol, 1);
+      }
+    }
+
     const gSets = this.sprites.chars.gauntlets;
     const hasMantle = sim.countMantleNeedles() > 0;
     const aimX = Math.cos(p.aim);
@@ -1129,10 +1194,14 @@ export class GameRenderer {
       pxRect(ctx, pt.x, pt.y, pt.size, pt.size, pt.col);
     }
     ctx.globalAlpha = 1;
+  }
 
+  _drawFloatsHiRes(ctx, juice) {
     for (const fl of juice.floats) {
       ctx.globalAlpha = Math.min(1, (fl.life / fl.max) * 2);
-      pxText(ctx, fl.text, fl.x, fl.y, fl.col, PAL.ink, 'center');
+      const isWord = fl.kind === 'word';
+      const size = isWord ? 12 : 11;
+      rndHudText(ctx, fl.text, fl.x * RND_SCALE, fl.y * RND_SCALE - size * 0.5, fl.col, size, 'center', PAL.ink);
     }
     ctx.globalAlpha = 1;
   }
@@ -1174,208 +1243,244 @@ export class GameRenderer {
       ? pSet.hurt
       : (p.atkPortraitTimer > 0 ? pSet.attack : pSet.normal);
 
-    // Pulsing corner fracture brackets when Fracture Heat >= 2
+    // Pulsing corner fracture brackets when Fracture Heat >= 2 (drawn at 2x native)
     if (p.fractureHeat >= 2) {
       const b = ARENA.bounds;
       const pulse = Math.sin(sim.time * 16) > 0;
       const bc = p.sceneStealReady ? (pulse ? PAL.magenta : (PAL.payoffGold || PAL.brassLight)) : (pulse ? PAL.vermilion : PAL.brass);
-      const len = 10;
-      pxRect(ctx, b.x, b.y, len, 2, bc);
-      pxRect(ctx, b.x, b.y, 2, len, bc);
-      pxRect(ctx, b.x + b.w - len, b.y, len, 2, bc);
-      pxRect(ctx, b.x + b.w - 2, b.y, 2, len, bc);
-      pxRect(ctx, b.x, b.y + b.h - 2, len, 2, bc);
-      pxRect(ctx, b.x, b.y + b.h - len, 2, len, bc);
-      pxRect(ctx, b.x + b.w - len, b.y + b.h - 2, len, 2, bc);
-      pxRect(ctx, b.x + b.w - 2, b.y + b.h - len, 2, len, bc);
+      const bx0 = b.x * RND_SCALE;
+      const by0 = b.y * RND_SCALE;
+      const bw0 = b.w * RND_SCALE;
+      const bh0 = b.h * RND_SCALE;
+      const len = 20;
+      pxRect(ctx, bx0, by0, len, 4, bc);
+      pxRect(ctx, bx0, by0, 4, len, bc);
+      pxRect(ctx, bx0 + bw0 - len, by0, len, 4, bc);
+      pxRect(ctx, bx0 + bw0 - 4, by0, 4, len, bc);
+      pxRect(ctx, bx0, by0 + bh0 - 4, len, 4, bc);
+      pxRect(ctx, bx0, by0 + bh0 - len, 4, len, bc);
+      pxRect(ctx, bx0 + bw0 - len, by0 + bh0 - 4, len, 4, bc);
+      pxRect(ctx, bx0 + bw0 - 4, by0 + bh0 - len, 4, len, bc);
     }
 
-    // Portrait frame (top-left) with slice-tear glitch during hijack
-    pxRect(ctx, 3, 3, 26, 26, PAL.ink);
-    pxRect(ctx, 4, 4, 24, 24, per.accent);
+    // Top-left: 48x48 Portrait + Persona Name + 2x Hearts + Encore Bar (x=6..204, y=6..58)
+    pxRect(ctx, 6, 6, 52, 52, PAL.ink);
+    pxRect(ctx, 8, 8, 48, 48, per.accent);
     if (p.shiftTransTimer > 0.12) {
       const prevSet = (this.sprites.chars.personas[p.prevPersonaId] || pSet).portraits;
       const prevPortrait = prevSet.normal;
-      const tear = (Math.floor(sim.time * 40) % 2 === 0 ? 1 : -1) * 2;
+      const tear = (Math.floor(sim.time * 40) % 2 === 0 ? 1 : -1) * 4;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(4, 4, 24, 24);
+      ctx.rect(8, 8, 48, 48);
       ctx.clip();
-      ctx.drawImage(prevPortrait, 0, 0, 24, 12, 4 + tear, 4, 24, 12);
-      ctx.drawImage(portrait, 0, 12, 24, 12, 4 - tear, 16, 24, 12);
+      ctx.drawImage(prevPortrait, 0, 0, 24, 12, 8 + tear, 8, 48, 24);
+      ctx.drawImage(portrait, 0, 12, 24, 12, 8 - tear, 32, 48, 24);
       ctx.restore();
     } else {
-      ctx.drawImage(portrait, 4, 4);
+      ctx.drawImage(portrait, 8, 8, 48, 48);
     }
 
-    // Name, Hearts & Single 50x6 Combo-Only ENCORE Bar (0..100 for R!)
-    pxRect(ctx, 30, 3, 64, 24, PAL.ink);
-    pxRect(ctx, 31, 4, 62, 22, PAL.hudBg);
-    pxRect(ctx, 31, 4, 62, 1, per.accent);
-    pxText(ctx, per.name, 34, 7, per.accent, null);
+    pxRect(ctx, 60, 6, 142, 52, PAL.ink);
+    pxRect(ctx, 62, 8, 138, 48, PAL.hudBg);
+    pxRect(ctx, 62, 8, 138, 2, per.accent);
+    rndHudText(ctx, `[${p.personaIndex + 1}] ${per.name}`, 68, 13, per.accent, 11, 'left', null);
     for (let i = 0; i < 6; i++) {
-      drawHeartPx(ctx, 54 + i * 6, 7, i < p.hp, PAL.vermilion);
+      rndDrawHeart2x(ctx, 126 + i * 12, 13, i < p.hp, PAL.vermilion);
     }
+
     const rUnlocked = isSlotUnlocked(sim.prog, 'r');
     const encPct = Math.max(0, Math.min(1, p.encore / p.maxEncore));
     const encReady = encPct >= 1;
     if (!rUnlocked) {
-      pxRect(ctx, 34, 16, 50, 6, '#1d1520');
-      pxText(ctx, 'ENC:LOCK', 59, 16, '#554457', null, 'center');
+      pxRect(ctx, 68, 33, 124, 15, '#1d1520');
+      pxStrokeRect(ctx, 68, 33, 124, 15, '#3b2b3d');
+      rndHudText(ctx, 'ENCORE [R] LOCKED', 130, 36, '#7a687c', 9, 'center', null);
     } else {
-      pxRect(ctx, 34, 16, 50, 6, '#261c24');
+      pxRect(ctx, 68, 33, 102, 15, '#261c24');
+      pxStrokeRect(ctx, 68, 33, 102, 15, '#4a3548');
       if (encPct > 0) {
-        pxRect(ctx, 34, 16, Math.round(50 * encPct), 6, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
-        if (encPct > 0.08) pxRect(ctx, 34, 16, Math.round(50 * encPct), 1, encReady ? '#ffffff' : PAL.brassLight);
+        const fw = Math.round(98 * encPct);
+        pxRect(ctx, 70, 35, fw, 11, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
+        if (fw > 6) pxRect(ctx, 70, 35, fw, 2, encReady ? '#ffffff' : PAL.brassLight);
       }
-      if (encReady) pxText(ctx, 'R!', 86, 16, PAL.brassLight, null);
+      rndHudText(ctx, `${Math.round(p.encore)}`, 119, 36, '#fff6e5', 9, 'center', PAL.ink);
+      rndHudText(ctx, encReady ? 'R!' : 'R', 184, 35, encReady ? PAL.brassLight : '#7a687c', 11, 'center', null);
     }
 
-    // Comic Quote Bark Banner (only appears on payoffs/breaks/fracture during Boss fights!)
+    // Comic Quote Bark Banner (hi-res speech bubble)
     const bark = sim.barks.current;
     if (bark && bark.text) {
-      const jx = bark.glitch ? Math.round(Math.sin(sim.time * 60)) : 0;
-      const jy = bark.glitch ? Math.round(Math.cos(sim.time * 52) * 0.7) : 0;
-      const bw = pxTextWidth(bark.text) + 10;
-      const bx = 4 + jx;
-      const by = 31 + jy;
-      pxRect(ctx, bx + 9, by - 3, 4, 3, bark.accent);
-      pxRect(ctx, bx + 10, by - 2, 2, 3, PAL.hudBg);
-      pxRect(ctx, bx, by, bw, 11, PAL.hudBg);
-      pxStrokeRect(ctx, bx, by, bw, 11, bark.accent);
-      pxText(ctx, bark.text, bx + 5, by + 3, bark.glitch ? PAL.parchmentHi : bark.accent, null);
+      const jx = bark.glitch ? Math.round(Math.sin(sim.time * 60) * 2) : 0;
+      const jy = bark.glitch ? Math.round(Math.cos(sim.time * 52) * 1.4) : 0;
+      const bw = rndHudTextWidth(ctx, bark.text, 10) + 18;
+      const bx = 8 + jx;
+      const by = 64 + jy;
+      pxRect(ctx, bx + 18, by - 6, 8, 6, bark.accent);
+      pxRect(ctx, bx + 20, by - 4, 4, 6, PAL.hudBg);
+      pxRect(ctx, bx, by, bw, 20, PAL.hudBg);
+      pxStrokeRect(ctx, bx, by, bw, 20, bark.accent);
+      rndHudText(ctx, bark.text, bx + 9, by + 5, bark.glitch ? PAL.parchmentHi : bark.accent, 10, 'left', null);
     }
 
-    // Top-center Persona Shift strip + 3x benched cooldown ticks (RMB / Q / E)
-    pxRect(ctx, 112, 3, 96, 19, PAL.ink);
-    pxRect(ctx, 113, 4, 94, 17, PAL.hudBg);
-    pxRect(ctx, 113, 4, 94, 1, PAL.brass);
+    // Top-center: Persona Shift tabs (1:SNIP, 2:RIG, 3:VON) + 3x cooldown ticks + Scene progress
+    pxRect(ctx, 214, 6, 214, 44, PAL.ink);
+    pxRect(ctx, 216, 8, 210, 40, PAL.hudBg);
+    pxRect(ctx, 216, 8, 210, 2, PAL.brass);
     PERSONA_ORDER.forEach((key, idx) => {
       const tab = PERSONAS[key];
       const unlocked = isPersonaUnlocked(sim.prog, key);
       const act = unlocked && idx === p.personaIndex;
-      const tx = 117 + idx * 30;
+      const tx = 222 + idx * 68;
       if (!unlocked) {
-        pxText(ctx, `${idx + 1}:???`, tx, 7, '#4a3a4d', null);
-        for (let s = 0; s < 3; s++) {
-          pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, '#1e1620');
-        }
+        pxRect(ctx, tx, 13, 62, 15, '#19121c');
+        pxStrokeRect(ctx, tx, 13, 62, 15, '#342737');
+        rndHudText(ctx, `${idx + 1}: ???`, tx + 31, 16, '#69556c', 10, 'center', null);
+        for (let s = 0; s < 3; s++) pxRect(ctx, tx + 5 + s * 18, 30, 14, 2, '#1e1620');
         return;
       }
-      if (act) pxRect(ctx, tx - 2, 6, 26, 7, tab.accent);
-      pxText(ctx, `${idx + 1}:${tab.short}`, tx, 7, act ? PAL.ink : tab.accent, null);
-      // 3x 6x1 cooldown readiness ticks underneath each tab!
+      if (act) pxRect(ctx, tx, 13, 62, 15, tab.accent);
+      else pxStrokeRect(ctx, tx, 13, 62, 15, '#3b2b3d');
+      rndHudText(ctx, `${idx + 1}:${tab.name}`, tx + 31, 16, act ? PAL.ink : tab.accent, 10, 'center', null);
       const sc = p.cds[key];
       const slotKeys = ['q', 'w', 'e'];
       for (let s = 0; s < 3; s++) {
         const sk = slotKeys[s];
-        const tickCol = !isSlotUnlocked(sim.prog, sk) ? '#1e1620' : (sc[sk] <= 0 ? tab.accent : '#2e2230');
-        pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, tickCol);
+        const tickCol = !isSlotUnlocked(sim.prog, sk) ? '#1e1620' : (sc[sk] <= 0 ? tab.accent : '#382a3b');
+        pxRect(ctx, tx + 5 + s * 18, 30, 14, 2, tickCol);
       }
     });
-    const statusTxt = sim.combo > 1 ? `${sim.combo} HIT` : sim.getRoomLabel();
+    const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {
-      pxText(ctx, statusTxt, 149, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
+      rndHudText(ctx, statusTxt, 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
       const curIdx = sim.run.sceneIndex ?? 0;
       const pulse = Math.floor(sim.time * 10) % 2 === 0;
       for (let i = 0; i < 4; i++) {
-        const px = 186 + i * 5;
-        const py = 17;
+        const px = 374 + i * 11;
+        const py = 36;
         if (i < curIdx) {
-          pxRect(ctx, px, py, 3, 3, PAL.brass);
+          pxRect(ctx, px, py, 7, 7, PAL.brass);
         } else if (i === curIdx) {
-          pxRect(ctx, px, py, 3, 3, pulse ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
-          if (i === 3) pxRect(ctx, px + 1, py + 1, 1, 1, PAL.vermilion);
+          pxRect(ctx, px, py, 7, 7, pulse ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
+          if (i === 3) pxRect(ctx, px + 2, py + 2, 3, 3, PAL.vermilion);
         } else if (i === 3) {
-          pxRect(ctx, px, py, 3, 3, PAL.vermilion);
-          pxRect(ctx, px + 1, py + 1, 1, 1, PAL.brassLight);
+          pxRect(ctx, px, py, 7, 7, PAL.vermilion);
+          pxRect(ctx, px + 2, py + 2, 3, 3, PAL.brassLight);
         } else {
-          pxRect(ctx, px, py, 3, 3, '#2e2230');
+          pxRect(ctx, px, py, 7, 7, '#2e2230');
         }
       }
     } else {
-      pxText(ctx, statusTxt, 160, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
+      rndHudText(ctx, statusTxt, 321, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
     }
 
-    // Boss Bar right beneath tabs (x=96..224, y=24) — HP 104x4, Poise 104x2, Pages!
+    // Boss Bar (hi-res centered below top-center tabs: x=186..454, y=54..80)
     const boss = sim.getBoss();
     if (boss && !sim.bossVictory) {
-      pxRect(ctx, 96, 24, 128, 11, PAL.ink);
-      pxRect(ctx, 97, 25, 126, 9, PAL.hudBg);
+      pxRect(ctx, 186, 54, 268, 24, PAL.ink);
+      pxRect(ctx, 188, 56, 264, 20, PAL.hudBg);
       const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
-      pxRect(ctx, 99, 26, 104, 4, '#2b161b');
-      if (hpPct > 0) pxRect(ctx, 99, 26, Math.max(1, Math.round(104 * hpPct)), 4, PAL.vermilion);
-      // Phase-2 50% divider tick
-      pxRect(ctx, 99 + 52, 26, 1, 4, PAL.ink);
+      pxRect(ctx, 192, 59, 212, 8, '#2b161b');
+      if (hpPct > 0) pxRect(ctx, 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
+      pxRect(ctx, 192 + 106, 59, 2, 8, PAL.ink);
 
       const poPct = Math.max(0, Math.min(1, boss.poise / boss.maxPoise));
-      pxRect(ctx, 99, 31, 104, 2, '#241e18');
-      pxRect(ctx, 99, 31, Math.round(104 * poPct), 2, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
+      pxRect(ctx, 192, 69, 212, 4, '#241e18');
+      pxRect(ctx, 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
-      // Page / Cue-Card icons
       if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;
-          pxRect(ctx, 206 + i * 5, 26, 4, 6, up ? PAL.brassLight : '#2b2029');
-          if (up) pxRect(ctx, 207 + i * 5, 27, 2, 2, PAL.mintHi);
+          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.brassLight : '#2b2029');
+          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 4, PAL.mintHi);
         }
-        if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
-        else if (boss.exposedTimer > 0) pxText(ctx, 'OFF BOOK', 160, 36, PAL.mintHi, PAL.ink, 'center');
-        else if (boss.spellTitle) pxText(ctx, boss.spellTitle, 160, 36, PAL.vermilion, PAL.ink, 'center');
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'OFF BOOK', 320, 81, PAL.mintHi, 10, 'center', PAL.ink);
+        else if (boss.spellTitle) rndHudText(ctx, boss.spellTitle, 320, 81, PAL.vermilion, 10, 'center', PAL.ink);
       } else {
         const count = boss.phase === 1 ? 3 : 2;
         for (let i = 0; i < count; i++) {
           const up = boss.phase === 1 ? i < boss.pages : (boss.plates[i] && boss.plates[i].downTimer <= 0);
-          pxRect(ctx, 206 + i * 5, 26, 4, 6, up ? PAL.parchmentHi : '#2b2029');
-          if (up) pxRect(ctx, 207 + i * 5, 27, 2, 1, PAL.vermilion);
+          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
+          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 2, PAL.vermilion);
         }
-        if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
-        else if (boss.exposedTimer > 0) pxText(ctx, 'EXPOSED', 160, 36, PAL.magenta, PAL.ink, 'center');
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'EXPOSED', 320, 81, PAL.magenta, 10, 'center', PAL.ink);
         else if (boss.phase === 2 && boss.lastPayoffKind) {
           const banned = String(boss.lastPayoffKind).toUpperCase().replace(/[^A-Z0-9]/g, '');
-          if (banned) pxText(ctx, `NO:${banned}`, 160, 36, PAL.brassDark, PAL.ink, 'center');
+          if (banned) rndHudText(ctx, `NO: ${banned}`, 320, 81, PAL.brassDark, 10, 'center', PAL.ink);
         }
       }
     }
 
-    // Top-right Dash pips & Counter state
+    // Top-right: Clear PARRY [SHIFT] & DASH [SPC] box (zero cryptic CTR / D5 labels!)
     const ctrUnlocked = isCounterUnlocked(sim.prog);
-    pxRect(ctx, WORLD_W - 64, 3, 60, 15, PAL.ink);
-    pxRect(ctx, WORLD_W - 63, 4, 58, 13, PAL.hudBg);
-    pxRect(ctx, WORLD_W - 63, 4, 58, 1, !ctrUnlocked ? '#3a2a38' : (p.ctrCd <= 0 ? PAL.mint : PAL.wallTrim));
-    pxText(ctx, 'CTR', WORLD_W - 60, 8, !ctrUnlocked ? '#3a2a38' : (p.ctrCd <= 0 ? PAL.mint : PAL.parchmentSh), null);
-    pxText(ctx, 'DS', WORLD_W - 35, 8, PAL.parchmentSh, null);
+    pxRect(ctx, RND_HUD_W - 180, 6, 174, 44, PAL.ink);
+    pxRect(ctx, RND_HUD_W - 178, 8, 170, 40, PAL.hudBg);
+    pxRect(ctx, RND_HUD_W - 178, 8, 170, 2, !ctrUnlocked ? '#3a2a38' : (p.ctrCd <= 0 ? PAL.mint : PAL.wallTrim));
+
+    rndHudText(ctx, 'PARRY [SHIFT]', RND_HUD_W - 170, 14, !ctrUnlocked ? '#6e5c70' : PAL.parchmentHi, 10, 'left', null);
+    if (!ctrUnlocked) {
+      rndHudText(ctx, 'LOCKED', RND_HUD_W - 14, 14, '#6e5c70', 9, 'right', null);
+    } else if (p.ctrCd <= 0) {
+      rndHudText(ctx, 'READY', RND_HUD_W - 14, 14, PAL.mintHi, 10, 'right', null);
+    } else {
+      rndHudText(ctx, `${p.ctrCd.toFixed(1)}s`, RND_HUD_W - 14, 14, PAL.brassDark, 10, 'right', null);
+    }
+
+    rndHudText(ctx, 'DASH [SPC]', RND_HUD_W - 170, 31, PAL.parchmentHi, 10, 'left', null);
     for (let i = 0; i < 2; i++) {
-      pxRect(ctx, WORLD_W - 22 + i * 7, 8, 5, 5, i < p.dashCharges ? PAL.mint : '#2b2029');
+      const full = i < p.dashCharges;
+      pxRect(ctx, RND_HUD_W - 44 + i * 16, 31, 13, 10, PAL.ink);
+      pxRect(ctx, RND_HUD_W - 43 + i * 16, 32, 11, 8, full ? PAL.mint : '#2b2029');
+      if (full) pxRect(ctx, RND_HUD_W - 43 + i * 16, 32, 11, 2, '#d9fff0');
+    }
+
+    // Status tags underneath top-right box (Momentum / Mantle / Prisms / Scene Steal)
+    let tagY = 55;
+    if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) {
+      const stacks = p.wallKickStacks;
+      const mult = stacks >= 2 ? '1.6' : '1.3';
+      const wkCol = stacks >= 2 ? (PAL.payoffGold || PAL.brassLight) : PAL.mintHi;
+      pxRect(ctx, RND_HUD_W - 156, tagY, 150, 16, PAL.hudBg);
+      pxStrokeRect(ctx, RND_HUD_W - 156, tagY, 150, 16, wkCol);
+      const pct = Math.max(0, Math.min(1, p.wallKickBoostTimer / 1.8));
+      pxRect(ctx, RND_HUD_W - 154, tagY + 12, Math.round(146 * pct), 2, wkCol);
+      rndHudText(ctx, `MOMENTUM X${mult}`, RND_HUD_W - 81, tagY + 2, wkCol, 9, 'center', PAL.ink);
+      tagY += 20;
     }
 
     const mantleCount = sim.countMantleNeedles();
     const prismCount = sim.countPrismNeedles();
     if (per.id === 'von' && mantleCount > 0) {
-      pxText(ctx, `MANTLE:${mantleCount}`, WORLD_W - 4, 20, PAL.magenta, PAL.ink, 'right');
+      rndHudText(ctx, `MANTLE: ${mantleCount}`, RND_HUD_W - 8, tagY, PAL.magenta, 10, 'right', PAL.ink);
+      tagY += 15;
     } else if (per.id === 'rig' && prismCount > 0) {
-      pxText(ctx, `PRISMS:${prismCount}`, WORLD_W - 4, 20, PAL.mint, PAL.ink, 'right');
+      rndHudText(ctx, `PRISMS: ${prismCount}`, RND_HUD_W - 8, tagY, PAL.mintHi, 10, 'right', PAL.ink);
+      tagY += 15;
     }
     if (p.sceneStealReady) {
       const uc = Math.floor(sim.time * 12) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
-      pxText(ctx, 'SCENE STEAL!', WORLD_W - 4, 28, uc, PAL.ink, 'right');
+      rndHudText(ctx, 'SCENE STEAL READY!', RND_HUD_W - 8, tagY, uc, 10, 'right', PAL.ink);
     }
 
-    // Bottom-center RMB / Q / E / R Spell Strip with Cooldown Wipes & Encore Fill
+    // Bottom-center RMB / Q / E / R Spell Strip (native 640x384, crisp & legible!)
     const slotKeys = ['q', 'w', 'e', 'r'];
     const labels = ['RMB', 'Q', 'E', 'R'];
     const stealPulse = p.sceneStealReady && Math.floor(sim.time * 10) % 2 === 0;
     for (let i = 0; i < slotKeys.length; i++) {
       const sk = slotKeys[i];
       const sp = per.spells[sk];
-      const sx = 72 + i * 44;
-      const sy = WORLD_H - 14;
+      const sx = 86 + i * 118;
+      const sy = RND_HUD_H - 31;
+      const sw = 114;
+      const sh = 25;
       const unlocked = isSlotUnlocked(sim.prog, sk);
-      pxRect(ctx, sx, sy, 43, 12, PAL.hudBg);
+      pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
       if (!unlocked) {
-        pxStrokeRect(ctx, sx, sy, 43, 12, '#2b2029');
-        pxText(ctx, `${labels[i]}:LOCK`, sx + 21, sy + 3, '#554457', null, 'center');
+        pxStrokeRect(ctx, sx, sy, sw, sh, '#312333');
+        rndHudText(ctx, `[${labels[i]}] LOCKED`, sx + sw / 2, sy + 7, '#6b576d', 10, 'center', null);
         continue;
       }
       const isUlt = sk === 'r';
@@ -1383,76 +1488,76 @@ export class GameRenderer {
       const ready = isUlt ? p.encore >= p.maxEncore : cd <= 0;
 
       if (!isUlt && cd > 0) {
-        const wipeH = Math.max(1, Math.round(10 * Math.min(1, cd / sp.cd)));
-        pxRect(ctx, sx + 1, sy + 11 - wipeH, 41, wipeH, 'rgba(6,4,10,0.78)');
+        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, cd / sp.cd)));
+        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
       } else if (isUlt) {
-        const fillW = Math.round(39 * encPct);
-        if (fillW > 0) pxRect(ctx, sx + 2, sy + 9, fillW, 2, ready ? PAL.brassLight : PAL.plumLight);
+        const fillW = Math.round((sw - 6) * encPct);
+        if (fillW > 0) pxRect(ctx, sx + 3, sy + sh - 5, fillW, 3, ready ? PAL.brassLight : PAL.plumLight);
       }
 
-      pxStrokeRect(ctx, sx, sy, 43, 12, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? `${labels[i]}:${cd.toFixed(1)}` : `${labels[i]}:${sp.short}`;
-      pxText(ctx, txt, sx + 21, sy + 3, ready ? PAL.parchmentHi : PAL.parchmentSh, null, 'center');
+      pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
+      const txt = (!isUlt && cd > 0) ? `[${labels[i]}] ${cd.toFixed(1)}s` : `[${labels[i]}] ${sp.short}`;
+      rndHudText(ctx, txt, sx + sw / 2, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'center', null);
     }
 
+    // Double-bordered Stage Banner (native 640x384)
     if (sim.stageBanner && sim.stageBanner.timer > 0 && sim.stageBanner.text) {
-      const bTxt = String(sim.stageBanner.text).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
+      const bTxt = String(sim.stageBanner.text).toUpperCase();
       if (bTxt) {
         const bCol = sim.stageBanner.col || PAL.brassLight;
-        const bw = pxTextWidth(bTxt) + 20;
-        const bx = Math.round(WORLD_W / 2 - bw / 2);
-        const by = 44;
+        const bw = rndHudTextWidth(ctx, bTxt, 14) + 34;
+        const bx = Math.round(RND_HUD_W / 2 - bw / 2);
+        const by = 88;
         ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
-        pxRect(ctx, bx, by, bw, 16, PAL.hudBg);
-        pxStrokeRect(ctx, bx, by, bw, 16, bCol);
-        pxStrokeRect(ctx, bx + 2, by + 2, bw - 4, 12, PAL.wallTrim);
-        pxRect(ctx, bx, by, 2, 2, '#ffffff');
-        pxRect(ctx, bx + bw - 2, by, 2, 2, '#ffffff');
-        pxRect(ctx, bx, by + 14, 2, 2, '#ffffff');
-        pxRect(ctx, bx + bw - 2, by + 14, 2, 2, '#ffffff');
-        pxText(ctx, bTxt, WORLD_W / 2, by + 5, bCol, PAL.ink, 'center');
+        pxRect(ctx, bx, by, bw, 30, PAL.hudBg);
+        pxStrokeRect(ctx, bx, by, bw, 30, bCol);
+        pxStrokeRect(ctx, bx + 4, by + 4, bw - 8, 22, PAL.wallTrim);
+        pxRect(ctx, bx, by, 4, 4, '#ffffff');
+        pxRect(ctx, bx + bw - 4, by, 4, 4, '#ffffff');
+        pxRect(ctx, bx, by + 26, 4, 4, '#ffffff');
+        pxRect(ctx, bx + bw - 4, by + 26, 4, 4, '#ffffff');
+        rndHudText(ctx, bTxt, RND_HUD_W / 2, by + 8, bCol, 14, 'center', PAL.ink);
         if (sim.stageBanner.sub) {
-          const bSub = String(sim.stageBanner.sub).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
-          if (bSub) pxText(ctx, bSub, WORLD_W / 2, by + 18, PAL.parchment, PAL.ink, 'center');
+          rndHudText(ctx, String(sim.stageBanner.sub).toUpperCase(), RND_HUD_W / 2, by + 34, PAL.parchment, 10, 'center', PAL.ink);
         }
         ctx.globalAlpha = 1;
       }
     }
 
+    // Start control hint strip
     if (!sim.started && !sim.dead && !sim.bossVictory) {
-      const hintParts = ['WASD MOVE', 'LMB ATK'];
-      if (isSlotUnlocked(sim.prog, 'e')) hintParts.push('RMB/Q/E SPELLS');
-      else if (isSlotUnlocked(sim.prog, 'w')) hintParts.push('RMB/Q SPELLS');
-      else if (isSlotUnlocked(sim.prog, 'q')) hintParts.push('RMB SPELL');
-      if (isSlotUnlocked(sim.prog, 'r')) hintParts.push('R ENCORE');
-      if (!isSlotUnlocked(sim.prog, 'w')) {
-        hintParts.push('F SHIFT');
-        hintParts.push('SPACE DASH');
-      }
-      if (ctrUnlocked) hintParts.push('SHIFT PARRY');
-      const hint = hintParts.join(' | ');
-      const hintW = pxTextWidth(hint) + 14;
-      const hintX = Math.round(WORLD_W / 2 - hintW / 2);
-      pxRect(ctx, hintX, WORLD_H - 29, hintW, 12, PAL.ink);
-      pxStrokeRect(ctx, hintX, WORLD_H - 29, hintW, 12, PAL.brass);
-      pxText(ctx, hint, WORLD_W / 2, WORLD_H - 25, PAL.brassLight, null, 'center');
+      const hintParts = ['WASD Move', 'LMB Attack'];
+      if (isSlotUnlocked(sim.prog, 'e')) hintParts.push('RMB/Q/E Spells');
+      else if (isSlotUnlocked(sim.prog, 'w')) hintParts.push('RMB/Q Spells');
+      else if (isSlotUnlocked(sim.prog, 'q')) hintParts.push('RMB Spell');
+      if (isSlotUnlocked(sim.prog, 'r')) hintParts.push('R Encore');
+      hintParts.push('F/1-3 Shift', 'Space Dash');
+      if (ctrUnlocked) hintParts.push('Shift Parry');
+      hintParts.push('Esc Pause');
+      const hint = hintParts.join(' · ');
+      const hintW = rndHudTextWidth(ctx, hint, 10) + 24;
+      const hintX = Math.round(RND_HUD_W / 2 - hintW / 2);
+      pxRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.ink);
+      pxStrokeRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.brass);
+      rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 54, PAL.brassLight, 10, 'center', null);
     }
 
     if (sim.bossVictory) {
-      pxRect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(11,7,16,0.62)');
-      pxRect(ctx, WORLD_W / 2 - 70, WORLD_H / 2 - 22, 140, 44, PAL.hudBg);
-      pxStrokeRect(ctx, WORLD_W / 2 - 70, WORLD_H / 2 - 22, 140, 44, PAL.brassLight);
-      pxText(ctx, sim.victoryTitle || 'BOSS DEFEATED!', WORLD_W / 2, WORLD_H / 2 - 15, PAL.brassLight, null, 'center');
-      pxText(ctx, `TIME:${sim.bossClearTime.toFixed(1)}S  PAYOFFS:${sim.bossPayoffKinds.size}`, WORLD_W / 2, WORLD_H / 2 - 4, PAL.mint, null, 'center');
-      pxText(ctx, 'BACKSPACE TO REPLAY', WORLD_W / 2, WORLD_H / 2 + 8, PAL.parchmentHi, null, 'center');
+      pxRect(ctx, 0, 0, RND_HUD_W, RND_HUD_H, 'rgba(11,7,16,0.62)');
+      pxRect(ctx, RND_HUD_W / 2 - 150, RND_HUD_H / 2 - 48, 300, 96, PAL.hudBg);
+      pxStrokeRect(ctx, RND_HUD_W / 2 - 150, RND_HUD_H / 2 - 48, 300, 96, PAL.brassLight);
+      rndHudText(ctx, sim.victoryTitle || 'BOSS DEFEATED!', RND_HUD_W / 2, RND_HUD_H / 2 - 32, PAL.brassLight, 18, 'center', PAL.ink);
+      rndHudText(ctx, `Time: ${sim.bossClearTime.toFixed(1)}s · Kills: ${sim.run.kills || 0} · Payoffs: ${sim.bossPayoffKinds.size}`, RND_HUD_W / 2, RND_HUD_H / 2 - 4, PAL.mintHi, 11, 'center', null);
+      rndHudText(ctx, 'Press Backspace to Replay', RND_HUD_W / 2, RND_HUD_H / 2 + 20, '#fff6e5', 11, 'center', null);
     }
 
     if (sim.dead) {
-      pxRect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(11,7,16,0.6)');
-      pxRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.hudBg);
-      pxStrokeRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.vermilion);
-      pxText(ctx, 'MIND FRACTURED', WORLD_W / 2, WORLD_H / 2 - 11, PAL.vermilion, null, 'center');
-      pxText(ctx, `${sim.mode === 'boss' || sim.mode === 'misscue' ? 'BOSS' : `WAVE ${sim.wave}`} - BKSP`, WORLD_W / 2, WORLD_H / 2 + 2, PAL.brassLight, null, 'center');
+      pxRect(ctx, 0, 0, RND_HUD_W, RND_HUD_H, 'rgba(11,7,16,0.65)');
+      pxRect(ctx, RND_HUD_W / 2 - 140, RND_HUD_H / 2 - 44, 280, 88, PAL.hudBg);
+      pxStrokeRect(ctx, RND_HUD_W / 2 - 140, RND_HUD_H / 2 - 44, 280, 88, PAL.vermilion);
+      rndHudText(ctx, 'MIND FRACTURED', RND_HUD_W / 2, RND_HUD_H / 2 - 28, PAL.vermilion, 18, 'center', PAL.ink);
+      rndHudText(ctx, `${sim.getRoomLabel()} · ${sim.run.kills || 0} slain · ${sim.time.toFixed(1)}s`, RND_HUD_W / 2, RND_HUD_H / 2 + 2, PAL.brassLight, 11, 'center', null);
+      rndHudText(ctx, 'Press Backspace to Retry', RND_HUD_W / 2, RND_HUD_H / 2 + 22, '#fff6e5', 11, 'center', null);
     }
   }
 }
