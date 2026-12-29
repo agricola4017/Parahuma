@@ -130,8 +130,13 @@ export class GameSimulation {
   }
 
   _notifyDiscovery(rawKind) {
-    const entry = recordComboDiscovery(this.prog, rawKind);
-    if (!entry) return;
+    const key = rawKind === 'shatter' ? 'mantle' : rawKind;
+    if (COMBO_CODEX[key] && this.run && this.run.comboCounts) {
+      this.run.comboCounts[key] = (this.run.comboCounts[key] || 0) + 1;
+    }
+    const res = recordComboDiscovery(this.prog, key);
+    if (!res || !res.shouldPopup) return;
+    const entry = res.entry;
     if (this.sfx && this.sfx.discovery) this.sfx.discovery();
     this.j.addRing(this.player.x, this.player.y, 44, entry.accent || '#ffcb47', 0.34);
     this.j.bump(1.6, 0.028);
@@ -142,7 +147,15 @@ export class GameSimulation {
     const m = this.run.pendingModal;
     if (!m || m.kind !== 'intro') return;
     this._setPendingModal(null);
-    if (this.sfx && this.sfx.wave) this.sfx.wave();
+    this.stageTransition = {
+      timer: 0.85,
+      max: 0.85,
+      actLabel: 'ACT 1 · OPENING NIGHT',
+      title: 'THE LOBBY',
+      sub: 'CURTAIN UP'
+    };
+    if (this.sfx && this.sfx.curtainRise) this.sfx.curtainRise();
+    else if (this.sfx && this.sfx.wave) this.sfx.wave();
   }
 
   _advanceRunStep(next) {
@@ -214,6 +227,8 @@ export class GameSimulation {
     this.prog = makeProgression(this.fullKitPref || this.mode !== 'run');
     this.started = false;
     this.dead = false;
+    this.dyingTimer = 0;
+    this.dyingMax = 1.35;
     this.actCleared = false;
     this.bossVictory = false;
     this.victoryTitle = '';
@@ -251,6 +266,7 @@ export class GameSimulation {
     this.pendingSpawns = [];
     this.pullerWallCd = 0;
     this.stageBanner = null;
+    this.stageTransition = null;
     this.setupModeEntities();
     if (this.mode === 'run' && !this._introShown) {
       this._introShown = true;
@@ -314,18 +330,37 @@ export class GameSimulation {
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
-    p.iframes = 0.6; p.barrageTicks = 0;
+    p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
     p.refundCd = { snip: 0, rig: 0, von: 0 };
     for (const pid of PERSONA_ORDER) {
       p.cds[pid].q = 0; p.cds[pid].w = 0; p.cds[pid].e = 0;
     }
 
+    const delayWave1 = this.started && !sceneCfg.isBossScene;
     for (const [kind, sx, sy] of sceneCfg.spawns) {
-      this._spawnRoomEnemy(kind, sx, sy);
+      if (delayWave1) {
+        this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.25, max: 1.25 });
+      } else {
+        this._spawnRoomEnemy(kind, sx, sy);
+      }
     }
     this.stageBanner = { text: sceneCfg.shortLabel, timer: 1.6, max: 1.6 };
-    if (this.started) this.sfx.wave();
+    if (this.started) {
+      const cleanTitle = String(sceneCfg.title || sceneCfg.shortLabel || '')
+        .replace(/^Scene\s+[^—]+—\s*/i, '')
+        .toUpperCase();
+      this.stageTransition = {
+        timer: 1.25,
+        max: 1.25,
+        actLabel: `ACT ${sceneCfg.act || 1} · SCENE ${sceneCfg.sceneNum || 1}`,
+        title: cleanTitle,
+        sub: sceneCfg.isBossScene ? 'MAIN EVENT' : 'CURTAIN UP'
+      };
+      if (this.sfx && this.sfx.curtainRise) this.sfx.curtainRise();
+      else this.sfx.wave();
+      if (delayWave1 && this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
+    }
   }
 
   chooseRelic(relicId, opts = {}) {
@@ -833,30 +868,57 @@ export class GameSimulation {
 
     const per = this.getActivePersona();
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
-    p.iframes = Math.max(p.iframes, 0.32);
+    p.ctrMissedCue = false;
+    p.iframes = Math.max(p.iframes, 0.35);
+    // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
+    p.dashCharges = Math.min(2, p.dashCharges + 1);
+    for (let i = 0; i < PERSONA_ORDER.length; i++) {
+      const sc = p.cds[PERSONA_ORDER[i]];
+      if (!sc) continue;
+      sc.q = Math.max(0, sc.q - 1.5);
+      sc.w = Math.max(0, sc.w - 1.5);
+      sc.e = Math.max(0, sc.e - 1.5);
+    }
     this.combo++; this.comboTimer = 3.0;
     this.run.counters = (this.run.counters || 0) + 1;
     this.registerPayoff('counter', null);
 
-    this.j.addRing(p.x, p.y, 26, '#ffcb47', 0.26);
-    this.j.addBurst('counterFlash', p.x, p.y, 0.26, 1);
-    this.j.spark(p.x, p.y, '#ffcb47', 12, 92, 0.3);
-    this.j.spark(p.x, p.y, '#5ee0a8', 6, 70, 0.24);
-    this.j.floatText(p.x, p.y - 20, 'COUNTER!', '#ffcb47', 0.85, { kind: 'word' });
-    this.j.bump(3.4, 0.032);
+    // 360° 52px Counter-Nova: reflect EVERY enemy bullet nearby for 14 damage!
+    const reflectedIds = new Set();
+    let reflectedCount = 0;
+    const reflectSlug = (s, aimX, aimY) => {
+      if (!s || reflectedIds.has(s.id)) return;
+      reflectedIds.add(s.id);
+      const ang = (aimX != null && aimY != null)
+        ? angleBetween(p.x, p.y, aimX, aimY)
+        : angleBetween(p.x, p.y, s.x, s.y);
+      const speed = Math.max(240, Math.hypot(s.vx, s.vy) * 2.1);
+      s.team = 'p';
+      s.vx = Math.cos(ang) * speed;
+      s.vy = Math.sin(ang) * speed;
+      s.dmg = 14; s.col = '#5ee0a8'; s.life = 2.0;
+      s.hanging = false; s.hangPhase = 'none'; s.countered = true; s.isCurtain = false;
+      s.hitIds.clear();
+      reflectedCount++;
+    };
+    if (projectile) reflectSlug(projectile, sourceX, sourceY);
+    for (let i = 0; i < this.slugs.length; i++) {
+      const s = this.slugs[i];
+      if (s.team !== 'e' || reflectedIds.has(s.id)) continue;
+      if (distBetween(p.x, p.y, s.x, s.y) <= 52) {
+        reflectSlug(s, sourceX, sourceY);
+      }
+    }
+
+    this.j.addRing(p.x, p.y, 52, '#5ee0a8', 0.28);
+    this.j.addRing(p.x, p.y, 28, '#ffcb47', 0.26);
+    this.j.addBurst('counterFlash', p.x, p.y, 0.28, 1);
+    this.j.spark(p.x, p.y, '#ffcb47', 14, 102, 0.32);
+    this.j.spark(p.x, p.y, '#5ee0a8', 10, 88, 0.28);
+    this.j.floatText(p.x, p.y - 20, reflectedCount >= 2 ? 'COUNTER NOVA!' : 'COUNTER!', '#ffcb47', 0.88, { kind: 'word' });
+    this.j.bump(3.8, 0.036);
     this.sfx.counter();
     this.barks.trigger(per.id, 'event', 'counter', this.sfx, { intense: true });
-
-    if (projectile) {
-      const reflectA = angleBetween(p.x, p.y, sourceX, sourceY);
-      const speed = Math.max(240, Math.hypot(projectile.vx, projectile.vy) * 2.1);
-      projectile.team = 'p';
-      projectile.vx = Math.cos(reflectA) * speed;
-      projectile.vy = Math.sin(reflectA) * speed;
-      projectile.dmg = 14; projectile.col = '#5ee0a8'; projectile.life = 2.0;
-      projectile.hanging = false; projectile.hangPhase = 'none'; projectile.countered = true;
-      projectile.hitIds.clear();
-    }
     const liveBoss = (attackerEnemy && attackerEnemy.isBoss) ? attackerEnemy : this.getBoss();
     if (liveBoss && liveBoss.bossId === 'misscue' && projectile && projectile.isSoloist) {
       onMissCueCounter(liveBoss, this, projectile);
@@ -889,7 +951,7 @@ export class GameSimulation {
 
   hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null) {
     const p = this.player;
-    if (this.dead || this.bossVictory) return false;
+    if (this.dead || this.dyingTimer > 0 || this.bossVictory) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
     if (((projectile && !projectile.boosted) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
@@ -931,14 +993,16 @@ export class GameSimulation {
     if (this.mode !== 'sandbox') {
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
-        this.dead = true;
+        this.dyingTimer = 1.35;
+        this.dyingMax = 1.35;
+        this.slugs = this.slugs.filter((s) => s.team !== 'e');
         this.run.killedBy = attackerEnemy
           ? (attackerEnemy.name || String(attackerEnemy.kind || 'ENEMY').toUpperCase())
           : (projectile ? 'ENEMY FIRE' : 'STAGE HAZARD');
-        this.j.addRing(p.x, p.y, 64, '#e8432e', 0.48);
-        this.j.spark(p.x, p.y, '#e8432e', 18, 92, 0.45);
-        this.j.bump(6.0, 0.06);
-        this.j.floatText(160, 88, 'MIND FRACTURED', '#e8432e', 1.3, { kind: 'word' });
+        this.j.addRing(p.x, p.y, 68, '#e8432e', 0.56);
+        this.j.spark(p.x, p.y, '#e8432e', 14, 96, 0.5);
+        this.j.spark(p.x, p.y, '#ffcb47', 10, 84, 0.44);
+        this.j.bump(4.2, 0.065);
         if (this.sfx && this.sfx.death) this.sfx.death();
         else this.sfx.hurt();
         return true;
@@ -1066,8 +1130,10 @@ export class GameSimulation {
     }
     if (p.ctrCd > 0 || p.ctrActive > 0) return;
     p.ctrActive = COUNTER_ACTIVE; p.ctrWhiff = COUNTER_WHIFF; p.ctrCd = COUNTER_COOLDOWN;
-    this.j.addRing(p.x, p.y, 16, '#f2e5c6', COUNTER_ACTIVE);
-    this.sfx.whiff();
+    p.ctrMissedCue = true;
+    this.j.addRing(p.x, p.y, 20, '#72f2bc', COUNTER_ACTIVE);
+    if (this.sfx && this.sfx.parryReady) this.sfx.parryReady();
+    else this.sfx.whiff();
   }
 
   _triggerForceToys(ox, oy, angle, radius, spread) {
@@ -1733,6 +1799,24 @@ export class GameSimulation {
       this.stageBanner.timer -= dt;
       if (this.stageBanner.timer <= 0) this.stageBanner = null;
     }
+    if (this.stageTransition) {
+      this.stageTransition.timer -= dt;
+      if (this.stageTransition.timer <= 0) this.stageTransition = null;
+    }
+
+    if (this.dyingTimer > 0) {
+      this.dyingTimer = Math.max(0, this.dyingTimer - dt);
+      if (this.dyingTimer > 0.65 && Math.random() < 0.45) {
+        const col = Math.random() < 0.5 ? '#e8432e' : '#ffcb47';
+        this.j.spark(this.player.x + (Math.random() - 0.5) * 14, this.player.y + (Math.random() - 0.5) * 14, col, 2, 68, 0.36);
+      }
+      if (this.dyingTimer <= 0) {
+        this.dead = true;
+        this.j.shake = 0;
+      }
+      this.lastSimMs = performance.now() - t0;
+      return;
+    }
 
     if (!this.started && this.input.anyActivity && !this.dead && !this.bossVictory) this.started = true;
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
@@ -1854,7 +1938,12 @@ export class GameSimulation {
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
     p.flash = Math.max(0, p.flash - dt);
+    const prevCtrActive = p.ctrActive;
     p.ctrActive = Math.max(0, p.ctrActive - dt);
+    if (prevCtrActive > 0 && p.ctrActive <= 0 && p.ctrMissedCue) {
+      p.ctrMissedCue = false;
+      this.sfx.whiff();
+    }
     p.ctrWhiff = Math.max(0, p.ctrWhiff - dt);
     p.ctrCd = Math.max(0, p.ctrCd - dt);
     p.ctrSuccessFlash = Math.max(0, p.ctrSuccessFlash - dt);
@@ -2554,7 +2643,10 @@ export class GameSimulation {
       sp.timer -= dt;
       if (sp.timer <= 0) {
         this._spawnRoomEnemy(sp.kind, sp.x, sp.y);
-        this.j.spark(sp.x, sp.y, '#dfa43a', 8, 52, 0.24);
+        this.j.addRing(sp.x, sp.y, 24, '#ffcb47', 0.3);
+        this.j.spark(sp.x, sp.y, '#ffcb47', 9, 64, 0.28);
+        this.j.spark(sp.x, sp.y, '#ff3d9a', 5, 52, 0.24);
+        this.sfx.splat();
         this.pendingSpawns.splice(i, 1);
       }
     }
@@ -2684,9 +2776,10 @@ export class GameSimulation {
       if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
         this.wave2Triggered = true;
         for (const [kind, sx, sy] of this.wave2Spawns) {
-          this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 0.9 });
+          this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.55, max: 1.55 });
         }
-        this.stageBanner = { text: 'WAVE 2!', timer: 1.0, max: 1.0 };
+        this.stageBanner = { text: 'WAVE 2 INCOMING!', sub: 'WATCH THE SPOTLIGHTS', timer: 1.6, max: 1.6 };
+        if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
         this.sfx.wave();
       } else if (this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Spawns.length === 0 || this.wave2Triggered)) {
         this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;

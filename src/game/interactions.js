@@ -38,7 +38,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.boosted) continue;
+      if (s.isShrapnel || s.boosted || s.isSoloist) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
       boosted++;
@@ -227,7 +227,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH) continue;
+      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
 
       const isSuper = s.boosted || s.sliced >= 1;

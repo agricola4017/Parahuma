@@ -36,7 +36,8 @@ export function makeRunState() {
     roomsCleared: 0,
     counters: 0,
     wallKicks: 0,
-    killedBy: null
+    killedBy: null,
+    comboCounts: Object.create(null)
   };
 }
 

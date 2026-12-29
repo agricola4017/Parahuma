@@ -3,7 +3,18 @@ import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
 import { PERSONAS, PERSONA_ORDER } from './game/personas.js';
-import { COMBO_CODEX, COMBO_ORDER, PERSONA_LORE, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './game/progression.js';
+import {
+  COMBO_CODEX,
+  COMBO_ORDER,
+  PERSONA_LORE,
+  getSuggestedCombos,
+  isCounterUnlocked,
+  isPersonaUnlocked,
+  isSlotUnlocked,
+  resetComboMemory,
+  setComboMuted,
+  setDisableAllTooltips
+} from './game/progression.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
@@ -272,6 +283,37 @@ function bootParahuma() {
     rows.appendChild(effRow);
 
     box.appendChild(rows);
+
+    const prefs = document.createElement('div');
+    prefs.className = 'disc-prefs';
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    const syncPrefBtns = () => {
+      const isMuted = !!(sim.prog && sim.prog.mutedCombos && sim.prog.mutedCombos.has(entry.id));
+      const allOff = !!(sim.prog && sim.prog.disableAllTooltips);
+      muteBtn.className = 'pref-btn' + (isMuted ? ' active' : '');
+      muteBtn.textContent = isMuted ? `Muted: ${entry.name} (click to unmute)` : `Don't show ${entry.name} again`;
+      allBtn.className = 'pref-btn' + (allOff ? ' active' : '');
+      allBtn.textContent = allOff ? 'All combo popups: OFF (click to enable)' : 'Turn OFF all combo popups';
+    };
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    muteBtn.addEventListener('click', () => {
+      const cur = !!(sim.prog && sim.prog.mutedCombos && sim.prog.mutedCombos.has(entry.id));
+      setComboMuted(sim.prog, entry.id, !cur);
+      syncPrefBtns();
+    });
+    allBtn.addEventListener('click', () => {
+      const cur = !!(sim.prog && sim.prog.disableAllTooltips);
+      setDisableAllTooltips(sim.prog, !cur);
+      if (!cur) discoveryQueue = [];
+      syncPrefBtns();
+    });
+    syncPrefBtns();
+    prefs.appendChild(muteBtn);
+    prefs.appendChild(allBtn);
+    box.appendChild(prefs);
+
     if (discoveryQueue.length > 0) {
       const note = document.createElement('div');
       note.className = 'disc-note';
@@ -374,10 +416,35 @@ function bootParahuma() {
       syncRelicBar();
     });
 
+    const popToggleBtn = document.createElement('button');
+    popToggleBtn.type = 'button';
+    popToggleBtn.className = 'pref-btn' + (sim.prog && sim.prog.disableAllTooltips ? ' active' : '');
+    popToggleBtn.textContent = sim.prog && sim.prog.disableAllTooltips ? 'Combo Popups: OFF' : 'Combo Popups: ON';
+    popToggleBtn.addEventListener('click', () => {
+      const nextOff = !(sim.prog && sim.prog.disableAllTooltips);
+      setDisableAllTooltips(sim.prog, nextOff);
+      if (nextOff) discoveryQueue = [];
+      showPauseModal();
+    });
+
+    const resetMemBtn = document.createElement('button');
+    resetMemBtn.type = 'button';
+    resetMemBtn.className = 'pref-btn';
+    resetMemBtn.textContent = 'Reset Combo Memory';
+    resetMemBtn.addEventListener('click', () => {
+      resetComboMemory(sim.prog);
+      discoveryQueue = [];
+      resetMemBtn.textContent = 'Memory Reset!';
+      popToggleBtn.className = 'pref-btn';
+      popToggleBtn.textContent = 'Combo Popups: ON';
+    });
+
     activePickHandlers.push(closeModal);
     elModalActions.appendChild(resumeBtn);
     elModalActions.appendChild(codexBtn);
     elModalActions.appendChild(restartBtn);
+    elModalActions.appendChild(popToggleBtn);
+    elModalActions.appendChild(resetMemBtn);
 
     elModal.classList.add('show');
     syncLegendAndButtons();
@@ -400,6 +467,7 @@ function bootParahuma() {
       return;
     }
     if (modalOpen) return;
+    if (sim.dyingTimer > 0) return;
     if (sim.dead || sim.bossVictory) return;
     showPauseModal();
   }
@@ -457,7 +525,36 @@ function bootParahuma() {
       btn.addEventListener('click', () => showCodexModal(f.id));
       filterBar.appendChild(btn);
     });
-    elModalCards.appendChild(filterBar);
+    const toolbar = document.createElement('div');
+    toolbar.className = 'codex-toolbar';
+    toolbar.appendChild(filterBar);
+
+    const memControls = document.createElement('div');
+    memControls.className = 'codex-mem';
+    const globalPopBtn = document.createElement('button');
+    globalPopBtn.type = 'button';
+    const allOff = !!(sim.prog && sim.prog.disableAllTooltips);
+    globalPopBtn.className = 'pref-btn' + (allOff ? ' active' : '');
+    globalPopBtn.textContent = allOff ? 'Popups: OFF' : 'Popups: ON';
+    globalPopBtn.addEventListener('click', () => {
+      const nextOff = !(sim.prog && sim.prog.disableAllTooltips);
+      setDisableAllTooltips(sim.prog, nextOff);
+      if (nextOff) discoveryQueue = [];
+      showCodexModal(activeCodexFilter);
+    });
+    const resetAllBtn = document.createElement('button');
+    resetAllBtn.type = 'button';
+    resetAllBtn.className = 'pref-btn';
+    resetAllBtn.textContent = 'Reset All Memory';
+    resetAllBtn.addEventListener('click', () => {
+      resetComboMemory(sim.prog);
+      discoveryQueue = [];
+      showCodexModal(activeCodexFilter);
+    });
+    memControls.appendChild(globalPopBtn);
+    memControls.appendChild(resetAllBtn);
+    toolbar.appendChild(memControls);
+    elModalCards.appendChild(toolbar);
 
     const scroller = document.createElement('div');
     scroller.className = 'codex-scroll';
@@ -496,13 +593,34 @@ function bootParahuma() {
       title.textContent = discovered ? entry.name : '???';
       head.appendChild(title);
 
+      const tools = document.createElement('div');
+      tools.className = 'codex-card-tools';
+      const usedCount = (sim.prog && sim.prog.lifetimeCounts && sim.prog.lifetimeCounts[id]) || 0;
+      if (usedCount > 0) {
+        const usedPill = document.createElement('span');
+        usedPill.className = 'codex-used';
+        usedPill.textContent = `USED ${usedCount}×`;
+        tools.appendChild(usedPill);
+      }
+      const isMuted = !!(sim.prog && sim.prog.mutedCombos && sim.prog.mutedCombos.has(id));
+      const cpopBtn = document.createElement('button');
+      cpopBtn.type = 'button';
+      cpopBtn.className = 'cpop-btn' + (isMuted ? ' muted' : '');
+      cpopBtn.textContent = isMuted ? 'Popup: OFF' : 'Popup: ON';
+      cpopBtn.addEventListener('click', () => {
+        setComboMuted(sim.prog, id, !isMuted);
+        showCodexModal(activeCodexFilter);
+      });
+      tools.appendChild(cpopBtn);
+
       const status = document.createElement('span');
       status.className = 'mcard-tag' + (discovered ? ' unlock' : '');
       if (discovered) status.textContent = entry.tier === 'core' ? 'CORE · FOUND' : 'RELIC · FOUND';
       else if (!hasPersonas) status.textContent = 'LOCKED';
       else if (entry.tier === 'relic' && !unlocked) status.textContent = 'NEEDS RELIC';
       else status.textContent = 'UNDISCOVERED';
-      head.appendChild(status);
+      tools.appendChild(status);
+      head.appendChild(tools);
       card.appendChild(head);
 
       const body = document.createElement('div');
@@ -879,6 +997,70 @@ function bootParahuma() {
         relicsWrap.appendChild(empty);
       }
       summary.appendChild(relicsWrap);
+
+      // Per-combo trigger counters for this run
+      const runCombos = run.comboCounts || {};
+      const triggered = Object.keys(runCombos)
+        .filter((k) => COMBO_CODEX[k] && runCombos[k] > 0)
+        .sort((a, b) => runCombos[b] - runCombos[a]);
+      const comboTitle = document.createElement('div');
+      comboTitle.className = 'sum-section-title';
+      comboTitle.textContent = 'COMBOS TRIGGERED THIS RUN';
+      summary.appendChild(comboTitle);
+
+      const comboRow = document.createElement('div');
+      comboRow.className = 'sum-combos';
+      if (triggered.length === 0) {
+        const none = document.createElement('span');
+        none.className = 'sum-combo-pill';
+        none.style.color = '#9f8a9c';
+        none.textContent = 'No combos triggered yet — check Try Next Run below!';
+        comboRow.appendChild(none);
+      } else {
+        triggered.forEach((cid) => {
+          const ce = COMBO_CODEX[cid];
+          const pill = document.createElement('span');
+          pill.className = 'sum-combo-pill';
+          pill.style.borderColor = ce.accent || '#ffcb47';
+          pill.style.color = ce.accent || '#ffcb47';
+          pill.textContent = `${ce.name} ×${runCombos[cid]}`;
+          comboRow.appendChild(pill);
+        });
+      }
+      summary.appendChild(comboRow);
+
+      // Smart "Try Next Run" suggestions for unused combos
+      const suggestions = getSuggestedCombos(sim.prog, runCombos, (id) => sim.hasComboUnlocked(id), 2);
+      if (suggestions.length > 0) {
+        const nextTitle = document.createElement('div');
+        nextTitle.className = 'sum-section-title';
+        nextTitle.textContent = 'TRY NEXT RUN';
+        summary.appendChild(nextTitle);
+
+        const nextGrid = document.createElement('div');
+        nextGrid.className = 'next-grid';
+        suggestions.forEach((entry) => {
+          const card = document.createElement('div');
+          card.className = 'next-card';
+          card.style.borderColor = entry.accent || '#6b4c24';
+          const diag = drawDiagramCanvas(entry.diagram || entry.id, entry.accent || '#ffcb47');
+          diag.className = 'next-diagram';
+          card.appendChild(diag);
+          const info = document.createElement('div');
+          info.className = 'next-info';
+          const nm = document.createElement('div');
+          nm.className = 'next-name';
+          nm.style.color = entry.accent || '#ffcb47';
+          nm.textContent = entry.name;
+          info.appendChild(nm);
+          info.appendChild(makeRichEl('div', 'next-formula', entry.formula || ''));
+          info.appendChild(makeRichEl('div', 'next-how', entry.how || ''));
+          card.appendChild(info);
+          nextGrid.appendChild(card);
+        });
+        summary.appendChild(nextGrid);
+      }
+
       elModalCards.appendChild(summary);
 
       const retry = document.createElement('button');

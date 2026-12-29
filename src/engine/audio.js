@@ -143,6 +143,20 @@ export class SoundFX {
     this.playTone(520, 1280, 0.12, 'triangle', 0.075, 0);
     this.playTone(880, 1560, 0.09, 'sine', 0.055, 25);
   }
+  parryReady() {
+    this.playTone(920, 1340, 0.09, 'triangle', 0.065, 0);
+    this.playTone(1380, 1380, 0.08, 'sine', 0.045, 20);
+  }
+  curtainRise() {
+    this.playTone(293, 440, 0.18, 'triangle', 0.07, 0);
+    this.playTone(440, 587, 0.22, 'triangle', 0.075, 85);
+    this.playTone(587, 880, 0.26, 'sine', 0.065, 170);
+  }
+  spawnPortal() {
+    if (!this._canPlay('spawnPortal', 180)) return;
+    this.playTone(180, 340, 0.16, 'triangle', 0.06, 0);
+    this.playTone(340, 510, 0.14, 'sine', 0.05, 90);
+  }
 
   // New spell SFX
   garrote() {

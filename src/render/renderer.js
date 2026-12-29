@@ -283,7 +283,7 @@ export class GameRenderer {
     }
     ctx.globalAlpha = 1;
 
-    // Wave 2 trapdoor spawn cues (pulsing brass/magenta rings + X + shrinking fill)
+    // Dramatic theatrical Wave Spawn Spotlight Portals + Trapdoors + Rising Silhouettes
     const pendingSpawns = sim.pendingSpawns || [];
     for (let i = 0; i < pendingSpawns.length; i++) {
       const sp = pendingSpawns[i];
@@ -291,18 +291,52 @@ export class GameRenderer {
       const sx = Math.round(sp.x);
       const sy = Math.round(sp.y);
       const rem = Math.max(0, sp.timer ?? 0);
-      const max = Math.max(0.01, sp.max ?? sp.maxTimer ?? sp.delay ?? 1.0);
+      const max = Math.max(0.01, sp.max ?? sp.maxTimer ?? sp.delay ?? 1.55);
       const frac = Math.max(0, Math.min(1, rem / max));
-      const pulse = Math.floor(sim.time * 12 + i) % 2 === 0;
-      const col = pulse ? PAL.brassLight : PAL.magenta;
-      pxEllipseRing(ctx, sx, sy, 10, 7, col, 2, Math.floor(sim.time * 10));
-      const innerR = Math.max(2, Math.round(10 * frac));
-      pxEllipseRing(ctx, sx, sy, innerR, Math.max(2, Math.round(7 * frac)), pulse ? PAL.magenta : PAL.brass);
-      pxLine(ctx, sx - 4, sy - 3, sx + 4, sy + 3, col, 1);
-      pxLine(ctx, sx + 4, sy - 3, sx - 4, sy + 3, col, 1);
-      pxRect(ctx, sx - 6, sy + 8, 12, 2, PAL.ink);
-      const fillW = Math.round(12 * frac);
-      if (fillW > 0) pxRect(ctx, sx - 6, sy + 8, fillW, 2, col);
+      const prog = 1 - frac;
+      const pulse = Math.floor(sim.time * 14 + i) % 2 === 0;
+      const col = pulse ? (PAL.payoffGold || PAL.brassLight) : PAL.magenta;
+
+      // Vertical descending stage spotlight beam
+      const topY = ARENA.bounds.y;
+      const beamHalf = Math.round(8 + (1 - prog) * 7);
+      ctx.save();
+      ctx.globalAlpha = 0.14 + prog * 0.22;
+      ctx.fillStyle = pulse ? '#ffcb47' : '#ff3d9a';
+      ctx.beginPath();
+      ctx.moveTo(sx - 4, topY);
+      ctx.lineTo(sx + 4, topY);
+      ctx.lineTo(sx + beamHalf, sy + 4);
+      ctx.lineTo(sx - beamHalf, sy + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 0.35 + prog * 0.3;
+      pxLine(ctx, sx, topY, sx, sy, '#fff7d6', 1);
+      ctx.restore();
+
+      // Open trapdoor pit + pulsing double brass/magenta rings
+      pxEllipse(ctx, sx, sy + 1, 13, 9, '#08040c');
+      pxEllipseRing(ctx, sx, sy + 1, 14, 10, col, 2, Math.floor(sim.time * 12));
+      const shrinkR = Math.max(3, Math.round(13 * frac));
+      pxEllipseRing(ctx, sx, sy + 1, shrinkR, Math.max(2, Math.round(9 * frac)), pulse ? PAL.magenta : PAL.brassLight);
+      for (let k = 0; k < 4; k++) {
+        const a = sim.time * 8 + k * (Math.PI / 2);
+        pxRect(ctx, sx + Math.cos(a) * 14 - 1, sy + 1 + Math.sin(a) * 10 - 1, 2, 2, '#ffffff');
+      }
+
+      // Rising silhouette emerging during the last 35% before spawn
+      if (frac < 0.35) {
+        const rise = (0.35 - frac) / 0.35;
+        const h = Math.max(4, Math.round(14 * rise));
+        const bodyY = sy + 2 - h;
+        pxRect(ctx, sx - 5, bodyY, 10, h, PAL.ink);
+        pxRect(ctx, sx - 4, bodyY + 1, 8, Math.max(2, h - 2), pulse ? '#fff7d6' : PAL.magenta);
+      }
+
+      // Progress bar filling bright gold -> white as enemy arrives
+      pxRect(ctx, sx - 9, sy + 11, 18, 3, PAL.ink);
+      const fillW = Math.round(16 * prog);
+      if (fillW > 0) pxRect(ctx, sx - 8, sy + 12, fillW, 1, frac < 0.25 ? '#ffffff' : col);
     }
   }
 
@@ -853,12 +887,110 @@ export class GameRenderer {
     const per = sim.getActivePersona();
     if (sim.dead) return;
 
+    if (sim.dyingTimer > 0) {
+      const dMax = sim.dyingMax || 1.35;
+      const prog = Math.max(0, Math.min(1, 1 - sim.dyingTimer / dMax));
+      const frc = this.sprites.fracture;
+      pxEllipse(ctx, p.x, p.y + 8, Math.max(5, Math.round(10 * (1 - prog * 0.4))), 3, 'rgba(6,3,12,0.65)');
+
+      if (prog < 0.48) {
+        const p1 = prog / 0.48;
+        const unlocked = PERSONA_ORDER.filter((pid) => isPersonaUnlocked(sim.prog, pid));
+        const peelList = unlocked.length > 0 ? unlocked : [per.id];
+        for (let i = 0; i < peelList.length; i++) {
+          const pid = peelList[i];
+          const mSet = frc.psycheMasks[pid] || frc.psycheMasks.von;
+          const mSpr = mSet[1];
+          const ang = -Math.PI / 2 + (i - (peelList.length - 1) / 2) * 1.15 + Math.sin(sim.time * 18 + i) * 0.14;
+          const dist = 4 + p1 * 22;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0.2, 0.92 - p1 * 0.25);
+          ctx.drawImage(
+            mSpr,
+            Math.round(p.x + Math.cos(ang) * dist - mSpr.width / 2),
+            Math.round(p.y - 10 + Math.sin(ang) * dist - mSpr.height / 2)
+          );
+          ctx.restore();
+        }
+        const poseSet = frc.shiftPoses[per.id] || frc.shiftPoses.von;
+        const pose = poseSet[0];
+        const dxBase = Math.round(p.x - pose.width / 2);
+        const dyBase = Math.round(p.y + 8 - 30);
+        const slices = 4;
+        const sliceH = Math.ceil(pose.height / slices);
+        for (let s = 0; s < slices; s++) {
+          const sy = s * sliceH;
+          const sh = Math.min(sliceH, pose.height - sy);
+          if (sh <= 0) continue;
+          const tear = Math.round(Math.sin(sim.time * 68 + s * 2.1) * 3 * (0.4 + p1 * 0.6));
+          ctx.drawImage(pose, 0, sy, pose.width, sh, dxBase + tear, dyBase + sy, pose.width, sh);
+        }
+      } else {
+        const p2 = (prog - 0.48) / 0.52;
+        const mSet = frc.psycheMasks[per.id] || frc.psycheMasks.von;
+        const shardsSpr = mSet[2];
+        ctx.save();
+        ctx.globalAlpha = Math.max(0.1, 1 - p2 * 0.72);
+        ctx.drawImage(
+          shardsSpr,
+          Math.round(p.x - shardsSpr.width / 2),
+          Math.round(p.y - 6 - p2 * 10 - shardsSpr.height / 2)
+        );
+        ctx.restore();
+
+        // Bright vertical fracture lightning line tearing through the hero
+        if (p2 < 0.75) {
+          const boltCol = Math.floor(sim.time * 32) % 2 === 0 ? '#ffffff' : '#ffcb47';
+          const topY = ARENA.bounds.y;
+          const midX = Math.round(p.x + Math.sin(sim.time * 50) * 2);
+          pxLine(ctx, midX, topY, p.x, p.y - 12, boltCol, 1);
+          pxLine(ctx, p.x, p.y - 12, Math.round(p.x - Math.sin(sim.time * 44) * 3), p.y + 8, '#e8432e', 1);
+          pxLine(ctx, Math.round(p.x - Math.sin(sim.time * 44) * 3), p.y + 8, p.x, ARENA.bounds.y + ARENA.bounds.h, boltCol, 1);
+        }
+
+        // 8 expanding crimson/gold/magenta pixel shards spinning outward
+        const shardCols = ['#e8432e', '#ffcb47', '#ff3d9a'];
+        for (let k = 0; k < 8; k++) {
+          const ang = (k / 8) * Math.PI * 2 + p2 * 1.4;
+          const dist = 6 + p2 * 38;
+          const sx = Math.round(p.x + Math.cos(ang) * dist);
+          const sy = Math.round(p.y - 2 + Math.sin(ang) * dist * 0.78);
+          const sz = p2 < 0.6 ? 4 : 3;
+          pxRect(ctx, sx - 2, sy - 2, sz + 2, sz + 2, PAL.ink);
+          pxRect(ctx, sx - 1, sy - 1, sz, sz, shardCols[k % shardCols.length]);
+        }
+      }
+      return;
+    }
+
     pxEllipse(ctx, p.x, p.y + 8, 9, 3, 'rgba(6,3,12,0.55)');
 
+    // High-visibility 360° [Shift] Parry Aegis Dome
     if (p.ctrActive > 0) {
-      pxEllipseRing(ctx, p.x, p.y, 14, 11, PAL.brassLight);
+      pxEllipse(ctx, p.x, p.y, 17, 14, 'rgba(94, 224, 168, 0.28)');
+      pxEllipseRing(ctx, p.x, p.y, 18, 15, '#ffffff');
+      pxEllipseRing(ctx, p.x, p.y, 16, 13, PAL.mintHi);
+      for (let k = 0; k < 4; k++) {
+        const a = sim.time * 14 + k * (Math.PI / 2);
+        const dx = p.x + Math.cos(a) * 18;
+        const dy = p.y + Math.sin(a) * 15;
+        pxRect(ctx, dx - 1, dy - 1, 3, 3, k % 2 === 0 ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
+      }
     } else if (p.ctrWhiff > 0.08) {
-      pxEllipseRing(ctx, p.x, p.y, 11, 8, PAL.vermilionDark, 2, Math.floor(sim.time * 16));
+      pxEllipseRing(ctx, p.x, p.y, 14, 11, PAL.vermilion, 2, Math.floor(sim.time * 16));
+    }
+
+    // High-visibility Persona-Shift vertical spotlight column + expanding double ring
+    if (p.shiftTransTimer > 0 && p.shiftTransMax > 0) {
+      const shFrac = p.shiftTransTimer / p.shiftTransMax;
+      const shProg = 1 - shFrac;
+      ctx.save();
+      ctx.globalAlpha = 0.22 * shFrac;
+      pxRect(ctx, p.x - 11, ARENA.bounds.y, 22, ARENA.bounds.h, per.accent);
+      ctx.restore();
+      const ringR = Math.round(12 + shProg * 18);
+      pxEllipseRing(ctx, p.x, p.y, ringR, Math.round(ringR * 0.78), per.accent);
+      pxEllipseRing(ctx, p.x, p.y, Math.max(4, ringR - 2), Math.max(3, Math.round((ringR - 2) * 0.78)), '#ffffff', 2, Math.floor(sim.time * 18));
     }
 
     // Wall-Kick Momentum visual aura + trailing wind streaks
@@ -1500,25 +1632,28 @@ export class GameRenderer {
       rndHudText(ctx, txt, sx + sw / 2, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'center', null);
     }
 
-    // Double-bordered Stage Banner (native 640x384)
-    if (sim.stageBanner && sim.stageBanner.timer > 0 && sim.stageBanner.text) {
+    // Double-bordered Stage Banner (native 640x384; hidden during curtain transitions & death sequence)
+    if (sim.stageBanner && sim.stageBanner.timer > 0 && sim.stageBanner.text && !(sim.stageTransition && sim.stageTransition.timer > 0) && !(sim.dyingTimer > 0)) {
       const bTxt = String(sim.stageBanner.text).toUpperCase();
       if (bTxt) {
+        const bSub = sim.stageBanner.sub ? String(sim.stageBanner.sub).toUpperCase() : '';
         const bCol = sim.stageBanner.col || PAL.brassLight;
-        const bw = rndHudTextWidth(ctx, bTxt, 14) + 34;
+        const textW = Math.max(rndHudTextWidth(ctx, bTxt, 14), bSub ? rndHudTextWidth(ctx, bSub, 10) : 0);
+        const bw = textW + 36;
+        const bh = bSub ? 46 : 30;
         const bx = Math.round(RND_HUD_W / 2 - bw / 2);
         const by = 88;
         ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
-        pxRect(ctx, bx, by, bw, 30, PAL.hudBg);
-        pxStrokeRect(ctx, bx, by, bw, 30, bCol);
-        pxStrokeRect(ctx, bx + 4, by + 4, bw - 8, 22, PAL.wallTrim);
+        pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
+        pxStrokeRect(ctx, bx, by, bw, bh, bCol);
+        pxStrokeRect(ctx, bx + 4, by + 4, bw - 8, bh - 8, PAL.wallTrim);
         pxRect(ctx, bx, by, 4, 4, '#ffffff');
         pxRect(ctx, bx + bw - 4, by, 4, 4, '#ffffff');
-        pxRect(ctx, bx, by + 26, 4, 4, '#ffffff');
-        pxRect(ctx, bx + bw - 4, by + 26, 4, 4, '#ffffff');
+        pxRect(ctx, bx, by + bh - 4, 4, 4, '#ffffff');
+        pxRect(ctx, bx + bw - 4, by + bh - 4, 4, 4, '#ffffff');
         rndHudText(ctx, bTxt, RND_HUD_W / 2, by + 8, bCol, 14, 'center', PAL.ink);
-        if (sim.stageBanner.sub) {
-          rndHudText(ctx, String(sim.stageBanner.sub).toUpperCase(), RND_HUD_W / 2, by + 34, PAL.parchment, 10, 'center', PAL.ink);
+        if (bSub) {
+          rndHudText(ctx, bSub, RND_HUD_W / 2, by + 27, PAL.parchment, 10, 'center', PAL.ink);
         }
         ctx.globalAlpha = 1;
       }
@@ -1542,6 +1677,32 @@ export class GameRenderer {
       rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 54, PAL.brassLight, 10, 'center', null);
     }
 
+    // Hi-res Wave Spawn countdown labels above active trapdoors
+    if (!(sim.stageTransition && sim.stageTransition.timer > 0) && !(sim.dyingTimer > 0)) {
+      const pendingSpawns = sim.pendingSpawns || [];
+      for (let i = 0; i < pendingSpawns.length; i++) {
+        const sp = pendingSpawns[i];
+        if (!sp) continue;
+        const rem = Math.max(0, sp.timer ?? 0);
+        const label = rem > 0.2 ? `${rem.toFixed(1)}s` : '!';
+        rndHudText(ctx, label, sp.x * RND_SCALE, sp.y * RND_SCALE - 32, rem < 0.35 ? '#ffcb47' : '#fff6e5', 10, 'center', PAL.ink);
+      }
+    }
+
+    // Hi-res Persona-Shift nameplate clearly above the hero's head & psyche mask
+    if (p.shiftTransTimer > 0 && p.shiftTransMax > 0 && !(sim.dyingTimer > 0)) {
+      const npTxt = `[${p.personaIndex + 1}] ${per.name}!`;
+      const npW = rndHudTextWidth(ctx, npTxt, 12) + 14;
+      const npX = Math.round(p.x * RND_SCALE - npW / 2);
+      const npY = Math.round(p.y * RND_SCALE - 86);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (p.shiftTransTimer / p.shiftTransMax) * 1.4);
+      pxRect(ctx, npX, npY, npW, 18, PAL.ink);
+      pxStrokeRect(ctx, npX, npY, npW, 18, per.accent);
+      rndHudText(ctx, npTxt, p.x * RND_SCALE, npY + 3, per.accent, 12, 'center', null);
+      ctx.restore();
+    }
+
     if (sim.bossVictory) {
       pxRect(ctx, 0, 0, RND_HUD_W, RND_HUD_H, 'rgba(11,7,16,0.62)');
       pxRect(ctx, RND_HUD_W / 2 - 150, RND_HUD_H / 2 - 48, 300, 96, PAL.hudBg);
@@ -1558,6 +1719,119 @@ export class GameRenderer {
       rndHudText(ctx, 'MIND FRACTURED', RND_HUD_W / 2, RND_HUD_H / 2 - 28, PAL.vermilion, 18, 'center', PAL.ink);
       rndHudText(ctx, `${sim.getRoomLabel()} · ${sim.run.kills || 0} slain · ${sim.time.toFixed(1)}s`, RND_HUD_W / 2, RND_HUD_H / 2 + 2, PAL.brassLight, 11, 'center', null);
       rndHudText(ctx, 'Press Backspace to Retry', RND_HUD_W / 2, RND_HUD_H / 2 + 22, '#fff6e5', 11, 'center', null);
+    }
+
+    this._drawDeathSequence(ctx, sim);
+    this._drawStageTransition(ctx, sim);
+  }
+
+  _drawDeathSequence(ctx, sim) {
+    if (!(sim.dyingTimer > 0)) return;
+    const dMax = sim.dyingMax || 1.35;
+    const prog = Math.max(0, Math.min(1, 1 - sim.dyingTimer / dMax));
+    const p = sim.player;
+    const px = Math.round(p.x * RND_SCALE);
+    const py = Math.round(p.y * RND_SCALE);
+
+    // Darkening crimson vignette
+    ctx.save();
+    ctx.fillStyle = `rgba(10, 3, 12, ${(0.25 + prog * 0.48).toFixed(3)})`;
+    ctx.fillRect(0, 0, RND_HUD_W, RND_HUD_H);
+    const ringR = Math.round(42 + Math.sin(prog * Math.PI) * 32);
+    ctx.strokeStyle = prog < 0.48 ? '#e8432e' : '#ffcb47';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(px, py, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Fade in MIND FRACTURED title + killer
+    if (prog >= 0.35) {
+      const textAlpha = Math.min(1, (prog - 0.35) / 0.22);
+      ctx.save();
+      ctx.globalAlpha = textAlpha;
+      const bw = 340;
+      const bh = 66;
+      const bx = Math.round(RND_HUD_W / 2 - bw / 2);
+      const by = Math.round(RND_HUD_H / 2 - 122);
+      pxRect(ctx, bx, by, bw, bh, 'rgba(18, 6, 14, 0.94)');
+      pxStrokeRect(ctx, bx, by, bw, bh, '#e8432e');
+      rndHudText(ctx, 'MIND FRACTURED', RND_HUD_W / 2, by + 12, '#e8432e', 22, 'center', '#0b0710');
+      rndHudText(ctx, `Felled by ${(sim.run && sim.run.killedBy) || 'ENEMY FIRE'}`, RND_HUD_W / 2, by + 40, '#ffcb47', 11, 'center', null);
+      ctx.restore();
+    }
+
+    // Sweep left & right crimson velvet curtains SHUT in the final 28%
+    if (prog >= 0.72) {
+      const rawClose = Math.min(1, (prog - 0.72) / 0.28);
+      const closeT = rawClose * rawClose * (3 - 2 * rawClose);
+      const halfW = Math.ceil((RND_HUD_W * 0.5) * closeT);
+      if (halfW > 0) {
+        pxRect(ctx, 0, 0, halfW, RND_HUD_H, '#57122f');
+        for (let x = 0; x < halfW; x += 28) {
+          pxRect(ctx, x, 0, Math.min(10, halfW - x), RND_HUD_H, '#3a0a1e');
+          if (x + 16 < halfW) pxRect(ctx, x + 16, 0, Math.min(4, halfW - (x + 16)), RND_HUD_H, '#7d1d46');
+        }
+        pxRect(ctx, Math.max(0, halfW - 6), 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+        pxRect(ctx, Math.max(0, halfW - 8), 0, Math.min(2, halfW), RND_HUD_H, '#0b0710');
+
+        const rx = RND_HUD_W - halfW;
+        pxRect(ctx, rx, 0, halfW, RND_HUD_H, '#57122f');
+        for (let x = rx; x < RND_HUD_W; x += 28) {
+          pxRect(ctx, x, 0, Math.min(10, RND_HUD_W - x), RND_HUD_H, '#3a0a1e');
+          if (x + 16 < RND_HUD_W) pxRect(ctx, x + 16, 0, Math.min(4, RND_HUD_W - (x + 16)), RND_HUD_H, '#7d1d46');
+        }
+        pxRect(ctx, rx, 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+        if (rx + 6 < RND_HUD_W) pxRect(ctx, rx + 6, 0, Math.min(2, RND_HUD_W - (rx + 6)), RND_HUD_H, '#0b0710');
+      }
+    }
+  }
+
+  _drawStageTransition(ctx, sim) {
+    const tr = sim.stageTransition;
+    if (!tr || tr.timer <= 0 || !tr.max) return;
+    const elapsed = Math.max(0, Math.min(1, 1 - tr.timer / tr.max));
+    const rawOpen = elapsed <= 0.24 ? 0 : Math.min(1, (elapsed - 0.24) / 0.76);
+    const openT = rawOpen * rawOpen * (3 - 2 * rawOpen);
+    const halfW = Math.ceil((RND_HUD_W * 0.5) * (1 - openT));
+
+    if (halfW > 0) {
+      // Left crimson velvet curtain
+      pxRect(ctx, 0, 0, halfW, RND_HUD_H, '#57122f');
+      for (let x = 0; x < halfW; x += 28) {
+        pxRect(ctx, x, 0, Math.min(10, halfW - x), RND_HUD_H, '#3a0a1e');
+        if (x + 16 < halfW) pxRect(ctx, x + 16, 0, Math.min(4, halfW - (x + 16)), RND_HUD_H, '#7d1d46');
+      }
+      pxRect(ctx, Math.max(0, halfW - 6), 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+      pxRect(ctx, Math.max(0, halfW - 8), 0, Math.min(2, halfW), RND_HUD_H, '#0b0710');
+
+      // Right crimson velvet curtain
+      const rx = RND_HUD_W - halfW;
+      pxRect(ctx, rx, 0, halfW, RND_HUD_H, '#57122f');
+      for (let x = rx; x < RND_HUD_W; x += 28) {
+        pxRect(ctx, x, 0, Math.min(10, RND_HUD_W - x), RND_HUD_H, '#3a0a1e');
+        if (x + 16 < RND_HUD_W) pxRect(ctx, x + 16, 0, Math.min(4, RND_HUD_W - (x + 16)), RND_HUD_H, '#7d1d46');
+      }
+      pxRect(ctx, rx, 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+      if (rx + 6 < RND_HUD_W) pxRect(ctx, rx + 6, 0, Math.min(2, RND_HUD_W - (rx + 6)), RND_HUD_H, '#0b0710');
+    }
+
+    // Center theatrical placard fading cleanly as curtains part past 65%
+    const cardAlpha = openT < 0.65 ? 1 : Math.max(0, 1 - (openT - 0.65) / 0.35);
+    if (cardAlpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = cardAlpha;
+      const cw = 320;
+      const ch = 88;
+      const cx = Math.round(RND_HUD_W / 2 - cw / 2);
+      const cy = Math.round(RND_HUD_H / 2 - ch / 2);
+      pxRect(ctx, cx, cy, cw, ch, 'rgba(18, 10, 18, 0.96)');
+      pxStrokeRect(ctx, cx, cy, cw, ch, '#ffcb47');
+      pxStrokeRect(ctx, cx + 4, cy + 4, cw - 8, ch - 8, '#8a224d');
+      rndHudText(ctx, tr.actLabel || 'CURTAIN UP', RND_HUD_W / 2, cy + 14, '#72f2bc', 10, 'center', null);
+      rndHudText(ctx, tr.title || 'NEXT SCENE', RND_HUD_W / 2, cy + 32, '#ffcb47', 20, 'center', '#0b0710');
+      rndHudText(ctx, tr.sub || 'CURTAIN UP', RND_HUD_W / 2, cy + 60, '#fff6e5', 10, 'center', null);
+      ctx.restore();
     }
   }
 }

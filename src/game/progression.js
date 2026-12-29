@@ -98,9 +98,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig', 'von'],
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
-    how: 'Tap [K:Shift] right before an enemy bullet or melee swing hits you.',
-    effect: 'Blocks the hit, reflects bullets back, and stuns melee attackers.',
-    spiel: 'Blocks the hit, reflects bullets back, and stuns melee attackers.',
+    how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
+    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects all nearby bullets (14!), breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects all nearby bullets (14!), breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -198,7 +198,119 @@ export const COMBO_CODEX = {
 };
 
 const PRG_STORE_KEY = 'parahuma_prog_v1';
+const PRG_COMBO_MEM_KEY = 'parahuma_combo_mem_v1';
 const PRG_ALL_PERSONAS = ['snip', 'rig', 'von'];
+
+export function loadComboMemory() {
+  const mem = {
+    discovered: new Set(),
+    mutedCombos: new Set(),
+    disableAllTooltips: false,
+    lifetimeCounts: Object.create(null)
+  };
+  if (typeof localStorage === 'undefined') return mem;
+  try {
+    const raw = localStorage.getItem(PRG_COMBO_MEM_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved === 'object') {
+        if (Array.isArray(saved.discovered)) {
+          mem.discovered = new Set(saved.discovered.filter((k) => !!COMBO_CODEX[k]));
+        }
+        if (Array.isArray(saved.mutedCombos)) {
+          mem.mutedCombos = new Set(saved.mutedCombos.filter((k) => !!COMBO_CODEX[k]));
+        }
+        mem.disableAllTooltips = !!saved.disableAllTooltips;
+        if (saved.lifetimeCounts && typeof saved.lifetimeCounts === 'object') {
+          for (const k of COMBO_ORDER) {
+            const v = Number(saved.lifetimeCounts[k] || 0);
+            if (v > 0) mem.lifetimeCounts[k] = Math.floor(v);
+          }
+        }
+      }
+    }
+  } catch (_err) {
+    // Ignore storage read errors in restricted environments
+  }
+  return mem;
+}
+
+export function saveComboMemory(prog) {
+  if (!prog || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PRG_COMBO_MEM_KEY, JSON.stringify({
+      discovered: Array.from(prog.discovered || []),
+      mutedCombos: Array.from(prog.mutedCombos || []),
+      disableAllTooltips: !!prog.disableAllTooltips,
+      lifetimeCounts: prog.lifetimeCounts || {}
+    }));
+  } catch (_err) {
+    // Ignore storage write errors in restricted environments
+  }
+}
+
+export function setComboMuted(prog, comboId, muted) {
+  if (!prog || !COMBO_CODEX[comboId]) return;
+  if (!prog.mutedCombos) prog.mutedCombos = new Set();
+  if (muted) prog.mutedCombos.add(comboId);
+  else prog.mutedCombos.delete(comboId);
+  saveComboMemory(prog);
+}
+
+export function setDisableAllTooltips(prog, disabled) {
+  if (!prog) return;
+  prog.disableAllTooltips = !!disabled;
+  saveComboMemory(prog);
+}
+
+export function resetComboMemory(prog) {
+  if (prog) {
+    prog.discovered = new Set();
+    prog.mutedCombos = new Set();
+    prog.disableAllTooltips = false;
+    prog.lifetimeCounts = Object.create(null);
+  }
+  if (typeof localStorage !== 'undefined') {
+    try {
+      localStorage.removeItem(PRG_COMBO_MEM_KEY);
+    } catch (_err) {}
+  }
+  if (prog) saveComboMemory(prog);
+}
+
+export function getSuggestedCombos(prog, runComboCounts = {}, hasComboUnlockedFn = null, maxCount = 2) {
+  const counts = runComboCounts || {};
+  const lifetime = (prog && prog.lifetimeCounts) || {};
+  const discovered = (prog && prog.discovered) || new Set();
+  const candidates = [];
+
+  for (let i = 0; i < COMBO_ORDER.length; i++) {
+    const id = COMBO_ORDER[i];
+    if ((counts[id] || 0) > 0) continue;
+    const entry = COMBO_CODEX[id];
+    if (!entry) continue;
+    const personasReady = id === 'counter'
+      ? isCounterUnlocked(prog)
+      : (entry.personas || []).every((pid) => isPersonaUnlocked(prog, pid));
+    const usableNow = personasReady && (!hasComboUnlockedFn || hasComboUnlockedFn(id));
+    let tier = 3;
+    if (usableNow) tier = 1;
+    else if (personasReady) tier = 2;
+    else if (entry.tier !== 'core') tier = 4;
+
+    const undiscScore = discovered.has(id) ? 1 : 0;
+    const lifeScore = lifetime[id] || 0;
+    candidates.push({ entry, tier, undiscScore, lifeScore, order: i });
+  }
+
+  candidates.sort((a, b) =>
+    (a.tier - b.tier) ||
+    (a.undiscScore - b.undiscScore) ||
+    (a.lifeScore - b.lifeScore) ||
+    (a.order - b.order)
+  );
+  return candidates.slice(0, maxCount).map((c) => c.entry);
+}
 
 export function makeProgression(fullKit = false, lockedOverride = null) {
   let locked = null;
@@ -211,6 +323,7 @@ export function makeProgression(fullKit = false, lockedOverride = null) {
     ? PRG_ALL_PERSONAS.slice()
     : PRG_ALL_PERSONAS.filter((id) => id !== locked);
 
+  const mem = loadComboMemory();
   const prog = {
     fullKit: !!fullKit,
     personas: {
@@ -222,7 +335,10 @@ export function makeProgression(fullKit = false, lockedOverride = null) {
     hijackPersona: locked,
     slots: { q: true, w: !!fullKit, e: !!fullKit, r: !!fullKit },
     counter: !!fullKit,
-    discovered: new Set()
+    discovered: mem.discovered,
+    mutedCombos: mem.mutedCombos,
+    disableAllTooltips: mem.disableAllTooltips,
+    lifetimeCounts: mem.lifetimeCounts
   };
 
   if (PERSIST_UNLOCKS && !fullKit && typeof localStorage !== 'undefined') {
@@ -319,7 +435,7 @@ export function unlockCounterMilestone(prog) {
         name: 'Timing Counter [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: 'Press [K:Shift] just before a hit lands to reflect bullets back and stagger melee enemies.'
+        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects all nearby bullets (14!), breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
       }
     ],
     nextStep: 'scene_1_2'
@@ -421,10 +537,14 @@ export function unlockEncoreMilestone(prog) {
 
 export function recordComboDiscovery(prog, rawKind) {
   const key = rawKind === 'shatter' ? 'mantle' : rawKind;
-  if (prog && COMBO_CODEX[key] && !prog.discovered.has(key)) {
-    prog.discovered.add(key);
-    saveProgression(prog);
-    return COMBO_CODEX[key];
-  }
-  return null;
+  if (!prog || !COMBO_CODEX[key]) return null;
+  if (!prog.discovered) prog.discovered = new Set();
+  if (!prog.mutedCombos) prog.mutedCombos = new Set();
+  if (!prog.lifetimeCounts) prog.lifetimeCounts = Object.create(null);
+  const wasDiscovered = prog.discovered.has(key);
+  prog.discovered.add(key);
+  prog.lifetimeCounts[key] = (prog.lifetimeCounts[key] || 0) + 1;
+  saveComboMemory(prog);
+  const shouldPopup = !wasDiscovered && !prog.disableAllTooltips && !prog.mutedCombos.has(key);
+  return { entry: COMBO_CODEX[key], shouldPopup, key };
 }
