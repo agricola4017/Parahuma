@@ -74,6 +74,15 @@ const DEATH_SECONDS = 2.3;
 const DASH_COOLDOWN = 1.1;
 export const RIG_CLIP = 6;
 export const RIG_RELOAD = 1.2;
+// VON overheat: about 2s of held punching from cold fills it. Cooling starts after a short rest.
+const HEAT_JAB = 0.045;
+const HEAT_HAYMAKER = 0.07;
+const HEAT_REST = 0.25;
+const HEAT_COOL = 0.75; // per second
+export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
+// VON frenzy: earned by punching a foe a partner just worked over.
+export const FRENZY_SECONDS = 3;
+const PARTNER_WINDOW = 2;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -408,6 +417,7 @@ export class GameSimulation {
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0;
+    p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = false;
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
@@ -779,6 +789,7 @@ export class GameSimulation {
   damageEnemy(e, dmg, kx = 0, ky = 0, opts = {}) {
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
+    if (this.getActivePersona().id !== 'von') e.partnerHitAt = this.time;
 
     // PUNISH: SNIP / VON swings on a foe recovering from a missed attack hit hard and ignore its guard
     if (opts.melee && e.recoverTimer > 0) {
@@ -1539,6 +1550,7 @@ export class GameSimulation {
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
+    if (per.id === 'von' && p.overheated) return;
     // Heavy weapons commit first and hit later; dashing, swapping or being hit cancels.
     if (!released && per.primary.windup) {
       p.pendingSwing = 1; // charging until released (see step)
@@ -1686,6 +1698,13 @@ export class GameSimulation {
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
+      if (p.frenzyTimer <= 0) p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
+      p.heatHold = HEAT_REST;
+      if (p.heat >= 1) {
+        p.overheated = true;
+        this.j.floatText(p.x, p.y - 24, 'OVERHEAT!', '#e8432e', 0.9, { kind: 'word' });
+        this.sfx.playNoise(0.35, 3200, 0.14);
+      }
       let landed = false;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
@@ -1729,9 +1748,16 @@ export class GameSimulation {
           srcX: p.x, srcY: p.y
         });
       }
-      if (landed) {
-        p.frenzyTimer = 0.9;
-        if ((p.frenzy || 0) < 6 && ++p.frenzy === 6) this.j.floatText(p.x, p.y - 22, 'FRENZY!', '#ffcb47', 0.6, { kind: 'word' });
+      // Hand off into VON and punch what SNIP or RIG set up: FRENZY, which vents the gauntlets.
+      const setUp = landed && p.frenzyArmed && this.enemies.some((e) => circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad + 2, spread)
+        && (this.time - (e.partnerHitAt ?? -9) < PARTNER_WINDOW || e.pinTimer > 0 || e.bleedStacks > 0 || e.cardMarkedTimer > 0));
+      if (setUp) {
+        p.frenzyArmed = false;
+        p.frenzy = 6; p.frenzyTimer = FRENZY_SECONDS;
+        p.heat = 0;
+        this.j.floatText(p.x, p.y - 24, 'FRENZY!', '#ffcb47', 0.9, { kind: 'word' });
+        this.j.addRing(p.x, p.y, 22, '#ffcb47', 0.3);
+        this.sfx.overdrive();
       }
       this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, (haymaker ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
@@ -2360,6 +2386,14 @@ export class GameSimulation {
       this.sfx.playTone(520, 780, 0.08, 'triangle', 0.08);
     }
     if (p.frenzyTimer <= 0) p.frenzy = 0;
+    if (this.getActivePersona().id !== 'von') p.frenzyArmed = true;
+    // Cools on every persona, so handing off is a good way to wait it out.
+    if (p.heatHold > 0) p.heatHold -= dt;
+    else p.heat = Math.max(0, p.heat - HEAT_COOL * dt);
+    if (p.overheated && p.heat <= HEAT_READY) {
+      p.overheated = false;
+      this.sfx.playTone(420, 640, 0.08, 'triangle', 0.08);
+    }
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
     p.flash = Math.max(0, p.flash - dt);

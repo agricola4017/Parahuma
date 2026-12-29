@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { FRENZY_SECONDS, HEAT_READY, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
@@ -1050,7 +1050,7 @@ export class GameRenderer {
     const blades = sim.needles.filter((n) => n.mode === 'mantle' && n.life > 0);
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
-    if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push([`FRENZY ${p.frenzy}/6`, p.frenzyTimer / 0.9, '#f0b64a']);
+    if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
     if (!buffs.length) return;
@@ -1103,6 +1103,17 @@ export class GameRenderer {
     };
     // VON: how far the next punch reaches; gold when the haymaker is next.
     if (per.id === 'von') {
+      // Heat bar: gold, then red near the top; locked (blinking) until it drops to the notch.
+      if (p.heat > 0) {
+        const hx = Math.round(p.x - 12);
+        const hy = Math.round(p.y - 27);
+        const blink = Math.floor(sim.time * 8) % 2;
+        const col = p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47');
+        pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
+        pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
+        pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
+        if (p.overheated) pxRect(ctx, hx + Math.round(24 * HEAT_READY), hy - 1, 1, 6, '#f2e5c6');
+      }
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const hay = step === 2;
       arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);

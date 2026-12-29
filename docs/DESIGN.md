@@ -47,7 +47,7 @@
 | :--- | :--- | :--- |
 | **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Dash, shift or a hit cancels | Commit at the right moment |
 | **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
-| **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), speeding up while they land (**FRENZY**). The haymaker launches and dazes; partners cash it in | Stay on the target, then hand off |
+| **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), The haymaker launches and dazes; partners cash it in. Held too long, the gauntlets **overheat** and lock until they cool. Swap in and punch a foe SNIP or RIG just hit for **FRENZY**: 3s of faster, heat-free punches | Stay on the target, then hand off |
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
 * **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.

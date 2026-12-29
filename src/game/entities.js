@@ -33,6 +33,10 @@ export function makePlayer(x, y) {
     dashCharges: 1,
     ammo: 6,
     reload: 0,
+    heat: 0, // VON's gauntlets: 0..1
+    overheated: false,
+    heatHold: 0,
+    frenzyArmed: false, // re-armed by leaving VON, so frenzy takes a real handoff
     dashRecharge: 0,
     dashTimer: 0,
     dashGrace: 0,
