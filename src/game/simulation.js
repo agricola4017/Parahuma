@@ -1,17 +1,21 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
-import { ARENA } from './world.js';
+import { pushPointOutOfBlocks } from '../engine/physics.js';
+import { ARENA, setArena } from './world.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeTrap, resetEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
-  isBlockedByNewspaper,
+  getBossLOSPoint,
+  isBlockedByGuard,
   makeLordPanning,
   spawnBossUnderstudies,
   tearBossPage,
   triggerBossPhase2,
   updateLordPanning
 } from './boss.js';
+import { applyRelicChoice, getRelicLevel, rollRelicChoices } from './relics.js';
+import { getSceneConfig, makeRunState } from './run.js';
 
 export const COUNTER_ACTIVE = 0.22;
 export const COUNTER_WHIFF = 0.36;
@@ -31,6 +35,18 @@ const ENCORE_REWARDS = {
   break: 25
 };
 
+function simWrapAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function simSteerToward(cur, target, maxDelta) {
+  const diff = simWrapAngle(target - cur);
+  if (Math.abs(diff) <= maxDelta) return target;
+  return cur + Math.sign(diff) * maxDelta;
+}
+
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
     this.physics = physics;
@@ -39,10 +55,11 @@ export class GameSimulation {
     this.input = input;
     this.fx = new InteractionSystem(juice, sfx);
     this.barks = new BarkDirector();
-    this.mode = 'boss'; // 'boss' | 'sandbox' | 'combat'
+    this.mode = 'run'; // 'run' | 'boss' | 'sandbox' | 'combat'
     this.time = 0;
     this.lastSimMs = 0;
-    this.reset('boss');
+    this.onModalChange = null;
+    this.reset('run');
   }
 
   getActivePersona() {
@@ -56,12 +73,25 @@ export class GameSimulation {
     return null;
   }
 
+  getRoomLabel() {
+    if (this.mode === 'run') return getSceneConfig(this.run).shortLabel;
+    if (this.mode === 'boss') return 'CRITIC HALL';
+    if (this.mode === 'sandbox') return 'SANDBOX';
+    return `WAVE ${this.wave}`;
+  }
+
+  _setPendingModal(modal) {
+    this.run.pendingModal = modal;
+    if (this.onModalChange) this.onModalChange(modal);
+  }
+
   reset(modeOverride = null) {
     if (modeOverride) this.mode = modeOverride;
     resetEntityIds();
     this.j.reset();
     this.barks.reset();
     this.input.clearTransient();
+    this.run = makeRunState();
     this.started = false;
     this.dead = false;
     this.bossVictory = false;
@@ -72,7 +102,10 @@ export class GameSimulation {
     this.combo = 0;
     this.comboTimer = 0;
     this.clickMarker = null;
-    this.player = makePlayer(this.mode === 'boss' ? 74 : 82, 102);
+    this.slicePayoffCd = 0;
+    this.splitSeen = new Set();
+    setArena('mainHall');
+    this.player = makePlayer(this.mode === 'boss' ? 74 : 78, 102);
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
@@ -84,30 +117,141 @@ export class GameSimulation {
     this.craters = [];
     this.roulettes = [];
     this.setupModeEntities();
+    this._setPendingModal(null);
+  }
+
+  enterRoom(roomId, sceneCfg) {
+    setArena(roomId);
+    this.run.roomId = roomId;
+    this.j.reset();
+    this.input.clearTransient();
+    this.enemies = [];
+    this.slugs = [];
+    this.needles = [];
+    this.traps = [];
+    this.dice = [];
+    this.hemlines = [];
+    this.tethers = [];
+    this.craters = [];
+    this.roulettes = [];
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.slicePayoffCd = 0;
+    this.splitSeen.clear();
+
+    const p = this.player;
+    p.x = sceneCfg.isBossScene ? 74 : 58;
+    p.y = 102;
+    p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
+    p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
+    p.iframes = 0.6; p.barrageTicks = 0;
+    for (const pid of PERSONA_ORDER) {
+      p.cds[pid].q = 0; p.cds[pid].w = 0; p.cds[pid].e = 0;
+    }
+
+    for (const [kind, sx, sy] of sceneCfg.spawns) {
+      if (kind === 'boss') {
+        this.enemies.push(makeLordPanning());
+        this._spawnPin(132, 120, -0.35, 12, false);
+        this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      } else {
+        const pt = pushPointOutOfBlocks(sx, sy, 10, ARENA.bounds, ARENA.pillars);
+        const e = makeEnemy(kind, pt.x, pt.y);
+        if (kind === 'prompter' && ARENA.perches && ARENA.perches.length > 0) {
+          const idx = Math.floor(Math.random() * ARENA.perches.length);
+          e.perchIdx = idx;
+          e.x = ARENA.perches[idx][0];
+          e.y = ARENA.perches[idx][1];
+        }
+        this.enemies.push(e);
+      }
+    }
+    this.j.floatText(160, 58, sceneCfg.shortLabel, '#ffcb47', 1.0, { kind: 'word' });
+    if (this.started) this.sfx.wave();
+  }
+
+  chooseRelic(relicId) {
+    const m = this.run.pendingModal;
+    if (!m || m.kind !== 'relic') return;
+    applyRelicChoice(this.run.relics, relicId);
+    if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
+    const next = m.nextStep;
+    this._setPendingModal(null);
+
+    if (next === 'fork') {
+      this._setPendingModal({ kind: 'fork' });
+      return;
+    }
+    if (next === 'dress') {
+      this.run.sceneIndex = 2;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+      return;
+    }
+    if (next === 'boss') {
+      this.run.sceneIndex = 3;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    }
+  }
+
+  chooseFork(roomId) {
+    const m = this.run.pendingModal;
+    if (!m || m.kind !== 'fork') return;
+    this.run.pickedForkRoom = roomId;
+    this.run.unpickedForkRoom = roomId === 'orchestraPit' ? 'cloakroom' : 'orchestraPit';
+    this.run.sceneIndex = 1;
+    this._setPendingModal(null);
+    const cfg = getSceneConfig(this.run);
+    this.enterRoom(cfg.roomId, cfg);
   }
 
   setupModeEntities() {
     this.enemies.length = 0;
-    if (this.mode === 'boss') {
+    if (this.mode === 'run') {
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+    } else if (this.mode === 'boss') {
+      setArena('mainHall');
       this.enemies.push(makeLordPanning());
-      // Place 1 starter hanging slug + 1 pin needle off-center so players immediately see combo brackets
-      this.needles.push(makeNeedle({ x: 132, y: 120, angle: -0.35, mode: 'pin', life: 12 }));
+      this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
     } else if (this.mode === 'sandbox') {
+      setArena('mainHall');
       this.enemies.push(makeEnemy('dummy', 184, 102));
       this.enemies.push(makeEnemy('dummy', 262, 134));
       this.enemies.push(makeEnemy('turretDummy', 260, 68));
       this.traps.push(makeTrap({ x: 158, y: 120, armTimer: 0, life: 99 }));
-      this.needles.push(makeNeedle({ x: 126, y: 84, angle: -0.35, mode: 'pin', life: 99 }));
-      this.slugs.push(makeSlug({
+      this._spawnPin(126, 84, -0.35, 99, false);
+      const sl = makeSlug({
         x: 122, y: 102, vx: 6, vy: 0, team: 'p', dmg: 6,
         col: '#5ee0a8', hanging: true, life: 6
-      }));
-      this.slugs[0].hangPhase = 'hover';
-      this.slugs[0].hangTimer = 4.0;
+      });
+      sl.hangPhase = 'hover';
+      sl.hangTimer = 4.0;
+      this.slugs.push(sl);
     } else {
+      setArena('mainHall');
       this.spawnWave(1);
     }
+  }
+
+  _spawnPin(x, y, angle, life = 4.5, fromLooseThread = false, dmgOverride = null) {
+    const ltLv = getRelicLevel(this.run.relics, 'loose_thread');
+    if (fromLooseThread) {
+      let count = 0;
+      for (let i = 0; i < this.needles.length; i++) if (this.needles[i].fromLooseThread) count++;
+      if (count >= 2) return null;
+    }
+    const pt = pushPointOutOfBlocks(x, y, 8, ARENA.bounds, ARENA.pillars);
+    const n = makeNeedle({
+      x: pt.x, y: pt.y, angle, mode: 'pin',
+      life: fromLooseThread && ltLv >= 2 ? life + 2.5 : life,
+      dmg: dmgOverride ?? (fromLooseThread && ltLv >= 2 ? 7 : 4),
+      fromLooseThread
+    });
+    this.needles.push(n);
+    return n;
   }
 
   spawnWave(num) {
@@ -115,27 +259,24 @@ export class GameSimulation {
     this.enemies.length = 0;
     const plan = [];
     if (num === 1) {
-      plan.push(['imp', 238, 66], ['imp', 248, 138], ['turret', 274, 102]);
+      plan.push(['ticketTaker', 226, 68], ['ticketTaker', 236, 138], ['heckler', 274, 102]);
     } else if (num === 2) {
-      plan.push(['imp', 246, 56], ['imp', 248, 146], ['turret', 280, 74], ['brute', 256, 108]);
+      plan.push(['usher', 238, 102], ['heckler', 272, 68], ['ticketTaker', 252, 146], ['brute', 268, 114]);
     } else {
       const imps = Math.min(4, 2 + Math.floor(num / 2));
       for (let i = 0; i < imps; i++) {
-        plan.push(['imp', 170 + Math.random() * 115, 48 + Math.random() * 115]);
+        plan.push(['ticketTaker', 170 + Math.random() * 115, 48 + Math.random() * 115]);
       }
       for (let i = 0; i < Math.min(3, 1 + Math.floor(num / 2)); i++) {
-        plan.push(['turret', 180 + Math.random() * 110, 48 + Math.random() * 115]);
+        plan.push(['heckler', 180 + Math.random() * 110, 48 + Math.random() * 115]);
       }
-      if (num >= 2) plan.push(['brute', 262, 104]);
+      if (num >= 2) plan.push(['usher', 256, 104]);
     }
 
     for (const [kind, sx, sy] of plan) {
-      let x = clampVal(sx, ARENA.bounds.x + 16, ARENA.bounds.x + ARENA.bounds.w - 16);
-      let y = clampVal(sy, ARENA.bounds.y + 16, ARENA.bounds.y + ARENA.bounds.h - 16);
-      if (distBetween(x, y, this.player.x, this.player.y) < 60) {
-        x = ARENA.bounds.x + ARENA.bounds.w - 28;
-      }
-      this.enemies.push(makeEnemy(kind, x, y));
+      const pt = pushPointOutOfBlocks(sx, sy, 10, ARENA.bounds, ARENA.pillars);
+      const x = distBetween(pt.x, pt.y, this.player.x, this.player.y) < 55 ? ARENA.bounds.x + ARENA.bounds.w - 28 : pt.x;
+      this.enemies.push(makeEnemy(kind, x, pt.y));
     }
 
     if (num > 1) {
@@ -146,7 +287,7 @@ export class GameSimulation {
   }
 
   toggleMode() {
-    const order = ['boss', 'sandbox', 'combat'];
+    const order = ['run', 'boss', 'sandbox', 'combat'];
     const idx = order.indexOf(this.mode);
     this.reset(order[(idx + 1) % order.length]);
   }
@@ -154,30 +295,22 @@ export class GameSimulation {
   countMantleNeedles() {
     if (this.getActivePersona().id !== 'von') return 0;
     let n = 0;
-    for (let i = 0; i < this.needles.length; i++) {
-      if (this.needles[i].mode === 'mantle') n++;
-    }
+    for (let i = 0; i < this.needles.length; i++) if (this.needles[i].mode === 'mantle') n++;
     return n;
   }
 
   countPrismNeedles() {
     if (this.getActivePersona().id !== 'rig') return 0;
     let n = 0;
-    for (let i = 0; i < this.needles.length; i++) {
-      if (this.needles[i].mode === 'prism') n++;
-    }
+    for (let i = 0; i < this.needles.length; i++) if (this.needles[i].mode === 'prism') n++;
     return n;
   }
 
   tryUseSpellCooldown(personaId, slotKey) {
     const p = this.player;
-    const cd = p.cds[personaId][slotKey];
-    if (cd > 0) {
-      this.sfx.whiff();
-      return false;
-    }
+    if (p.cds[personaId][slotKey] > 0) { this.sfx.whiff(); return false; }
     p.cds[personaId][slotKey] = PERSONAS[personaId].spells[slotKey].cd;
-    p.atkCd = Math.max(p.atkCd, 0.28); // Shift cancels this recovery!
+    p.atkCd = Math.max(p.atkCd, 0.28);
     return true;
   }
 
@@ -192,22 +325,22 @@ export class GameSimulation {
     return true;
   }
 
-  registerPayoff(kind, setupPersona = null, _x = 0, _y = 0) {
+  // Hit-only Encore + setup cooldown refund; frozen once room is empty!
+  registerPayoff(kind, setupPersona = null) {
+    if (this.enemies.length === 0) return;
     const p = this.player;
     const base = ENCORE_REWARDS[kind] || 0;
     const repeat = kind !== 'break' && p.recentPayoffs.includes(kind);
     const gain = repeat ? Math.round(base * 0.5) : base;
-    if (gain > 0) {
-      p.encore = clampVal(p.encore + gain, 0, p.maxEncore);
-    }
+    if (gain > 0) p.encore = clampVal(p.encore + gain, 0, p.maxEncore);
     if (kind !== 'break') {
       p.recentPayoffs.push(kind);
       if (p.recentPayoffs.length > 2) p.recentPayoffs.shift();
     }
     p.payoffSinceShift = true;
     this.bossPayoffKinds.add(kind);
+    this.run.totalPayoffs++;
 
-    // Refund 1.0s off the setup persona's cooldowns!
     if (setupPersona && p.cds[setupPersona]) {
       const sc = p.cds[setupPersona];
       sc.q = Math.max(0, sc.q - 1.0);
@@ -223,32 +356,36 @@ export class GameSimulation {
     return 3;
   }
 
-  applyBossPoise(boss, amount, payoffKind = null) {
-    if (!boss.isBoss || boss.stunTimer > 0 || boss.invulnTimer > 0 || amount <= 0) return false;
+  applyPoise(e, amount, payoffKind = null) {
+    if (!e || e.maxPoise <= 0 || e.stunTimer > 0 || (e.isBoss && e.invulnTimer > 0) || amount <= 0) return false;
     let finalPoise = amount;
-    if (boss.phase === 2 && payoffKind && payoffKind !== 'lunge_crash' && payoffKind === boss.lastPayoffKind) {
+    if (e.isBoss && e.phase === 2 && payoffKind && payoffKind !== 'lunge_crash' && payoffKind === e.lastPayoffKind) {
       finalPoise = Math.round(amount * 0.5);
-      this.j.floatText(boss.x, boss.y - 26, 'DERIVATIVE!', '#d49b35', 0.62, { kind: 'word' });
+      this.j.floatText(e.x, e.y - 26, 'DERIVATIVE!', '#d49b35', 0.62, { kind: 'word' });
     }
-    if (payoffKind && payoffKind !== 'lunge_crash') boss.lastPayoffKind = payoffKind;
+    if (e.isBoss && payoffKind && payoffKind !== 'lunge_crash') e.lastPayoffKind = payoffKind;
 
-    boss.poise = Math.max(0, boss.poise - finalPoise);
-    boss.poiseRegenDelay = 4.0;
-    if (boss.poise <= 0) {
-      boss.stunTimer = 3.2;
-      boss.exposedTimer = 3.2;
-      boss.state = 'broken';
-      boss.paperUp = false;
-      boss.telegraph = null;
-      boss.vx = 0;
-      boss.vy = 0;
-      this.j.addRing(boss.x, boss.y, 44, '#ffcb47', 0.35);
-      this.j.spark(boss.x, boss.y, '#ffcb47', 16, 95, 0.35);
-      this.j.floatText(boss.x, boss.y - 22, 'BREAK!', '#ffcb47', 0.95, { kind: 'word' });
-      this.j.bump(4.2, 0.032);
+    e.poise = Math.max(0, e.poise - finalPoise);
+    e.poiseRegenDelay = 4.0;
+    if (e.poise <= 0) {
+      const dur = e.isBoss ? 3.2 : 2.6;
+      e.stunTimer = dur;
+      e.exposedTimer = dur;
+      e.state = e.isBoss ? 'broken' : 'idle';
+      e.stateTimer = 0;
+      e.paperUp = false;
+      e.shieldUp = false;
+      e.telegraph = null;
+      e.vx = 0; e.vy = 0;
+      this.j.addRing(e.x, e.y, e.isBoss ? 44 : 28, '#ffcb47', 0.32);
+      this.j.spark(e.x, e.y, '#ffcb47', e.isBoss ? 16 : 10, 85, 0.32);
+      this.j.floatText(e.x, e.y - 22, 'BREAK!', '#ffcb47', 0.9, { kind: 'word' });
+      this.j.bump(e.isBoss ? 4.2 : 3.0, 0.03);
       this.sfx.bossBreak();
-      this.registerPayoff('break', null, boss.x, boss.y);
-      this.barks.trigger(this.getActivePersona().id, 'event', 'bossBreak', this.sfx, { force: true, intense: true });
+      this.registerPayoff('break', null);
+      if (e.isBoss) {
+        this.barks.trigger(this.getActivePersona().id, 'event', 'bossBreak', this.sfx, { force: true, intense: true });
+      }
       return true;
     }
     return false;
@@ -262,25 +399,28 @@ export class GameSimulation {
     let finalDmg = dmg;
     let torePage = false;
 
-    if (e.isBoss) {
-      // Determine hit direction for Newspaper guard (zero-knockback hits without explicit src skip guard)
+    if (e.isBoss || e.isElite) {
       let srcX = null;
       let srcY = null;
-      if (opts.srcX != null && opts.srcY != null) {
-        srcX = opts.srcX;
-        srcY = opts.srcY;
-      } else if (Math.hypot(kx, ky) > 1) {
-        srcX = e.x - kx;
-        srcY = e.y - ky;
-      }
+      if (opts.srcX != null && opts.srcY != null) { srcX = opts.srcX; srcY = opts.srcY; }
+      else if (Math.hypot(kx, ky) > 1) { srcX = e.x - kx; srcY = e.y - ky; }
 
-      if (srcX != null && !opts.ignorePaper) {
-        const guard = isBlockedByNewspaper(e, srcX, srcY);
+      if (srcX != null && !opts.ignorePaper && (e.isBoss || e.hasShield)) {
+        const guard = isBlockedByGuard(e, srcX, srcY);
         if (guard.blocked) {
           if (opts.tearPage) {
-            torePage = tearBossPage(e, guard.plateIdx, this.j, this.sfx);
+            if (e.isBoss) {
+              torePage = tearBossPage(e, guard.plateIdx, this.j, this.sfx);
+            } else {
+              e.shieldUp = false;
+              e.exposedTimer = Math.max(e.exposedTimer, 3.0);
+              torePage = true;
+              this.j.spark(e.x, e.y, '#f2e5c6', 8, 65, 0.25);
+              this.j.floatText(e.x, e.y - 18, 'GUARD BROKEN!', '#ffcb47', 0.65, { kind: 'word' });
+              this.sfx.pageTear();
+            }
           } else if (opts.payoff === 'boost') {
-            e.hp = Math.max(e.phase2Triggered ? 0 : 270, e.hp - 4);
+            e.hp = Math.max(e.isBoss && !e.phase2Triggered ? 270 : 0, e.hp - 4);
             e.flash = 0.09;
             this.j.spark(e.x, e.y, '#f2e5c6', 4, 42, 0.18);
             this.j.floatText(e.x, e.y - 14, '4', '#f2e5c6', 0.55, { kind: 'num', targetId: e.id, amount: 4 });
@@ -295,11 +435,10 @@ export class GameSimulation {
         }
       }
 
-      if (opts.tearPage && !torePage && e.stunTimer <= 0 && e.exposedTimer <= 0) {
+      if (opts.tearPage && !torePage && e.isBoss && e.stunTimer <= 0 && e.exposedTimer <= 0) {
         tearBossPage(e, -1, this.j, this.sfx);
       }
 
-      // Volley Falloff (multiple payoff hits within 0.25s deal 100/60/40%)
       let volleyMult = 1.0;
       if (dmgClass === 'payoff') {
         if (e.volleyTimer > 0) e.volleyHits++;
@@ -307,7 +446,6 @@ export class GameSimulation {
         volleyMult = e.volleyHits === 0 ? 1.0 : (e.volleyHits === 1 ? 0.6 : 0.4);
       }
 
-      // 3-class boss damage gate until Poise Break
       if (e.stunTimer > 0) {
         finalDmg = Math.max(1, Math.round(dmg * volleyMult));
       } else if (dmgClass === 'basic') {
@@ -320,13 +458,22 @@ export class GameSimulation {
     }
 
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
-    const kbMult = e.isBoss ? 0.12 : 1;
+    const kbMult = e.kbMult ?? 1;
     e.vx += kx * kbMult;
     e.vy += ky * kbMult;
     e.flash = 0.11;
 
     if (!e.isBoss) {
-      if (opts.stun) e.stunTimer = Math.max(e.stunTimer, opts.stun);
+      if (opts.stun) {
+        e.stunTimer = Math.max(e.stunTimer, opts.stun);
+        // Fix #4: Stunning an enemy CANCELS any active windup instead of pausing it!
+        if (e.state !== 'idle') {
+          e.state = 'idle';
+          e.stateTimer = 0;
+          e.telegraph = null;
+          e.cd = Math.max(e.cd, 0.7);
+        }
+      }
       if (opts.thrown) {
         e.isThrown = true;
         e.thrownTimer = 0.65;
@@ -355,16 +502,12 @@ export class GameSimulation {
       );
     }
 
-    if (opts.crit) {
-      this.j.bump(2.2, opts.hitstop ? 0.022 : 0);
-      this.sfx.boost();
-    } else if (!opts.silent) {
-      this.j.bump(1.0, 0);
-      this.sfx.hit();
-    }
+    if (opts.crit) { this.j.bump(2.2, opts.hitstop ? 0.022 : 0); this.sfx.boost(); }
+    else if (!opts.silent) { this.j.bump(1.0, 0); this.sfx.hit(); }
+
+    if (e.maxPoise > 0 && opts.poise > 0) this.applyPoise(e, opts.poise, opts.payoff || null);
 
     if (e.isBoss) {
-      if (opts.poise > 0) this.applyBossPoise(e, opts.poise, opts.payoff || null);
       if (!e.understudiesSpawned && e.hp <= 405 && e.hp > 270) {
         e.understudiesSpawned = true;
         spawnBossUnderstudies(this, 2);
@@ -394,14 +537,10 @@ export class GameSimulation {
     if (p.ctrActive <= 0) return false;
 
     const per = this.getActivePersona();
-    p.ctrActive = 0;
-    p.ctrWhiff = 0;
-    p.ctrCd = 0.1;
-    p.ctrSuccessFlash = 0.35;
+    p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.iframes = Math.max(p.iframes, 0.32);
-    this.combo++;
-    this.comboTimer = 3.0;
-    this.registerPayoff('counter', null, p.x, p.y);
+    this.combo++; this.comboTimer = 3.0;
+    this.registerPayoff('counter', null);
 
     this.j.addRing(p.x, p.y, 26, '#ffcb47', 0.26);
     this.j.addBurst('counterFlash', p.x, p.y, 0.26, 1);
@@ -418,26 +557,26 @@ export class GameSimulation {
       projectile.team = 'p';
       projectile.vx = Math.cos(reflectA) * speed;
       projectile.vy = Math.sin(reflectA) * speed;
-      projectile.dmg = 14;
-      projectile.col = '#5ee0a8';
-      projectile.life = 2.0;
-      projectile.hanging = false;
-      projectile.hangPhase = 'none';
-      projectile.countered = true;
+      projectile.dmg = 14; projectile.col = '#5ee0a8'; projectile.life = 2.0;
+      projectile.hanging = false; projectile.hangPhase = 'none'; projectile.countered = true;
       projectile.hitIds.clear();
     }
     if (attackerEnemy) {
       if (attackerEnemy.isBoss) {
         tearBossPage(attackerEnemy, -1, this.j, this.sfx);
         attackerEnemy.exposedTimer = Math.max(attackerEnemy.exposedTimer, 1.0);
-        this.applyBossPoise(attackerEnemy, 20, 'counter');
+        this.applyPoise(attackerEnemy, 20, 'counter');
       } else {
         const ka = angleBetween(p.x, p.y, attackerEnemy.x, attackerEnemy.y);
         attackerEnemy.stunTimer = 0.95;
         attackerEnemy.state = 'idle';
+        attackerEnemy.stateTimer = 0;
+        attackerEnemy.telegraph = null;
         attackerEnemy.cd = 1.3;
-        attackerEnemy.vx += Math.cos(ka) * 165;
-        attackerEnemy.vy += Math.sin(ka) * 165;
+        attackerEnemy.vx += Math.cos(ka) * 165 * (attackerEnemy.kbMult ?? 1);
+        attackerEnemy.vy += Math.sin(ka) * 165 * (attackerEnemy.kbMult ?? 1);
+        if (attackerEnemy.hasShield) attackerEnemy.shieldUp = false;
+        if (attackerEnemy.maxPoise > 0) this.applyPoise(attackerEnemy, 20, 'counter');
         attackerEnemy.isThrown = true;
         attackerEnemy.thrownTimer = 0.45;
       }
@@ -472,13 +611,9 @@ export class GameSimulation {
         this.j.floatText(160, 88, 'FRACTURED', '#e8432e', 1.3, { kind: 'word' });
       }
     }
-    p.iframes = 0.72;
-    p.flash = 0.18;
-    p.hurtPortraitTimer = 0.45;
-    this.combo = 0;
+    p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
     const ka = angleBetween(sx, sy, p.x, p.y);
-    p.vx += Math.cos(ka) * 90;
-    p.vy += Math.sin(ka) * 90;
+    p.vx += Math.cos(ka) * 90; p.vy += Math.sin(ka) * 90;
     this.j.spark(p.x, p.y, '#e8432e', 9, 64, 0.28);
     this.j.floatText(p.x, p.y - 16, this.mode === 'sandbox' ? 'HIT' : `-${dmg}`, '#e8432e', 0.65, { kind: this.mode === 'sandbox' ? 'word' : 'num' });
     this.j.bump(3.6, 0.028);
@@ -497,7 +632,6 @@ export class GameSimulation {
       this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(oldPer.id, p.animState, p.animTime), p.flip, 0.28);
     }
 
-    // Fracture Heat escalates only when a payoff landed since the last shift!
     if (p.payoffSinceShift) {
       p.fractureHeat = p.fractureTimer > 0 ? Math.min(3, p.fractureHeat + 1) : 1;
       p.fractureTimer = 3.2;
@@ -507,43 +641,33 @@ export class GameSimulation {
 
     p.prevPersonaId = oldPer.id;
     p.personaIndex = next;
-    p.shiftCd = 0.16;
-    p.shiftFlash = 0.24;
-    p.shiftTransTimer = 0.34;
-    p.shiftTransMax = 0.34;
-    p.atkCd = 0; // Cancels spell recovery!
-    p.comboStep = 0;
-    p.comboStepTimer = 0;
+    p.shiftCd = 0.16; p.shiftFlash = 0.24;
+    p.shiftTransTimer = 0.34; p.shiftTransMax = 0.34;
+    p.atkCd = 0; p.comboStep = 0; p.comboStepTimer = 0;
     p.ctrWhiff = Math.min(p.ctrWhiff, 0.05);
 
     const mv = this.input.getMoveVector();
     const sx = mv.len > 0.1 ? mv.x : Math.cos(p.aim);
     const sy = mv.len > 0.1 ? mv.y : Math.sin(p.aim);
     const sl = Math.hypot(sx, sy) || 1;
-    p.shiftDirX = sx / sl;
-    p.shiftDirY = sy / sl;
-    p.vx += p.shiftDirX * 135;
-    p.vy += p.shiftDirY * 135;
+    p.shiftDirX = sx / sl; p.shiftDirY = sy / sl;
+    p.vx += p.shiftDirX * 135; p.vy += p.shiftDirY * 135;
     p.iframes = Math.max(p.iframes, 0.14);
 
     const per = this.getActivePersona();
     p.atkPortraitTimer = 0.36;
-    this.fx.handleNeedlesOnShift(this.needles, p, per.id);
+    this.fx.handleNeedlesOnShift(this.needles, p, per.id, this.run.relics, this.enemies, this.slugs);
     this.j.addRing(p.x, p.y, 20, per.accent, 0.24);
     this.j.addBurst('shiftBurst', p.x, p.y, 0.3, 1.05);
     this.j.spark(p.x, p.y, per.accent, 8, 62, 0.26);
     this.j.bump(p.fractureHeat >= 2 ? 2.8 : 1.8, p.fractureHeat >= 2 ? 0.028 : 0);
     this.sfx.shift();
 
-    // Quiet the swap noise during Boss fights: only bark on Fracture heat >= 2!
     if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
-    } else if (this.mode !== 'boss') {
-      if (Math.random() < 0.52) {
-        this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
-      } else {
-        this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
-      }
+    } else if (this.mode !== 'boss' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
+      if (Math.random() < 0.52) this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
+      else this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
     }
   }
 
@@ -560,18 +684,15 @@ export class GameSimulation {
       p.chainDashCount = p.dashGrace > 0 ? Math.min(2, p.chainDashCount + 1) : 0;
     }
 
-    p.dashTimer = per.dash.duration;
-    p.dashGrace = 0;
+    p.dashTimer = per.dash.duration; p.dashGrace = 0;
     p.iframes = Math.max(p.iframes, per.dash.duration + 0.07);
     p.rushHitIds.clear();
 
     const dx = moveVec.len > 0.1 ? moveVec.x : Math.cos(p.aim);
     const dy = moveVec.len > 0.1 ? moveVec.y : Math.sin(p.aim);
     const len = Math.hypot(dx, dy) || 1;
-    p.dashDx = dx / len;
-    p.dashDy = dy / len;
-    p.lastDashDirX = p.dashDx;
-    p.lastDashDirY = p.dashDy;
+    p.dashDx = dx / len; p.dashDy = dy / len;
+    p.lastDashDirX = p.dashDx; p.lastDashDirY = p.dashDy;
 
     if (isFreeChain) this.j.floatText(p.x, p.y - 16, 'CHAIN!', per.accent, 0.45, { kind: 'word' });
     this.j.spark(p.x, p.y + 4, per.accent, 5, 44, 0.2);
@@ -581,9 +702,7 @@ export class GameSimulation {
   doCounter() {
     const p = this.player;
     if (p.ctrCd > 0 || p.ctrActive > 0) return;
-    p.ctrActive = COUNTER_ACTIVE;
-    p.ctrWhiff = COUNTER_WHIFF;
-    p.ctrCd = COUNTER_COOLDOWN;
+    p.ctrActive = COUNTER_ACTIVE; p.ctrWhiff = COUNTER_WHIFF; p.ctrCd = COUNTER_COOLDOWN;
     this.j.addRing(p.x, p.y, 16, '#f2e5c6', COUNTER_ACTIVE);
     this.sfx.whiff();
   }
@@ -596,7 +715,8 @@ export class GameSimulation {
         const isJackpot = this.fx.crackLoadedDie(
           die, true, this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-          (kind, setup, x, y) => this.registerPayoff(kind, setup, x, y)
+          (kind, setup) => this.registerPayoff(kind, setup),
+          this.splitSeen
         );
         if (isJackpot) this.barks.trigger(this.getActivePersona().id, 'event', 'jackpot', this.sfx, { intense: true });
         this.dice.splice(i, 1);
@@ -608,19 +728,15 @@ export class GameSimulation {
     const p = this.player;
     if (p.atkCd > 0 || p.ctrWhiff > 0.08) return;
     const per = this.getActivePersona();
-    p.aim = aim;
-    p.flip = Math.cos(aim) < 0;
-    p.atkAnimTimer = 0.22;
-    p.atkPortraitTimer = 0.34;
+    p.aim = aim; p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.22; p.atkPortraitTimer = 0.34;
     const mantleCount = this.countMantleNeedles();
     const mantleBonus = mantleCount > 0 ? 1 : 0;
-    const isDashStrike = p.dashGrace > 0 || (p.dashTimer > 0 && per.id !== 'rig');
-    const dashBonus = isDashStrike ? 2 : 0;
+    const dashBonus = (p.dashGrace > 0 || (p.dashTimer > 0 && per.id !== 'rig')) ? 2 : 0;
 
     if (per.id === 'snip') {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
-      p.comboStep = step;
-      p.comboStepTimer = per.primary.stepWindow;
+      p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 2 ? per.primary.finisherCooldown : per.primary.cooldown;
       const rad = per.primary.radii[step];
       const spread = per.primary.halfSpreads[step];
@@ -642,35 +758,27 @@ export class GameSimulation {
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
           });
-          this.registerPayoff('carve', 'von', e.x, e.y);
+          this.registerPayoff('carve', 'von');
           this.j.floatText(e.x, e.y - 19, 'CARVE! 14!', '#ffcb47', 0.72, { kind: 'word' });
           this.sfx.slice();
-          const nx = clampVal(e.x + Math.cos(aim) * 18, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
-          const ny = clampVal(e.y + Math.sin(aim) * 18, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
-          this.needles.push(makeNeedle({ x: nx, y: ny, angle: aim, mode: 'pin', life: 4.5 }));
+          this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
           this.damageEnemy(e, dmg, Math.cos(aim) * kb, Math.sin(aim) * kb, {
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
-            bleed: mantleBonus || (step === 2 ? 1 : 0),
-            dmgClass: 'basic',
-            srcX: p.x,
-            srcY: p.y
+            bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
       this.fx.cutFuseTraps(p.x, p.y, aim, rad, spread, this.traps);
+      this.fx.splitLoadedDice(p.x, p.y, aim, rad, spread, this.dice, this.run.relics);
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) this.slugs.push(ns);
-        this.registerPayoff('slice', 'rig', p.x, p.y);
       }
     } else if (per.id === 'rig') {
       p.atkCd = per.primary.cooldown;
-      if (p.dashTimer <= 0) {
-        p.vx -= Math.cos(aim) * 18;
-        p.vy -= Math.sin(aim) * 18;
-      }
+      if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
       p.cardFlip = !p.cardFlip;
       this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
       for (let i = 0; i < this.enemies.length; i++) {
@@ -682,31 +790,23 @@ export class GameSimulation {
         }
       }
       this.slugs.push(makeSlug({
-        x: p.x + Math.cos(aim) * 9,
-        y: p.y + Math.sin(aim) * 9,
-        vx: Math.cos(aim) * 190,
-        vy: Math.sin(aim) * 190,
-        team: 'p',
-        dmg: per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0),
-        col: '#5ee0a8',
-        hanging: true,
-        life: 3.0
+        x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
+        vx: Math.cos(aim) * 190, vy: Math.sin(aim) * 190,
+        team: 'p', dmg: per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0),
+        col: '#5ee0a8', hanging: true, life: 3.0
       }));
       this.sfx.shot();
     } else {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 2 : 0;
-      p.comboStep = step;
-      p.comboStepTimer = per.primary.stepWindow;
+      p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 1 ? per.primary.finisherCooldown : per.primary.cooldown;
-      p.punchAnim = 0.18;
-      p.punchSide = step;
+      p.punchAnim = 0.18; p.punchSide = step;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0);
       const spread = per.primary.halfSpreads[step];
       const dmg = per.primary.damages[step] + dashBonus;
       const kb = per.primary.knockback[step];
 
-      p.vx += Math.cos(aim) * 52;
-      p.vy += Math.sin(aim) * 52;
+      p.vx += Math.cos(aim) * 52; p.vy += Math.sin(aim) * 52;
       this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
       this.sfx.punch();
 
@@ -719,34 +819,27 @@ export class GameSimulation {
         if (step === 1) {
           shatterBonus = this.fx.tryBladeShatter(e, this.needles);
           if (shatterBonus > 0) {
-            total += shatterBonus;
-            didShatter = true;
-            this.registerPayoff('shatter', 'snip', e.x, e.y);
+            total += shatterBonus; didShatter = true;
+            this.registerPayoff('shatter', 'snip');
             this.barks.trigger('von', 'event', 'shatter', this.sfx);
           }
         }
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           col: didShatter ? '#ff3d9a' : '#dfa43a',
-          crit: step === 1 || didShatter,
-          hitstop: didShatter,
-          thrown: step === 1,
+          crit: step === 1 || didShatter, hitstop: didShatter, thrown: step === 1,
           bleed: mantleCount > 0 ? 2 : 0,
           dmgClass: didShatter ? 'payoff' : 'basic',
           payoff: didShatter ? 'shatter' : null,
           poise: didShatter && shatterBonus >= 14 ? 20 : 0,
           tearPage: didShatter && shatterBonus >= 14,
-          srcX: p.x,
-          srcY: p.y
+          srcX: p.x, srcY: p.y
         });
       }
-      const fRes = this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, step === 1 ? 1.15 : 1);
-      if (fRes.boosted > 0) this.registerPayoff('boost', 'rig', p.x, p.y);
-      if (fRes.impaled > 0) this.registerPayoff('impale', 'snip', p.x, p.y);
+      this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, step === 1 ? 1.15 : 1);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
     }
   }
 
-  // RMB — Spell 1 (Setup / Gather)
   doSpellQ(aim) {
     const p = this.player;
     const per = this.getActivePersona();
@@ -758,23 +851,19 @@ export class GameSimulation {
     if (per.id === 'snip') {
       for (let i = -1; i <= 1; i++) {
         const a = aim + i * 0.28;
-        const nx = clampVal(p.x + Math.cos(a) * 44, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
-        const ny = clampVal(p.y + Math.sin(a) * 44, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
-        this.needles.push(makeNeedle({ x: nx, y: ny, angle: a, mode: 'pin', life: 4.5, dmg: 4 + bonus }));
-        this.j.spark(nx, ny, '#ff3d9a', 5, 40, 0.22);
+        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, 4.5, false, 4 + bonus);
+        if (n) this.j.spark(n.x, n.y, '#ff3d9a', 5, 40, 0.22);
       }
       this.sfx.slice();
     } else if (per.id === 'rig') {
       for (const side of [-1, 1]) {
         const a = aim + side * 0.36;
-        const mx = clampVal(p.x + Math.cos(a) * 42, ARENA.bounds.x + 14, ARENA.bounds.x + ARENA.bounds.w - 14);
-        const my = clampVal(p.y + Math.sin(a) * 42, ARENA.bounds.y + 14, ARENA.bounds.y + ARENA.bounds.h - 14);
-        this.traps.push(makeTrap({ x: mx, y: my, vx: Math.cos(a) * 48, vy: Math.sin(a) * 48 }));
-        this.j.spark(mx, my, '#5ee0a8', 4, 34, 0.2);
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 42, p.y + Math.sin(a) * 42, 8, ARENA.bounds, ARENA.pillars);
+        this.traps.push(makeTrap({ x: pt.x, y: pt.y, vx: Math.cos(a) * 48, vy: Math.sin(a) * 48 }));
+        this.j.spark(pt.x, pt.y, '#5ee0a8', 4, 34, 0.2);
       }
       this.sfx.card();
     } else {
-      // VON Clap & Crush: GATHER ONLY (pulls enemies, mines, slugs, and pins inward!)
       const cx = p.x + Math.cos(aim) * 26;
       const cy = p.y + Math.sin(aim) * 26;
       const rad = per.spells.q.radius;
@@ -785,17 +874,13 @@ export class GameSimulation {
         if (distBetween(cx, cy, e.x, e.y) <= rad + e.r) {
           const pa = angleBetween(e.x, e.y, cx, cy);
           const shatterBonus = this.fx.tryBladeShatter(e, this.needles);
-          if (shatterBonus > 0) this.registerPayoff('shatter', 'snip', e.x, e.y);
+          if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
           this.damageEnemy(e, per.spells.q.dmg + bonus + shatterBonus, Math.cos(pa) * 140, Math.sin(pa) * 140, {
-            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a',
-            crit: shatterBonus > 0,
-            stun: 0.35,
+            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a', crit: shatterBonus > 0, stun: 0.35,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
-            poise: shatterBonus >= 14 ? 20 : 0,
-            tearPage: shatterBonus >= 14,
-            srcX: p.x,
-            srcY: p.y
+            poise: shatterBonus >= 14 ? 20 : 0, tearPage: shatterBonus >= 14,
+            srcX: p.x, srcY: p.y
           });
         }
       }
@@ -816,14 +901,13 @@ export class GameSimulation {
         if ((n.mode === 'pin' || n.mode === 'prism') && distBetween(cx, cy, n.x, n.y) <= rad + 12) {
           const pa = angleBetween(n.x, n.y, cx, cy);
           const pull = Math.min(24, distBetween(n.x, n.y, cx, cy) * 0.45);
-          n.x = clampVal(n.x + Math.cos(pa) * pull, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
-          n.y = clampVal(n.y + Math.sin(pa) * pull, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
+          const pt = pushPointOutOfBlocks(n.x + Math.cos(pa) * pull, n.y + Math.sin(pa) * pull, 8, ARENA.bounds, ARENA.pillars);
+          n.x = pt.x; n.y = pt.y;
         }
       }
     }
   }
 
-  // Q — Spell 2 (Utility / Launch)
   doSpellW(aim) {
     const p = this.player;
     const per = this.getActivePersona();
@@ -848,12 +932,12 @@ export class GameSimulation {
       this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: 0.28, max: 0.28 });
       if (target) {
         const pullA = angleBetween(target.x, target.y, p.x, p.y);
-        if (target.isBoss) {
+        if (target.isBoss || target.hasShield) {
           target.exposedTimer = Math.max(target.exposedTimer, 1.2);
           this.j.floatText(target.x, target.y - 22, 'GUARD SNATCHED!', '#ff3d9a', 0.72, { kind: 'word' });
         }
         this.damageEnemy(target, per.spells.w.dmg + bonus, Math.cos(pullA) * 210, Math.sin(pullA) * 210, {
-          col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell', ignorePaper: target.isBoss, srcX: p.x, srcY: p.y
+          col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell', ignorePaper: target.isBoss || target.hasShield, srcX: p.x, srcY: p.y
         });
       }
       for (const tr of this.traps) {
@@ -873,15 +957,11 @@ export class GameSimulation {
     } else if (per.id === 'rig') {
       const sp = per.spells.w.speed;
       this.dice.push(makeDie({
-        x: p.x + Math.cos(aim) * 10,
-        y: p.y + Math.sin(aim) * 10,
-        vx: Math.cos(aim) * sp,
-        vy: Math.sin(aim) * sp,
-        life: 3.4
+        x: p.x + Math.cos(aim) * 10, y: p.y + Math.sin(aim) * 10,
+        vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, life: 3.4
       }));
       this.sfx.dice(0);
     } else {
-      // VON Royal Decree: LAUNCH ONLY (radial crater launch on all nearby objects!)
       const rad = per.spells.w.radius;
       this.craters.push({ x: p.x, y: p.y, life: 0.45, max: 0.45 });
       this.j.addRing(p.x, p.y, rad, '#dfa43a', 0.28);
@@ -891,33 +971,24 @@ export class GameSimulation {
         if (distBetween(p.x, p.y, e.x, e.y) <= rad + e.r) {
           const oa = angleBetween(p.x, p.y, e.x, e.y);
           const shatterBonus = this.fx.tryBladeShatter(e, this.needles);
-          if (shatterBonus > 0) this.registerPayoff('shatter', 'snip', e.x, e.y);
+          if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
           this.damageEnemy(e, per.spells.w.dmg + bonus + shatterBonus, Math.cos(oa) * 210, Math.sin(oa) * 210, {
-            col: '#ffcb47',
-            crit: true,
-            thrown: true,
-            stun: 0.35,
+            col: '#ffcb47', crit: true, thrown: true, stun: 0.35,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
-            poise: shatterBonus >= 14 ? 20 : 0,
-            tearPage: shatterBonus >= 14,
-            srcX: p.x,
-            srcY: p.y
+            poise: shatterBonus >= 14 ? 20 : 0, tearPage: shatterBonus >= 14,
+            srcX: p.x, srcY: p.y
           });
         }
       }
-      let boostedAny = false;
-      let impaledAny = false;
       for (const s of this.slugs) {
         if (!s.isShrapnel && !s.boosted && distBetween(p.x, p.y, s.x, s.y) <= rad + 8) {
           this.fx.hyperBoostSlug(s, angleBetween(p.x, p.y, s.x, s.y), 1, true);
-          boostedAny = true;
         }
       }
       for (const n of this.needles) {
         if ((n.mode === 'pin' || n.mode === 'prism') && distBetween(p.x, p.y, n.x, n.y) <= rad + 8) {
           this.fx.launchNeedleLance(n, angleBetween(p.x, p.y, n.x, n.y), 1, true);
-          impaledAny = true;
         }
       }
       for (const tr of this.traps) {
@@ -925,13 +996,10 @@ export class GameSimulation {
           this.fx.queueTrapDetonation(tr, true, 0);
         }
       }
-      if (boostedAny) this.registerPayoff('boost', 'rig', p.x, p.y);
-      if (impaledAny) this.registerPayoff('impale', 'snip', p.x, p.y);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 12, Math.PI);
     }
   }
 
-  // E — Spell 3 (Signature Combo Setup)
   doSpellE(aim) {
     const p = this.player;
     const per = this.getActivePersona();
@@ -942,49 +1010,37 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const sx = p.x, sy = p.y;
-      const ex = clampVal(p.x + Math.cos(aim) * per.spells.e.dashDist, ARENA.bounds.x + p.r, ARENA.bounds.x + ARENA.bounds.w - p.r);
-      const ey = clampVal(p.y + Math.sin(aim) * per.spells.e.dashDist, ARENA.bounds.y + p.r, ARENA.bounds.y + ARENA.bounds.h - p.r);
-      p.x = ex; p.y = ey;
+      const pt = pushPointOutOfBlocks(p.x + Math.cos(aim) * per.spells.e.dashDist, p.y + Math.sin(aim) * per.spells.e.dashDist, p.r, ARENA.bounds, ARENA.pillars);
+      p.x = pt.x; p.y = pt.y;
       p.iframes = Math.max(p.iframes, 0.25);
-      this.j.addSlash((sx + ex) * 0.5, (sy + ey) * 0.5, aim, 32, 1.5, '#ff3d9a', 0.24, true);
+      this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 32, 1.5, '#ff3d9a', 0.24, true);
       this.sfx.slice();
       for (let i = 0; i < 2; i++) {
         const u = i === 0 ? 0.35 : 0.72;
-        this.needles.push(makeNeedle({
-          x: sx + (ex - sx) * u, y: sy + (ey - sy) * u,
-          angle: aim + (i === 0 ? 0.6 : -0.6), life: 4.5
-        }));
+        this._spawnPin(sx + (pt.x - sx) * u, sy + (pt.y - sy) * u, aim + (i === 0 ? 0.6 : -0.6), 4.5, false);
       }
       for (const e of this.enemies) {
-        if (distBetween((sx + ex) * 0.5, (sy + ey) * 0.5, e.x, e.y) <= 36 + e.r) {
+        if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
           this.damageEnemy(e, per.spells.e.dmg + bonus, Math.cos(aim) * 90, Math.sin(aim) * 90, {
             col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', srcX: sx, srcY: sy
           });
         }
       }
-      const res = this.fx.applyBladeArc((sx + ex) * 0.5, (sy + ey) * 0.5, aim, 38, Math.PI, this.slugs);
+      this.fx.splitLoadedDice((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.dice, this.run.relics);
+      const res = this.fx.applyBladeArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.slugs);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) this.slugs.push(ns);
-        this.registerPayoff('slice', 'rig', p.x, p.y);
       }
     } else if (per.id === 'rig') {
-      // Full House: spawns 4 slugs ALREADY HOVERING in an instant combo rack!
       for (let i = 0; i < 4; i++) {
         const a = aim + (i - 1.5) * 0.34;
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 26, p.y + Math.sin(a) * 26, 6, ARENA.bounds, ARENA.pillars);
         const sl = makeSlug({
-          x: clampVal(p.x + Math.cos(a) * 26, ARENA.bounds.x + 8, ARENA.bounds.x + ARENA.bounds.w - 8),
-          y: clampVal(p.y + Math.sin(a) * 26, ARENA.bounds.y + 8, ARENA.bounds.y + ARENA.bounds.h - 8),
-          vx: Math.cos(a) * 8,
-          vy: Math.sin(a) * 8,
-          team: 'p',
-          dmg: 6 + bonus,
-          col: '#5ee0a8',
-          hanging: true,
-          life: 3.6
+          x: pt.x, y: pt.y, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8,
+          team: 'p', dmg: 6 + bonus, col: '#5ee0a8', hanging: true, life: 3.6
         });
-        sl.hangPhase = 'hover';
-        sl.hangTimer = 2.0;
+        sl.hangPhase = 'hover'; sl.hangTimer = 2.0;
         this.slugs.push(sl);
       }
       this.sfx.card();
@@ -1009,23 +1065,18 @@ export class GameSimulation {
             col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', srcX: p.x, srcY: p.y
           });
         } else {
-          target.ref.vx = Math.cos(aim) * sp;
-          target.ref.vy = Math.sin(aim) * sp;
-          target.ref.overcharged = true;
+          target.ref.vx = Math.cos(aim) * sp; target.ref.vy = Math.sin(aim) * sp; target.ref.overcharged = true;
         }
         this.j.floatText(p.x, p.y - 19, 'YEET!', '#ffcb47', 0.62, { kind: 'word' });
         this.sfx.boost();
       } else {
         this.j.addRing(p.x + Math.cos(aim) * 20, p.y + Math.sin(aim) * 20, 32, '#dfa43a', 0.22);
-        const fRes = this.fx.applyForceArc(p.x, p.y, aim, 44, 1.3, this.slugs, this.traps, this.needles, 1.25);
-        if (fRes.boosted > 0) this.registerPayoff('boost', 'rig', p.x, p.y);
-        if (fRes.impaled > 0) this.registerPayoff('impale', 'snip', p.x, p.y);
+        this.fx.applyForceArc(p.x, p.y, aim, 44, 1.3, this.slugs, this.traps, this.needles, 1.25);
         this.sfx.punch();
       }
     }
   }
 
-  // R — Overdrive (100 Encore, combo-earned only!)
   doSpellR(aim) {
     const p = this.player;
     const per = this.getActivePersona();
@@ -1045,14 +1096,12 @@ export class GameSimulation {
       this.roulettes.push({ x: p.x, y: p.y, timer: 0.42, max: 0.42 });
       for (let i = 0; i < 6; i++) {
         const a = aim + (i / 6) * Math.PI * 2;
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 6, ARENA.bounds, ARENA.pillars);
         const sl = makeSlug({
-          x: clampVal(p.x + Math.cos(a) * 20, ARENA.bounds.x + 8, ARENA.bounds.x + ARENA.bounds.w - 8),
-          y: clampVal(p.y + Math.sin(a) * 20, ARENA.bounds.y + 8, ARENA.bounds.y + ARENA.bounds.h - 8),
-          vx: Math.cos(a) * 16, vy: Math.sin(a) * 16,
+          x: pt.x, y: pt.y, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16,
           team: 'p', dmg: 6 + bonus, col: '#5ee0a8', hanging: true, life: 3.8
         });
-        sl.hangPhase = 'hover';
-        sl.hangTimer = 2.0;
+        sl.hangPhase = 'hover'; sl.hangTimer = 2.0;
         this.slugs.push(sl);
       }
       for (const n of this.needles) {
@@ -1060,27 +1109,47 @@ export class GameSimulation {
           this.fx.triggerBankShot(
             { x: p.x, y: p.y, baseAngle: aim }, n, this.needles, this.enemies, this.traps,
             (e, d, kx, ky, o) => this.damageEnemy(e, d + bonus, kx, ky, o),
-            (kind, setup, x, y) => this.registerPayoff(kind, setup, x, y)
+            (kind, setup) => this.registerPayoff(kind, setup),
+            this.run.relics, this.slugs
           );
         }
       }
-      for (const tr of this.traps) {
-        if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
-      }
+      for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
       this.j.floatText(p.x, p.y - 22, 'ALL-IN ROULETTE!', '#5ee0a8', 0.76, { kind: 'word' });
     } else {
-      p.barrageTicks = per.spells.r.ticks;
-      p.barrageTimer = 0.02;
-      p.barrageAim = aim;
+      p.barrageTicks = per.spells.r.ticks; p.barrageTimer = 0.02; p.barrageAim = aim;
       this.j.floatText(p.x, p.y - 22, 'SOVEREIGN BARRAGE!', '#ffcb47', 0.76, { kind: 'word' });
     }
   }
 
+  _steerChaser(e, px, py, speed, dt) {
+    const los = getBossLOSPoint(e.x, e.y, px, py, ARENA.pillars);
+    let ang = angleBetween(e.x, e.y, px, py);
+    if (los.blocked) {
+      // Corner steering: try ±55° and ±90° detours around the blocking pillar
+      const dirs = [0.95, -0.95, 1.55, -1.55];
+      for (let i = 0; i < dirs.length; i++) {
+        const testA = ang + dirs[i];
+        const tx = e.x + Math.cos(testA) * 28;
+        const ty = e.y + Math.sin(testA) * 28;
+        if (!getBossLOSPoint(e.x, e.y, tx, ty, ARENA.pillars).blocked) {
+          ang = testA;
+          break;
+        }
+      }
+    }
+    e.x += Math.cos(ang) * speed * dt;
+    e.y += Math.sin(ang) * speed * dt;
+    e.facing = simSteerToward(e.facing, ang, e.turnRate * dt);
+  }
+
   step(dt, sprites) {
     const t0 = performance.now();
+    if (this.run.pendingModal) { this.lastSimMs = performance.now() - t0; return; }
     this.time += dt;
     this.input.tick(dt);
     this.barks.update(dt);
+    this.slicePayoffCd = Math.max(0, this.slicePayoffCd - dt);
 
     if (!this.started && this.input.anyActivity && !this.dead && !this.bossVictory) this.started = true;
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
@@ -1089,7 +1158,6 @@ export class GameSimulation {
     const activePer = this.getActivePersona();
     this.physics.beginStep();
 
-    // Per-persona cooldown ticks (benched personas recharge 1.5x faster!)
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
       const pid = PERSONA_ORDER[i];
       const rate = pid === activePer.id ? 1.0 : 1.5;
@@ -1098,12 +1166,10 @@ export class GameSimulation {
       sc.w = Math.max(0, sc.w - dt * rate);
       sc.e = Math.max(0, sc.e - dt * rate);
     }
-
     if (this.mode === 'sandbox' && this.started) {
       p.encore = clampVal(p.encore + 18 * dt, 0, p.maxEncore);
     }
 
-    // Core timers
     p.atkCd = Math.max(0, p.atkCd - dt);
     p.comboStepTimer = Math.max(0, p.comboStepTimer - dt);
     p.punchAnim = Math.max(0, p.punchAnim - dt);
@@ -1136,42 +1202,27 @@ export class GameSimulation {
       p.dashRecharge += dt;
       if (p.dashRecharge >= 1.3) { p.dashRecharge = 0; p.dashCharges++; }
     }
-    if (this.clickMarker) {
-      this.clickMarker.timer -= dt;
-      if (this.clickMarker.timer <= 0) this.clickMarker = null;
-    }
 
-    // Active Sovereign Barrage ticks (VON R)
     if (p.barrageTicks > 0) {
       p.barrageTimer -= dt;
       if (p.barrageTimer <= 0) {
-        p.barrageTicks--;
-        p.barrageTimer = 0.1;
-        p.punchAnim = 0.14;
-        p.punchSide = p.barrageTicks % 2;
+        p.barrageTicks--; p.barrageTimer = 0.1;
+        p.punchAnim = 0.14; p.punchSide = p.barrageTicks % 2;
         const a = this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim);
         this.j.addSlash(p.x, p.y, a, 32, 1.3, '#ffcb47', 0.14, false, this.countMantleNeedles() > 0 ? 'vonMantleFist' : 'vonFist', p.barrageTicks % 2 === 0);
         this.sfx.punch();
         for (const e of this.enemies) {
           if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, a, 34, 1.35)) {
             const sb = this.fx.tryBladeShatter(e, this.needles);
-            if (sb > 0) this.registerPayoff('shatter', 'snip', e.x, e.y);
+            if (sb > 0) this.registerPayoff('shatter', 'snip');
             this.damageEnemy(e, 7 + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
-              col: sb > 0 ? '#ff3d9a' : '#ffcb47',
-              crit: true,
-              thrown: p.barrageTicks === 0,
-              dmgClass: 'payoff',
-              payoff: sb > 0 ? 'shatter' : 'barrage',
-              poise: sb >= 14 ? 20 : 8,
-              tearPage: sb >= 14,
-              srcX: p.x,
-              srcY: p.y
+              col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
+              dmgClass: 'payoff', payoff: sb > 0 ? 'shatter' : 'barrage',
+              poise: sb >= 14 ? 20 : 8, tearPage: sb >= 14, srcX: p.x, srcY: p.y
             });
           }
         }
-        const fRes = this.fx.applyForceArc(p.x, p.y, a, 38, 1.35, this.slugs, this.traps, this.needles, 1.2);
-        if (fRes.boosted > 0) this.registerPayoff('boost', 'rig', p.x, p.y);
-        if (fRes.impaled > 0) this.registerPayoff('impale', 'snip', p.x, p.y);
+        this.fx.applyForceArc(p.x, p.y, a, 38, 1.35, this.slugs, this.traps, this.needles, 1.2);
         this._checkForceCrackDice(p.x, p.y, a, 38, 1.35);
       }
     }
@@ -1194,14 +1245,11 @@ export class GameSimulation {
       if (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld()) this.doPrimary(aim);
     }
 
-    // Fluid locomotion + signature dashes
     const curPer = this.getActivePersona();
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
-      const chainMult = 1 + p.chainDashCount * 0.1;
-      const dSpd = curPer.dash.speed * chainMult;
-      p.x += p.dashDx * dSpd * dt;
-      p.y += p.dashDy * dSpd * dt;
+      const dSpd = curPer.dash.speed * (1 + p.chainDashCount * 0.1);
+      p.x += p.dashDx * dSpd * dt; p.y += p.dashDy * dSpd * dt;
       if (sprites && sprites.getPlayerFrame && Math.random() < 0.72) {
         this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(curPer.id, 'dash', p.animTime), p.flip, 0.17);
       }
@@ -1209,15 +1257,11 @@ export class GameSimulation {
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 4) {
             p.rushHitIds.add(e.id);
-            this.damageEnemy(e, curPer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, {
-              col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y
-            });
+            this.damageEnemy(e, curPer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, { col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y });
           }
         }
         for (const n of this.needles) {
-          if (n.mode === 'pin' && !n.zipUsed && distBetween(p.x, p.y, n.x, n.y) <= 16) {
-            this.fx.triggerNeedleZip(n, p);
-          }
+          if (n.mode === 'pin' && !n.zipUsed && distBetween(p.x, p.y, n.x, n.y) <= 16) this.fx.triggerNeedleZip(n, p);
         }
       } else if (curPer.id === 'rig') {
         for (const tr of this.traps) {
@@ -1230,9 +1274,7 @@ export class GameSimulation {
         }
       } else if (curPer.id === 'von') {
         const dAng = Math.atan2(p.dashDy, p.dashDx);
-        const fRes = this.fx.applyForceArc(p.x, p.y, dAng, 22, 1.05, this.slugs, this.traps, this.needles, 1.0);
-        if (fRes.boosted > 0) this.registerPayoff('boost', 'rig', p.x, p.y);
-        if (fRes.impaled > 0) this.registerPayoff('impale', 'snip', p.x, p.y);
+        this.fx.applyForceArc(p.x, p.y, dAng, 22, 1.05, this.slugs, this.traps, this.needles, 1.0);
         this._checkForceCrackDice(p.x, p.y, dAng, 24, 1.05);
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 5) {
@@ -1244,20 +1286,14 @@ export class GameSimulation {
         }
       }
       if (p.dashTimer <= 0) {
-        p.vx += p.dashDx * dSpd * 0.65;
-        p.vy += p.dashDy * dSpd * 0.65;
-        p.dashGrace = 0.14;
+        p.vx += p.dashDx * dSpd * 0.65; p.vy += p.dashDy * dSpd * 0.65; p.dashGrace = 0.14;
       }
     } else {
       const slow = p.ctrWhiff > 0.08 ? 0.55 : 1;
-      const targetVx = moveVec.x * curPer.moveSpeed * slow;
-      const targetVy = moveVec.y * curPer.moveSpeed * slow;
-      const rate = moveVec.len > 0.1 ? 18 : 14;
-      const t = Math.min(1, rate * dt);
-      p.moveVx += (targetVx - p.moveVx) * t;
-      p.moveVy += (targetVy - p.moveVy) * t;
-      p.x += p.moveVx * dt;
-      p.y += p.moveVy * dt;
+      const t = Math.min(1, (moveVec.len > 0.1 ? 18 : 14) * dt);
+      p.moveVx += (moveVec.x * curPer.moveSpeed * slow - p.moveVx) * t;
+      p.moveVy += (moveVec.y * curPer.moveSpeed * slow - p.moveVy) * t;
+      p.x += p.moveVx * dt; p.y += p.moveVy * dt;
       if (Math.abs(moveVec.x) > 0.1) p.flip = moveVec.x < 0;
     }
 
@@ -1267,8 +1303,7 @@ export class GameSimulation {
     else if (p.dashTimer > 0) nextAnim = 'dash';
     else if (p.atkAnimTimer > 0) nextAnim = 'attack';
     else if (moveVec.len > 0.1 || Math.hypot(p.moveVx, p.moveVy) > 12) nextAnim = 'run';
-    if (nextAnim !== p.animState) { p.animState = nextAnim; p.animTime = 0; }
-    else { p.animTime += dt; }
+    if (nextAnim !== p.animState) { p.animState = nextAnim; p.animTime = 0; } else p.animTime += dt;
 
     const canWallKick = (p.dashTimer > 0 || p.dashGrace > 0) && p.wallKickCd <= 0;
     this.physics.integrateBody(p, dt, p.dashGrace > 0 ? 0.08 : 0.01);
@@ -1278,12 +1313,10 @@ export class GameSimulation {
     if (this.physics.playerWallHits.length > 0 && p.wallKickCd <= 0) {
       const hit = this.physics.playerWallHits[0];
       const dot = p.dashDx * hit.nx + p.dashDy * hit.ny;
-      let rx = p.dashDx - 2 * dot * hit.nx;
-      let ry = p.dashDy - 2 * dot * hit.ny;
       const steerX = moveVec.len > 0.1 ? moveVec.x : Math.cos(p.aim);
       const steerY = moveVec.len > 0.1 ? moveVec.y : Math.sin(p.aim);
-      rx = rx * 0.65 + steerX * 0.35;
-      ry = ry * 0.65 + steerY * 0.35;
+      let rx = (p.dashDx - 2 * dot * hit.nx) * 0.65 + steerX * 0.35;
+      let ry = (p.dashDy - 2 * dot * hit.ny) * 0.65 + steerY * 0.35;
       const rl = Math.hypot(rx, ry) || 1;
       p.dashDx = rx / rl; p.dashDy = ry / rl;
       p.dashTimer = 0.13; p.dashGrace = 0.14; p.wallKickCd = 0.24;
@@ -1296,11 +1329,10 @@ export class GameSimulation {
       this.sfx.wallKick();
     }
 
-    // Update Loaded Dice
+    // Update Loaded Dice (now collides cleanly with pillars too!)
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      die.life -= dt;
-      die.spinTimer -= dt;
+      die.life -= dt; die.spinTimer -= dt;
       if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; }
       if (Math.hypot(die.vx, die.vy) > 4) die.lastAngle = Math.atan2(die.vy, die.vx);
       die.x += die.vx * dt; die.y += die.vy * dt;
@@ -1314,19 +1346,22 @@ export class GameSimulation {
         die.y = clampVal(die.y, ARENA.bounds.y + die.r, ARENA.bounds.y + ARENA.bounds.h - die.r);
         die.vy *= -0.78; bounced = true;
       }
+      for (const box of ARENA.pillars) {
+        if (this.physics.resolveCircleAABB(die, box, false)) bounced = true;
+      }
       if (bounced) { die.bounces++; this.sfx.dice(die.bounces); }
       if (die.life <= 0 || die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18) {
         const jp = this.fx.crackLoadedDie(
           die, false, this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-          (kind, setup, x, y) => this.registerPayoff(kind, setup, x, y)
+          (kind, setup) => this.registerPayoff(kind, setup),
+          this.splitSeen
         );
         if (jp) this.barks.trigger('rig', 'event', 'jackpot', this.sfx);
         this.dice.splice(i, 1);
       }
     }
 
-    // Update SNIP R Grand Hemline closing shear snaps
     for (let i = this.hemlines.length - 1; i >= 0; i--) {
       const h = this.hemlines[i];
       h.timer -= dt;
@@ -1349,27 +1384,16 @@ export class GameSimulation {
         }
         for (let k = 0; k < 3; k++) {
           const a = (k / 3) * Math.PI * 2;
-          this.needles.push(makeNeedle({
-            x: clampVal(h.x + Math.cos(a) * 20, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12),
-            y: clampVal(h.y + Math.sin(a) * 16, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12),
-            angle: a, mode: 'pin', life: 4.5
-          }));
+          this._spawnPin(h.x + Math.cos(a) * 20, h.y + Math.sin(a) * 16, a, 4.5, false);
         }
       }
       if (h.timer <= 0) this.hemlines.splice(i, 1);
     }
 
-    for (let i = this.tethers.length - 1; i >= 0; i--) {
-      this.tethers[i].life -= dt; if (this.tethers[i].life <= 0) this.tethers.splice(i, 1);
-    }
-    for (let i = this.craters.length - 1; i >= 0; i--) {
-      this.craters[i].life -= dt; if (this.craters[i].life <= 0) this.craters.splice(i, 1);
-    }
-    for (let i = this.roulettes.length - 1; i >= 0; i--) {
-      this.roulettes[i].timer -= dt; if (this.roulettes[i].timer <= 0) this.roulettes.splice(i, 1);
-    }
+    for (let i = this.tethers.length - 1; i >= 0; i--) { this.tethers[i].life -= dt; if (this.tethers[i].life <= 0) this.tethers.splice(i, 1); }
+    for (let i = this.craters.length - 1; i >= 0; i--) { this.craters[i].life -= dt; if (this.craters[i].life <= 0) this.craters.splice(i, 1); }
+    for (let i = this.roulettes.length - 1; i >= 0; i--) { this.roulettes[i].timer -= dt; if (this.roulettes[i].timer <= 0) this.roulettes.splice(i, 1); }
 
-    // Update Needles (pin, mantle [VON-only], lance, prism [RIG])
     const spawnedFromNeedles = [];
     for (let i = this.needles.length - 1; i >= 0; i--) {
       const n = this.needles[i];
@@ -1387,24 +1411,19 @@ export class GameSimulation {
             if (distBetween(proj.x, proj.y, e.x, e.y) <= proj.r + e.r + 2) {
               proj.hitIds.add(e.id);
               const sp = Math.hypot(proj.vx, proj.vy) || 1;
-              if (e.isBoss && e.state === 'monologue') {
-                e.state = 'exposed';
-                e.stateTimer = 1.5;
+              if (!proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('impale', 'snip'); }
+              if ((e.isBoss && e.state === 'monologue') || (e.kind === 'prompter' && e.state === 'beam_wind')) {
+                e.state = e.isBoss ? 'exposed' : 'idle';
+                e.stateTimer = e.isBoss ? 1.5 : 0;
                 e.exposedTimer = Math.max(e.exposedTimer, 1.5);
                 e.telegraph = null;
                 this.j.floatText(e.x, e.y - 24, 'SILENCED!', '#ff3d9a', 0.8, { kind: 'word' });
-                this.applyBossPoise(e, 15, 'impale');
+                this.applyPoise(e, e.isBoss ? 15 : 20, 'impale');
               }
               if (!e.isBoss) e.impaledByLance = true;
               this.damageEnemy(e, proj.dmg, (proj.vx / sp) * 245, (proj.vy / sp) * 245, {
-                col: '#ff3d9a',
-                crit: true,
-                thrown: true,
-                bleed: 2,
-                dmgClass: 'payoff',
-                payoff: 'impale',
-                poise: 15,
-                ignorePaper: true
+                col: '#ff3d9a', crit: true, thrown: true, bleed: 2,
+                dmgClass: 'payoff', payoff: 'impale', poise: 15, ignorePaper: true
               });
               proj.pierce--;
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
@@ -1422,40 +1441,35 @@ export class GameSimulation {
 
       n.angle += n.spin * dt;
       if (n.mode === 'mantle') {
-        if (curPer.id !== 'von') {
-          n.mode = curPer.id === 'rig' ? 'prism' : 'pin';
-        } else {
+        if (curPer.id !== 'von') n.mode = curPer.id === 'rig' ? 'prism' : 'pin';
+        else {
           n.orbitAngle += 4.2 * dt;
           n.x = p.x + Math.cos(n.orbitAngle) * n.orbitRadius;
           n.y = p.y + Math.sin(n.orbitAngle) * (n.orbitRadius * 0.66);
         }
       }
       for (const [eid, cd] of n.hitCooldown.entries()) {
-        if (cd - dt <= 0) n.hitCooldown.delete(eid);
-        else n.hitCooldown.set(eid, cd - dt);
+        if (cd - dt <= 0) n.hitCooldown.delete(eid); else n.hitCooldown.set(eid, cd - dt);
       }
       for (const e of this.enemies) {
         if (n.hitCooldown.has(e.id)) continue;
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
           n.hitCooldown.set(e.id, 0.45);
-          this.damageEnemy(e, e.isBoss ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
-            col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a',
-            bleed: 1,
-            silent: true,
-            dmgClass: 'basic',
-            ignorePaper: true
+          this.damageEnemy(e, (e.isBoss || e.isElite) ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
+            col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
           });
         }
       }
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (s.team !== 'p' || s.isShrapnel || s.boosted) continue;
+          if (s.team !== 'p' || s.isShrapnel || s.boosted || s.noBank) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r + 5) {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-              (kind, setup, x, y) => this.registerPayoff(kind, setup, x, y)
+              (kind, setup) => this.registerPayoff(kind, setup),
+              this.run.relics, this.slugs
             );
             this.barks.trigger('rig', 'event', 'bankShot', this.sfx);
             this.slugs.splice(k, 1);
@@ -1467,10 +1481,7 @@ export class GameSimulation {
           const s = this.slugs[k];
           if (s.isShrapnel) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) {
-              this.registerPayoff('slice', 'rig', s.x, s.y);
-              this.slugs.splice(k, 1);
-            }
+            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) this.slugs.splice(k, 1);
           }
         }
       }
@@ -1480,8 +1491,7 @@ export class GameSimulation {
     // Update TRAP Chip-Mines
     for (let i = this.traps.length - 1; i >= 0; i--) {
       const tr = this.traps[i];
-      tr.life -= dt;
-      tr.armTimer = Math.max(0, tr.armTimer - dt);
+      tr.life -= dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
       this.physics.integrateBody(tr, dt, 0.02);
       this.physics.resolveBounds(tr, ARENA.bounds, false);
       for (const box of ARENA.pillars) this.physics.resolveCircleAABB(tr, box, false);
@@ -1491,7 +1501,8 @@ export class GameSimulation {
           this.fx.detonateTrap(
             tr, this.enemies, this.traps,
             (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-            (kind, setup, x, y) => this.registerPayoff(kind, setup, x, y)
+            (kind, setup) => this.registerPayoff(kind, setup),
+            this.run.relics, this.slugs
           );
           this.traps.splice(i, 1);
           continue;
@@ -1508,7 +1519,8 @@ export class GameSimulation {
       if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
-    // Update SLUG projectiles
+    // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
+    const dbLv = getRelicLevel(this.run.relics, 'double_booking');
     for (let i = this.slugs.length - 1; i >= 0; i--) {
       const s = this.slugs[i];
       s.life -= dt;
@@ -1539,16 +1551,16 @@ export class GameSimulation {
               const kb = proj.boosted ? 185 : 35;
               const hitDmg = (proj.hanging && proj.hangPhase === 'zip') ? 2 : proj.dmg;
               const isPayoff = proj.boosted || proj.isShrapnel || proj.countered;
+              if (proj.boosted && !proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('boost', 'rig'); }
+              if (proj.isShrapnel && this.slicePayoffCd <= 0) { this.slicePayoffCd = 0.2; this.registerPayoff('slice', 'rig'); }
+              const givePoise = proj.boosted ? (!proj.poiseCredited ? 10 : 0) : (proj.isShrapnel ? 4 : 0);
+              if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
-                col: proj.col,
-                crit: proj.boosted,
-                thrown: proj.boosted,
-                bleed: proj.bleedOnHit,
+                col: proj.col, crit: proj.boosted, thrown: proj.boosted, bleed: proj.bleedOnHit,
                 dmgClass: isPayoff ? 'payoff' : 'basic',
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
-                poise: proj.boosted ? 10 : (proj.isShrapnel ? 4 : 0),
-                srcX: proj.x - proj.vx * 0.05,
-                srcY: proj.y - proj.vy * 0.05
+                poise: givePoise,
+                srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05
               });
               proj.pierce--;
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
@@ -1560,6 +1572,22 @@ export class GameSimulation {
         return null;
       });
       if (stepRes.hitWall) {
+        if (s.boosted && !s.fromEnemyBoost && !s.bouncedOnce && dbLv >= 1) {
+          const nx = stepRes.nx ?? 0;
+          const ny = stepRes.ny ?? 0;
+          const dot = s.vx * nx + s.vy * ny;
+          s.vx -= 2 * dot * nx; s.vy -= 2 * dot * ny;
+          s.bouncedOnce = true; s.hitIds.clear(); s.baseAngle = Math.atan2(s.vy, s.vx);
+          if (dbLv >= 2) {
+            s.pierce += 1;
+            for (const tr of this.traps) {
+              if (tr.detonateTimer < 0 && distBetween(s.x, s.y, tr.x, tr.y) <= 24) this.fx.queueTrapDetonation(tr, true, 0);
+            }
+          }
+          this.j.spark(s.x, s.y, '#ffcb47', 6, 62, 0.2);
+          this.sfx.ricochet(1);
+          continue;
+        }
         if (s.explosive) {
           this.j.addRing(s.x, s.y, 24, '#ffcb47', 0.22);
           this.j.spark(s.x, s.y, '#dfa43a', 10, 75, 0.26);
@@ -1573,38 +1601,34 @@ export class GameSimulation {
               });
             }
           }
-        } else {
-          this.j.spark(s.x, s.y, s.col, 3, 38, 0.14);
-        }
+        } else this.j.spark(s.x, s.y, s.col, 3, 38, 0.14);
         this.slugs.splice(i, 1);
         continue;
       }
       if (stepRes.hitEntity || s.life <= 0) this.slugs.splice(i, 1);
     }
 
-    // Update Enemies, Understudies & Boss
+    // Update Enemies, Elites & Boss
+    const ltLv = getRelicLevel(this.run.relics, 'loose_thread');
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (e.hp <= 0 && !e.isDummy && !e.isBoss) { this.enemies.splice(i, 1); continue; }
       e.flash = Math.max(0, e.flash - dt);
       e.splatCd = Math.max(0, e.splatCd - dt);
       e.carveCd = Math.max(0, e.carveCd - dt);
-      if (e.volleyTimer > 0) {
-        e.volleyTimer -= dt;
-        if (e.volleyTimer <= 0) e.volleyHits = 0;
+      e.exposedTimer = Math.max(0, e.exposedTimer - dt);
+      if (e.maxPoise > 0 && !e.isBoss) {
+        if (e.poiseRegenDelay > 0) e.poiseRegenDelay -= dt;
+        else if (e.stunTimer <= 0 && e.poise < e.maxPoise) e.poise = Math.min(e.maxPoise, e.poise + 4 * dt);
       }
-
-      if (e.pinTimer > 0 && !e.isBoss) {
-        e.pinTimer = Math.max(0, e.pinTimer - dt);
-        e.vx = 0; e.vy = 0; e.x = e.pinX; e.y = e.pinY;
-      }
+      if (e.volleyTimer > 0) { e.volleyTimer -= dt; if (e.volleyTimer <= 0) e.volleyHits = 0; }
+      if (e.pinTimer > 0 && !e.isBoss) { e.pinTimer = Math.max(0, e.pinTimer - dt); e.vx = 0; e.vy = 0; e.x = e.pinX; e.y = e.pinY; }
       if (e.isThrown && !e.isBoss) {
         e.thrownTimer -= dt;
         if (e.thrownTimer <= 0 || Math.hypot(e.vx, e.vy) < 85) { e.isThrown = false; e.impaledByLance = false; }
       }
       if (e.bleedStacks > 0) {
         e.bleedTimer -= dt;
-        // On Lord Panning, bleed persists as Shatter ammo and only ticks during Poise Break!
         if (!e.isBoss || e.stunTimer > 0) {
           e.bleedTick -= dt;
           if (e.bleedTick <= 0) {
@@ -1620,27 +1644,26 @@ export class GameSimulation {
       if (e.isBoss) {
         if (this.started) updateLordPanning(e, this, dt);
         this.physics.integrateBody(e, dt, 0.015);
-        const preX = e.x;
-        const preY = e.y;
+        const preX = e.x; const preY = e.y;
         this.physics.resolveBounds(e, ARENA.bounds, false);
         for (const box of ARENA.pillars) this.physics.resolveCircleAABB(e, box, false);
         if (e.state === 'lunge_go' && Math.hypot(e.x - preX, e.y - preY) > 0.5) {
-          e.vx = 0; e.vy = 0;
-          e.state = 'broken';
-          e.stunTimer = 1.4;
-          e.exposedTimer = 1.4;
-          e.telegraph = null;
+          e.vx = 0; e.vy = 0; e.state = 'broken'; e.stunTimer = 1.4; e.exposedTimer = 1.4; e.telegraph = null;
           this.j.spark(e.x, e.y, '#dfa43a', 12, 75, 0.3);
           this.j.floatText(e.x, e.y - 20, 'CRASHED!', '#ffcb47', 0.78, { kind: 'word' });
-          this.sfx.splat();
-          this.j.bump(3.4, 0.03);
-          this.applyBossPoise(e, 30, 'lunge_crash');
+          this.sfx.splat(); this.j.bump(3.4, 0.03);
+          this.applyPoise(e, 30, 'lunge_crash');
+          if (ltLv >= 1) this._spawnPin(e.x, e.y, e.facing + Math.PI, 4.5, true);
         }
       } else {
         if (e.pinTimer > 0) {
           // held stationary
         } else if (e.stunTimer > 0) {
           e.stunTimer -= dt;
+          if (e.stunTimer <= 0 && e.maxPoise > 0) {
+            e.poise = e.maxPoise;
+            if (e.hasShield) e.shieldUp = true;
+          }
         } else if (this.started) {
           this._updateEnemyAI(e, dt);
         }
@@ -1660,6 +1683,7 @@ export class GameSimulation {
       this.j.addSplatMark(ev.body.x, ev.body.y, ev.nx, ev.ny);
       this.j.addBurst('wallSplat', ev.body.x, ev.body.y, 0.24, 1);
       this.j.spark(ev.body.x, ev.body.y, ev.body.impaledByLance ? '#ff3d9a' : '#dfa43a', 10, 75, 0.28);
+      if (ltLv >= 1) this._spawnPin(ev.body.x + ev.nx * 14, ev.body.y + ev.ny * 14, Math.atan2(ev.ny, ev.nx), 4.5, true);
       if (ev.body.impaledByLance) {
         ev.body.impaledByLance = false;
         ev.body.pinTimer = 1.35; ev.body.pinX = ev.body.x; ev.body.pinY = ev.body.y;
@@ -1679,25 +1703,28 @@ export class GameSimulation {
       bh.victim.hitByBowling.add(bh.thrower.id);
       if (bh.victim.isBoss) {
         this.damageEnemy(bh.victim, 12, bh.nx * 60, bh.ny * 60, {
-          col: '#ffcb47',
-          crit: true,
-          dmgClass: 'payoff',
-          payoff: 'bowl',
-          poise: 25,
-          tearPage: true,
-          srcX: bh.thrower.x,
-          srcY: bh.thrower.y
+          col: '#ffcb47', crit: true, dmgClass: 'payoff', payoff: 'bowl', poise: 25, tearPage: true,
+          srcX: bh.thrower.x, srcY: bh.thrower.y
         });
-        this.registerPayoff('bowl', 'von', bh.victim.x, bh.victim.y);
+        this.registerPayoff('bowl', 'von');
       } else {
         this.damageEnemy(bh.victim, 7, bh.nx * 145, bh.ny * 145, {
-          col: '#dfa43a', stun: 0.35, thrown: true, crit: true, dmgClass: 'payoff'
+          col: '#dfa43a', stun: 0.35, thrown: true, crit: true, dmgClass: 'payoff', poise: bh.victim.maxPoise > 0 ? 25 : 0
         });
       }
       this.j.floatText(bh.victim.x, bh.victim.y - 18, 'STRIKE!', '#ffcb47', 0.6, { kind: 'word' });
     }
 
-    if (this.mode === 'combat' && this.enemies.length === 0) {
+    // Room-clear progression in Run & Combat modes
+    if (this.mode === 'run' && this.enemies.length === 0 && !this.run.pendingModal && !this.bossVictory) {
+      if (this.run.sceneIndex === 0) {
+        this._setPendingModal({ kind: 'relic', title: 'LOBBY CLEARED — CHOOSE A HOUSE RULE', choices: rollRelicChoices(this.run.relics, false), nextStep: 'fork', healOnClose: false });
+      } else if (this.run.sceneIndex === 1) {
+        this._setPendingModal({ kind: 'relic', title: 'SCENE 2 CLEARED — FILL OR UPGRADE', choices: rollRelicChoices(this.run.relics, true), nextStep: 'dress', healOnClose: false });
+      } else if (this.run.sceneIndex === 2) {
+        this._setPendingModal({ kind: 'relic', title: 'REHEARSAL CLEARED (+1 HEART)', choices: rollRelicChoices(this.run.relics, true), nextStep: 'boss', healOnClose: true });
+      }
+    } else if (this.mode === 'combat' && this.enemies.length === 0) {
       this.waveTimer += dt;
       if (this.waveTimer >= 0.85) { this.waveTimer = 0; this.spawnWave(this.wave + 1); }
     }
@@ -1709,6 +1736,7 @@ export class GameSimulation {
     const p = this.player;
     const d = distBetween(e.x, e.y, p.x, p.y);
     const a = angleBetween(e.x, e.y, p.x, p.y);
+    e.telegraph = null;
 
     if (e.kind === 'dummy') return;
     if (e.kind === 'turretDummy') {
@@ -1716,45 +1744,94 @@ export class GameSimulation {
       if (e.cd <= 0.4 && e.state !== 'wind') { e.state = 'wind'; e.stateTimer = 0.4; }
       if (e.cd <= 0) {
         e.state = 'idle'; e.cd = 2.2;
-        this.slugs.push(makeSlug({
-          x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9,
-          vx: Math.cos(a) * 66, vy: Math.sin(a) * 66,
-          team: 'e', dmg: 1, col: '#e8432e', life: 4.0
-        }));
+        this.slugs.push(makeSlug({ x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, team: 'e', dmg: 1, col: '#e8432e', life: 4.0 }));
       }
       return;
     }
 
-    const isChaser = e.kind === 'imp' || e.kind === 'understudy';
+    // Spotlight Prompter: perches beside pillars; charges beam only with clear LOS, trapdoors after 1.5s blocked
+    if (e.kind === 'prompter') {
+      const los = getBossLOSPoint(e.x, e.y, p.x, p.y, ARENA.pillars);
+      if (e.state === 'beam_wind') {
+        e.stateTimer -= dt;
+        e.facing = simSteerToward(e.facing, a, 3.2 * dt);
+        e.telegraph = { kind: 'beam', x0: e.x, y0: e.y, x1: los.x, y1: los.y, blocked: los.blocked, progress: 1 - Math.max(0, e.stateTimer) / 2.2, flash: e.stateTimer <= 0.16 };
+        if (los.blocked) {
+          e.blockedTimer += dt;
+          if (e.blockedTimer >= 1.5) {
+            e.blockedTimer = 0; e.state = 'idle'; e.cd = 1.2; e.telegraph = null;
+            if (ARENA.perches && ARENA.perches.length > 1) {
+              const next = (e.perchIdx + 1 + Math.floor(Math.random() * (ARENA.perches.length - 1))) % ARENA.perches.length;
+              this.j.spark(e.x, e.y, '#5ee0a8', 7, 45, 0.24);
+              e.perchIdx = next;
+              e.x = ARENA.perches[next][0]; e.y = ARENA.perches[next][1];
+              this.j.spark(e.x, e.y, '#5ee0a8', 7, 45, 0.24);
+            }
+          }
+        } else e.blockedTimer = 0;
+        if (e.stateTimer <= 0) {
+          this.j.addBeam(e.x, e.y, los.x, los.y, los.blocked ? '#5ee0a8' : '#e8432e', 0.24);
+          if (!los.blocked) this.hurtPlayer(1, e.x, e.y, e, null);
+          e.state = 'idle'; e.cd = 2.0; e.telegraph = null;
+        }
+        return;
+      }
+      e.cd -= dt;
+      e.facing = simSteerToward(e.facing, a, 2.5 * dt);
+      if (e.cd <= 0) {
+        if (!los.blocked) { e.state = 'beam_wind'; e.stateTimer = 2.2; e.blockedTimer = 0; }
+        else {
+          e.blockedTimer += dt;
+          if (e.blockedTimer >= 1.5 && ARENA.perches && ARENA.perches.length > 1) {
+            e.blockedTimer = 0;
+            e.perchIdx = (e.perchIdx + 1) % ARENA.perches.length;
+            this.j.spark(e.x, e.y, '#5ee0a8', 6, 42, 0.22);
+            e.x = ARENA.perches[e.perchIdx][0]; e.y = ARENA.perches[e.perchIdx][1];
+            this.j.spark(e.x, e.y, '#5ee0a8', 6, 42, 0.22);
+          }
+        }
+      }
+      return;
+    }
+
+    const isChaser = e.kind === 'imp' || e.kind === 'understudy' || e.kind === 'ticketTaker';
     if (e.state === 'idle') {
       e.cd -= dt;
-      if (e.kind === 'turret') {
-        const dir = d < 74 ? -0.6 : (d > 120 ? 0.8 : 0);
-        e.x += Math.cos(a) * e.speed * dir * dt; e.y += Math.sin(a) * e.speed * dir * dt;
-      } else if (d > (e.kind === 'brute' ? 24 : 38)) {
-        e.x += Math.cos(a) * e.speed * dt; e.y += Math.sin(a) * e.speed * dt;
+      if (e.kind === 'turret' || e.kind === 'heckler') {
+        const dir = d < 74 ? -0.6 : (d > 128 ? 0.8 : 0);
+        this._steerChaser(e, p.x, p.y, e.speed * dir, dt);
+      } else if (d > (e.kind === 'brute' || e.kind === 'usher' ? 24 : 38)) {
+        this._steerChaser(e, p.x, p.y, e.speed, dt);
+      } else {
+        e.facing = simSteerToward(e.facing, a, e.turnRate * dt);
       }
       if (e.cd <= 0) {
         e.state = 'wind'; e.tx = p.x; e.ty = p.y;
-        e.stateTimer = e.kind === 'brute' ? 0.58 : 0.45;
+        e.stateTimer = e.kind === 'brute' ? 0.58 : (e.kind === 'usher' ? 0.55 : 0.45);
         e.attackHit = false;
       }
     } else if (e.state === 'wind') {
       e.stateTimer -= dt;
+      if (e.kind === 'heckler') {
+        e.telegraph = { kind: 'fan', x: e.x, y: e.y, angle: a, spread: 0.46, range: 64, progress: 1 - Math.max(0, e.stateTimer) / 0.45, flash: e.stateTimer <= 0.12 };
+      }
       if (e.stateTimer <= 0) {
         if (isChaser) {
           e.state = 'dash'; e.stateTimer = 0.24;
           const la = angleBetween(e.x, e.y, e.tx, e.ty);
           e.vx = Math.cos(la) * 168; e.vy = Math.sin(la) * 168;
-        } else if (e.kind === 'turret') {
-          for (let k = -1; k <= 1; k++) {
+        } else if (e.kind === 'turret' || e.kind === 'heckler') {
+          const half = e.kind === 'heckler' ? 1.5 : 1;
+          for (let k = -half; k <= half; k++) {
             const sa = a + k * 0.22;
-            this.slugs.push(makeSlug({
-              x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86,
-              team: 'e', dmg: 1, col: '#e8432e', life: 3.1
-            }));
+            this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 }));
           }
+          this.sfx.shot();
           e.state = 'idle'; e.cd = 1.9;
+        } else if (e.kind === 'usher') {
+          this.j.addRing(e.x, e.y, 26, '#e8432e', 0.2);
+          if (distBetween(e.x, e.y, p.x, p.y) <= 26 + p.r) this.hurtPlayer(1, e.x, e.y, e, null);
+          e.state = 'idle'; e.cd = 1.6;
         } else {
           this.j.addRing(e.x, e.y, 35, '#e8432e', 0.24);
           this.j.bump(2.6, 0);

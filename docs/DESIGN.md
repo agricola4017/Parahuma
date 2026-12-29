@@ -65,8 +65,35 @@
 
 ---
 
+## Act 1: "Opening Night" Run Prototype (~6–8 min)
+* **4-Room Flow (`src/game/run.js`, default `Mode: Run`):**
+  1. **Scene 1 — The Lobby** (`mainHall`): `2 × Ticket-Taker`, `1 × Heckler`, `1 × Brass Usher` → Pick `1 of 3` `Lv.1` Relics (1 per Persona Pair).
+  2. **Playbill Fork:** Choose **Orchestra Pit** (`4` symmetrical pillars, bank-shot lanes) or **The Cloakroom** (`4` spaced `16×22` blocks, `≥36px` gaps) → Pick Relic / `Lv.2` upgrade.
+  3. **Scene 3 — Dress Rehearsal:** Automatically plays the unpicked room (`Usher + Prompter + Heckler + Ticket-Taker`) → Pick Relic / `Lv.2` upgrade + **Heal `+1` Heart**.
+  4. **Finale — Main Stage** (`mainHall`): **Lord Panning, The Critic**.
+* **Act 1 Enemy Roster (crisp low-quality placeholders):**
+  * **Ticket-Taker (`12 HP`):** Fast fodder (bowling, Carve, Jackpot fuel).
+  * **Heckler (`22 HP`):** Fires `4`-ticket fan — teaches Slice reversal, enemy-bullet Boost, Mantle shred, and bullet Counter before the boss.
+  * **Brass Usher (`48 HP / 50 Poise`):** Elite front velvet-rope shield (`100°/s` turn rate so flankable; 1 `BOOM` breaks the whole shield).
+  * **Spotlight Prompter (`36 HP / 40 Poise`):** Perches beside pillars; charges `2.2s` LOS beam only when clear, trapdoors after `1.5s` blocked, interrupted by **Impale** (`+20` poise).
+  * **Stagehand Brute (`70 HP / 60 Poise`):** Heavy slam (`35px` honest circle; stun cancels windup!).
+
+## 3-Persona-Pair Levelled Relics (`src/game/relics.js`)
+Hard caps prevent choice overload and single-combo snowballing: **max 1 relic per Persona Pair, max `Lv.2` per relic**.
+
+| Persona Pair | Relic | Lv.1 | Lv.2 (Horizontal Twist) |
+| --- | --- | --- | --- |
+| `SNIP × VON` | **Loose Thread** | Wall-Splats, Wall-Pins & Lunge crashes drop a Pin (max 2 live) | Dropped Pins last `+2.5s` and deal `+3` on impale |
+| `SNIP × VON` | **Coat Check** | Leaving VON flings worn Mantle needles `60px` along aim as Pins/Prisms | Flung needles apply bleed and tug nearby slugs inward |
+| `RIG × VON` | **Double Booking** | VON-boosted player slugs bounce once off walls/pillars (poise once) | Rebounded slugs gain `+1` pierce and detonate mines |
+| `RIG × VON` | **Chain Letter** | Each chained mine blast after the first spawns a hovering slug | Chained blasts shove nearby mines `40px` toward enemies |
+| `SNIP × RIG` | **House Edge** | Bank-Shots hitting enemies drop 1 hovering slug (`noBank`) | Bank-Shot prism hop range `+35px` |
+| `SNIP × RIG` | **Split the Pot** | SNIP slashing a Loaded Die splits it once into 2 dice (shared refund) | Split dice start rolling at face `4+` |
+
+---
+
 ## Controls
 * **`WASD` / Arrows** Move · **Mouse** 360° Aim (auto-aim fallback on touch)
 * **`LMB`** Primary Attack · **`RMB / Q / E`** Per-Persona Spells (`CD`, `1.5×` benched) · **`R`** Overdrive (`100` Encore)
 * **`F / Tab / 1–3 / Wheel`** Shift Persona · **`Space`** Dash · **`Shift`** Counter
-* **`M`** Cycle Mode (`Boss → Sandbox → Combat`) · **`F3`** Debug Overlay · **`Backspace`** Reset
+* **`M`** Cycle Mode (`Run → Boss → Sandbox → Combat`) · **`F3`** Debug Overlay · **`Backspace`** Reset

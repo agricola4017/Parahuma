@@ -53,7 +53,7 @@ export function getBossLOSPoint(x0, y0, x1, y1, pillars) {
   let blocked = false;
   for (let i = 0; i < pillars.length; i++) {
     const b = pillars[i];
-    if (b.kind !== 'pillar') continue;
+    if (!(b.blocksLOS ?? (b.kind === 'pillar'))) continue;
     const hitT = bossSegHitsAABB(x0, y0, x1, y1, b);
     if (hitT !== null && hitT < bestT) {
       bestT = hitT;
@@ -120,10 +120,26 @@ export function makeLordPanning() {
     isThrown: false,
     thrownTimer: 0,
     hitByBowling: new Set(),
+    kbMult: 0.12,
     carveCd: 0,
     volleyTimer: 0,
     volleyHits: 0
   };
+}
+
+export function isBlockedByGuard(e, srcX, srcY) {
+  if (e.stunTimer > 0 || e.exposedTimer > 0) {
+    return { blocked: false, plateIdx: -1 };
+  }
+  if (e.isBoss) {
+    return isBlockedByNewspaper(e, srcX, srcY);
+  }
+  if (e.hasShield && e.shieldUp) {
+    const hitAngle = angleBetween(e.x, e.y, srcX, srcY);
+    const diff = Math.abs(bossWrapAngle(hitAngle - e.facing));
+    return { blocked: diff <= (e.shieldArc ?? 1.05), plateIdx: 0 };
+  }
+  return { blocked: false, plateIdx: -1 };
 }
 
 export function isBlockedByNewspaper(boss, srcX, srcY) {

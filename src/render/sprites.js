@@ -7,7 +7,13 @@ import { createAbilityAssets } from './assets/abilities.js';
 import { createFractureAssets } from './assets/fracture.js';
 
 export function createSpriteBank() {
-  const env = createEnvironmentAssets(ARENA);
+  const envCache = Object.create(null);
+  function getEnv(arena) {
+    const key = arena.id || 'default';
+    if (!envCache[key]) envCache[key] = createEnvironmentAssets(arena);
+    return envCache[key];
+  }
+  const env = getEnv(ARENA);
   const chars = createCharacterAssets();
   const abilities = createAbilityAssets();
   const fracture = createFractureAssets();
@@ -74,7 +80,35 @@ export function createSpriteBank() {
     pxRect(s, 13, 5, 2, 2, PAL.vermilion);
   }, PAL.ink);
 
-  const enemies = { dummy, turretDummy, imp, turret, brute };
+  const heckler = makeOutlinedSprite(18, 20, (s) => {
+    pxRect(s, 4, 13, 10, 5, PAL.charcoal);
+    pxEllipse(s, 9, 9, 6, 5, PAL.vermilionDark);
+    pxRect(s, 6, 7, 6, 3, PAL.ink);
+    pxRect(s, 7, 8, 2, 1, PAL.brassLight);
+    pxRect(s, 10, 8, 2, 1, PAL.brassLight);
+    pxRect(s, 5, 2, 8, 3, PAL.charcoalLight);
+    pxRect(s, 7, 4, 4, 1, PAL.brass);
+  }, PAL.ink);
+
+  const usher = makeOutlinedSprite(20, 22, (s) => {
+    pxRect(s, 5, 16, 4, 4, PAL.charcoal);
+    pxRect(s, 11, 16, 4, 4, PAL.charcoal);
+    pxRect(s, 4, 6, 12, 11, PAL.plum);
+    pxRect(s, 6, 7, 8, 3, PAL.brass);
+    pxEllipse(s, 10, 4, 4, 3, PAL.parchmentSh);
+    pxRect(s, 8, 3, 2, 1, PAL.ink);
+    pxRect(s, 11, 3, 2, 1, PAL.ink);
+  }, PAL.ink);
+
+  const prompter = makeOutlinedSprite(18, 20, (s) => {
+    pxRect(s, 5, 13, 8, 5, PAL.charcoal);
+    pxEllipse(s, 9, 9, 5, 5, PAL.plumMid);
+    pxRect(s, 6, 6, 6, 4, PAL.ink);
+    pxRect(s, 7, 7, 4, 2, PAL.brassLight);
+    pxRect(s, 7, 2, 4, 2, PAL.parchmentHi);
+  }, PAL.ink);
+
+  const enemies = { dummy, turretDummy, imp, understudy: imp, ticketTaker: imp, turret, heckler, usher, prompter, brute };
   const enemyFlash = {};
   for (const key of Object.keys(enemies)) enemyFlash[key] = makeWhiteFlashSprite(enemies[key]);
 
@@ -100,5 +134,5 @@ export function createSpriteBank() {
     return frames[Math.floor(Math.max(0, animTime) * fps) % frames.length];
   }
 
-  return { env, chars, abilities, fracture, heroes, enemies, enemyFlash, getPlayerFrame };
+  return { env, getEnv, chars, abilities, fracture, heroes, enemies, enemyFlash, getPlayerFrame };
 }

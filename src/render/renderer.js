@@ -71,7 +71,7 @@ export class GameRenderer {
     // Per-entity Y-sorting across pillars, enemies/boss, and player (so boss never clips under pillars!)
     const drawQueue = [];
     for (const b of ARENA.pillars) {
-      if (b.kind !== 'pillar') continue;
+      if (!(b.blocksLOS ?? (b.kind === 'pillar'))) continue;
       drawQueue.push({ y: b.y + b.h, draw: () => this._drawPillar(ctx, b) });
     }
     for (const e of sim.enemies) {
@@ -92,7 +92,7 @@ export class GameRenderer {
     const boss = sim.getBoss();
     if (boss) {
       for (const b of ARENA.pillars) {
-        if (b.kind !== 'pillar') continue;
+        if (!(b.blocksLOS ?? (b.kind === 'pillar'))) continue;
         if (boss.y + boss.r < b.y + b.h &&
             boss.x + boss.r > b.x && boss.x - boss.r < b.x + b.w &&
             boss.y + boss.r > b.y - 12 && boss.y - boss.r < b.y + b.h) {
@@ -115,7 +115,7 @@ export class GameRenderer {
   }
 
   _drawArena(ctx, t) {
-    const env = this.sprites.env;
+    const env = this.sprites.getEnv(ARENA);
     ctx.drawImage(env.floorCanvas, 0, 0);
 
     const flIdx = Math.floor(t * 6) % env.firelightFrames.length;
@@ -125,7 +125,7 @@ export class GameRenderer {
     }
 
     for (const b of ARENA.pillars) {
-      if (b.kind !== 'pedestal') continue;
+      if ((b.sprite || b.kind) !== 'pedestal') continue;
       pxEllipse(ctx, b.x + b.w / 2, b.y + b.h + 1, b.w / 2 + 2, 3, 'rgba(8,4,10,0.58)');
       ctx.drawImage(env.pedestalSprite, Math.round(b.x - 1), Math.round(b.y + b.h - env.pedestalSprite.height));
     }
@@ -137,7 +137,7 @@ export class GameRenderer {
   }
 
   _drawPillar(ctx, b) {
-    const spr = this.sprites.env.pillarSprite;
+    const spr = this.sprites.getEnv(ARENA).pillarSprite;
     pxEllipse(ctx, b.x + b.w / 2, b.y + b.h + 1, b.w / 2 + 2, 3, 'rgba(8,4,10,0.58)');
     ctx.drawImage(spr, Math.round(b.x - 1), Math.round(b.y + b.h - spr.height));
   }
@@ -165,13 +165,13 @@ export class GameRenderer {
 
     // Honest Enemy & Boss Telegraphs (true hitbox shape, filling over windup, white counter flash last 0.12s!)
     for (const e of sim.enemies) {
-      if (e.isBoss && e.telegraph) {
+      if (e.telegraph) {
         this._drawBossTelegraph(ctx, e.telegraph, sim.time);
         continue;
       }
       if (e.state !== 'wind') continue;
       const flashWhite = e.stateTimer <= 0.12;
-      if (e.kind === 'imp' || e.kind === 'understudy') {
+      if (e.kind === 'imp' || e.kind === 'understudy' || e.kind === 'ticketTaker') {
         ctx.save();
         ctx.strokeStyle = flashWhite ? '#ffffff' : PAL.vermilion;
         ctx.setLineDash([3, 3]);
@@ -313,6 +313,14 @@ export class GameRenderer {
     if (!e.isDummy && e.hp < e.maxHp) {
       pxRect(ctx, e.x - 7, e.y - 14, 14, 2, PAL.ink);
       pxRect(ctx, e.x - 7, e.y - 14, Math.max(1, 14 * (e.hp / e.maxHp)), 2, PAL.vermilion);
+    }
+    if (e.isElite && e.maxPoise > 0) {
+      pxRect(ctx, e.x - 7, e.y - 11, 14, 1, PAL.ink);
+      pxRect(ctx, e.x - 7, e.y - 11, Math.round(14 * (e.poise / e.maxPoise)), 1, e.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
+    }
+    // Brass Usher frontal velvet-rope shield arc
+    if (e.hasShield && e.shieldUp && e.stunTimer <= 0 && e.exposedTimer <= 0) {
+      this._drawPaperArc(ctx, e.x, e.y, e.r + 4, e.facing, e.shieldArc, 2);
     }
     if (e.bleedStacks > 0) {
       for (let b = 0; b < e.bleedStacks; b++) {
@@ -527,7 +535,7 @@ export class GameRenderer {
       this._drawGauntlet(ctx, lFrames[Math.floor(sim.time * 8) % lFrames.length], lx, ly, p.aim);
     }
 
-    const blink = p.iframes > 0 && Math.floor(sim.time * 24) % 2 === 0;
+    const blink = p.iframes > 0 && p.hurtPortraitTimer > 0 && Math.floor(sim.time * 24) % 2 === 0;
     const isShifting = p.shiftTransTimer > 0 && p.shiftTransMax > 0;
     if (isShifting) {
       const prog = Math.max(0, Math.min(0.999, 1 - p.shiftTransTimer / p.shiftTransMax));
@@ -888,9 +896,7 @@ export class GameRenderer {
         pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, sc[slotKeys[s]] <= 0 ? tab.accent : '#2e2230');
       }
     });
-    const statusTxt = sim.combo > 1
-      ? `${sim.combo} HIT`
-      : (sim.mode === 'boss' ? 'CRITIC HALL' : (sim.mode === 'sandbox' ? 'SANDBOX' : `WAVE ${sim.wave}`));
+    const statusTxt = sim.combo > 1 ? `${sim.combo} HIT` : sim.getRoomLabel();
     pxText(ctx, statusTxt, 160, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
 
     // Boss Bar right beneath tabs (x=96..224, y=24) — HP 104x4, Poise 104x2, Pages!

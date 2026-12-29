@@ -1,20 +1,88 @@
 export const WORLD_W = 320;
 export const WORLD_H = 192;
 
-export const ARENA = {
-  bounds: { x: 12, y: 30, w: WORLD_W - 24, h: WORLD_H - 40 },
-  // 2 staggered mid-flank tarnished-brass pillars (keeps center velvet lane clear!) + 2 upper-corner pedestals
-  pillars: [
-    { x: 126, y: 50, w: 16, h: 22, kind: 'pillar' },
-    { x: 196, y: 132, w: 16, h: 22, kind: 'pillar' },
-    { x: 24, y: 40, w: 14, h: 14, kind: 'pedestal' },
-    { x: WORLD_W - 38, y: 40, w: 14, h: 14, kind: 'pedestal' }
-  ],
-  carpet: { y: 82, h: 40 },
-  braziers: [
-    { x: 31, y: 43 },
-    { x: WORLD_W - 31, y: 43 },
-    { x: 24, y: 152 },
-    { x: WORLD_W - 24, y: 152 }
-  ]
+const BASE_BOUNDS = { x: 12, y: 30, w: WORLD_W - 24, h: WORLD_H - 40 };
+const BASE_CARPET = { y: 82, h: 40 };
+const BASE_PEDESTALS = [
+  { x: 24, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
+  { x: WORLD_W - 38, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
+];
+const BASE_BRAZIERS = [
+  { x: 31, y: 43 },
+  { x: WORLD_W - 31, y: 43 },
+  { x: 24, y: 152 },
+  { x: WORLD_W - 24, y: 152 }
+];
+
+function makePillar(x, y) {
+  return { x, y, w: 16, h: 22, kind: 'pillar', sprite: 'pillar', blocksLOS: true };
+}
+
+export const ROOMS = {
+  mainHall: {
+    id: 'mainHall',
+    name: 'MAIN HALL',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [
+      makePillar(126, 50),
+      makePillar(196, 132),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [152, 58],
+      [178, 138],
+      [248, 66],
+      [248, 144]
+    ]
+  },
+  orchestraPit: {
+    id: 'orchestraPit',
+    name: 'ORCHESTRA PIT',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [
+      makePillar(116, 52),
+      makePillar(204, 52),
+      makePillar(116, 126),
+      makePillar(204, 126),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [140, 62],
+      [188, 62],
+      [140, 136],
+      [188, 136]
+    ]
+  },
+  cloakroom: {
+    id: 'cloakroom',
+    name: 'CLOAKROOM',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    // 4 spaced 16x22 blocks with >= 36px navigable gaps so chasers never jam
+    pillars: [
+      makePillar(96, 86),
+      makePillar(152, 50),
+      makePillar(152, 126),
+      makePillar(224, 86),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [122, 96],
+      [176, 60],
+      [176, 136],
+      [248, 96]
+    ]
+  }
 };
+
+export let ARENA = ROOMS.mainHall;
+
+export function setArena(roomId) {
+  ARENA = ROOMS[roomId] || ROOMS.mainHall;
+  return ARENA;
+}

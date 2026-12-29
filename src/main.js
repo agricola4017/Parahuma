@@ -2,10 +2,61 @@ import { SoundFX } from './engine/audio.js';
 import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
+import { PAIR_META, RELICS, RELIC_PAIRS } from './game/relics.js';
+import { FORK_OPTIONS } from './game/run.js';
 import { GameSimulation } from './game/simulation.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { GameRenderer } from './render/renderer.js';
 import { createSpriteBank } from './render/sprites.js';
+
+function drawRelicIconCanvas(kind, accent) {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  c.className = 'mcard-icon';
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#0b0710';
+  g.fillRect(0, 0, 16, 16);
+  g.fillStyle = accent;
+  if (kind === 'needle') {
+    g.fillRect(7, 2, 2, 11);
+    g.fillRect(6, 10, 4, 2);
+    g.fillStyle = '#f2e5c6';
+    g.fillRect(7, 3, 1, 7);
+  } else if (kind === 'cloak') {
+    g.fillRect(4, 3, 8, 9);
+    g.fillStyle = '#6b183c';
+    g.fillRect(5, 5, 6, 7);
+    g.fillStyle = '#ffcb47';
+    g.fillRect(6, 3, 4, 2);
+  } else if (kind === 'ricochet') {
+    g.fillRect(2, 11, 5, 2);
+    g.fillRect(6, 7, 3, 3);
+    g.fillRect(9, 4, 5, 2);
+    g.fillStyle = '#ffcb47';
+    g.fillRect(10, 3, 3, 3);
+  } else if (kind === 'mine') {
+    g.fillRect(3, 5, 10, 6);
+    g.fillStyle = '#e8432e';
+    g.fillRect(6, 7, 4, 2);
+    g.fillStyle = '#f2e5c6';
+    g.fillRect(4, 5, 8, 1);
+  } else if (kind === 'prism') {
+    g.fillRect(7, 2, 2, 12);
+    g.fillRect(3, 7, 10, 2);
+    g.fillStyle = '#f2e5c6';
+    g.fillRect(6, 6, 4, 4);
+  } else {
+    g.fillRect(3, 3, 10, 10);
+    g.fillStyle = '#0b0710';
+    g.fillRect(5, 5, 2, 2);
+    g.fillRect(9, 9, 2, 2);
+    g.fillStyle = '#e8432e';
+    g.fillRect(7, 7, 2, 2);
+  }
+  return c;
+}
 
 function bootParahuma() {
   const canvas = document.getElementById('game');
@@ -15,9 +66,15 @@ function bootParahuma() {
   const btnTouch = document.getElementById('btn-touch');
   const btnReset = document.getElementById('btn-reset');
   const elLegend = document.getElementById('legend');
+  const elRelicBar = document.getElementById('relic-bar');
   const elTouch = document.getElementById('touch');
   const elStick = document.getElementById('stick');
   const elKnob = document.getElementById('knob');
+  const elModal = document.getElementById('modal');
+  const elModalTitle = document.getElementById('modal-title');
+  const elModalSub = document.getElementById('modal-sub');
+  const elModalCards = document.getElementById('modal-cards');
+  const elModalActions = document.getElementById('modal-actions');
 
   const sfx = new SoundFX();
   const juice = new JuiceSystem();
@@ -27,10 +84,151 @@ function bootParahuma() {
   const sim = new GameSimulation(physics, juice, sfx, input);
   const renderer = new GameRenderer(canvas, sprites);
 
+  let modalOpen = false;
+  let activePickHandlers = [];
+
+  function syncRelicBar() {
+    elRelicBar.innerHTML = '';
+    for (const pair of RELIC_PAIRS) {
+      const slot = sim.run.relics.slots[pair];
+      const div = document.createElement('div');
+      div.className = 'rslot' + (slot ? ' filled' : '');
+      const left = document.createElement('span');
+      if (slot) {
+        const def = RELICS[slot.id];
+        left.innerHTML = `<span class="rpair">${PAIR_META[pair].label}</span> <span class="rname" style="color:${def.accent}">${def.name}</span>`;
+        const lv = document.createElement('span');
+        lv.className = 'rlv';
+        lv.textContent = `Lv.${slot.level}`;
+        div.appendChild(left);
+        div.appendChild(lv);
+      } else {
+        left.innerHTML = `<span class="rpair">${PAIR_META[pair].label}</span> EMPTY`;
+        div.appendChild(left);
+      }
+      elRelicBar.appendChild(div);
+    }
+  }
+
+  function closeModal() {
+    modalOpen = false;
+    activePickHandlers = [];
+    elModal.classList.remove('show');
+    input.clearTransient();
+    canvas.focus({ preventScroll: true });
+  }
+
+  function showModal(modal) {
+    if (!modal) {
+      closeModal();
+      syncRelicBar();
+      return;
+    }
+    modalOpen = true;
+    activePickHandlers = [];
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+
+    if (modal.kind === 'relic') {
+      elModalTitle.textContent = modal.title || 'CHOOSE A HOUSE RULE';
+      elModalSub.textContent = 'Hard cap: 1 relic per Persona Pair, max Lv.2. Pick with click or 1–3.';
+      modal.choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard';
+        btn.style.borderColor = choice.def.accent;
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const leftWrap = document.createElement('div');
+        leftWrap.style.cssText = 'display:flex;align-items:center;gap:8px;';
+        leftWrap.appendChild(drawRelicIconCanvas(choice.def.icon, choice.def.accent));
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.textContent = choice.def.name;
+        leftWrap.appendChild(nm);
+        const pill = document.createElement('span');
+        pill.className = 'mcard-pill';
+        pill.textContent = choice.isUpgrade ? 'LV.2 UPGRADE' : PAIR_META[choice.pair].label;
+        head.appendChild(leftWrap);
+        head.appendChild(pill);
+
+        const desc = document.createElement('div');
+        desc.className = 'mcard-desc';
+        desc.textContent = choice.isUpgrade ? choice.def.desc2 : choice.def.desc1;
+
+        const keyHint = document.createElement('div');
+        keyHint.className = 'mcard-key';
+        keyHint.textContent = `[${idx + 1}] Select`;
+
+        btn.appendChild(head);
+        btn.appendChild(desc);
+        btn.appendChild(keyHint);
+        const pick = () => {
+          sim.chooseRelic(choice.id);
+          syncRelicBar();
+        };
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
+    } else if (modal.kind === 'fork') {
+      elModalTitle.textContent = 'PLAYBILL FORK — PICK NEXT SCENE';
+      elModalSub.textContent = 'The room you skip becomes Scene 3 (Dress Rehearsal).';
+      FORK_OPTIONS.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard';
+        btn.style.borderColor = opt.accent;
+        btn.innerHTML =
+          `<div class="mcard-head"><span class="mcard-name" style="color:${opt.accent}">${opt.title}</span><span class="mcard-pill">${opt.tag}</span></div>` +
+          `<div class="mcard-desc"><strong>${opt.enemies}</strong><br>${opt.desc}</div>` +
+          `<div class="mcard-key">[${idx + 1}] Enter Scene 2</div>`;
+        const pick = () => sim.chooseFork(opt.roomId);
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
+    } else if (modal.kind === 'end') {
+      elModalTitle.textContent = modal.victory ? 'CRITIC SILENCED!' : 'MIND FRACTURED';
+      elModalSub.textContent = modal.victory
+        ? `Cleared in ${modal.time.toFixed(1)}s · ${modal.payoffs} unique payoffs used.`
+        : `Fell at ${sim.getRoomLabel()} · ${sim.bossPayoffKinds.size} unique payoffs used.`;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'accent';
+      retry.style.cssText = 'padding:10px 18px;font-size:12px;';
+      retry.textContent = modal.victory ? 'Play Again' : 'Retry';
+      retry.addEventListener('click', () => {
+        sim.reset();
+        syncLegendAndButtons();
+        syncRelicBar();
+      });
+      activePickHandlers.push(() => retry.click());
+      elModalActions.appendChild(retry);
+    }
+
+    elModal.classList.add('show');
+    syncRelicBar();
+  }
+
+  sim.onModalChange = showModal;
+
+  // Intercept 1–3 / Enter cleanly when modal is open so persona shifts never leak!
+  window.addEventListener('keydown', (e) => {
+    if (!modalOpen) return;
+    if (['Digit1', 'Digit2', 'Digit3', 'Enter', 'Space'].includes(e.code)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const idx = e.code === 'Digit1' ? 0 : (e.code === 'Digit2' ? 1 : (e.code === 'Digit3' ? 2 : 0));
+      if (activePickHandlers[idx]) activePickHandlers[idx]();
+    }
+  }, true);
+
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    btnMode.textContent = sim.mode === 'boss' ? 'Mode: Boss' : (sim.mode === 'sandbox' ? 'Mode: Sandbox' : 'Mode: Combat');
-    btnMode.classList.toggle('accent', sim.mode === 'boss' || sim.mode === 'sandbox');
+    const labels = { run: 'Mode: Run', boss: 'Mode: Boss', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    btnMode.textContent = labels[sim.mode] || 'Mode: Run';
+    btnMode.classList.toggle('accent', sim.mode === 'run' || sim.mode === 'boss');
     btnDebug.classList.toggle('on', renderer.debug);
     btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
     btnSfx.classList.toggle('on', sfx.enabled);
@@ -46,9 +244,10 @@ function bootParahuma() {
   }
 
   let lastPersonaIdx = sim.player.personaIndex;
+  let lastEndState = false;
   const doToggleDebug = () => { renderer.toggleDebug(); syncLegendAndButtons(); canvas.focus({ preventScroll: true }); };
-  const doToggleMode = () => { sim.toggleMode(); syncLegendAndButtons(); canvas.focus({ preventScroll: true }); };
-  const doReset = () => { sim.reset(); syncLegendAndButtons(); canvas.focus({ preventScroll: true }); };
+  const doToggleMode = () => { sim.toggleMode(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
+  const doReset = () => { sim.reset(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
 
   input.on('debug', doToggleDebug);
   input.on('mode', doToggleMode);
@@ -73,8 +272,8 @@ function bootParahuma() {
   });
   syncTouch();
   syncLegendAndButtons();
+  syncRelicBar();
 
-  // Virtual thumbstick
   let stickId = null;
   function updateStick(e) {
     const r = elStick.getBoundingClientRect();
@@ -129,18 +328,28 @@ function bootParahuma() {
     const elapsed = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    if (juice.hitstopCd > 0) juice.hitstopCd = Math.max(0, juice.hitstopCd - elapsed);
-    if (juice.hitstop > 0) {
-      juice.hitstop -= elapsed;
-      accumulator = Math.min(accumulator, FIXED_DT);
-      juice.update(elapsed * 0.25);
-    } else {
-      accumulator += elapsed;
-      while (accumulator >= FIXED_DT) {
-        sim.step(FIXED_DT, sprites);
-        juice.update(FIXED_DT);
-        accumulator -= FIXED_DT;
+    if (!modalOpen) {
+      if (juice.hitstopCd > 0) juice.hitstopCd = Math.max(0, juice.hitstopCd - elapsed);
+      if (juice.hitstop > 0) {
+        juice.hitstop -= elapsed;
+        accumulator = Math.min(accumulator, FIXED_DT);
+        juice.update(elapsed * 0.25);
+      } else {
+        accumulator += elapsed;
+        while (accumulator >= FIXED_DT) {
+          sim.step(FIXED_DT, sprites);
+          juice.update(FIXED_DT);
+          accumulator -= FIXED_DT;
+        }
       }
+    }
+
+    const endNow = sim.dead || sim.bossVictory;
+    if (endNow && !lastEndState && !modalOpen) {
+      lastEndState = true;
+      showModal({ kind: 'end', victory: sim.bossVictory, time: sim.bossClearTime, payoffs: sim.bossPayoffKinds.size });
+    } else if (!endNow) {
+      lastEndState = false;
     }
 
     if (sim.player.personaIndex !== lastPersonaIdx) {

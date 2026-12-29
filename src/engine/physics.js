@@ -167,23 +167,34 @@ export class PhysicsEngine {
       proj.x += proj.vx * subDt;
       proj.y += proj.vy * subDt;
 
-      // Bounds hit check
-      if (
-        proj.x - proj.r < bounds.x ||
-        proj.x + proj.r > bounds.x + bounds.w ||
-        proj.y - proj.r < bounds.y ||
-        proj.y + proj.r > bounds.y + bounds.h
-      ) {
-        proj.x = clampVal(proj.x, bounds.x + proj.r, bounds.x + bounds.w - proj.r);
-        proj.y = clampVal(proj.y, bounds.y + proj.r, bounds.y + bounds.h - proj.r);
-        return { hitWall: true };
+      // Bounds hit check with outward normal
+      let bnx = 0;
+      let bny = 0;
+      if (proj.x - proj.r < bounds.x) { proj.x = bounds.x + proj.r; bnx = 1; }
+      else if (proj.x + proj.r > bounds.x + bounds.w) { proj.x = bounds.x + bounds.w - proj.r; bnx = -1; }
+      if (proj.y - proj.r < bounds.y) { proj.y = bounds.y + proj.r; bny = 1; }
+      else if (proj.y + proj.r > bounds.y + bounds.h) { proj.y = bounds.y + bounds.h - proj.r; bny = -1; }
+      if (bnx !== 0 || bny !== 0) {
+        const nl = Math.hypot(bnx, bny) || 1;
+        return { hitWall: true, nx: bnx / nl, ny: bny / nl, block: null };
       }
 
-      // Cover AABB check
+      // Cover AABB check with face normal
       for (let i = 0; i < blocks.length; i++) {
-        if (pointInRect(proj.x, proj.y, blocks[i])) {
-          return { hitWall: true, block: blocks[i] };
-        }
+        const box = blocks[i];
+        if (!pointInRect(proj.x, proj.y, box)) continue;
+        const dl = Math.abs(proj.x - box.x);
+        const dr = Math.abs(box.x + box.w - proj.x);
+        const dtTop = Math.abs(proj.y - box.y);
+        const db = Math.abs(box.y + box.h - proj.y);
+        const m = Math.min(dl, dr, dtTop, db);
+        let nx = 0;
+        let ny = 0;
+        if (m === dl) { nx = -1; proj.x = box.x - proj.r; }
+        else if (m === dr) { nx = 1; proj.x = box.x + box.w + proj.r; }
+        else if (m === dtTop) { ny = -1; proj.y = box.y - proj.r; }
+        else { ny = 1; proj.y = box.y + box.h + proj.r; }
+        return { hitWall: true, nx, ny, block: box };
       }
 
       if (onSubstep) {
@@ -193,4 +204,38 @@ export class PhysicsEngine {
     }
     return { hitWall: false };
   }
+}
+
+export function pushPointOutOfBlocks(x, y, r, bounds, blocks) {
+  let px = clampVal(x, bounds.x + r, bounds.x + bounds.w - r);
+  let py = clampVal(y, bounds.y + r, bounds.y + bounds.h - r);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < blocks.length; i++) {
+      const box = blocks[i];
+      const cx = clampVal(px, box.x, box.x + box.w);
+      const cy = clampVal(py, box.y, box.y + box.h);
+      const dx = px - cx;
+      const dy = py - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        px += (dx / d) * (r - d);
+        py += (dy / d) * (r - d);
+      } else {
+        const dl = Math.abs(px - box.x);
+        const dr = Math.abs(box.x + box.w - px);
+        const dtTop = Math.abs(py - box.y);
+        const db = Math.abs(box.y + box.h - py);
+        const m = Math.min(dl, dr, dtTop, db);
+        if (m === dl) px = box.x - r;
+        else if (m === dr) px = box.x + box.w + r;
+        else if (m === dtTop) py = box.y - r;
+        else py = box.y + box.h + r;
+      }
+    }
+    px = clampVal(px, bounds.x + r, bounds.x + bounds.w - r);
+    py = clampVal(py, bounds.y + r, bounds.y + bounds.h - r);
+  }
+  return { x: px, y: py };
 }

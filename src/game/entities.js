@@ -83,8 +83,21 @@ export function makeEnemy(kind, x, y) {
     turretDummy: { hp: 999, r: 8, speed: 0, cd: 1.5 },
     imp: { hp: 20, r: 6.5, speed: 34, cd: 1.05 + Math.random() * 0.5 },
     understudy: { hp: 12, r: 6.5, speed: 36, cd: 1.15 + Math.random() * 0.4 },
+    ticketTaker: { hp: 12, r: 6.5, speed: 38, cd: 1.0 + Math.random() * 0.4 },
+    heckler: { hp: 22, r: 7, speed: 20, cd: 1.15 + Math.random() * 0.45 },
     turret: { hp: 18, r: 6.5, speed: 18, cd: 1.2 + Math.random() * 0.5 },
-    brute: { hp: 42, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5 }
+    usher: {
+      hp: 48, r: 8.5, speed: 22, cd: 1.35 + Math.random() * 0.4,
+      isElite: true, maxPoise: 50, hasShield: true, shieldArc: 1.05, turnRate: (100 * Math.PI) / 180, kbMult: 0.45
+    },
+    prompter: {
+      hp: 36, r: 7.5, speed: 16, cd: 1.25 + Math.random() * 0.4,
+      isElite: true, maxPoise: 40, kbMult: 0.6
+    },
+    brute: {
+      hp: 70, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5,
+      isElite: true, maxPoise: 60, kbMult: 0.45
+    }
   };
   const d = defs[kind] || defs.imp;
   return {
@@ -95,6 +108,20 @@ export function makeEnemy(kind, x, y) {
     r: d.r,
     hp: d.hp,
     maxHp: d.hp,
+    poise: d.maxPoise ?? 0,
+    maxPoise: d.maxPoise ?? 0,
+    poiseRegenDelay: 0,
+    isElite: !!d.isElite,
+    hasShield: !!d.hasShield,
+    shieldUp: !!d.hasShield,
+    shieldArc: d.shieldArc ?? 1.05,
+    turnRate: d.turnRate ?? Math.PI * 2,
+    kbMult: d.kbMult ?? 1,
+    facing: Math.PI,
+    exposedTimer: 0,
+    telegraph: null,
+    perchIdx: 0,
+    blockedTimer: 0,
     speed: d.speed,
     cd: d.cd,
     state: 'idle',
@@ -147,7 +174,11 @@ export function makeSlug(opts) {
     hitIds: new Set(),
     explosive: !!opts.explosive,
     isShrapnel: !!opts.isShrapnel,
-    countered: !!opts.countered
+    countered: !!opts.countered,
+    bouncedOnce: !!opts.bouncedOnce,
+    poiseCredited: !!opts.poiseCredited,
+    payoffCredited: !!opts.payoffCredited,
+    noBank: !!opts.noBank
   };
 }
 
@@ -173,7 +204,9 @@ export function makeNeedle(opts) {
     dmg: opts.dmg ?? 4,
     zipUsed: false,
     ricochetCharges: opts.ricochetCharges ?? 2,
-    shieldCharges: 1
+    shieldCharges: 1,
+    fromLooseThread: !!opts.fromLooseThread,
+    payoffCredited: false
   };
 }
 
@@ -190,7 +223,8 @@ export function makeTrap(opts) {
     life: opts.life ?? 9.5,
     armTimer: opts.armTimer ?? 0.25,
     detonateTimer: -1,
-    overcharged: false
+    overcharged: false,
+    chainDepth: opts.chainDepth ?? 0
   };
 }
 
@@ -206,9 +240,12 @@ export function makeDie(opts) {
     r: 6.5,
     bounces: 0,
     maxBounces: 3,
-    face: 1 + Math.floor(Math.random() * 6),
+    face: opts.face ?? (1 + Math.floor(Math.random() * 6)),
     spinTimer: 0.08,
     life: opts.life ?? 4.2,
-    cracked: false
+    cracked: false,
+    isSplit: !!opts.isSplit,
+    sharedPayoffKey: opts.sharedPayoffKey ?? null,
+    noMine: !!opts.noMine
   };
 }

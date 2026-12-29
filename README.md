@@ -36,11 +36,13 @@ src/
   game/
     world.js         # Handcrafted Velvet x Brimstone chamber geometry
     personas.js      # Data-driven definitions for SNIP, RIG, VON (per-persona CDs + Encore R)
-    entities.js      # Entity factory helpers (enemies, understudies, slugs, needles, traps, dice)
+    entities.js      # Entity factories (Ticket-Taker, Heckler, Usher, Prompter, Brute, etc.)
     barks.js         # Multi-persona quotes, Fracture barks, boss break/phase2 cues
-    interactions.js  # Systemic combo physics (Volley Falloff, Mantle <=30px, Cut Fuse, etc.)
-    boss.js          # Lord Panning, The Critic (Phase 1 + Phase 2, Newspaper armor, Poise, Lunge)
-    simulation.js    # Fixed-step loop, Cooldowns + Encore, Boss/Sandbox/Combat modes
+    relics.js        # 3-Persona-Pair levelled relics (hard cap: 1 per pair, max Lv.2)
+    run.js           # Act 1 "Opening Night" 4-room Playbill Fork & scene director
+    interactions.js  # Systemic combo physics + all 6 relic hooks + Volley Falloff
+    boss.js          # Lord Panning, The Critic + generalized elite guard checks
+    simulation.js    # Fixed-step loop, Run/Boss/Sandbox/Combat, corner-steering AI
   render/
     palette.js       # Disgaea Velvet x Ink & Brimstone color sheet
     pixels.js        # Integer-snapped Bresenham lines, ellipses, 4x4 Bayer dither, 3x5 bitmap font
@@ -64,7 +66,9 @@ src/
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
 | `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
 | **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (`1.5×` faster when benched; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
-| **Lord Panning, The Critic** (`Boss` Mode) | Default mode: directional/orbiting Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
+| **Run Mode — Act 1: Opening Night** | Default mode: 4-room run (*Lobby* → Fork *Orchestra Pit* / *Cloakroom* → *Dress Rehearsal* in the unpicked room → *Lord Panning* Finale) with HTML relic picker & fork modals |
+| **3-Pair Levelled Relics** | Hard cap of **1 relic per Persona Pair** (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`), max **`Lv.2`** (*Loose Thread*, *Coat Check*, *Double Booking*, *Chain Letter*, *House Edge*, *Split the Pot*) |
+| **Lord Panning, The Critic** (`Boss` Mode) | Directional/orbiting Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
 | Rapid Shifts → **Fracture Heat** | Heat climbs when a payoff landed since the last shift, firing split-soul glitch frames, corner brackets, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
 | **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
 
@@ -91,6 +95,6 @@ src/
 | Shift Persona | `F` / `Tab` / `1-3` / Wheel | `SFT` |
 | Dash | `Space` | `DSH` |
 | Timing Counter | `Shift` | `CTR` |
-| Boss / Sandbox / Combat | `M` or top button | Top button |
+| Run / Boss / Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
 | Reset | `Backspace` or top button | Top button |
