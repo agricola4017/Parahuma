@@ -85,8 +85,8 @@ export function makeLordPanning() {
     vx: 0,
     vy: 0,
     r: 13,
-    hp: 480,
-    maxHp: 480,
+    hp: 720,
+    maxHp: 720,
     poise: 100,
     maxPoise: 100,
     poiseRegenDelay: 0,
@@ -393,7 +393,7 @@ export function updateLordPanning(boss, sim, dt) {
             dmg: 1,
             col: '#e8432e',
             life: 3.8,
-            heavy: k === 0
+            heavy: boss.subCount === 1 || k % 2 === 0 // middle volley is all violet
           }));
         }
       } else {
@@ -409,7 +409,7 @@ export function updateLordPanning(boss, sim, dt) {
             dmg: 1,
             col: '#e8432e',
             life: 4.0,
-            heavy: k % 4 === 0
+            heavy: boss.subCount === 1 || k % 2 === 0
           }));
         }
       }
@@ -428,7 +428,7 @@ export function updateLordPanning(boss, sim, dt) {
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
       boss.state = 'reading';
-      boss.stateTimer = boss.phase === 1 ? 2.2 : 1.6;
+      boss.stateTimer = boss.phase === 1 ? 1.5 : 1.1;
     }
     return;
   }
@@ -458,7 +458,7 @@ export function updateLordPanning(boss, sim, dt) {
       else sim.j.floatText(p.x, p.y - 18, 'LOS BLOCKED!', '#5ee0a8', 0.65, { kind: 'word' });
       if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       boss.state = 'reading';
-      boss.stateTimer = boss.phase === 1 ? 2.2 : 1.6;
+      boss.stateTimer = boss.phase === 1 ? 1.5 : 1.1;
     }
     return;
   }

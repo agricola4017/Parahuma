@@ -160,6 +160,7 @@ export class InputManager {
       // Core Actions (WASD move, F/Tab shift, Space dash, Shift counter)
       if (e.code === 'KeyF' || e.code === 'Tab') this.bufferAction('shift');
       if (e.code === 'Space') this.bufferAction('dash');
+      if (e.code === 'KeyX') this.bufferAction('reload');
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.bufferAction('ctr');
 
       // Direct Persona Keys

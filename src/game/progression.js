@@ -17,10 +17,10 @@ export const PERSONA_LORE = {
     qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
-    lmbDesc: 'Slices incoming enemy bullets back into a bleeding fan.',
+    lmbDesc: 'Cuts red bullets into a fan.',
     rmbQName: '[1:SNIP] [K:RMB] Pin Cushion & [K:Q] Garrote',
     rmbQDiagram: 'impale',
-    rmbQDesc: 'Drops 3 spinning Pins for [3:VON] lances or [2:RIG] bank-shots, plus guard-breaking hook.'
+    rmbQDesc: 'Pins to punch or shoot. The hook breaks guards.'
   },
   rig: {
     id: 'rig',
@@ -36,10 +36,10 @@ export const PERSONA_LORE = {
     qDesc: 'Tosses a bouncing die that spawns bullets, mines, or big Jackpot blasts.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
-    lmbDesc: 'Fires hovering bullets ready to be punched by [3:VON] or sliced by [1:SNIP].',
+    lmbDesc: 'Shoot, then punch or slice the bullet.',
     rmbQName: '[2:RIG] [K:RMB] House Chips & [K:Q] Dice',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Places explosive Chip-Mines and bouncing Loaded Dice for armor-breaking blasts.'
+    rmbQDesc: 'Mines and dice. Punch them to blow up.'
   },
   von: {
     id: 'von',
@@ -55,10 +55,10 @@ export const PERSONA_LORE = {
     qDesc: 'Shockwave slam that stuns nearby enemies and detonates [2:RIG] [K:RMB] Chip-Mines.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
-    lmbDesc: 'Punches [2:RIG] bullets into rail-shots, [1:SNIP] pins into lances, and detonates mines.',
+    lmbDesc: 'Punches bullets, Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush & [K:Q] Decree',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Pulls enemies and setups together, then slams them for massive armor break.'
+    rmbQDesc: 'Clap gathers, Decree slams.'
   }
 };
 
@@ -495,7 +495,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'counter',
       badge: 'BONUS UNLOCK',
       name: 'Timing Counter [K:Shift]',
-      desc: '360° parry right before melee or bullets hit — reflects red shots (14!), not violet ones, breaks armor, restores 1 Dash & cuts cooldowns by 1.5s.',
+      desc: 'Tap just before a hit. Violet bullets can\'t be parried.',
       diagram: 'counter',
       accent: '#5ee0a8'
     };
@@ -509,7 +509,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'w',
       badge: 'BONUS UNLOCK',
       name: '[K:Q] Spells Unlocked',
-      desc: `${names} — both active personas gain their signature [K:Q] setups.`,
+      desc: names,
       diagram: duo.includes('snip') ? 'impale' : 'jackpot',
       accent: '#dfa43a'
     };
@@ -519,7 +519,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'e',
       badge: 'BONUS UNLOCK',
       name: 'Signature [K:E] Spells',
-      desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing bets bullets: stay unhit and they double and seek. [3:VON] [K:E] Dismissed throws foes or your gauntlet.',
+      desc: '[1:SNIP] [K:E] Stitch · [2:RIG] [K:E] Stake · [3:VON] [K:E] Dismiss',
       diagram: 'unlock_e',
       accent: '#5ee0a8'
     };
@@ -529,7 +529,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'r',
       badge: 'BONUS UNLOCK',
       name: 'Encore Overdrives [K:R]',
-      desc: 'Fill Encore to 100 via combos to unleash [1:SNIP] [K:R], [2:RIG] [K:R], or [3:VON] [K:R]. Start Madam Misscue at 50 Encore.',
+      desc: 'Combos fill Encore. At 100, press [K:R].',
       diagram: 'unlock_r',
       accent: '#ffcb47'
     };

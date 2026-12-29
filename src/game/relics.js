@@ -18,6 +18,7 @@ export const PAIR_META = {
 
 export const RELICS = {
   loose_thread: {
+    sign: 'Wall slams drop a Pin',
     id: 'loose_thread',
     pair: 'snip_von',
     slot: 'snip_von',
@@ -32,6 +33,7 @@ export const RELICS = {
     desc2: 'Dropped [1:SNIP] Pins last +2.5s longer and deal +3 damage.'
   },
   coat_check: {
+    sign: 'Swapping off VON flings Pins',
     id: 'coat_check',
     pair: 'snip_von',
     slot: 'snip_von',
@@ -46,6 +48,7 @@ export const RELICS = {
     desc2: 'Flung [1:SNIP] Pins apply bleed and pull nearby bullets inward.'
   },
   return_stitch: {
+    sign: 'Lances stick in walls as Pins',
     id: 'return_stitch',
     pair: 'snip_von',
     slot: 'snip_von',
@@ -60,6 +63,7 @@ export const RELICS = {
     desc2: '[1:SNIP] [K:Q] Silk Garrote reels stuck Pins straight back to you.'
   },
   lined_coat: {
+    sign: 'Blade blocks drop a Pin',
     id: 'lined_coat',
     pair: 'snip_von',
     slot: 'snip_von',
@@ -74,6 +78,7 @@ export const RELICS = {
     desc2: 'Dropped [1:SNIP] Pin lands 30px closer to the shooter.'
   },
   double_booking: {
+    sign: 'Punched bullets bounce',
     id: 'double_booking',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -88,6 +93,7 @@ export const RELICS = {
     desc2: 'Bounced shots pierce +1 extra enemy and detonate mines.'
   },
   chain_letter: {
+    sign: 'Mine chains drop a bullet',
     id: 'chain_letter',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -102,6 +108,7 @@ export const RELICS = {
     desc2: 'Mine blasts shove nearby Chip-Mines closer to enemies.'
   },
   high_roller: {
+    sign: 'Punched dice fly far',
     id: 'high_roller',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -116,6 +123,7 @@ export const RELICS = {
     desc2: 'Jackpot bonus bullets fly back toward [3:VON] for easy boosts.'
   },
   table_flip: {
+    sign: 'Decree flings your mines',
     id: 'table_flip',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -130,6 +138,7 @@ export const RELICS = {
     desc2: 'Flung mines drag the first non-boss enemy along for the blast.'
   },
   house_edge: {
+    sign: 'Pin prisms spawn a bullet',
     id: 'house_edge',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -144,6 +153,7 @@ export const RELICS = {
     desc2: 'Bank-Shot ricochets jump +35px farther between prisms.'
   },
   split_pot: {
+    sign: 'Slashed dice split in two',
     id: 'split_pot',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -158,6 +168,7 @@ export const RELICS = {
     desc2: 'Split dice start rolling on face 4+ for faster Jackpots.'
   },
   marked_deck: {
+    sign: 'Card hits mark for homing',
     id: 'marked_deck',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -172,6 +183,7 @@ export const RELICS = {
     desc2: 'Bank-Shots hitting a marked enemy lock its facing for 0.5s.'
   },
   long_fuse: {
+    sign: 'Slash mines into snares',
     id: 'long_fuse',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -186,6 +198,7 @@ export const RELICS = {
     desc2: 'Slash the silk thread again with [1:SNIP] [K:LMB] to detonate.'
   },
   quick_change: {
+    sign: 'Swap through bullets to steal',
     id: 'quick_change',
     pair: 'footwork',
     slot: 'footwork',
@@ -200,6 +213,7 @@ export const RELICS = {
     desc2: 'Dashing ([K:Space]) steals bullets too (max 2 live).'
   },
   stage_left: {
+    sign: 'Wall-kicks shove everything',
     id: 'stage_left',
     pair: 'footwork',
     slot: 'footwork',
@@ -214,6 +228,7 @@ export const RELICS = {
     desc2: 'Shoved objects last +1.0s longer (once per object).'
   },
   plus_one: {
+    sign: 'Lances boost a bullet',
     id: 'plus_one',
     pair: 'bridge',
     slot: 'bridge',
@@ -230,6 +245,7 @@ export const RELICS = {
     desc2: ''
   },
   trapdoor_clause: {
+    sign: 'Wall pins drop a mine',
     id: 'trapdoor_clause',
     pair: 'bridge',
     slot: 'bridge',
@@ -246,6 +262,7 @@ export const RELICS = {
     desc2: ''
   },
   lost_property: {
+    sign: 'Used prisms become Pins',
     id: 'lost_property',
     pair: 'bridge',
     slot: 'bridge',
@@ -262,6 +279,7 @@ export const RELICS = {
     desc2: ''
   },
   coat_tails: {
+    sign: 'Shatter leaves a needle',
     id: 'coat_tails',
     pair: 'bridge',
     slot: 'bridge',
@@ -278,6 +296,7 @@ export const RELICS = {
     desc2: ''
   },
   side_bet: {
+    sign: 'Bank-shots can hit dice',
     id: 'side_bet',
     pair: 'bridge',
     slot: 'bridge',
@@ -294,6 +313,7 @@ export const RELICS = {
     desc2: ''
   },
   refund_window: {
+    sign: 'Big blasts turn bullets yours',
     id: 'refund_window',
     pair: 'bridge',
     slot: 'bridge',
@@ -382,6 +402,7 @@ function RLC_makeHealFallback(pair, desc1) {
       name: 'Encore Recovery',
       icon: 'cloak',
       accent: '#5ee0a8',
+      sign: 'Heal 2 hearts, +50 Encore',
       desc1
     }
   };

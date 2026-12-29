@@ -1,5 +1,6 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { RIG_RANGE } from '../game/simulation.js';
+import { RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
@@ -544,6 +545,27 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       pxRect(ctx, tg.x1 - 2, tg.y1 - 2, 4, 4, col);
+      if (!tg.blocked) {
+        const k = Math.max(0, Math.min(1, tg.progress));
+        const hx = tg.x0 + (tg.x1 - tg.x0) * k;
+        const hy = tg.y0 + (tg.y1 - tg.y0) * k;
+        // lane widens and the core advances as it charges
+        ctx.globalAlpha = 0.14 + 0.3 * k;
+        ctx.strokeStyle = PAL.vermilion;
+        ctx.lineWidth = 2 + 8 * k;
+        ctx.beginPath(); ctx.moveTo(tg.x0, tg.y0); ctx.lineTo(tg.x1, tg.y1); ctx.stroke();
+        ctx.globalAlpha = 1;
+        const hot = tg.flash ? '#ffffff' : (k > 0.75 ? '#ffcb47' : PAL.vermilion);
+        ctx.strokeStyle = hot;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(tg.x0, tg.y0); ctx.lineTo(hx, hy); ctx.stroke();
+        pxRect(ctx, hx - 3, hy - 3, 6, 6, hot);
+        const r = 6 + 14 * (1 - k);
+        pxEllipseRing(ctx, tg.x1, tg.y1, r, r, hot);
+      }
+      // charge meter over the caster
+      pxRect(ctx, tg.x0 - 13, tg.y0 - 26, 26, 5, PAL.ink);
+      pxRect(ctx, tg.x0 - 12, tg.y0 - 25, Math.round(24 * Math.max(0, Math.min(1, tg.progress))), 3, tg.blocked ? PAL.mint : (tg.progress > 0.75 ? '#ffcb47' : PAL.vermilion));
     } else if (tg.kind === 'lunge') {
       ctx.translate(tg.x, tg.y);
       ctx.rotate(tg.angle);
@@ -657,8 +679,17 @@ export class GameRenderer {
     ctx.restore();
 
     if (!e.isDummy && e.hp < e.maxHp) {
-      pxRect(ctx, e.x - 7, e.y - 14, 14, 2, PAL.ink);
-      pxRect(ctx, e.x - 7, e.y - 14, Math.max(1, 14 * (e.hp / e.maxHp)), 2, PAL.vermilion);
+      pxRect(ctx, e.x - 9, e.y - 15, 18, 4, PAL.ink);
+      const now = Math.max(1, Math.round(16 * (e.hp / e.maxHp)));
+      pxRect(ctx, e.x - 8, e.y - 14, now, 2, PAL.vermilion);
+      if (e.ghostHp > e.hp) {
+        const was = Math.min(16, Math.round(16 * (e.ghostHp / e.maxHp)));
+        pxRect(ctx, e.x - 8 + now, e.y - 14, was - now, 2, '#ffffff');
+        ctx.save();
+        ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+        rndHudText(ctx, String(Math.round(e.ghostHp - e.hp)), (e.x + 11) * RND_SCALE, (e.y - 17) * RND_SCALE, '#ffffff', 10);
+        ctx.restore();
+      }
     }
     if (e.isElite && e.maxPoise > 0) {
       pxRect(ctx, e.x - 7, e.y - 11, 14, 1, PAL.ink);
@@ -964,17 +995,48 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  // Fork hallways: each one has a sign showing the reward and the room beyond.
   _drawExits(ctx, sim) {
+    const icons = this._signIcons || (this._signIcons = new Map());
     for (const d of sim.exits || []) {
-      const pulse = Math.floor(sim.time * 6) % 2;
-      pxRect(ctx, d.x - 8, d.y - 17, 17, 30, PAL.ink);
-      pxStrokeRect(ctx, d.x - 8, d.y - 17, 17, 30, d.accent);
-      pxStrokeRect(ctx, d.x - 6, d.y - 15, 13, 28, pulse ? d.accent : PAL.wallTrim);
-      pxEllipseRing(ctx, d.x, d.y + 8, 13, 6, d.accent, 3, Math.floor(sim.time * 12));
+      const wall = ARENA.bounds.x + ARENA.bounds.w + 10;
+      const x0 = d.x - 20;
+      pxRect(ctx, x0, d.y - 17, wall - x0, 33, PAL.ink);
+      pxRect(ctx, x0, d.y - 19, wall - x0, 2, d.accent);
+      pxRect(ctx, x0, d.y + 16, wall - x0, 2, d.accent);
+      pxRect(ctx, x0, d.y - 19, 2, 37, d.accent);
+      const beat = Math.floor(sim.time * 8) % 3;
+      for (let i = 0; i < 3; i++) {
+        const cx = x0 + 6 + i * 8;
+        const col = i === beat ? d.accent : PAL.wallTrim;
+        pxLine(ctx, cx, d.y - 5, cx + 4, d.y, col, 1);
+        pxLine(ctx, cx + 4, d.y, cx, d.y + 5, col, 1);
+      }
+
+      const relic = d.relic;
+      const def = relic && relic.def;
       ctx.save();
       ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
-      rndHudText(ctx, d.title, (d.x - 14) * RND_SCALE, (d.y - 9) * RND_SCALE, d.accent, 12, 'right');
-      rndHudText(ctx, `${d.tag} >`, (d.x - 14) * RND_SCALE, (d.y - 1) * RND_SCALE, '#f2e5c6', 10, 'right');
+      const w = 262;
+      const h = 72;
+      const sx = Math.round(x0 * RND_SCALE - w - 8);
+      const sy = Math.round(d.y * RND_SCALE - h / 2);
+      pxRect(ctx, sx, sy, w, h, 'rgba(14,9,18,0.94)');
+      pxStrokeRect(ctx, sx, sy, w, h, d.accent);
+      if (def) {
+        const key = def.diagram || relic.id;
+        if (!icons.has(key)) icons.set(key, drawDiagramCanvas(key, def.accent || d.accent));
+        ctx.drawImage(icons.get(key), sx + 6, sy + 22);
+        rndHudText(ctx, def.name, sx + 7, sy + 5, def.accent || '#ffcb47', 13);
+        const lines = [''];
+        for (const word of String(def.sign || '').split(' ')) {
+          const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+          if (lines[lines.length - 1] && rndHudTextWidth(ctx, next, 11) > w - 82) lines.push(word);
+          else lines[lines.length - 1] = next;
+        }
+        lines.slice(0, 2).forEach((line, i) => rndHudText(ctx, line, sx + 76, sy + 23 + i * 14, '#fff6e5', 11));
+      }
+      rndHudText(ctx, `${d.title} · ${d.tag}`, sx + 7, sy + h - 15, d.accent, 9);
       ctx.restore();
     }
   }
@@ -997,6 +1059,40 @@ export class GameRenderer {
       pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
       pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
       ctx.globalAlpha = 1;
+      // ammo over RIG's head; a filling bar while reloading
+      const ax = Math.round(p.x - 12);
+      const ay = Math.round(p.y - 27);
+      pxRect(ctx, ax - 1, ay - 1, 25, 6, PAL.ink);
+      if (p.reload > 0) pxRect(ctx, ax, ay, Math.round(23 * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
+      else for (let i = 0; i < RIG_CLIP; i++) pxRect(ctx, ax + i * 4, ay, 3, 4, i < p.ammo ? per.accent : '#3a2b38');
+    }
+    const arc = (radius, half, col, alpha) => {
+      ctx.globalAlpha = alpha;
+      const n = Math.max(8, Math.round(radius * half));
+      for (let i = 0; i <= n; i++) {
+        const a = p.aim - half + (i / n) * half * 2;
+        pxRect(ctx, p.x + Math.cos(a) * radius, p.y + Math.sin(a) * radius, 2, 1, col);
+      }
+      ctx.globalAlpha = 1;
+    };
+    // VON: how far the next punch reaches; gold when the haymaker is next.
+    if (per.id === 'von') {
+      const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
+      const hay = step === 2;
+      arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);
+    }
+    // SNIP: whenever something is primed for CARVE, show the lunge reach and who is just outside it.
+    if (per.id === 'snip' && sim.hasComboUnlocked('carve')) {
+      const primed = sim.enemies.filter((e) => e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2);
+      if (primed.length) {
+        arc(64, 1.25, '#ff6cb4', 0.6);
+        for (const e of primed) {
+          if (sim.carvePreview && sim.carvePreview.e === e) continue;
+          ctx.globalAlpha = 0.45;
+          rndCornerBrackets(ctx, e.x, e.y, e.r + 5, '#ff6cb4', false);
+          ctx.globalAlpha = 1;
+        }
+      }
     }
     const c = sim.carvePreview;
     if (c && sim.enemies.includes(c.e)) {
@@ -1317,6 +1413,35 @@ export class GameRenderer {
       if (s.team !== 'e') continue;
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
+      // Trick shots carry a tell for how they will move.
+      if (s.motion) {
+        const tint = s.heavy ? '#c77dff' : '#ff8a5c';
+        const v = Math.hypot(s.vx, s.vy);
+        if (s.motion === 'portal' && s.warp > 0) {
+          const k = s.warp / 0.8;
+          pxEllipseRing(ctx, sx, sy, 11, 13, '#ff8a5c', 3, Math.floor(sim.time * 30));
+          pxEllipseRing(ctx, sx, sy, Math.round(3 + 14 * k), Math.round(3 + 16 * k), '#ffffff', 2, -Math.floor(sim.time * 24));
+          ctx.globalAlpha = 0.45;
+          pxLine(ctx, sx, sy, sim.player.x, sim.player.y, '#ff8a5c', 1);
+          ctx.globalAlpha = 1;
+        } else if (s.motion === 'portal') {
+          pxEllipseRing(ctx, sx, sy, 8, 8, tint, 2, Math.floor(sim.time * 24));
+        } else if (v > 1) {
+          // a trail: longer the faster it goes; bent for curves
+          const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
+          for (let t = 1; t <= n; t++) {
+            const back = s.dir - (s.motion === 'curve' ? s.turn * t * 0.06 : 0);
+            const sign = s.motion === 'boomerang' && s.age > s.back ? -1 : 1;
+            ctx.globalAlpha = 0.75 * (1 - t / (n + 1));
+            pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, tint);
+          }
+          ctx.globalAlpha = 1;
+        }
+        if (s.motion === 'boomerang') {
+          const a = sim.time * 16;
+          pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, tint, 2);
+        }
+      }
       if (s.heavy) {
         // Violet spiked diamond: DODGE ONLY. Different shape as well as colour.
         const spin = Math.floor(sim.time * 10 + s.id) % 2;
@@ -1660,6 +1785,18 @@ export class GameRenderer {
         pxRect(ctx, tx + 5 + s * 18, 30, 14, 2, tickCol);
       }
     });
+    // Stage progress (not on boss stages, which have their own health bar)
+    if (sim.mode === 'run' && sim.stageTotal > 0 && !sim.getBoss() && !sim.fallenBoss && !sim.dead && !(sim.exits || []).length) {
+      const left = sim.foesLeft();
+      const done = Math.max(0, Math.min(1, 1 - left / sim.stageTotal));
+      const w = 240;
+      const x = 320 - w / 2;
+      pxRect(ctx, x - 2, 58, w + 4, 11, PAL.ink);
+      pxRect(ctx, x, 60, w, 7, '#2b2029');
+      pxRect(ctx, x, 60, Math.round(w * done), 7, left === 0 ? PAL.mint : PAL.brassLight);
+      for (let i = 1; i < sim.stageTotal; i++) pxRect(ctx, x + Math.round((w * i) / sim.stageTotal), 60, 1, 7, PAL.ink);
+      rndHudText(ctx, left === 0 ? 'CLEAR' : `${left} LEFT`, x + w + 8, 58, '#f2e5c6', 10);
+    }
     if (sim.phraseRank() > 0) {
       const names = p.phraseChain.map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase())).join(' > ');
       const label = `PHRASE ${p.phraseRank}  ${names}`;
@@ -1701,6 +1838,12 @@ export class GameRenderer {
       const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
       pxRect(ctx, 192, 59, 212, 8, '#2b161b');
       if (hpPct > 0) pxRect(ctx, 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
+      if (boss.ghostHp > boss.hp) {
+        const from = Math.round(212 * hpPct);
+        const to = Math.round(212 * Math.min(1, boss.ghostHp / boss.maxHp));
+        pxRect(ctx, 192 + from, 59, to - from, 8, '#ffffff');
+        rndHudText(ctx, String(Math.round(boss.ghostHp - boss.hp)), 192 + Math.min(196, to + 3), 58, '#ffffff', 10);
+      }
       pxRect(ctx, 192 + 106, 59, 2, 8, PAL.ink);
 
       const poPct = Math.max(0, Math.min(1, boss.poise / boss.maxPoise));

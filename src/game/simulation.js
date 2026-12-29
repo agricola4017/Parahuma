@@ -72,7 +72,9 @@ function simPointToSegDist(px, py, x0, y0, x1, y1) {
 
 const DEATH_SECONDS = 2.3;
 const DASH_COOLDOWN = 1.1;
-export const RIG_RANGE = 110; // furthest a Hanging Slug flies before it parks
+export const RIG_CLIP = 6;
+export const RIG_RELOAD = 1.2;
+export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
@@ -221,36 +223,27 @@ export class GameSimulation {
     this._advanceRunStep(next);
   }
 
-  _forkAsRelicPick(fork) {
-    const choices = [];
-    for (const door of fork.doors) {
-      const c = door.relicChoice;
-      if (c && !choices.some((o) => o.id === c.id)) choices.push(c);
-    }
-    this.forkDoors = fork.doors;
-    this.forkScene = fork.nextSceneIndex ?? 1;
-    return {
-      kind: 'relic',
-      title: fork.act === 2 ? 'PICK 1 STAGE STEP' : 'PICK 1 HOUSE RULE',
-      sub: 'Then walk through a door to choose your route.',
-      choices,
-      nextStep: 'doors',
-      healOnClose: false,
-      bonusUnlock: fork.bonusUnlock
-    };
-  }
-
   _openDoors() {
     const b = ARENA.bounds;
     this.exits = this.forkDoors.map((d, i) => ({
-      x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.5,
+      x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.8, relic: d.relicChoice,
       roomId: d.roomId, otherRoomId: d.otherRoomId, title: d.title, tag: d.hazardTag, accent: d.accent
     }));
-    this.stageBanner = { text: 'CHOOSE YOUR DOOR', sub: 'WALK THROUGH TO CONTINUE', timer: 2.2, max: 2.2 };
+    this.stageBanner = { text: 'PICK A HALLWAY', sub: 'ITS SIGN IS YOUR REWARD', timer: 2.2, max: 2.2 };
     if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
   }
 
   takeExit(door) {
+    const relic = door.relic;
+    if (relic) {
+      if (relic.id === '__encore_heal') {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
+        this.player.encore = clampVal(this.player.encore + 50, 0, this.player.maxEncore);
+      } else {
+        applyRelicChoice(this.run.relics, relic.id, { recast: !!relic.isRecast });
+      }
+      if (this.onRelicChange) this.onRelicChange();
+    }
     this.run.pickedForkRoom = door.roomId;
     this.run.unpickedForkRoom = door.otherRoomId || null;
     this.run.sceneIndex = this.forkScene;
@@ -259,7 +252,20 @@ export class GameSimulation {
   }
 
   _setPendingModal(modal) {
-    if (modal && modal.kind === 'fork') modal = this._forkAsRelicPick(modal);
+    if (modal && modal.kind === 'fork') {
+      this.forkDoors = modal.doors;
+      this.forkScene = modal.nextSceneIndex ?? 1;
+      const u = modal.bonusUnlock;
+      if (!u) {
+        this.run.pendingModal = null;
+        this._openDoors();
+        return;
+      }
+      modal = {
+        kind: 'unlock', title: 'NEW ABILITY', sub: '', nextStep: 'doors', bonusUnlock: u,
+        items: [{ name: u.name, diagram: u.diagram, accent: u.accent, desc: u.desc }]
+      };
+    }
     this.run.pendingModal = modal;
     let playedUnlock = false;
     let playedHijack = false;
@@ -385,6 +391,9 @@ export class GameSimulation {
     this.roulettes = [];
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
     this.wave2Spawns = sceneCfg.wave2 ? sceneCfg.wave2.slice() : [];
+    this.clearTimer = null;
+    this.fallenBoss = null;
+    this.stageTotal = sceneCfg.isBossScene ? 0 : sceneCfg.spawns.length + (sceneCfg.wave2 || []).length;
     this.wave2Triggered = false;
     this.pendingSpawns = [];
     this.pullerWallCd = 0;
@@ -398,6 +407,7 @@ export class GameSimulation {
     p.y = 102;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
+    p.ammo = RIG_CLIP; p.reload = 0;
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
@@ -879,6 +889,7 @@ export class GameSimulation {
       }
     }
 
+    if (!(e.ghostHp > e.hp) || this.comboTimer <= 0) e.ghostHp = e.hp;
     const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
     if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
@@ -950,35 +961,46 @@ export class GameSimulation {
         e.hp = 0;
         this.run.kills = (this.run.kills || 0) + 1;
         this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
-        if (this.mode === 'run' && this.run.act === 1 && e.bossId === 'panning') {
-          this.run.act1Time = this.time;
-          this.actCleared = true;
-          this.slugs = this.slugs.filter((s) => s.team !== 'e');
-          this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
-          this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
-          this.j.bump(5.0, 0.032);
-          this.sfx.jackpot();
-          this.j.floatText(e.x, e.y - 20, 'ACT 1 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
-          this._setPendingModal(makeIntermissionModal(this.run, this.prog));
+        if (this.enemies.some((o) => o !== e && !o.isBoss && !o.isDummy) || this.pendingSpawns.length) {
+          // understudies still standing: the curtain waits for them
+          this.fallenBoss = e;
+          this.enemies.splice(this.enemies.indexOf(e), 1);
+          this.stageBanner = { text: 'FINISH THE UNDERSTUDIES', timer: 1.8, max: 1.8 };
         } else {
-          if (this.mode === 'run' && this.run.act === 2) {
-            this.run.act2Time = Math.max(0, this.time - (this.run.act1Time || 0));
-          }
-          this.actCleared = true;
-          this.bossVictory = true;
-          this.victoryTitle = (this.mode === 'run' && this.run.act === 2) ? 'ACT 2 CLEARED!' : (e.victoryTitle || 'BOSS DEFEATED!');
-          this.bossClearTime = this.time;
-          this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
-          this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
-          this.j.bump(5.0, 0.032);
-          this.sfx.jackpot();
-          this.j.floatText(e.x, e.y - 20, this.victoryTitle, '#ffcb47', 1.4, { kind: 'word' });
+          this._finishBoss(e);
         }
       }
     } else if (e.hp <= 0 && !e.isDummy) {
       this.run.kills = (this.run.kills || 0) + 1;
       this.j.spark(e.x, e.y, '#ff3d9a', 12, 74, 0.34);
       this.j.bump(2.4, 0.02);
+    }
+  }
+
+  _finishBoss(e) {
+    if (this.mode === 'run' && this.run.act === 1 && e.bossId === 'panning') {
+      this.run.act1Time = this.time;
+      this.actCleared = true;
+      this.slugs = this.slugs.filter((s) => s.team !== 'e');
+      this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
+      this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
+      this.j.bump(5.0, 0.032);
+      this.sfx.jackpot();
+      this.j.floatText(e.x, e.y - 20, 'ACT 1 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
+      this._setPendingModal(makeIntermissionModal(this.run, this.prog));
+    } else {
+      if (this.mode === 'run' && this.run.act === 2) {
+        this.run.act2Time = Math.max(0, this.time - (this.run.act1Time || 0));
+      }
+      this.actCleared = true;
+      this.bossVictory = true;
+      this.victoryTitle = (this.mode === 'run' && this.run.act === 2) ? 'ACT 2 CLEARED!' : (e.victoryTitle || 'BOSS DEFEATED!');
+      this.bossClearTime = this.time;
+      this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
+      this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
+      this.j.bump(5.0, 0.032);
+      this.sfx.jackpot();
+      this.j.floatText(e.x, e.y - 20, this.victoryTitle, '#ffcb47', 1.4, { kind: 'word' });
     }
   }
 
@@ -1373,6 +1395,91 @@ export class GameSimulation {
     }
   }
 
+  startReload() {
+    const p = this.player;
+    if (p.reload > 0 || p.ammo >= RIG_CLIP) return;
+    p.reload = RIG_RELOAD;
+    this.sfx.playTone(220, 140, 0.09, 'square', 0.07);
+  }
+
+  // Bosses (and Act 2 hecklers) mix trick shots into their pattern, one kind at a time.
+  _trickShots(dt) {
+    if (this.stageTransition) return;
+    for (const e of this.enemies) {
+      const boss = e.isBoss;
+      if (!boss && !(e.kind === 'heckler' && this.run.act === 2)) continue;
+      if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'spiral_fire' || e.state === 'spiral_wind') continue;
+      e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
+      if (e.trickTimer > 0) continue;
+      e.trickTimer = boss ? (e.phase === 2 ? 2.6 : 3.6) : 5;
+      const kinds = boss ? ['curve', 'boomerang', 'accel', 'portal'] : ['curve', 'accel'];
+      e.trickIdx = ((e.trickIdx ?? -1) + 1) % kinds.length;
+      this.fireTrickShot(e, kinds[e.trickIdx]);
+    }
+  }
+
+  fireTrickShot(e, kind) {
+    const p = this.player;
+    const aim = angleBetween(e.x, e.y, p.x, p.y);
+    const shot = (angle, speed, extra) => {
+      const s = makeSlug({
+        x: e.x + Math.cos(angle) * 14, y: e.y + Math.sin(angle) * 14,
+        vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        team: 'e', dmg: 1, col: '#e8432e', life: extra.life || 4, heavy: !!extra.heavy
+      });
+      Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: extra.turn || 0, warp: 0, bend: extra.bend || 0, back: extra.back || 0 });
+      this.slugs.push(s);
+    };
+    if (kind === 'curve') { // a pair that bows out and closes in from both sides
+      // arcs that cross exactly where you are standing
+      const reach = Math.max(40, distBetween(e.x, e.y, p.x, p.y) - 14);
+      const turn = (2 * 88 * Math.sin(0.8)) / reach;
+      for (const side of [-1, 1]) shot(aim + side * 0.8, 88, { turn: -side * turn, bend: 1.6 / turn });
+    } else if (kind === 'boomerang') {
+      // overshoots you by a little, then comes home
+      const back = (2 * (distBetween(e.x, e.y, p.x, p.y) + 22)) / 150;
+      shot(aim, 150, { life: back * 2 + 0.4, heavy: true, back });
+    } else if (kind === 'accel') {
+      for (const off of [-0.24, 0, 0.24]) shot(aim + off, 22, { life: 3.6 });
+    } else if (kind === 'portal') {
+      shot(aim, 70, { life: 5 });
+    }
+    this.sfx.shot();
+  }
+
+  _steerShot(s, dt) {
+    const p = this.player;
+    s.age += dt;
+    let speed = s.speed;
+    if (s.motion === 'curve') {
+      if (s.age < s.bend) s.dir += s.turn * dt;
+    } else if (s.motion === 'boomerang') {
+      speed = s.speed * Math.max(-1.15, 1 - s.age / s.back); // slows, stops, comes back
+    } else if (s.motion === 'accel') {
+      s.speed = speed = Math.min(230, s.speed + 120 * dt);
+    } else if (s.motion === 'portal') {
+      if (!s.warped && s.age >= 0.45) {
+        // step through: reopen behind the player and wait there a beat
+        s.warped = true;
+        s.warp = 0.8;
+        this.j.addRing(s.x, s.y, 12, '#e8432e', 0.3);
+        const behind = p.aim + Math.PI;
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(behind) * 48, p.y + Math.sin(behind) * 48, 6, ARENA.bounds, ARENA.pillars);
+        s.x = pt.x; s.y = pt.y;
+        this.sfx.ricochet(1);
+      }
+      if (s.warp > 0) {
+        s.warp -= dt;
+        s.vx = 0; s.vy = 0;
+        if (s.warp > 0) return;
+        s.dir = angleBetween(s.x, s.y, p.x, p.y);
+        s.speed = speed = 105;
+      }
+    }
+    s.vx = Math.cos(s.dir) * speed;
+    s.vy = Math.sin(s.dir) * speed;
+  }
+
   rigReach(p) {
     const inp = this.input;
     if (!inp.mouseMoved || inp.touchActive) return RIG_RANGE;
@@ -1403,6 +1510,7 @@ export class GameSimulation {
     const p = this.player;
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
+    if (per.id === 'rig' && p.reload > 0) return;
     // Heavy weapons commit first and hit later; dashing, swapping or being hit cancels.
     if (!released && per.primary.windup) {
       p.pendingSwing = p.windupMax = per.primary.windup;
@@ -1534,6 +1642,7 @@ export class GameSimulation {
       rSlug.aimed = true;
       this.slugs.push(rSlug);
       this.sfx.shot();
+      if (--p.ammo <= 0) this.startReload();
     } else {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const haymaker = step === 2;
@@ -2197,6 +2306,11 @@ export class GameSimulation {
     p.atkCd = Math.max(0, p.atkCd - dt * (1 + 0.1 * this.phraseRank()));
     p.comboStepTimer = Math.max(0, p.comboStepTimer - dt);
     p.frenzyTimer = Math.max(0, (p.frenzyTimer || 0) - dt);
+    if (p.reload > 0 && (p.reload -= dt * (1 + 0.1 * this.phraseRank())) <= 0) {
+      p.reload = 0;
+      p.ammo = RIG_CLIP;
+      this.sfx.playTone(520, 780, 0.08, 'triangle', 0.08);
+    }
     if (p.frenzyTimer <= 0) p.frenzy = 0;
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
@@ -2225,6 +2339,11 @@ export class GameSimulation {
     if (p.dashGrace > 0) {
       p.dashGrace = Math.max(0, p.dashGrace - dt);
       if (p.dashGrace <= 0) p.chainDashCount = 0;
+    }
+    if (this.comboTimer <= 0) {
+      for (const e of this.enemies) {
+        if (e.ghostHp > e.hp) e.ghostHp = Math.max(e.hp, e.ghostHp - e.maxHp * 0.9 * dt);
+      }
     }
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -2295,6 +2414,7 @@ export class GameSimulation {
       const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
+      if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') this.startReload();
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.pendingSwing > 0) {
@@ -2781,6 +2901,8 @@ export class GameSimulation {
       if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
+    this._trickShots(dt);
+
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
     const dbLv = getRelicLevel(this.run.relics, 'double_booking');
     const slugSnap = this.slugs.slice();
@@ -2788,6 +2910,10 @@ export class GameSimulation {
       const s = slugSnap[i];
       if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
+      if (s.motion) {
+        if (s.team !== 'e') { s.motion = null; s.warp = 0; } // a reflected shot flies straight
+        else this._steerShot(s, dt);
+      }
       if (s.hanging && s.hangPhase !== 'none') {
         s.hangTimer -= dt;
         if (s.hangPhase === 'zip' && s.hangTimer <= 0) {
@@ -2860,7 +2986,7 @@ export class GameSimulation {
           }
         } else {
           const hitR = this.hasCurtainBullets() ? 3.5 : p.r;
-          if (distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + hitR) {
+          if (!(proj.warp > 0) && distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + hitR) {
             if (this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj)) return { stop: true, hitEntity: true };
           }
         }
@@ -3105,9 +3231,25 @@ export class GameSimulation {
         if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
         this.sfx.wave();
       } else if (this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Spawns.length === 0 || this.wave2Triggered)) {
-        this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
-        const post = getPostClearModal(this.run, this.prog);
-        if (post) this._setPendingModal(post);
+        // a beat to see the last foe fall before any menu
+        if (this.clearTimer == null) {
+          this.clearTimer = 1.1;
+          this.slugs = this.slugs.filter((s) => s.team !== 'e');
+          if (!this.fallenBoss && getPostClearModal(this.run, this.prog)) {
+            this.stageBanner = { text: 'ROOM CLEARED', timer: 1.1, max: 1.1 };
+          }
+        } else if ((this.clearTimer -= dt) <= 0) {
+          this.clearTimer = -Infinity; // once per room
+          if (this.fallenBoss) {
+            const boss = this.fallenBoss;
+            this.fallenBoss = null;
+            this._finishBoss(boss);
+          } else {
+            this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
+            const post = getPostClearModal(this.run, this.prog);
+            if (post) this._setPendingModal(post);
+          }
+        }
       }
     } else if (this.mode === 'combat' && this.enemies.length === 0) {
       this.waveTimer += dt;
@@ -3115,6 +3257,12 @@ export class GameSimulation {
     }
 
     this.lastSimMs = performance.now() - t0;
+  }
+
+  // Foes left in this room (both waves), for the stage progress bar.
+  foesLeft() {
+    const alive = this.enemies.filter((e) => !e.isDummy && !e.isBoss).length;
+    return alive + this.pendingSpawns.length + (this.wave2Triggered ? 0 : (this.wave2Spawns || []).length);
   }
 
   // Damage per second over the last 3 seconds of play.

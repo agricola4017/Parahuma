@@ -205,6 +205,7 @@ function bootParahuma() {
     let html =
       `<span><kbd>WASD</kbd> Move</span>` +
       `<span><kbd>LMB</kbd> ${per.primary.name}</span>` +
+      (per.id === 'rig' ? '<span><kbd>X</kbd> Reload</span>' : '') +
       `<span><kbd>${spellKeys}</kbd> Spells</span>`;
     if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;
     html += `<span><kbd>F/1-3/Wheel</kbd> Shift</span>`;
@@ -218,7 +219,7 @@ function bootParahuma() {
 
   function resetPanelClasses() {
     if (!elModalPanel) return;
-    elModalPanel.classList.remove('compact', 'playbill-panel', 'fork-panel', 'intermission-panel', 'loadout-panel');
+    elModalPanel.classList.remove('compact', 'playbill-panel', 'fork-panel', 'intermission-panel', 'loadout-panel', 'end-panel', 'won', 'lost');
   }
 
   function renderBonusUnlockRibbon(container, bonus) {
@@ -1299,158 +1300,99 @@ function bootParahuma() {
     } else if (modal.kind === 'end') {
       const run = sim.run || {};
       elModalTitle.textContent = modal.victory ? (sim.victoryTitle || 'CRITIC SILENCED!') : 'MIND FRACTURED';
-      elModalSub.textContent = modal.victory
-        ? `Cleared in ${modal.time.toFixed(1)}s · ${modal.payoffs} unique payoffs used.`
-        : `Fell at ${sim.getRoomLabel()} after ${sim.time.toFixed(1)}s.`;
+      elModalSub.textContent = '';
+      if (elModalPanel) elModalPanel.classList.add('end-panel', modal.victory ? 'won' : 'lost');
 
       const summary = document.createElement('div');
       summary.className = 'run-summary';
+      const el = (cls, text, parent = summary) => {
+        const node = makeRichEl('div', cls, text || '');
+        parent.appendChild(node);
+        return node;
+      };
 
-      const coach = modal.victory ? null : getRunTips(run, sim.prog);
-      if (coach && coach.tips.length > 0) {
-        const card = document.createElement('div');
-        card.className = 'sum-tips';
-        card.appendChild(makeRichEl('div', 'sum-tips-title', `HOW TO BEAT: ${coach.name}`));
-        card.appendChild(makeRichEl('div', 'sum-tips-why', `Cost you ${coach.hearts} ${coach.hearts === 1 ? 'heart' : 'hearts'}. ${coach.why}`));
-        const list = document.createElement('ul');
-        coach.tips.forEach((tip) => list.appendChild(makeRichEl('li', '', tip)));
-        card.appendChild(list);
-        summary.appendChild(card);
-      }
-
-      const stats = document.createElement('div');
-      stats.className = 'sum-stats';
-
+      // Where the run ended, as a track of scenes.
       const totalTime = modal.victory && modal.time > 0 ? modal.time : sim.time;
-      const statItems = [
-        { label: 'REACHED', val: sim.getRoomLabel() },
-        ...(modal.victory ? [] : [{ label: 'FELLED BY', val: run.killedBy || 'ENEMY FIRE', danger: true }]),
-        { label: 'TIME', val: `${totalTime.toFixed(1)}s` },
-        ...(run.act1Time > 0 ? [{ label: 'ACT 1 TIME', val: `${run.act1Time.toFixed(1)}s` }] : []),
-        ...(run.act2Time > 0 ? [{ label: 'ACT 2 TIME', val: `${run.act2Time.toFixed(1)}s` }] : []),
-        { label: 'FOES SLAIN', val: String(run.kills || 0) },
-        { label: 'DAMAGE DEALT', val: String(run.dmgDealt || 0) },
-        { label: 'UNIQUE PAYOFFS', val: String(modal.victory && modal.payoffs != null ? modal.payoffs : sim.bossPayoffKinds.size) },
-        { label: 'MAX COMBO', val: String(run.maxCombo || 0) },
-        { label: 'BEST PHRASE', val: String(run.bestPhrase || 0) },
-        { label: 'PARRIES / KICKS', val: `${run.counters || 0} / ${run.wallKicks || 0}` }
-      ];
-
-      statItems.forEach((st) => {
-        const box = document.createElement('div');
-        box.className = 'sum-stat';
-        const lbl = document.createElement('span');
-        lbl.className = 'sum-label';
-        lbl.textContent = st.label;
-        const val = document.createElement('span');
-        val.className = 'sum-val' + (st.danger ? ' danger' : '');
-        val.textContent = st.val;
-        box.appendChild(lbl);
-        box.appendChild(val);
-        stats.appendChild(box);
-      });
-      summary.appendChild(stats);
-
-      const relicsWrap = document.createElement('div');
-      relicsWrap.className = 'sum-relics';
-      PERSONA_ORDER.forEach((pid) => {
-        if (!isPersonaUnlocked(sim.prog, pid)) return;
-        const L = PERSONA_LORE[pid];
-        if (!L) return;
-        const chip = makeRichEl('span', 'sum-relic', L.token);
-        chip.style.borderColor = L.accent;
-        relicsWrap.appendChild(chip);
-      });
-      if (run.criticCurse) {
-        const cursePill = document.createElement('span');
-        cursePill.className = 'sum-relic critic-dare';
-        cursePill.textContent = "CRITIC'S DARE";
-        relicsWrap.appendChild(cursePill);
+      const clock = `${Math.floor(totalTime / 60)}:${String(Math.floor(totalTime % 60)).padStart(2, '0')}`;
+      if (sim.mode === 'run') {
+        const at = modal.victory ? 8 : ((run.act || 1) - 1) * 4 + (run.sceneIndex || 0);
+        const track = el('end-track');
+        for (let i = 0; i < 8; i++) {
+          if (i === 4) el('end-act-gap', '', track);
+          const node = el('end-node' + (i < at ? ' done' : i === at ? ' fell' : '') + (i % 4 === 3 ? ' boss' : ''), '', track);
+          el('end-dot', i === at ? '✖' : i % 4 === 3 ? '★' : '', node);
+          el('end-node-label', `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`, node);
+        }
       }
+
+      // The one thing to learn from this death.
+      const coach = modal.victory ? null : getRunTips(run, sim.prog);
+      if (!modal.victory) {
+        const killer = el('end-killer');
+        el('end-eyebrow', 'FELLED BY', killer);
+        el('end-killer-name', (run.killedBy || 'ENEMY FIRE').toUpperCase(), killer);
+        if (coach && coach.tips.length > 0) {
+          el('end-hearts', '♥'.repeat(Math.min(8, Math.max(1, Math.round(coach.hearts)))), killer);
+          el('end-tip', coach.tips[0], killer);
+        }
+      }
+
+      const big = el('end-big');
+      [['TIME', clock], ['PEAK DPS', Math.round(run.peakDps || 0)], ['MAX COMBO', run.maxCombo || 0]].forEach(([label, val]) => {
+        const box = el('end-num', '', big);
+        el('end-num-val', String(val), box);
+        el('end-eyebrow', label, box);
+      });
+      el('end-small', [`${run.kills || 0} foes`, `${run.dmgDealt || 0} damage`, `${run.counters || 0} parries`, `${run.wallKicks || 0} wall-kicks`, `best phrase ${run.bestPhrase || 0}`].join('  ·  '));
+
+      // Cast and relics
+      const build = el('end-build');
+      PERSONA_ORDER.forEach((pid) => {
+        if (!isPersonaUnlocked(sim.prog, pid) || !PERSONA_LORE[pid]) return;
+        const face = drawPersonaPortraitCanvas(pid, 'end-face', 'idle');
+        face.style.borderColor = PERSONA_LORE[pid].accent;
+        build.appendChild(face);
+      });
       const slots = (run.relics && run.relics.slots) || {};
-      let equippedCount = 0;
       for (const slotKey of ALL_SLOTS) {
         const entry = slots[slotKey];
         const def = entry ? RELICS[entry.id] : null;
-        if (!entry || !def) continue;
-        equippedCount++;
-        const pill = document.createElement('span');
-        pill.className = 'sum-relic';
-        pill.style.borderColor = def.accent;
-        pill.style.color = def.accent;
-        pill.textContent = `${def.name} Lv.${entry.level}`;
-        relicsWrap.appendChild(pill);
+        if (!def) continue;
+        const pill = el('end-relic', `${def.name}${entry.level > 1 ? ' II' : ''}`, build);
+        pill.style.color = pill.style.borderColor = def.accent;
       }
-      if (equippedCount === 0) {
-        const empty = document.createElement('span');
-        empty.className = 'sum-relic';
-        empty.style.color = '#9f8a9c';
-        empty.textContent = 'No relics equipped';
-        relicsWrap.appendChild(empty);
-      }
-      summary.appendChild(relicsWrap);
+      if (run.criticCurse) el('end-relic critic-dare', "CRITIC'S DARE", build);
 
-      // Per-combo trigger counters for this run
+      // Combos, longest bar first
       const runCombos = run.comboCounts || {};
       const triggered = Object.keys(runCombos)
         .filter((k) => COMBO_CODEX[k] && runCombos[k] > 0)
-        .sort((a, b) => runCombos[b] - runCombos[a]);
-      const comboTitle = document.createElement('div');
-      comboTitle.className = 'sum-section-title';
-      comboTitle.textContent = 'COMBOS TRIGGERED THIS RUN';
-      summary.appendChild(comboTitle);
-
-      const comboRow = document.createElement('div');
-      comboRow.className = 'sum-combos';
-      if (triggered.length === 0) {
-        const none = document.createElement('span');
-        none.className = 'sum-combo-pill';
-        none.style.color = '#9f8a9c';
-        none.textContent = 'No combos triggered yet — check Try Next Run below!';
-        comboRow.appendChild(none);
-      } else {
-        triggered.forEach((cid) => {
+        .sort((x, y) => runCombos[y] - runCombos[x]);
+      if (triggered.length > 0) {
+        const bars = el('end-bars');
+        triggered.slice(0, 5).forEach((cid) => {
           const ce = COMBO_CODEX[cid];
-          const pill = document.createElement('span');
-          pill.className = 'sum-combo-pill';
-          pill.style.borderColor = ce.accent || '#ffcb47';
-          pill.style.color = ce.accent || '#ffcb47';
-          pill.textContent = `${ce.name} ×${runCombos[cid]}`;
-          comboRow.appendChild(pill);
+          const row = el('end-bar-row', '', bars);
+          el('end-bar-name', ce.name, row);
+          const bar = el('end-bar', '', row);
+          const fill = el('end-bar-fill', '', bar);
+          fill.style.width = `${Math.max(4, (runCombos[cid] / runCombos[triggered[0]]) * 100)}%`;
+          fill.style.background = ce.accent || '#ffcb47';
+          el('end-bar-count', `×${runCombos[cid]}`, row);
         });
       }
-      summary.appendChild(comboRow);
 
-      // Smart "Try Next Run" suggestions for unused combos
-      const suggestions = getSuggestedCombos(sim.prog, runCombos, (id) => sim.hasComboUnlocked(id), 2);
-      if (suggestions.length > 0) {
-        const nextTitle = document.createElement('div');
-        nextTitle.className = 'sum-section-title';
-        nextTitle.textContent = 'TRY NEXT RUN';
-        summary.appendChild(nextTitle);
-
-        const nextGrid = document.createElement('div');
-        nextGrid.className = 'next-grid';
-        suggestions.forEach((entry) => {
-          const card = document.createElement('div');
-          card.className = 'next-card';
-          card.style.borderColor = entry.accent || '#6b4c24';
-          const diag = drawDiagramCanvas(entry.diagram || entry.id, entry.accent || '#ffcb47');
-          diag.className = 'next-diagram';
-          card.appendChild(diag);
-          const info = document.createElement('div');
-          info.className = 'next-info';
-          const nm = document.createElement('div');
-          nm.className = 'next-name';
-          nm.style.color = entry.accent || '#ffcb47';
-          nm.textContent = entry.name;
-          info.appendChild(nm);
-          info.appendChild(makeRichEl('div', 'next-formula', entry.formula || ''));
-          info.appendChild(makeRichEl('div', 'next-how', entry.how || ''));
-          card.appendChild(info);
-          nextGrid.appendChild(card);
-        });
-        summary.appendChild(nextGrid);
+      // One combo to try next time
+      const next = getSuggestedCombos(sim.prog, runCombos, (id) => sim.hasComboUnlocked(id), 1)[0];
+      if (next) {
+        const card = el('end-next');
+        card.style.borderColor = next.accent || '#6b4c24';
+        card.appendChild(drawDiagramCanvas(next.diagram || next.id, next.accent || '#ffcb47'));
+        const info = el('end-next-info', '', card);
+        el('end-eyebrow', 'TRY NEXT RUN', info);
+        const nm = el('end-next-name', next.name, info);
+        nm.style.color = next.accent || '#ffcb47';
+        el('end-next-keys', next.formula, info);
       }
 
       elModalCards.appendChild(summary);
@@ -1459,7 +1401,7 @@ function bootParahuma() {
       retry.type = 'button';
       retry.className = 'accent';
       retry.style.cssText = 'padding:10px 20px;font-size:12.5px;';
-      retry.textContent = modal.victory ? 'Play Again' : 'Retry';
+      retry.textContent = modal.victory ? '[Space] PLAY AGAIN' : '[Space] TRY AGAIN';
       retry.addEventListener('click', () => {
         discoveryQueue = [];
         returnToPause = false;
@@ -1525,6 +1467,7 @@ function bootParahuma() {
 
   sim.onModalChange = showModal;
   sim.onDiscovery = queueDiscovery;
+  sim.onRelicChange = syncRelicBar;
   if (sim.run && sim.run.pendingModal) showModal(sim.run.pendingModal);
 
   // Intercept modal keys cleanly so gameplay actions never leak while paused!

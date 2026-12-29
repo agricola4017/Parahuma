@@ -187,7 +187,7 @@ export function makeIntermissionModal(runState, prog = null) {
       tag: 'RISK / REWARD',
       accent: '#e8432e',
       diagram: 'critic_dare',
-      desc: `Take ${b1.def.name} + ${newRelic ? `a Lv.2 ${newRelic.def.name}` : 'upgrade 1 Lv.1 relic to Lv.2'} (+1 Heart). Act 2 spawns +1 extra foe per scene.`,
+      desc: `Take ${b1.def.name} + ${newRelic ? `a Lv.2 ${newRelic.def.name}` : 'upgrade 1 Lv.1 relic to Lv.2'} (+1 Heart). Act 2: +1 foe per room.`,
       bridgeChoice: b1,
       newRelic,
       healAmount: 1,
@@ -199,8 +199,8 @@ export function makeIntermissionModal(runState, prog = null) {
     kind: 'intermission',
     title: 'INTERMISSION — ACT 1 CLEARED',
     sub: hijack
-      ? `Lord Panning is down — ${hijack.name} claims Seat ${hijack.num}. Pick 1 Deal.`
-      : 'Lord Panning is down. Pick 1 Deal and drop below the boards.',
+      ? `${hijack.name} joins. Pick 1 deal.`
+      : 'Pick 1 deal.',
     nextStep: 'act2_start',
     hijack,
     deals

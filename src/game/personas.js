@@ -42,7 +42,7 @@ export const PERSONAS = {
     dash: { name: 'Card-Slide', speed: 165, duration: 0.19, shootWhileSliding: true },
     primary: {
       name: 'Hanging Slug',
-      style: 'Precision: slow shots that park at your cursor. Through the centre of a foe is a BULLSEYE (double damage).',
+      style: 'Precision: 6 shots, then reload (X). Slugs park at your cursor. Through the centre of a foe is a BULLSEYE (double damage).',
       cooldown: 0.5,
       slugDmg: 13,
       cardDmg: 4,

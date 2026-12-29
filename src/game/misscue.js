@@ -39,7 +39,7 @@ function mcSpawnEastWall(sim, openSet, speed) {
       col: '#e8432e',
       life: 4.5,
       isCurtain: true,
-      heavy: i % 4 === 0
+      heavy: i % 2 === 0
     }));
   }
   sim.sfx.shot();
@@ -62,7 +62,7 @@ function mcSpawnNorthWall(sim, openSet, speed) {
       col: '#e8432e',
       life: 3.6,
       isCurtain: true,
-      heavy: i % 4 === 0
+      heavy: i % 2 === 0
     }));
   }
   sim.sfx.shot();
@@ -111,8 +111,8 @@ export function makeMissCue() {
     vx: 0,
     vy: 0,
     r: 10,
-    hp: 680,
-    maxHp: 680,
+    hp: 1000,
+    maxHp: 1000,
     phase2Hp: 340,
     poise: 120,
     maxPoise: 120,
@@ -467,7 +467,7 @@ export function updateMissCue(boss, sim, dt) {
       }
       if (boss.subCount <= 0) {
         boss.state = 'mark_idle';
-        boss.stateTimer = 1.25;
+        boss.stateTimer = 0.9;
       }
     }
     return;
@@ -510,7 +510,7 @@ export function updateMissCue(boss, sim, dt) {
         sim.slugs.push(makeSlug({
           x: boss.x + Math.cos(a1) * 12, y: boss.y + Math.sin(a1) * 12,
           vx: Math.cos(a1) * 62, vy: Math.sin(a1) * 62,
-          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true
+          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true, heavy: arm === 1
         }));
         sim.slugs.push(makeSlug({
           x: boss.x + Math.cos(a2) * 12, y: boss.y + Math.sin(a2) * 12,
@@ -646,7 +646,7 @@ export function updateMissCue(boss, sim, dt) {
             const ret = angleBetween(boss.x, boss.y, p.x, p.y);
             sim.slugs.push(makeSlug({
               x: boss.x, y: boss.y, vx: Math.cos(ret) * 110, vy: Math.sin(ret) * 110,
-              team: 'e', dmg: 1, col: '#e8432e', life: 3.5
+              team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: true
             }));
           }
         }
@@ -665,7 +665,7 @@ export function updateMissCue(boss, sim, dt) {
             const ret = angleBetween(boss.x, boss.y, p.x, p.y);
             sim.slugs.push(makeSlug({
               x: boss.x, y: boss.y, vx: Math.cos(ret) * 110, vy: Math.sin(ret) * 110,
-              team: 'e', dmg: 1, col: '#e8432e', life: 3.5
+              team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: true
             }));
           }
         }
