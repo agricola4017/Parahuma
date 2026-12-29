@@ -30,7 +30,7 @@ export function makePlayer(x, y) {
     },
     personaIndex: 2, // Start on VON so giant brass gauntlets show immediately
     prevPersonaId: 'von',
-    dashCharges: 2,
+    dashCharges: 1,
     dashRecharge: 0,
     dashTimer: 0,
     dashGrace: 0,

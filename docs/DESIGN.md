@@ -49,6 +49,10 @@
 | **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
 | **VON** (fist) | Fast jab, jab, **HAYMAKER** (`4 / 4 / 9`), speeding up while they land (**FRENZY**). The haymaker launches and dazes; partners cash it in | Stay on the target, then hand off |
 
+* **RIG range:** slugs fly to the cursor (max `110px`), park, then fizzle.
+* **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.
+* **Feedback:** a DPS meter and the keys of each combo you land appear on the left.
+* **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **Violet bullets** and the Brute can't be parried: dodge them.
 * **Punish:** melee into a recovering elite does `1.75x`.
 * **Input queue:** a press up to `0.3s` early fires as soon as it can.

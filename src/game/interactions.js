@@ -151,7 +151,7 @@ export class InteractionSystem {
 
   triggerNeedleZip(needle, player) {
     needle.zipUsed = true;
-    player.dashCharges = Math.min(2, player.dashCharges + 1);
+    player.dashCharges = 1;
     player.dashRecharge = 0;
     player.vx += player.dashDx * 65;
     player.vy += player.dashDy * 65;

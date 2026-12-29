@@ -10,7 +10,7 @@ export const PERSONAS = {
     accent: '#ff3d9a',
     accentAlt: '#f2e5c6',
     secondary: '#d49b35',
-    dash: { name: 'Silk Blink', speed: 265, duration: 0.14, passDmg: 3 },
+    dash: { name: 'Silk Blink', speed: 200, duration: 0.14, passDmg: 3 },
     primary: {
       name: 'Shear Slash',
       style: 'Slow and heavy: each swing winds up first. Dash to cancel. The third swing tears guards.',
@@ -39,10 +39,10 @@ export const PERSONAS = {
     accent: '#5ee0a8',
     accentAlt: '#dfa43a',
     secondary: '#ff3d9a',
-    dash: { name: 'Card-Slide', speed: 218, duration: 0.19, shootWhileSliding: true },
+    dash: { name: 'Card-Slide', speed: 165, duration: 0.19, shootWhileSliding: true },
     primary: {
       name: 'Hanging Slug',
-      style: 'Precision: slow shots. Send one through the centre of a foe for a BULLSEYE (double damage).',
+      style: 'Precision: slow shots that park at your cursor. Through the centre of a foe is a BULLSEYE (double damage).',
       cooldown: 0.5,
       slugDmg: 13,
       cardDmg: 4,
@@ -64,7 +64,7 @@ export const PERSONAS = {
     accent: '#dfa43a',
     accentAlt: '#9d5cff',
     secondary: '#e8432e',
-    dash: { name: 'Brimstone Rush', speed: 218, duration: 0.16, forceDash: true, ramDmg: 6 },
+    dash: { name: 'Brimstone Rush', speed: 165, duration: 0.16, forceDash: true, ramDmg: 6 },
     primary: {
       name: 'Haunted Fist',
       style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',

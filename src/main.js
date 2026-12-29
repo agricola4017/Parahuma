@@ -567,6 +567,7 @@ function bootParahuma() {
       ['DAMAGE DEALT', String(run.dmgDealt || 0)],
       ['MAX COMBO', String(run.maxCombo || 0)],
       ['BEST PHRASE', String(run.bestPhrase || 0)],
+      ['PEAK DPS', String(Math.round(run.peakDps || 0))],
       ['PARRIES / KICKS', `${run.counters || 0} / ${run.wallKicks || 0}`]
     ].forEach(([label, val]) => {
       const box = document.createElement('div');
@@ -1164,116 +1165,6 @@ function bootParahuma() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
-    } else if (modal.kind === 'fork') {
-      modalUnlockAt = performance.now() + 300;
-      if (elModalPanel) elModalPanel.classList.add('fork-panel');
-      elModalTitle.textContent = modal.title || 'CHOOSE THE NEXT STAGE';
-      elModalSub.textContent = modal.sub || 'Pick a Stage Door — its house rule equips automatically.';
-      renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
-
-      (modal.doors || []).forEach((door, idx) => {
-        const doorAccent = door.accent || '#dfa43a';
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'mcard door-card';
-        btn.style.borderColor = doorAccent;
-
-        const top = document.createElement('div');
-        top.className = 'door-top';
-
-        const head = document.createElement('div');
-        head.className = 'mcard-head';
-        const nm = document.createElement('div');
-        nm.className = 'mcard-name';
-        nm.style.color = doorAccent;
-        nm.textContent = door.title || door.roomId || `Door ${idx + 1}`;
-        head.appendChild(nm);
-        if (door.hazardTag) {
-          const hazard = document.createElement('span');
-          hazard.className = 'mcard-pill door-hazard';
-          hazard.style.borderColor = doorAccent;
-          hazard.textContent = door.hazardTag;
-          head.appendChild(hazard);
-        }
-        top.appendChild(head);
-
-        if (door.castLine) {
-          top.appendChild(makeRichEl('div', 'door-cast', door.castLine));
-        }
-        const roomDiag = drawDiagramCanvas(door.diagram || door.roomId, doorAccent);
-        roomDiag.classList.add('door-diagram');
-        top.appendChild(roomDiag);
-        btn.appendChild(top);
-
-        const divider = document.createElement('div');
-        divider.className = 'door-divider';
-        const divLbl = document.createElement('span');
-        divLbl.textContent = 'EQUIPS ON ENTRY';
-        divider.appendChild(divLbl);
-        btn.appendChild(divider);
-
-        const rc = door.relicChoice;
-        const rdef = rc ? (rc.def || RELICS[rc.id]) : null;
-        if (rc && rdef) {
-          const relicBox = document.createElement('div');
-          relicBox.className = 'door-relic';
-
-          const rHead = document.createElement('div');
-          rHead.className = 'mcard-head';
-          const rName = document.createElement('div');
-          rName.className = 'door-relic-name';
-          rName.style.color = rdef.accent || '#ffcb47';
-          rName.textContent = rdef.name;
-          const rPill = document.createElement('span');
-          rPill.className = 'mcard-pill';
-          const slotKey = rc.pair || rc.slot || 'snip_von';
-          const slotLabel = (PAIR_META[slotKey] && PAIR_META[slotKey].label) || slotKey.toUpperCase();
-          rPill.textContent = rc.isRecast
-            ? `RECAST LV.${rc.level}`
-            : (rc.isBridge
-              ? 'BRIDGE RELIC'
-              : (rc.isUpgrade ? 'LV.2 UPGRADE' : slotLabel));
-          rHead.appendChild(rName);
-          rHead.appendChild(rPill);
-          relicBox.appendChild(rHead);
-
-          const rRow = document.createElement('div');
-          rRow.className = 'door-relic-row';
-          rRow.appendChild(drawDiagramCanvas(rdef.diagram || rc.id, rdef.accent || doorAccent));
-
-          const triggerTag = rc.triggerTag || rdef.triggerTag;
-          const unlocksCombo = rc.unlocksCombo || rdef.unlocksCombo;
-          if (triggerTag) {
-            const tag = document.createElement('span');
-            const isNewUnlock = !!(unlocksCombo && !sim.hasComboUnlocked(unlocksCombo));
-            tag.className = 'mcard-tag' + (isNewUnlock ? ' unlock' : '');
-            tag.textContent = triggerTag;
-            rRow.appendChild(tag);
-          }
-          relicBox.appendChild(rRow);
-
-          const rawDesc = (rc.isUpgrade || (rc.isRecast && rc.level >= 2))
-            ? (rdef.desc2 || rdef.desc1)
-            : rdef.desc1;
-          relicBox.appendChild(makeRichEl('div', 'mcard-desc', rawDesc));
-          btn.appendChild(relicBox);
-        }
-
-        const keyHint = document.createElement('div');
-        keyHint.className = 'mcard-key';
-        keyHint.textContent = `[${idx + 1}] ENTER & EQUIP`;
-        btn.appendChild(keyHint);
-
-        const pick = () => {
-          if (performance.now() < modalUnlockAt) return;
-          sim.chooseFork(door.roomId);
-          syncLegendAndButtons();
-          syncRelicBar();
-        };
-        btn.addEventListener('click', pick);
-        activePickHandlers.push(pick);
-        elModalCards.appendChild(btn);
-      });
     } else if (modal.kind === 'intermission') {
       modalUnlockAt = performance.now() + 300;
       if (elModalPanel) elModalPanel.classList.add('intermission-panel');
@@ -1593,6 +1484,44 @@ function bootParahuma() {
     syncLegendAndButtons();
     syncRelicBar();
   }
+
+  // Left-hand feed: your damage rate, and the keys for each combo you just pulled off.
+  const feed = document.createElement('div');
+  feed.className = 'combo-feed';
+  const dpsBox = document.createElement('div');
+  dpsBox.className = 'dps-box';
+  const toasts = document.createElement('div');
+  toasts.className = 'combo-toasts';
+  feed.append(dpsBox, toasts);
+  canvas.parentElement.appendChild(feed);
+  const EXTRA_COMBOS = {
+    shatter: { name: 'BLADE SHATTER', formula: '[1:SNIP] [K:RMB] ▶ [3:VON] [K:LMB]' },
+    punish: { name: 'PUNISH', formula: 'MISSED SWING ▶ MELEE' },
+    bowl: { name: 'BOWL', formula: 'THROW ▶ CROWD' }
+  };
+  const live = new Map();
+  sim.onCombo = (kind) => {
+    const entry = EXTRA_COMBOS[kind] || COMBO_CODEX[kind];
+    if (!entry) return;
+    let item = live.get(kind);
+    if (!item) {
+      const el = makeRichEl('div', 'combo-toast', '');
+      const name = makeRichEl('div', 'combo-toast-name', entry.name);
+      el.append(name, makeRichEl('div', 'combo-toast-keys', entry.formula));
+      item = { el, name, label: entry.name, n: 0, timer: 0 };
+      live.set(kind, item);
+    }
+    item.n++;
+    item.name.textContent = item.n > 1 ? `${item.label} ×${item.n}` : item.label;
+    toasts.prepend(item.el);
+    while (toasts.children.length > 3) toasts.lastChild.remove();
+    clearTimeout(item.timer);
+    item.timer = setTimeout(() => { item.el.remove(); live.delete(kind); }, 2600);
+  };
+  setInterval(() => {
+    const dps = sim.getDps();
+    dpsBox.textContent = `DPS ${Math.round(dps)} · PEAK ${Math.round(sim.run.peakDps || 0)}`;
+  }, 200);
 
   sim.onModalChange = showModal;
   sim.onDiscovery = queueDiscovery;

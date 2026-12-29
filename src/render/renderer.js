@@ -1,4 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
+import { RIG_RANGE } from '../game/simulation.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
@@ -46,7 +47,7 @@ function rndHudTextWidth(ctx, str, size = 10) {
 
 // The same "2Q" keycap as the menus, for the canvas HUD. Returns its width.
 function rndKeyCapWidth(ctx, num, key) {
-  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' ? 9 : rndHudTextWidth(ctx, key, 11)) + 9;
+  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' || key === 'LMB' ? 9 : rndHudTextWidth(ctx, key, 11)) + 9;
 }
 
 function rndKeyCap(ctx, x, y, num, key, col) {
@@ -56,13 +57,14 @@ function rndKeyCap(ctx, x, y, num, key, col) {
   pxRect(ctx, x, y + 15, w, 2, col);
   rndHudText(ctx, num, x + 4, y + 2, col, 11, 'left', null);
   const kx = x + 5 + rndHudTextWidth(ctx, num, 11);
-  if (key === 'RMB') {
+  if (key === 'RMB' || key === 'LMB') {
     // a mouse with rounded shoulders and its right button filled
     pxRect(ctx, kx + 2, y + 2, 5, 1, col); pxRect(ctx, kx + 2, y + 13, 5, 1, col);
     pxRect(ctx, kx, y + 4, 1, 8, col); pxRect(ctx, kx + 8, y + 4, 1, 8, col);
     pxRect(ctx, kx + 1, y + 3, 1, 1, col); pxRect(ctx, kx + 7, y + 3, 1, 1, col);
     pxRect(ctx, kx + 1, y + 12, 1, 1, col); pxRect(ctx, kx + 7, y + 12, 1, 1, col);
-    pxRect(ctx, kx + 4, y + 3, 3, 5, col); pxRect(ctx, kx + 7, y + 4, 1, 4, col);
+    if (key === 'RMB') { pxRect(ctx, kx + 4, y + 3, 3, 5, col); pxRect(ctx, kx + 7, y + 4, 1, 4, col); }
+    else { pxRect(ctx, kx + 2, y + 3, 3, 5, col); pxRect(ctx, kx + 1, y + 4, 1, 4, col); }
     pxRect(ctx, kx + 1, y + 7, 7, 1, col);
   } else {
     rndHudText(ctx, key, kx, y + 2, col, 11, 'left', null);
@@ -132,6 +134,7 @@ export class GameRenderer {
     }
 
     this._drawArena(ctx, sim.time);
+    this._drawExits(ctx, sim);
     this._drawEffectsUnder(ctx, sim, juice);
     this._drawToysUnder(ctx, sim);
     this._drawTraps(ctx, sim);
@@ -158,12 +161,20 @@ export class GameRenderer {
       y: sim.player.y + 8,
       draw: () => {
         this._drawNeedles(ctx, sim, 'mantleBack');
+        const lunge = sim.player.lungeFx;
+        ctx.save();
+        if (lunge) { // glide from the start of a lunge instead of popping to the end
+          const k = lunge.t / lunge.max;
+          ctx.translate(Math.round(lunge.dx * k), Math.round(lunge.dy * k));
+        }
         this._drawPlayer(ctx, sim);
+        ctx.restore();
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
     drawQueue.sort((a, b) => a.y - b.y);
     for (let i = 0; i < drawQueue.length; i++) drawQueue[i].draw();
+    this._drawAimAids(ctx, sim);
 
     // Subtle behind-pillar boss silhouette outline so the critic stays readable behind cover
     const boss = sim.getBoss();
@@ -953,6 +964,56 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawExits(ctx, sim) {
+    for (const d of sim.exits || []) {
+      const pulse = Math.floor(sim.time * 6) % 2;
+      pxRect(ctx, d.x - 8, d.y - 17, 17, 30, PAL.ink);
+      pxStrokeRect(ctx, d.x - 8, d.y - 17, 17, 30, d.accent);
+      pxStrokeRect(ctx, d.x - 6, d.y - 15, 13, 28, pulse ? d.accent : PAL.wallTrim);
+      pxEllipseRing(ctx, d.x, d.y + 8, 13, 6, d.accent, 3, Math.floor(sim.time * 12));
+      ctx.save();
+      ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+      rndHudText(ctx, d.title, (d.x - 14) * RND_SCALE, (d.y - 9) * RND_SCALE, d.accent, 12, 'right');
+      rndHudText(ctx, `${d.tag} >`, (d.x - 14) * RND_SCALE, (d.y - 1) * RND_SCALE, '#f2e5c6', 10, 'right');
+      ctx.restore();
+    }
+  }
+
+  // Where the next click will go: RIG's range bubble and landing mark, SNIP's carve target.
+  _drawAimAids(ctx, sim) {
+    const p = sim.player;
+    if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
+    const per = sim.getActivePersona();
+    if (per.id === 'rig') {
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 90; i++) {
+        const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
+        pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
+      }
+      ctx.globalAlpha = 0.85;
+      const reach = sim.rigReach(p);
+      const mx = Math.round(p.x + Math.cos(p.aim) * reach);
+      const my = Math.round(p.y + Math.sin(p.aim) * reach);
+      pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
+      pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
+      ctx.globalAlpha = 1;
+    }
+    const c = sim.carvePreview;
+    if (c && sim.enemies.includes(c.e)) {
+      const e = c.e;
+      const r = e.r + 5 + (Math.floor(sim.time * 8) % 2);
+      rndCornerBrackets(ctx, e.x, e.y, r, '#ff3d9a', true);
+      if (c.d > 30) {
+        pxLine(ctx, p.x, p.y, c.x, c.y, '#ff3d9a', 1);
+        pxEllipseRing(ctx, c.x, c.y + 6, 7, 3, '#ff3d9a');
+      }
+      ctx.save();
+      ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+      rndKeyCap(ctx, Math.round(e.x * RND_SCALE - 11), Math.round((e.y - r - 11) * RND_SCALE), '1', 'LMB', '#ff6cb4');
+      ctx.restore();
+    }
+  }
+
   _drawPlayer(ctx, sim) {
     const p = sim.player;
     const per = sim.getActivePersona();
@@ -1687,12 +1748,10 @@ export class GameRenderer {
     }
 
     rndHudText(ctx, 'DASH [SPC]', RND_HUD_W - 170, 31, PAL.parchmentHi, 10, 'left', null);
-    for (let i = 0; i < 2; i++) {
-      const full = i < p.dashCharges;
-      pxRect(ctx, RND_HUD_W - 44 + i * 16, 31, 13, 10, PAL.ink);
-      pxRect(ctx, RND_HUD_W - 43 + i * 16, 32, 11, 8, full ? PAL.mint : '#2b2029');
-      if (full) pxRect(ctx, RND_HUD_W - 43 + i * 16, 32, 11, 2, '#d9fff0');
-    }
+    const dashFull = p.dashCharges > 0;
+    pxRect(ctx, RND_HUD_W - 58, 31, 45, 10, PAL.ink);
+    pxRect(ctx, RND_HUD_W - 57, 32, dashFull ? 43 : Math.round(43 * Math.min(1, p.dashRecharge / 1.1)), 8, dashFull ? PAL.mint : '#6e5c70');
+    if (dashFull) pxRect(ctx, RND_HUD_W - 57, 32, 43, 2, '#d9fff0');
 
     // Status tags underneath top-right box (Momentum / Mantle / Prisms / Scene Steal)
     let tagY = 55;

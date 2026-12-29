@@ -71,6 +71,8 @@ function simPointToSegDist(px, py, x0, y0, x1, y1) {
 }
 
 const DEATH_SECONDS = 2.3;
+const DASH_COOLDOWN = 1.1;
+export const RIG_RANGE = 110; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
@@ -165,6 +167,10 @@ export class GameSimulation {
 
   _advanceRunStep(next) {
     if (!next) return;
+    if (next === 'doors') {
+      this._openDoors();
+      return;
+    }
     if (next === 'scene_1_2') {
       this.run.sceneIndex = 1;
       const cfg = getSceneConfig(this.run);
@@ -215,7 +221,45 @@ export class GameSimulation {
     this._advanceRunStep(next);
   }
 
+  _forkAsRelicPick(fork) {
+    const choices = [];
+    for (const door of fork.doors) {
+      const c = door.relicChoice;
+      if (c && !choices.some((o) => o.id === c.id)) choices.push(c);
+    }
+    this.forkDoors = fork.doors;
+    this.forkScene = fork.nextSceneIndex ?? 1;
+    return {
+      kind: 'relic',
+      title: fork.act === 2 ? 'PICK 1 STAGE STEP' : 'PICK 1 HOUSE RULE',
+      sub: 'Then walk through a door to choose your route.',
+      choices,
+      nextStep: 'doors',
+      healOnClose: false,
+      bonusUnlock: fork.bonusUnlock
+    };
+  }
+
+  _openDoors() {
+    const b = ARENA.bounds;
+    this.exits = this.forkDoors.map((d, i) => ({
+      x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.5,
+      roomId: d.roomId, otherRoomId: d.otherRoomId, title: d.title, tag: d.hazardTag, accent: d.accent
+    }));
+    this.stageBanner = { text: 'CHOOSE YOUR DOOR', sub: 'WALK THROUGH TO CONTINUE', timer: 2.2, max: 2.2 };
+    if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
+  }
+
+  takeExit(door) {
+    this.run.pickedForkRoom = door.roomId;
+    this.run.unpickedForkRoom = door.otherRoomId || null;
+    this.run.sceneIndex = this.forkScene;
+    const cfg = getSceneConfig(this.run);
+    this.enterRoom(cfg.roomId, cfg);
+  }
+
   _setPendingModal(modal) {
+    if (modal && modal.kind === 'fork') modal = this._forkAsRelicPick(modal);
     this.run.pendingModal = modal;
     let playedUnlock = false;
     let playedHijack = false;
@@ -245,6 +289,9 @@ export class GameSimulation {
     this.dead = false;
     this.dyingTimer = 0;
     this.dyingMax = DEATH_SECONDS;
+    this.exits = [];
+    this.dpsLog = [];
+    this.carvePreview = null;
     this.actCleared = false;
     this.bossVictory = false;
     this.victoryTitle = '';
@@ -269,6 +316,9 @@ export class GameSimulation {
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
+    this.exits = [];
+    this.dpsLog = [];
+    this.carvePreview = null;
     this.needles = [];
     this.traps = [];
     this.dice = [];
@@ -323,6 +373,9 @@ export class GameSimulation {
     this.input.clearTransient();
     this.enemies = [];
     this.slugs = [];
+    this.exits = [];
+    this.dpsLog = [];
+    this.carvePreview = null;
     this.needles = [];
     this.traps = [];
     this.dice = [];
@@ -393,26 +446,6 @@ export class GameSimulation {
     const next = m.nextStep;
     this._setPendingModal(null);
     this._advanceRunStep(next);
-  }
-
-  chooseFork(roomId) {
-    const m = this.run.pendingModal;
-    if (!m || m.kind !== 'fork' || !Array.isArray(m.doors) || m.doors.length === 0) return;
-    const door = m.doors.find((d) => d.roomId === roomId) || m.doors[0];
-    if (door.relicChoice) {
-      if (door.relicChoice.id === '__encore_heal') {
-        this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
-        this.player.encore = clampVal(this.player.encore + 50, 0, this.player.maxEncore);
-      } else {
-        applyRelicChoice(this.run.relics, door.relicChoice.id, { recast: !!door.relicChoice.isRecast });
-      }
-    }
-    this.run.pickedForkRoom = door.roomId;
-    this.run.unpickedForkRoom = door.otherRoomId || null;
-    this.run.sceneIndex = m.nextSceneIndex ?? 1;
-    this._setPendingModal(null);
-    const cfg = getSceneConfig(this.run);
-    this.enterRoom(cfg.roomId, cfg);
   }
 
   chooseIntermission(dealIdx) {
@@ -579,6 +612,7 @@ export class GameSimulation {
     this.bossPayoffKinds.add(kind);
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
+    if (kind !== 'break' && this.onCombo) this.onCombo(kind);
     if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
     if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
@@ -845,6 +879,8 @@ export class GameSimulation {
       }
     }
 
+    const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
+    if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
     if (!e.isDummy && finalDmg > 0) {
       this.run.dmgDealt = (this.run.dmgDealt || 0) + finalDmg;
@@ -960,7 +996,7 @@ export class GameSimulation {
     p.ctrMissedCue = false;
     p.iframes = Math.max(p.iframes, 0.35);
     // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
-    p.dashCharges = Math.min(2, p.dashCharges + 1);
+    p.dashCharges = 1;
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
       const sc = p.cds[PERSONA_ORDER[i]];
       if (!sc) continue;
@@ -1192,15 +1228,12 @@ export class GameSimulation {
   doDash(moveVec) {
     const p = this.player;
     if (p.dashTimer > 0) return;
-    const isFreeChain = p.dashGrace > 0 && p.chainDashCount < 1;
-    if (!isFreeChain && p.dashCharges <= 0) return;
+    if (p.dashCharges <= 0) return;
 
     const per = this.getActivePersona();
-    if (isFreeChain) p.chainDashCount++;
-    else {
-      p.dashCharges--;
-      p.chainDashCount = p.dashGrace > 0 ? Math.min(2, p.chainDashCount + 1) : 0;
-    }
+    p.dashCharges--;
+    p.dashRecharge = 0;
+    p.chainDashCount = p.dashGrace > 0 ? Math.min(2, p.chainDashCount + 1) : 0;
 
     p.dashTimer = per.dash.duration; p.dashGrace = 0;
     p.pendingSwing = 0;
@@ -1213,7 +1246,6 @@ export class GameSimulation {
     p.dashDx = dx / len; p.dashDy = dy / len;
     p.lastDashDirX = p.dashDx; p.lastDashDirY = p.dashDy;
 
-    if (isFreeChain) this.j.floatText(p.x, p.y - 16, 'CHAIN!', per.accent, 0.45, { kind: 'word' });
     this.j.spark(p.x, p.y + 4, per.accent, 5, 44, 0.2);
     this.sfx.dash(p.chainDashCount);
   }
@@ -1341,6 +1373,32 @@ export class GameSimulation {
     }
   }
 
+  rigReach(p) {
+    const inp = this.input;
+    if (!inp.mouseMoved || inp.touchActive) return RIG_RANGE;
+    return clampVal(distBetween(p.x, p.y, inp.mouseX, inp.mouseY), 14, RIG_RANGE);
+  }
+
+  // The primed foe a SNIP swing would lunge to, and where the lunge would end.
+  findCarveTarget(aim) {
+    if (!this.hasComboUnlocked('carve')) return null;
+    const p = this.player;
+    let target = null;
+    let best = 64.001;
+    for (const e of this.enemies) {
+      const primed = e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2;
+      if (!primed || e.carveCd > 0) continue;
+      const d = distBetween(p.x, p.y, e.x, e.y);
+      if (d > 64 || d >= best) continue;
+      if (Math.abs(simWrapAngle(angleBetween(p.x, p.y, e.x, e.y) - aim)) <= 1.25) { best = d; target = e; }
+    }
+    if (!target) return null;
+    const la = angleBetween(p.x, p.y, target.x, target.y);
+    const stepDist = Math.min(44, Math.max(0, best - (target.r + p.r + 2)));
+    const pt = pushPointOutOfBlocks(p.x + Math.cos(la) * stepDist, p.y + Math.sin(la) * stepDist, p.r, ARENA.bounds, ARENA.pillars);
+    return { e: target, d: best, la, x: pt.x, y: pt.y };
+  }
+
   doPrimary(aim, released = false) {
     const p = this.player;
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
@@ -1367,37 +1425,19 @@ export class GameSimulation {
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
       const kb = per.primary.knockback[step] * wk.mult;
 
-      // CARVE Execution Lunge toward nearest primed enemy within 64px (+-1.25 rad)
-      if (this.hasComboUnlocked('carve')) {
-        let carveTarget = null;
-        let carveBestD = 64.001;
-        for (let i = 0; i < this.enemies.length; i++) {
-          const e = this.enemies[i];
-          const primed = e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2;
-          if (!primed || e.carveCd > 0) continue;
-          const d = distBetween(p.x, p.y, e.x, e.y);
-          if (d > 64 || d >= carveBestD) continue;
-          const diff = Math.abs(simWrapAngle(angleBetween(p.x, p.y, e.x, e.y) - aim));
-          if (diff <= 1.25) {
-            carveBestD = d;
-            carveTarget = e;
-          }
-        }
-        if (carveTarget && carveBestD > rad) {
-          const oldX = p.x;
-          const oldY = p.y;
-          const la = angleBetween(p.x, p.y, carveTarget.x, carveTarget.y);
-          const stepDist = Math.min(44, Math.max(0, carveBestD - (carveTarget.r + p.r + 2)));
-          const pt = pushPointOutOfBlocks(p.x + Math.cos(la) * stepDist, p.y + Math.sin(la) * stepDist, p.r, ARENA.bounds, ARENA.pillars);
-          p.x = pt.x;
-          p.y = pt.y;
-          p.iframes = Math.max(p.iframes, 0.14);
-          this.j.addBeam(oldX, oldY, p.x, p.y, '#ff3d9a', 0.22);
-          this.j.spark(oldX, oldY, '#ff3d9a', 6, 48, 0.2);
-          aim = la;
-          p.aim = la;
-          p.flip = Math.cos(la) < 0;
-        }
+      // CARVE lunge: the preview reticle shows this target before you click.
+      const carve = this.findCarveTarget(aim);
+      if (carve && carve.d > rad) {
+        const oldX = p.x;
+        const oldY = p.y;
+        p.x = carve.x; p.y = carve.y;
+        p.lungeFx = { dx: oldX - p.x, dy: oldY - p.y, t: 0.14, max: 0.14 };
+        p.iframes = Math.max(p.iframes, 0.14);
+        this.j.addBeam(oldX, oldY, p.x, p.y, '#ff3d9a', 0.35);
+        this.j.spark(oldX, oldY, '#ff3d9a', 6, 48, 0.2);
+        aim = carve.la;
+        p.aim = aim;
+        p.flip = Math.cos(aim) < 0;
       }
 
       p.vx += Math.cos(aim) * (step === 2 ? 96 : 58);
@@ -1472,7 +1512,10 @@ export class GameSimulation {
         }
       }
       let slugSpeed = wk.active ? 300 : 240;
-      let slugHang = 0.48;
+      let slugHang = 0;
+      // Fly to the cursor, capped at RIG_RANGE (no cursor on touch: full range).
+      const reach = this.rigReach(p);
+      slugHang = Math.max(0.02, (reach - 9) / slugSpeed);
       let bestPrismD = 166;
       for (const n of this.needles) {
         if (n.mode !== 'prism' || n.life <= 0) continue;
@@ -2187,9 +2230,9 @@ export class GameSimulation {
       this.comboTimer -= dt;
       if (this.comboTimer <= 0) this.combo = 0;
     }
-    if (p.dashCharges < 2) {
+    if (p.dashCharges < 1) {
       p.dashRecharge += dt;
-      if (p.dashRecharge >= 1.3) { p.dashRecharge = 0; p.dashCharges++; }
+      if (p.dashRecharge >= DASH_COOLDOWN) { p.dashRecharge = 0; p.dashCharges = 1; }
     }
 
     if (p.barrageTicks > 0) {
@@ -2245,13 +2288,15 @@ export class GameSimulation {
       const queued = (name, wait) => this.input.peekBuffered(name) && wait <= 0 || wait > (this.input.buffers[name] || 0) && this.input.peekBuffered(name) ? this.input.consumeBuffered(name) : false;
       const cd = () => p.cds[this.getActivePersona().id];
       if (queued('ctr', Math.max(p.ctrCd, p.ctrActive))) this.doCounter();
-      const canDash = p.dashTimer <= 0 && (p.dashCharges > 0 || (p.dashGrace > 0 && p.chainDashCount < 1));
+      const canDash = p.dashTimer <= 0 && p.dashCharges > 0;
       if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
       if (queued('sp1', cd().q)) this.doSpellQ(aim);
       if (queued('sp2', cd().w)) this.doSpellW(aim);
       const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
+      this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
+      if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.pendingSwing > 0) {
         p.pendingSwing -= dt * (1 + 0.1 * this.phraseRank());
         if (p.pendingSwing <= 0) { p.pendingSwing = 0; this.doPrimary(aim, true); }
@@ -2412,7 +2457,7 @@ export class GameSimulation {
       p.dashTimer = 0.13; p.dashGrace = 0.14; p.wallKickCd = 0.24;
       p.vx = p.dashDx * 140; p.vy = p.dashDy * 140;
       if (p.dashCharges === 0) p.dashCharges = 1;
-      else p.dashRecharge = Math.min(1.29, p.dashRecharge + 0.75);
+      else p.dashRecharge = Math.min(DASH_COOLDOWN - 0.01, p.dashRecharge + 0.75);
       this.run.wallKicks = (this.run.wallKicks || 0) + 1;
       p.wallKickStacks = Math.min(2, (p.wallKickStacks || 0) + 1);
       p.wallKickBoostTimer = 1.8;
@@ -2747,7 +2792,10 @@ export class GameSimulation {
         s.hangTimer -= dt;
         if (s.hangPhase === 'zip' && s.hangTimer <= 0) {
           s.hangPhase = 'hover'; s.hangTimer = 1.65;
-          s.vx = Math.cos(s.baseAngle) * 16; s.vy = Math.sin(s.baseAngle) * 16;
+          const drift = s.aimed ? 0 : 16; // an aimed slug parks exactly where it was sent
+          s.vx = Math.cos(s.baseAngle) * drift; s.vy = Math.sin(s.baseAngle) * drift;
+        } else if (s.hangPhase === 'hover' && s.hangTimer <= 0 && s.aimed && !s.seek && !s.staked && !s.boosted) {
+          s.life = 0;
         } else if (s.hangPhase === 'hover' && s.hangTimer <= 0) {
           s.hangPhase = 'accel';
           if (s.seek && this.enemies.length) {
@@ -3042,7 +3090,12 @@ export class GameSimulation {
     }
 
     // 2-Wave reinforcement trigger + Room-clear progression in Run & Combat modes
-    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory) {
+    for (const door of this.exits) {
+      door.arm = Math.max(0, door.arm - dt);
+      if (door.arm <= 0 && distBetween(this.player.x, this.player.y, door.x, door.y) <= 13) { this.takeExit(door); break; }
+    }
+
+    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && this.exits.length === 0) {
       if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
         this.wave2Triggered = true;
         for (const [kind, sx, sy] of this.wave2Spawns) {
@@ -3062,6 +3115,16 @@ export class GameSimulation {
     }
 
     this.lastSimMs = performance.now() - t0;
+  }
+
+  // Damage per second over the last 3 seconds of play.
+  getDps() {
+    while (this.dpsLog.length && this.time - this.dpsLog[0].t > 3) this.dpsLog.shift();
+    let sum = 0;
+    for (const hit of this.dpsLog) sum += hit.d;
+    const dps = sum / 3;
+    this.run.peakDps = Math.max(this.run.peakDps || 0, dps);
+    return dps;
   }
 
   phraseRank() {
