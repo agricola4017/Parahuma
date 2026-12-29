@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { FRENZY_SECONDS, HEAT_READY, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
@@ -1073,6 +1073,7 @@ export class GameRenderer {
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
     if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
+    if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
     if (!buffs.length) return;
@@ -1101,6 +1102,14 @@ export class GameRenderer {
         pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
       }
       ctx.globalAlpha = 0.85;
+      // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
+      const inside = sim.enemies.some((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r <= POINT_BLANK);
+      ctx.globalAlpha = inside ? 0.9 : 0.25;
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 - sim.time;
+        pxRect(ctx, p.x + Math.cos(a) * POINT_BLANK, p.y + Math.sin(a) * POINT_BLANK, inside ? 2 : 1, 1, inside ? '#ffcb47' : per.accent);
+      }
+      ctx.globalAlpha = 1;
       const reach = sim.rigReach(p);
       const mx = Math.round(p.x + Math.cos(p.aim) * reach);
       const my = Math.round(p.y + Math.sin(p.aim) * reach);

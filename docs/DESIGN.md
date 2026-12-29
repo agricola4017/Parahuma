@@ -46,7 +46,7 @@
 | | Basic attack (`LMB`) | Skill it asks for |
 | :--- | :--- | :--- |
 | **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Shift or a hit cancels. Hold, **dash**, release for a **Draw Cut** along the path | Commit at the right moment |
-| **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
+| **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites). **Point blank** shots hit 1.25x and refund the round | Aim |
 | **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), The haymaker launches and dazes; partners cash it in. Held too long, the gauntlets **overheat** and lock until they cool. Swap in and punch a foe SNIP or RIG just hit for **FRENZY**: 3s of faster, heat-free punches | Stay on the target, then hand off |
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
@@ -55,6 +55,7 @@
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
+* **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.

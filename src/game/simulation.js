@@ -85,6 +85,15 @@ export const FRENZY_SECONDS = 3;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
 const DRAW_CUT_GRACE = 0.25;
+// Boss DISARM: a warning, then no attacks while violet rings with one gap roll out. Survive it, the boss is winded.
+const DISARM_FIRST = 10;
+const DISARM_EVERY = 16;
+const DISARM_WARN = 1.1;
+const DISARM_WINDED = 2.5;
+export const DISARM_SECONDS = 4.5; // phase 2 runs longer
+// RIG up close: a shot that lands with the foe this near hits harder and comes back to the clip.
+export const POINT_BLANK = 36; // gap between RIG and the foe's edge
+const POINT_BLANK_MULT = 1.25;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -420,6 +429,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = false;
+    p.disarmed = false; this.disarm = null;
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
@@ -1420,8 +1430,62 @@ export class GameSimulation {
   }
 
   // Bosses (and Act 2 hecklers) mix trick shots into their pattern, one kind at a time.
+  _disarm(dt) {
+    const p = this.player;
+    const d = this.disarm;
+    if (!d) {
+      p.disarmed = false;
+      if (this.stageTransition || !this.started) return;
+      const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
+      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge)/.test(boss.state)) return;
+      boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
+      if (boss.disarmCd > 0) return;
+      const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
+      this.disarm = { boss, t: 0, dur, wave: 0, nextWave: DISARM_WARN, gap: angleBetween(boss.x, boss.y, p.x, p.y) };
+      boss.telegraph = null; boss.danmakuActive = false; boss.vx = 0; boss.vy = 0;
+      this.stageBanner = { text: 'PROPS DOWN!', sub: 'NO ATTACKS - FIND THE GAP', timer: 1.6, max: 1.6, col: '#c77dff' };
+      this.j.addRing(boss.x, boss.y, 46, '#c77dff', DISARM_WARN);
+      this.sfx.curtainRise();
+      return;
+    }
+    const boss = d.boss;
+    // gone, or broken by something already on the floor: it ends early
+    if (!this.enemies.includes(boss) || boss.hp <= 0 || boss.stunTimer > 0) {
+      this.disarm = null; p.disarmed = false; boss.disarmCd = DISARM_EVERY;
+      return;
+    }
+    d.t += dt;
+    p.disarmed = d.t >= DISARM_WARN;
+    if (!p.disarmed) return;
+    if (d.t >= DISARM_WARN + d.dur) {
+      this.disarm = null; p.disarmed = false; boss.disarmCd = DISARM_EVERY;
+      boss.stunTimer = DISARM_WINDED; boss.exposedTimer = DISARM_WINDED;
+      this.j.floatText(boss.x, boss.y - 26, 'WINDED! HIT IT!', '#ffcb47', 1.1, { kind: 'word' });
+      this.sfx.playNoise(0.3, 900, 0.2);
+      return;
+    }
+    if (d.t >= d.nextWave) {
+      d.nextWave += 0.8;
+      const COUNT = 30;
+      const HALF_GAP = Math.PI / 6;
+      // the gap walks, so you have to move with it
+      d.gap += (d.wave % 4 < 2 ? 1 : -1) * 0.55;
+      for (let i = 0; i < COUNT; i++) {
+        const a = (i / COUNT) * Math.PI * 2;
+        if (Math.abs(simWrapAngle(a - d.gap)) < HALF_GAP) continue;
+        this.slugs.push(makeSlug({
+          x: boss.x + Math.cos(a) * 18, y: boss.y + Math.sin(a) * 18, vx: Math.cos(a) * 55, vy: Math.sin(a) * 55,
+          r: 3, team: 'e', dmg: 1, col: '#a855f7', life: 5, heavy: true
+        }));
+      }
+      d.wave++;
+      this.j.addRing(boss.x, boss.y, 22, '#c77dff', 0.25);
+      this.sfx.shot();
+    }
+  }
+
   _trickShots(dt) {
-    if (this.stageTransition) return;
+    if (this.stageTransition || this.disarm) return;
     for (const e of this.enemies) {
       const boss = e.isBoss;
       if (!boss && !(e.kind === 'heckler' && this.run.act === 2)) continue;
@@ -1553,6 +1617,7 @@ export class GameSimulation {
 
   doPrimary(aim, released = false, charge = 0) {
     const p = this.player;
+    if (p.disarmed) return;
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
@@ -1714,6 +1779,7 @@ export class GameSimulation {
       });
       rSlug.hangTimer = slugHang;
       rSlug.aimed = true;
+      rSlug.chip = true;
       this.slugs.push(rSlug);
       this.sfx.shot();
       if (--p.ammo <= 0) this.startReload();
@@ -2514,6 +2580,11 @@ export class GameSimulation {
       const queued = (name, wait) => this.input.peekBuffered(name) && wait <= 0 || wait > (this.input.buffers[name] || 0) && this.input.peekBuffered(name) ? this.input.consumeBuffered(name) : false;
       const cd = () => p.cds[this.getActivePersona().id];
       if (queued('ctr', Math.max(p.ctrCd, p.ctrActive))) this.doCounter();
+      // disarmed: presses are dropped, not saved up. Moving, dashing, parrying and swapping still work.
+      if (p.disarmed) {
+        p.pendingSwing = 0;
+        for (const a of ['atk', 'sp1', 'sp2', 'sp3', 'sp4', 'reload']) this.input.consumeBuffered(a);
+      }
       const canDash = p.dashTimer <= 0 && p.dashCharges > 0;
       if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
       if (queued('sp1', cd().q)) this.doSpellQ(aim);
@@ -3031,6 +3102,7 @@ export class GameSimulation {
       if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
+    this._disarm(dt);
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
@@ -3095,7 +3167,15 @@ export class GameSimulation {
               // Precision: an aimed shot (not a parked, drifting one) through the middle counts double.
               const off = Math.abs((e.x - proj.x) * proj.vy - (e.y - proj.y) * proj.vx) / speed;
               const bullseye = proj.aimed && proj.hangPhase !== 'hover' && off <= Math.max(3, e.r * 0.3);
-              const hitDmg = bullseye ? proj.dmg * 2 : proj.dmg;
+              const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
+                && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
+              const hitDmg = Math.round((bullseye ? proj.dmg * 2 : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
+              if (close) {
+                proj.chip = false; // one refund per round
+                if (!(this.player.reload > 0)) this.player.ammo = Math.min(RIG_CLIP, this.player.ammo + 1);
+                this.j.floatText(e.x, e.y - 28, 'POINT BLANK!', '#5ee0a8', 0.6, { kind: 'word' });
+                this.j.bump(1.6, 0.02);
+              }
               if (bullseye) {
                 this.j.floatText(e.x, e.y - 20, 'BULLSEYE!', '#ffcb47', 0.6, { kind: 'word' });
                 this.sfx.slice();
@@ -3263,7 +3343,7 @@ export class GameSimulation {
       }
 
       if (e.isBoss) {
-        if (this.started) {
+        if (this.started && !(this.disarm && this.disarm.boss === e)) { // its own AI waits out a disarm
           if (e.bossId === 'misscue') updateMissCue(e, this, dt);
           else updateLordPanning(e, this, dt);
         }
