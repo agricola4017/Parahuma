@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { DISARM_WARN, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
@@ -1073,7 +1073,7 @@ export class GameRenderer {
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
     if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
-    if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - DISARM_WARN) / sim.disarm.dur, '#c77dff']);
+    if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
     if (!buffs.length) return;

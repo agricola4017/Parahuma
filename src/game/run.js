@@ -384,12 +384,13 @@ export function getSceneConfig(runState) {
       spawns: [
         ['ticketTaker', 188, 72],
         ['ticketTaker', 194, 134],
-        ['heckler', 256, 70]
+        ['heckler', 256, 70],
+        ['usher', 238, 108]
       ],
       wave2: [
         ['ticketTaker', 252, 62],
         ['ticketTaker', 252, 146],
-        ['usher', 270, 102]
+        ['heckler', 270, 102]
       ]
     };
   }
