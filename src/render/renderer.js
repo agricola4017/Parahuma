@@ -670,9 +670,9 @@ export class GameRenderer {
       pxText(ctx, `PRISMS:${prismCount}`, WORLD_W - 4, 20, PAL.mint, PAL.ink, 'right');
     }
 
-    // Bottom-center Q / W / E / R Spell Strip (4 slots x 44px = 176px, x=72..248)
+    // Bottom-center RMB / Q / E / R Spell Strip (4 slots x 44px = 176px, x=72..248)
     const keys = ['q', 'w', 'e', 'r'];
-    const labels = ['Q', 'W', 'E', 'R'];
+    const labels = ['RMB', 'Q', 'E', 'R'];
     const unhingedPulse = p.unhingedReady && Math.floor(sim.time * 10) % 2 === 0;
     for (let i = 0; i < keys.length; i++) {
       const sp = per.spells[keys[i]];
@@ -697,9 +697,12 @@ export class GameRenderer {
     }
 
     if (!sim.started && !sim.dead) {
-      pxRect(ctx, WORLD_W / 2 - 80, WORLD_H - 29, 160, 12, PAL.ink);
-      pxStrokeRect(ctx, WORLD_W / 2 - 80, WORLD_H - 29, 160, 12, PAL.brass);
-      pxText(ctx, 'RMB MOVE | LMB/A ATK | QWER SPELLS', WORLD_W / 2, WORLD_H - 25, PAL.brassLight, null, 'center');
+      const hint = 'WASD MOVE | LMB ATK | RMB/Q/E/R SPELLS';
+      const hintW = pxTextWidth(hint) + 14;
+      const hintX = Math.round(WORLD_W / 2 - hintW / 2);
+      pxRect(ctx, hintX, WORLD_H - 29, hintW, 12, PAL.ink);
+      pxStrokeRect(ctx, hintX, WORLD_H - 29, hintW, 12, PAL.brass);
+      pxText(ctx, hint, WORLD_W / 2, WORLD_H - 25, PAL.brassLight, null, 'center');
     }
 
     if (sim.dead) {

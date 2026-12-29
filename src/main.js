@@ -36,12 +36,12 @@ function bootParahuma() {
     btnSfx.classList.toggle('on', sfx.enabled);
 
     elLegend.innerHTML =
-      `<span><kbd>RMB</kbd> Move</span>` +
-      `<span><kbd>LMB/A</kbd> ${per.primary.name}</span>` +
-      `<span><kbd>Q/W/E/R</kbd> Spells</span>` +
-      `<span><kbd>S/1-3</kbd> Shift</span>` +
-      `<span><kbd>D/Spc</kbd> Dash</span>` +
-      `<span><kbd>F</kbd> Counter</span>`;
+      `<span><kbd>WASD</kbd> Move</span>` +
+      `<span><kbd>LMB</kbd> ${per.primary.name}</span>` +
+      `<span><kbd>RMB/Q/E/R</kbd> Spells</span>` +
+      `<span><kbd>F/1-3/Wheel</kbd> Shift</span>` +
+      `<span><kbd>Space</kbd> Dash</span>` +
+      `<span><kbd>Shift</kbd> Counter</span>`;
   }
 
   let lastPersonaIdx = sim.player.personaIndex;

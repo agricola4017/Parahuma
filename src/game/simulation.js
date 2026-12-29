@@ -369,7 +369,6 @@ export class GameSimulation {
     p.dashDy = dy / len;
     p.lastDashDirX = p.dashDx;
     p.lastDashDirY = p.dashDy;
-    this.input.clearMoveGoal();
 
     if (isFreeChain) this.j.floatText(p.x, p.y - 16, 'CHAIN!', per.accent, 0.45);
     this.j.spark(p.x, p.y + 4, per.accent, 5, 44, 0.2);
@@ -889,9 +888,6 @@ export class GameSimulation {
     const aim = this.input.getAimAngle(p.x, p.y, this.enemies, p.aim);
     if (this.started) {
       p.aim = aim;
-      if (this.input.consumeBuffered('moveClick') && this.input.moveGoal) {
-        this.clickMarker = { x: this.input.moveGoal.x, y: this.input.moveGoal.y, timer: 0.36, max: 0.36 };
-      }
       if (this.input.consumeBuffered('shift')) this.shiftPersona(p.personaIndex + 1, sprites);
       if (this.input.consumeBuffered('shiftPrev')) this.shiftPersona(p.personaIndex - 1, sprites);
       if (this.input.consumeBuffered('shift0')) this.shiftPersona(0, sprites);
@@ -899,10 +895,10 @@ export class GameSimulation {
       if (this.input.consumeBuffered('shift2')) this.shiftPersona(2, sprites);
       if (this.input.consumeBuffered('ctr')) this.doCounter();
       if (this.input.consumeBuffered('dash')) this.doDash(moveVec);
-      if (this.input.consumeBuffered('spQ')) this.doSpellQ(aim);
-      if (this.input.consumeBuffered('spW')) this.doSpellW(aim);
-      if (this.input.consumeBuffered('spE')) this.doSpellE(aim);
-      if (this.input.consumeBuffered('spR')) this.doSpellR(aim);
+      if (this.input.consumeBuffered('sp1')) this.doSpellQ(aim);
+      if (this.input.consumeBuffered('sp2')) this.doSpellW(aim);
+      if (this.input.consumeBuffered('sp3')) this.doSpellE(aim);
+      if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
       if (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld()) this.doPrimary(aim);
     }
 

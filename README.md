@@ -45,7 +45,7 @@ src/
     pixels.js        # Integer-snapped Bresenham lines, ellipses, 4x4 Bayer dither, 3x5 bitmap font
     assets/          # Programmatic pixel art banks (environment, characters, abilities, fracture)
     sprites.js       # Sprite bank wiring + animation frame selection
-    renderer.js      # Arena, lighting, glitch transitions, bark banner, QWER strip, F3 debug
+    renderer.js      # Arena, lighting, glitch transitions, bark banner, spell strip, F3 debug
   main.js            # Bootstraps canvas, UI controls, fixed-timestep RAF loop
 ```
 
@@ -61,14 +61,14 @@ src/
 | Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting needles wrap **VON** (`4.5s`), blade-clamp fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
-| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`W`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst |
+| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst |
 | Rapid Shifts → **Fracture Heat** | Shifting rapidly climbs Fracture Heat (`0–3`), firing split-soul glitch frames, corner brackets, arguing voice barks, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
-| **Timing Counter** (`F` / `Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
+| **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
 
 ## Movement Tech
 
-* **MOBA Click-to-Move + Momentum:** Right-click (`RMB`) sets a crisp floor click marker; Arrow keys also move and cancel the goal. Weighted accel/decel with `65%` dash momentum carry into a `0.14s` glide window (`+2` dmg Dash-Strike).
-* **Chain-Dash:** Tapping `D` / `Space` cleanly inside the `0.14s` glide window triggers **1 free faster rhythmic Chain-Dash** (rising pitch).
+* **WASD + 360° Mouse Aim:** Weighted accel/decel with `65%` dash momentum carry into a `0.14s` glide window (`+2` dmg Dash-Strike). Touch/keyboard-only play automatically falls back to nearest-target auto-aim when no mouse is moving.
+* **Chain-Dash:** Tapping `Space` cleanly inside the `0.14s` glide window triggers **1 free faster rhythmic Chain-Dash** (rising pitch).
 * **Wall-Kick / Pillar-Bounce:** Dashing into outer walls or brass pillars reflects cleanly with 35% steering blend toward movement/aim and refunds dash recharge.
 * **Persona Shift-Step & Fracture Hijack:** Shifting cancels recovery with a directional `+135 px/s` snap-step, split-soul phantom peel, psyche mask burst, scanline tear, glitching HUD portrait, and comic quote bark.
 * **Signature Persona Dashes:**
@@ -80,12 +80,13 @@ src/
 
 | Action | Windows | Touch |
 | --- | --- | --- |
-| Move | `RMB` click/hold (or Arrows) | Left stick |
-| Primary Attack | `LMB` / `A` | `ATK` |
-| Spells (`1 / 1 / 2 / 3 Pips`) | `Q` / `W` / `E` / `R` | `Q` / `W` / `E` / `R!` |
-| Shift Persona | `S` / `Tab` / `1-3` / Wheel | `SFT` |
-| Dash | `D` / `Space` | `DSH` |
-| Timing Counter | `F` / `Shift` | `CTR` |
+| Move | `WASD` / Arrows | Left stick |
+| Aim | Mouse (360°; auto-aim fallback on touch) | Auto-aim |
+| Primary Attack | `LMB` | `ATK` |
+| Spells (`1 / 1 / 2 / 3 Pips`) | `RMB` / `Q` / `E` / `R` | `SP1` / `SP2` / `SP3` / `ULT!` |
+| Shift Persona | `F` / `Tab` / `1-3` / Wheel | `SFT` |
+| Dash | `Space` | `DSH` |
+| Timing Counter | `Shift` | `CTR` |
 | Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
 | Reset | `Backspace` or top button | Top button |

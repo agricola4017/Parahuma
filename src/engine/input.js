@@ -14,8 +14,6 @@ export class InputManager {
     this.mouseY = worldH * 0.52;
     this.mouseMoved = false;
     this.lmb = false;
-    this.rmb = false;
-    this.moveGoal = null;
     this.touchActive = false;
     this.stickX = 0;
     this.stickY = 0;
@@ -45,18 +43,11 @@ export class InputManager {
     return (this.buffers[name] || 0) > 0;
   }
 
-  clearMoveGoal() {
-    this.moveGoal = null;
-  }
-
   tick(dt) {
     for (const key in this.buffers) {
       if (this.buffers[key] > 0) {
         this.buffers[key] = Math.max(0, this.buffers[key] - dt);
       }
-    }
-    if (this.rmb && !this.touchActive) {
-      this.moveGoal = { x: this.mouseX, y: this.mouseY };
     }
   }
 
@@ -65,50 +56,34 @@ export class InputManager {
     this.buffers = Object.create(null);
     this.held.atk = false;
     this.lmb = false;
-    this.rmb = false;
-    this.moveGoal = null;
     this.stickX = 0;
     this.stickY = 0;
   }
 
-  getMoveVector(playerX = 0, playerY = 0) {
-    // 1. Touch stick overrides click-to-move
+  getMoveVector() {
+    // 1. Touch stick overrides keyboard
     if (Math.hypot(this.stickX, this.stickY) > 0.05) {
-      this.moveGoal = null;
       const n = normalizeVec(this.stickX, this.stickY);
       return n.len > 1 ? { x: n.x, y: n.y, len: 1 } : { x: this.stickX, y: this.stickY, len: n.len };
     }
 
-    // 2. Optional Arrow keys override click-to-move
+    // 2. WASD / Arrow keys
     let ax = 0;
     let ay = 0;
-    if (this.keys['ArrowLeft']) ax -= 1;
-    if (this.keys['ArrowRight']) ax += 1;
-    if (this.keys['ArrowUp']) ay -= 1;
-    if (this.keys['ArrowDown']) ay += 1;
+    if (this.keys['KeyA'] || this.keys['ArrowLeft']) ax -= 1;
+    if (this.keys['KeyD'] || this.keys['ArrowRight']) ax += 1;
+    if (this.keys['KeyW'] || this.keys['ArrowUp']) ay -= 1;
+    if (this.keys['KeyS'] || this.keys['ArrowDown']) ay += 1;
     if (ax !== 0 || ay !== 0) {
-      this.moveGoal = null;
       const n = normalizeVec(ax, ay);
       return { x: n.x, y: n.y, len: 1 };
-    }
-
-    // 3. MOBA Click-to-Move (RMB click or hold)
-    if (this.moveGoal) {
-      const dx = this.moveGoal.x - playerX;
-      const dy = this.moveGoal.y - playerY;
-      const d = Math.hypot(dx, dy);
-      if (d <= 4.5) {
-        if (!this.rmb) this.moveGoal = null;
-        return { x: 0, y: 0, len: 0 };
-      }
-      return { x: dx / d, y: dy / d, len: Math.min(1, d / 10) };
     }
 
     return { x: 0, y: 0, len: 0 };
   }
 
   isPrimaryHeld() {
-    return this.lmb || this.held.atk || this.keys['KeyA'];
+    return this.lmb || this.held.atk;
   }
 
   getAimAngle(originX, originY, targets, fallback = 0) {
@@ -134,7 +109,6 @@ export class InputManager {
     this.stickY = y;
     this.touchActive = true;
     if (Math.hypot(x, y) > 0.1) {
-      this.moveGoal = null;
       this.anyActivity = true;
     }
   }
@@ -171,21 +145,19 @@ export class InputManager {
       if (e.code === 'KeyM') { if (this.callbacks.mode) this.callbacks.mode(); return; }
       if (e.code === 'Backspace') { if (this.callbacks.reset) this.callbacks.reset(); return; }
 
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         this.anyActivity = true;
       }
 
-      // QWER Spells
-      if (e.code === 'KeyQ') this.bufferAction('spQ');
-      if (e.code === 'KeyW') this.bufferAction('spW');
-      if (e.code === 'KeyE') this.bufferAction('spE');
-      if (e.code === 'KeyR') this.bufferAction('spR');
+      // Spells (RMB = sp1, Q = sp2, E = sp3, R = sp4 Overdrive)
+      if (e.code === 'KeyQ') this.bufferAction('sp2');
+      if (e.code === 'KeyE') this.bufferAction('sp3');
+      if (e.code === 'KeyR') this.bufferAction('sp4');
 
-      // ASDF Core Action Row
-      if (e.code === 'KeyA') this.bufferAction('atk');
-      if (e.code === 'KeyS' || e.code === 'Tab') this.bufferAction('shift');
-      if (e.code === 'KeyD' || e.code === 'Space') this.bufferAction('dash');
-      if (e.code === 'KeyF' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.bufferAction('ctr');
+      // Core Actions (WASD move, F/Tab shift, Space dash, Shift counter)
+      if (e.code === 'KeyF' || e.code === 'Tab') this.bufferAction('shift');
+      if (e.code === 'Space') this.bufferAction('dash');
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.bufferAction('ctr');
 
       // Direct Persona Keys
       if (e.code === 'Digit1') this.bufferAction('shift0');
@@ -218,9 +190,7 @@ export class InputManager {
           this.lmb = true;
           this.bufferAction('atk');
         } else if (e.button === 2) {
-          this.rmb = true;
-          this.moveGoal = { x: this.mouseX, y: this.mouseY };
-          this.bufferAction('moveClick');
+          this.bufferAction('sp1');
         }
       }
     });
@@ -233,7 +203,6 @@ export class InputManager {
 
     window.addEventListener('pointerup', (e) => {
       if (e.button === 0) this.lmb = false;
-      if (e.button === 2) this.rmb = false;
     });
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
