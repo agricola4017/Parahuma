@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Parahuma — Barebones Physics &amp; Engine</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="group">
+      <span class="brand">PARAHUMA</span>
+      <button id="btn-mode" class="accent" type="button">Mode: Sandbox</button>
+      <button id="btn-debug" type="button">Debug [F3]</button>
+    </div>
+    <div class="group">
+      <button id="btn-sfx" class="on" type="button">SFX: ON</button>
+      <button id="btn-touch" type="button">Touch UI</button>
+      <button id="btn-reset" type="button">Reset</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <canvas id="game" width="320" height="192" tabindex="0"></canvas>
+  </div>
+
+  <div id="legend" class="legend"></div>
+
+  <div id="touch" class="touch">
+    <div id="stick" class="stick"><div id="knob" class="knob"></div></div>
+    <div class="tbtns">
+      <button class="tbtn pri" data-act="atk" type="button">ATK</button>
+      <button class="tbtn brass" data-act="sp1" type="button">SP1</button>
+      <button class="tbtn brass" data-act="sp2" type="button">SP2</button>
+      <button class="tbtn mint" data-act="ctr" type="button">CTR</button>
+      <button class="tbtn" data-act="dash" type="button">DSH</button>
+      <button class="tbtn plum" data-act="shift" type="button">SHFT</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
