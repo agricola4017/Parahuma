@@ -41,6 +41,19 @@
 
 ---
 
+## Combat Identities & Intent
+
+| | Basic attack (`LMB`) | Skill it asks for |
+| :--- | :--- | :--- |
+| **SNIP** (sword) | Slow and heavy: `0.16s` wind-up, `16 / 16 / 30`; third swing tears guards. Dash, shift or a hit cancels | Commit at the right moment |
+| **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
+| **VON** (fist) | Fast jabs, `4 / 6`, speeding up while they land (**FRENZY**) | Stay on the target |
+
+* **Violet bullets** and the Brute can't be parried: dodge them.
+* **Punish:** melee into a recovering elite does `1.75x`.
+* **Input queue:** a press up to `0.3s` early fires as soon as it can.
+* **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster cooldowns. Getting hit drops it.
+
 ## First Prototype Boss: **LORD PANNING, THE CRITIC**
 *Intentionally crisp low-quality placeholder (`plum` circle `r=13`, brass monocle, curved parchment newspaper shield) in **Boss Mode** (default).*
 

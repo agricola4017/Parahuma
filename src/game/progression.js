@@ -190,8 +190,8 @@ export const COMBO_CODEX = {
     formula: 'STUN ([3:VON]) + [1:SNIP] [K:LMB]',
     diagram: 'carve',
     how: 'Stun, pin, throw, or stack 2+ Bleed on a foe, then press [1:SNIP] [K:LMB] within 44px.',
-    effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 15 damage, 12 poise, and drops a fresh Pin.',
-    spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 15 damage, 12 poise, and drops a fresh Pin.',
+    effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
+    spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
     accent: '#ff3d9a',
     relicIds: []
   },

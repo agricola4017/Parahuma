@@ -570,6 +570,7 @@ function bootParahuma() {
           const row = makeRichEl('div', 'loadout-move' + (has ? '' : ' locked'), `[K:${key}] ${has ? name : 'Locked'}`);
           card.appendChild(row);
         });
+        card.appendChild(makeRichEl('div', 'loadout-move', per.primary.style));
       } else {
         card.appendChild(makeRichEl('div', 'loadout-move locked', 'Empty seat. Someone will take it.'));
       }

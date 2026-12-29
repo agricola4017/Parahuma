@@ -13,13 +13,15 @@ export const PERSONAS = {
     dash: { name: 'Silk Blink', speed: 265, duration: 0.14, passDmg: 3 },
     primary: {
       name: 'Shear Slash',
-      cooldown: 0.2,
-      finisherCooldown: 0.3,
-      damages: [5, 5, 8],
-      radii: [24, 24, 29],
-      halfSpreads: [1.18, 1.18, 1.48],
-      knockback: [48, 52, 118],
-      stepWindow: 0.56
+      style: 'Slow and heavy: each swing winds up first. Dash to cancel. The third swing tears guards.',
+      windup: 0.16,
+      cooldown: 0.42,
+      finisherCooldown: 0.7,
+      damages: [16, 16, 30],
+      radii: [29, 29, 36],
+      halfSpreads: [1.22, 1.22, 1.55],
+      knockback: [80, 85, 190],
+      stepWindow: 0.95
     },
     spells: {
       q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
@@ -40,8 +42,9 @@ export const PERSONAS = {
     dash: { name: 'Card-Slide', speed: 218, duration: 0.19, shootWhileSliding: true },
     primary: {
       name: 'Hanging Slug',
-      cooldown: 0.26,
-      slugDmg: 6,
+      style: 'Precision: slow shots. Send one through the centre of a foe for a BULLSEYE (double damage).',
+      cooldown: 0.5,
+      slugDmg: 13,
       cardDmg: 4,
       cardRange: 25
     },
@@ -64,13 +67,14 @@ export const PERSONAS = {
     dash: { name: 'Brimstone Rush', speed: 218, duration: 0.16, forceDash: true, ramDmg: 6 },
     primary: {
       name: 'Haunted Fist',
-      cooldown: 0.3,
-      finisherCooldown: 0.38,
-      damages: [8, 11],
-      radii: [26, 30],
+      style: 'Spam: very fast jabs that speed up while they keep landing.',
+      cooldown: 0.14,
+      finisherCooldown: 0.2,
+      damages: [4, 6],
+      radii: [25, 29],
       halfSpreads: [1.1, 1.28],
-      knockback: [155, 225],
-      stepWindow: 0.68
+      knockback: [40, 120],
+      stepWindow: 0.5
     },
     spells: {
       q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },

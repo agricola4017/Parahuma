@@ -932,6 +932,13 @@ export class GameRenderer {
     const per = sim.getActivePersona();
     if (sim.dead) return;
 
+    // SNIP's wind-up: a ring closing in and a blade line along the aim.
+    if (p.pendingSwing > 0 && !(sim.dyingTimer > 0)) {
+      const k = p.pendingSwing / (p.windupMax || 0.16);
+      pxEllipseRing(ctx, p.x, p.y + 1, Math.round(9 + 12 * k), Math.round(7 + 9 * k), k < 0.3 ? '#ffffff' : per.accent, 2, Math.floor(sim.time * 30));
+      pxLine(ctx, p.x + Math.cos(p.aim) * 10, p.y + Math.sin(p.aim) * 10, p.x + Math.cos(p.aim) * (30 - 10 * k), p.y + Math.sin(p.aim) * (30 - 10 * k), per.accent, 1);
+    }
+
     if (sim.dyingTimer > 0) {
       const dMax = sim.dyingMax || 1.35;
       const prog = Math.max(0, Math.min(1, 1 - sim.dyingTimer / dMax));
