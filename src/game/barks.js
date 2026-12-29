@@ -26,21 +26,27 @@ const BARK_LINES = {
       overdrive: ['GRAND HEMLINE!!', 'ALTERATIONS COMPLETE!'],
       counter: ['TACKY SWING!', 'FITS LIKE A SHROUD!'],
       hurt: ['OW! MY COLLAR!'],
-      garrote: ['COME HERE, SWEETIE!']
+      garrote: ['COME HERE, SWEETIE!'],
+      bossBreak: ['WIDE OPEN, DARLING!', 'TIME FOR FITTINGS!'],
+      bossPhase2: ['SECOND DRAFT? NO!']
     },
     rig: {
       overdrive: ['ALL IN! SPIN IT!!', 'NO MORE BETS!'],
       counter: ['RIGGED FROM START!', 'NICE TELL, PAL.'],
       jackpot: ['SEVEN-SEVEN-SEVEN!', 'JACKPOT, BABY!'],
       bankShot: ['OFF THE RAILS!', 'CALL THAT POCKET!'],
-      hurt: ['HEY, WATCH THE HAT!']
+      hurt: ['HEY, WATCH THE HAT!'],
+      bossBreak: ['HOUSE TAKES ALL!', 'BAD REVIEW, PAL!'],
+      bossPhase2: ['SHUFFLE IT AGAIN!']
     },
     von: {
       overdrive: ['BOW TO MY FISTS!!', 'UTTERLY CRUSHED!'],
       counter: ['HOW RUDE!', 'INSOLENT WRETCH!'],
       shatter: ['SHATTER, FILTH!', 'EXQUISITE CRACK!'],
       jackpot: ['FREE MONEY? HMPH.'],
-      hurt: ['MY COAT!!']
+      hurt: ['MY COAT!!'],
+      bossBreak: ['HOW DERIVATIVE!', 'KNEEL, CRITIC!'],
+      bossPhase2: ['MORE PAPER? TRASH!']
     }
   }
 };

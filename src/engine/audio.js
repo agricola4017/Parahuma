@@ -92,6 +92,16 @@ export class SoundFX {
     this.playTone(180, 52, 0.16, 'triangle', 0.065);
   }
   pin() { this.playTone(880, 240, 0.11, 'square', 0.05); }
+  pageTear() {
+    if (!this._canPlay('pageTear', 70)) return;
+    this.playTone(1120, 420, 0.09, 'sawtooth', 0.048);
+    this.playTone(1680, 740, 0.07, 'triangle', 0.036, 22);
+  }
+  bossBreak() {
+    this.playTone(440, 110, 0.28, 'sawtooth', 0.075);
+    this.playTone(330, 82, 0.34, 'square', 0.05, 45);
+    this.playTone(880, 220, 0.22, 'triangle', 0.045, 110);
+  }
   hurt() { this.playTone(145, 50, 0.16, 'sawtooth', 0.065); }
   wave() {
     this.playTone(440, 660, 0.11, 'square', 0.04);

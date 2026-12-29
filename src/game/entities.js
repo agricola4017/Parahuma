@@ -19,8 +19,15 @@ export function makePlayer(x, y) {
     flip: false,
     hp: 6,
     maxHp: 6,
-    energy: 100,
-    maxEnergy: 100,
+    encore: 0,
+    maxEncore: 100,
+    recentPayoffs: [],
+    payoffSinceShift: false,
+    cds: {
+      snip: { q: 0, w: 0, e: 0 },
+      rig: { q: 0, w: 0, e: 0 },
+      von: { q: 0, w: 0, e: 0 }
+    },
     personaIndex: 2, // Start on VON so giant brass gauntlets show immediately
     prevPersonaId: 'von',
     dashCharges: 2,
@@ -75,6 +82,7 @@ export function makeEnemy(kind, x, y) {
     dummy: { hp: 999, r: 8, speed: 0, cd: 999 },
     turretDummy: { hp: 999, r: 8, speed: 0, cd: 1.5 },
     imp: { hp: 20, r: 6.5, speed: 34, cd: 1.05 + Math.random() * 0.5 },
+    understudy: { hp: 12, r: 6.5, speed: 36, cd: 1.15 + Math.random() * 0.4 },
     turret: { hp: 18, r: 6.5, speed: 18, cd: 1.2 + Math.random() * 0.5 },
     brute: { hp: 42, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5 }
   };
@@ -106,6 +114,10 @@ export function makeEnemy(kind, x, y) {
     isThrown: false,
     thrownTimer: 0,
     hitByBowling: new Set(),
+    carveCd: 0,
+    volleyTimer: 0,
+    volleyHits: 0,
+    isBoss: false,
     isDummy: kind === 'dummy' || kind === 'turretDummy'
   };
 }
@@ -173,6 +185,7 @@ export function makeTrap(opts) {
     y: opts.y,
     vx: opts.vx ?? 0,
     vy: opts.vy ?? 0,
+    lastAngle: Math.atan2(opts.vy ?? 0, opts.vx ?? 1),
     r: 6.5,
     life: opts.life ?? 9.5,
     armTimer: opts.armTimer ?? 0.25,
@@ -189,6 +202,7 @@ export function makeDie(opts) {
     y: opts.y,
     vx: opts.vx ?? 0,
     vy: opts.vy ?? 0,
+    lastAngle: Math.atan2(opts.vy ?? 0, opts.vx ?? 1),
     r: 6.5,
     bounces: 0,
     maxBounces: 3,

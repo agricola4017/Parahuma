@@ -29,8 +29,8 @@ function bootParahuma() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    btnMode.textContent = sim.mode === 'sandbox' ? 'Mode: Sandbox' : 'Mode: Combat';
-    btnMode.classList.toggle('accent', sim.mode === 'sandbox');
+    btnMode.textContent = sim.mode === 'boss' ? 'Mode: Boss' : (sim.mode === 'sandbox' ? 'Mode: Sandbox' : 'Mode: Combat');
+    btnMode.classList.toggle('accent', sim.mode === 'boss' || sim.mode === 'sandbox');
     btnDebug.classList.toggle('on', renderer.debug);
     btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
     btnSfx.classList.toggle('on', sfx.enabled);
@@ -38,7 +38,8 @@ function bootParahuma() {
     elLegend.innerHTML =
       `<span><kbd>WASD</kbd> Move</span>` +
       `<span><kbd>LMB</kbd> ${per.primary.name}</span>` +
-      `<span><kbd>RMB/Q/E/R</kbd> Spells</span>` +
+      `<span><kbd>RMB/Q/E</kbd> Spells</span>` +
+      `<span><kbd>R</kbd> Encore</span>` +
       `<span><kbd>F/1-3/Wheel</kbd> Shift</span>` +
       `<span><kbd>Space</kbd> Dash</span>` +
       `<span><kbd>Shift</kbd> Counter</span>`;

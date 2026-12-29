@@ -35,11 +35,12 @@ src/
     audio.js         # Zero-dependency Web Audio synth cues
   game/
     world.js         # Handcrafted Velvet x Brimstone chamber geometry
-    personas.js      # Data-driven definitions for SNIP, RIG, VON (4 spells each)
-    entities.js      # Entity factory helpers (enemies, dummies, slugs, needles, traps, dice)
-    barks.js         # Multi-persona quotes, arguing interrupts, Fracture barks & voice cues
-    interactions.js  # Systemic physics rules (SLUG / BLADE / TRAP / FORCE / DICE)
-    simulation.js    # Fixed-timestep loop, Fracture Heat, Sandbox/Combat, Counter system
+    personas.js      # Data-driven definitions for SNIP, RIG, VON (per-persona CDs + Encore R)
+    entities.js      # Entity factory helpers (enemies, understudies, slugs, needles, traps, dice)
+    barks.js         # Multi-persona quotes, Fracture barks, boss break/phase2 cues
+    interactions.js  # Systemic combo physics (Volley Falloff, Mantle <=30px, Cut Fuse, etc.)
+    boss.js          # Lord Panning, The Critic (Phase 1 + Phase 2, Newspaper armor, Poise, Lunge)
+    simulation.js    # Fixed-step loop, Cooldowns + Encore, Boss/Sandbox/Combat modes
   render/
     palette.js       # Disgaea Velvet x Ink & Brimstone color sheet
     pixels.js        # Integer-snapped Bresenham lines, ellipses, 4x4 Bayer dither, 3x5 bitmap font
@@ -61,9 +62,11 @@ src/
 | Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting needles wrap **VON** (`4.5s`), blade-clamp fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
-| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst |
-| Rapid Shifts → **Fracture Heat** | Shifting rapidly climbs Fracture Heat (`0–3`), firing split-soul glitch frames, corner brackets, arguing voice barks, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
-| **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
+| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
+| **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (`1.5×` faster when benched; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
+| **Lord Panning, The Critic** (`Boss` Mode) | Default mode: directional/orbiting Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
+| Rapid Shifts → **Fracture Heat** | Heat climbs when a payoff landed since the last shift, firing split-soul glitch frames, corner brackets, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
+| **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
 
 ## Movement Tech
 
@@ -83,10 +86,11 @@ src/
 | Move | `WASD` / Arrows | Left stick |
 | Aim | Mouse (360°; auto-aim fallback on touch) | Auto-aim |
 | Primary Attack | `LMB` | `ATK` |
-| Spells (`1 / 1 / 2 / 3 Pips`) | `RMB` / `Q` / `E` / `R` | `SP1` / `SP2` / `SP3` / `ULT!` |
+| Spells (`CD`, `1.5×` benched) | `RMB` / `Q` / `E` | `SP1` / `SP2` / `SP3` |
+| Overdrive (`100` Encore) | `R` | `ULT!` |
 | Shift Persona | `F` / `Tab` / `1-3` / Wheel | `SFT` |
 | Dash | `Space` | `DSH` |
 | Timing Counter | `Shift` | `CTR` |
-| Sandbox / Combat | `M` or top button | Top button |
+| Boss / Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
 | Reset | `Backspace` or top button | Top button |

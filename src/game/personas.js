@@ -22,10 +22,10 @@ export const PERSONAS = {
       stepWindow: 0.56
     },
     spells: {
-      q: { name: 'Pin Cushion', short: 'PIN', cost: 25, count: 3 },
-      w: { name: 'Silk Garrote', short: 'YANK', cost: 25, range: 112, dmg: 5 },
-      e: { name: 'Cross-Stitch', short: 'STITCH', cost: 50, dashDist: 58, dmg: 10 },
-      r: { name: 'Grand Hemline', short: 'HEM!', cost: 75, radius: 52, dmg: 14 }
+      q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
+      w: { name: 'Silk Garrote', short: 'YANK', cd: 5.0, range: 112, dmg: 5 },
+      e: { name: 'Cross-Stitch', short: 'STITCH', cd: 6.5, dashDist: 58, dmg: 10 },
+      r: { name: 'Grand Hemline', short: 'HEM!', encoreCost: 100, radius: 52, dmg: 14 }
     }
   },
   rig: {
@@ -46,10 +46,10 @@ export const PERSONAS = {
       cardRange: 25
     },
     spells: {
-      q: { name: 'House Chips', short: 'MINE', cost: 25, count: 2 },
-      w: { name: 'Loaded Dice', short: 'DICE', cost: 25, speed: 175 },
-      e: { name: 'Full House', short: 'DECK', cost: 50, count: 4 },
-      r: { name: 'All-In Roulette', short: 'SPIN!', cost: 75, slugCount: 6 }
+      q: { name: 'House Chips', short: 'MINE', cd: 4.0, count: 2 },
+      w: { name: 'Loaded Dice', short: 'DICE', cd: 5.0, speed: 175 },
+      e: { name: 'Full House', short: 'DECK', cd: 6.0, count: 4 },
+      r: { name: 'All-In Roulette', short: 'SPIN!', encoreCost: 100, slugCount: 6 }
     }
   },
   von: {
@@ -73,10 +73,10 @@ export const PERSONAS = {
       stepWindow: 0.68
     },
     spells: {
-      q: { name: 'Clap & Crush', short: 'CLAP', cost: 25, radius: 52, dmg: 7 },
-      w: { name: 'Royal Decree', short: 'SLAM', cost: 25, radius: 54, dmg: 9 },
-      e: { name: 'Bouncers Toss', short: 'YEET', cost: 50, grabRange: 50, throwSpeed: 280 },
-      r: { name: 'Sovereign Barrage', short: 'FURY!', cost: 75, ticks: 4, dmg: 7 }
+      q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
+      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9 },
+      e: { name: 'Bouncers Toss', short: 'YEET', cd: 6.0, grabRange: 50, throwSpeed: 280 },
+      r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 4, dmg: 7 }
     }
   }
 };

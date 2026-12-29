@@ -42,15 +42,53 @@ export class JuiceSystem {
     }
   }
 
-  floatText(x, y, text, col = '#f2e5c6', life = 0.72) {
-    if (this.floats.length >= 12) this.floats.shift();
+  floatText(x, y, text, col = '#f2e5c6', life = 0.72, opts = {}) {
+    const str = String(text);
+    const kind = opts.kind || (/^-?\d+!?$/.test(str) ? 'num' : 'word');
+    const isCrit = !!opts.crit || str.endsWith('!');
+
+    // Merge damage numbers per target within 0.25s so pellet sprays stay crisp
+    if (kind === 'num' && opts.targetId != null && opts.amount != null) {
+      for (let i = this.floats.length - 1; i >= 0; i--) {
+        const f = this.floats[i];
+        if (f.kind === 'num' && f.targetId === opts.targetId && f.age <= 0.25) {
+          f.amount += opts.amount;
+          f.crit = f.crit || isCrit;
+          f.text = f.crit ? `${f.amount}!` : `${f.amount}`;
+          f.life = Math.max(f.life, life);
+          f.max = Math.max(f.max, f.life);
+          f.x = x;
+          f.y = y;
+          f.col = isCrit ? col : f.col;
+          return;
+        }
+      }
+    }
+
+    // Separate caps: max 6 numbers and max 2 payoff words (numbers never evict words!)
+    const cap = kind === 'num' ? 6 : 2;
+    let count = 0;
+    let oldestIdx = -1;
+    for (let i = 0; i < this.floats.length; i++) {
+      if (this.floats[i].kind === kind) {
+        if (oldestIdx === -1) oldestIdx = i;
+        count++;
+      }
+    }
+    if (count >= cap && oldestIdx !== -1) this.floats.splice(oldestIdx, 1);
+
     this.floats.push({
       x, y,
       vy: -28,
-      text: String(text),
+      text: str,
       col,
       life,
-      max: life
+      max: life,
+      age: 0,
+      kind,
+      targetId: opts.targetId ?? null,
+      amount: opts.amount ?? null,
+      crit: isCrit
     });
   }
 
@@ -99,6 +137,7 @@ export class JuiceSystem {
       const f = this.floats[i];
       f.y += f.vy * dt;
       f.vy *= Math.pow(0.24, dt);
+      f.age += dt;
       f.life -= dt;
       if (f.life <= 0) this.floats.splice(i, 1);
     }
