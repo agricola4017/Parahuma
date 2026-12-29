@@ -735,7 +735,7 @@ export class GameSimulation {
         }
       }
 
-      if (opts.tearPage && !torePage && e.isBoss && e.stunTimer <= 0 && e.exposedTimer <= 0) {
+      if (opts.tearPage && !torePage && e.isBoss && e.bossId === 'panning' && e.stunTimer <= 0 && e.exposedTimer <= 0) {
         tearBossPage(e, -1, this.j, this.sfx);
       }
 
@@ -2385,7 +2385,7 @@ export class GameSimulation {
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (s.team !== 'p' || s.isShrapnel || s.boosted || s.noBank) continue;
+          if (!s || s.team !== 'p' || s.isShrapnel || s.boosted || s.noBank) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r + 5) {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
@@ -2394,16 +2394,20 @@ export class GameSimulation {
               this.run.relics, this.slugs, this.dice
             );
             this.barks.trigger('rig', 'event', 'bankShot', this.sfx);
-            this.slugs.splice(k, 1);
+            const rmIdx = this.slugs.indexOf(s);
+            if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
             if (n.life <= 0) break;
           }
         }
       } else if (n.mode === 'pin') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (s.isShrapnel) continue;
+          if (!s || s.isShrapnel) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) this.slugs.splice(k, 1);
+            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) {
+              const rmIdx = this.slugs.indexOf(s);
+              if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
+            }
           }
         }
       }
@@ -2487,8 +2491,10 @@ export class GameSimulation {
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
     const dbLv = getRelicLevel(this.run.relics, 'double_booking');
-    for (let i = this.slugs.length - 1; i >= 0; i--) {
-      const s = this.slugs[i];
+    const slugSnap = this.slugs.slice();
+    for (let i = slugSnap.length - 1; i >= 0; i--) {
+      const s = slugSnap[i];
+      if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
       if (s.hanging && s.hangPhase !== 'none') {
         s.hangTimer -= dt;
@@ -2585,10 +2591,14 @@ export class GameSimulation {
             }
           }
         } else this.j.spark(s.x, s.y, s.col, 3, 38, 0.14);
-        this.slugs.splice(i, 1);
+        const rmIdx = this.slugs.indexOf(s);
+        if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
         continue;
       }
-      if (stepRes.hitEntity || s.life <= 0) this.slugs.splice(i, 1);
+      if (stepRes.hitEntity || s.life <= 0) {
+        const rmIdx = this.slugs.indexOf(s);
+        if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
+      }
     }
 
     // Update Stage Toys (Flash Pots & Sandbags — zero Encore)

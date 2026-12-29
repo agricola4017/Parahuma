@@ -173,7 +173,7 @@ export function isBlockedByNewspaper(boss, srcX, srcY) {
 }
 
 export function tearBossPage(boss, plateIdx, juice, sfx) {
-  if (!boss.isBoss) return false;
+  if (!boss || !boss.isBoss || (boss.bossId && boss.bossId !== 'panning')) return false;
   if (boss.phase === 1) {
     if (boss.pages <= 0) return false;
     boss.pages--;
@@ -182,6 +182,7 @@ export function tearBossPage(boss, plateIdx, juice, sfx) {
       boss.exposedTimer = Math.max(boss.exposedTimer, 2.0);
     }
   } else {
+    if (!Array.isArray(boss.plates)) return false;
     const idx = plateIdx >= 0 ? plateIdx : boss.plates.findIndex((pl) => pl.downTimer <= 0);
     if (idx < 0 || !boss.plates[idx] || boss.plates[idx].downTimer > 0) return false;
     boss.plates[idx].downTimer = 6.0;
