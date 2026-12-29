@@ -34,12 +34,12 @@ function mcSpawnEastWall(sim, openSet, speed) {
       y,
       vx: -speed,
       vy: 0,
-      r: 3.5,
       team: 'e',
       dmg: 1,
       col: '#e8432e',
       life: 4.5,
-      isCurtain: true
+      isCurtain: true,
+      heavy: i % 4 === 0
     }));
   }
   sim.sfx.shot();
@@ -57,12 +57,12 @@ function mcSpawnNorthWall(sim, openSet, speed) {
       y: b.y + 8,
       vx: 0,
       vy: speed,
-      r: 3.5,
       team: 'e',
       dmg: 1,
       col: '#e8432e',
       life: 3.6,
-      isCurtain: true
+      isCurtain: true,
+      heavy: i % 4 === 0
     }));
   }
   sim.sfx.shot();
@@ -515,7 +515,7 @@ export function updateMissCue(boss, sim, dt) {
         sim.slugs.push(makeSlug({
           x: boss.x + Math.cos(a2) * 12, y: boss.y + Math.sin(a2) * 12,
           vx: Math.cos(a2) * 62, vy: Math.sin(a2) * 62,
-          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true
+          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true, heavy: true
         }));
       }
       sim.sfx.shot();

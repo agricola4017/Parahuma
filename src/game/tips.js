@@ -9,12 +9,14 @@ const FOES = {
     ['Stand a few steps back so a Pin ([1:SNIP] [K:RMB]) lands on it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
     ['Rip the guard away with [1:SNIP] [K:Q] Garrote, then hit while it is open.', 'snip', 'q'],
     ['It turns slowly. [K:Space] dash past and hit its back.'],
+    ['Let the swing miss, then hit it with SNIP or VON while the gold arrow is up: PUNISH goes through the shield.'],
     ['When the red circle flashes white, press [K:Shift]: it stuns the Usher and drops the shield.', 'parry'],
     ['Back out of the red circle before it fills.']
   ] },
   brute: { name: 'STAGEHAND BRUTE', why: 'A slow, wide slam that costs 2 hearts.', tips: [
-    ['Leave the red circle before it fills. [K:Space] dash gets you out in time.'],
-    ['[K:Shift] as the circle flashes white stops the slam.', 'parry'],
+    ['The violet slam cannot be parried. [K:Space] dash out before it fills.'],
+    ['After it misses, PUNISH the gold arrow with [1:SNIP] [K:LMB].', 'snip'],
+    ['After it misses, PUNISH the gold arrow with [3:VON] [K:LMB].', 'von'],
     ['A stun cancels the windup: overcharged mine blasts and broken poise both work.']
   ] },
   ticketTaker: { name: 'TICKET-TAKER', why: 'A straight charge along the dashed line.', tips: [
@@ -23,9 +25,10 @@ const FOES = {
     ['Punch them into each other with [3:VON] [K:LMB].', 'von']
   ] },
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
-    ['Slash the tickets back with [1:SNIP] [K:LMB].', 'snip'],
+    ['Violet orbs cannot be slashed, punched or parried: step around them.'],
+    ['Slash the red tickets back with [1:SNIP] [K:LMB].', 'snip'],
     ['Punch a ticket with [3:VON] [K:LMB] to send it back as a rail shot.', 'von'],
-    ['[K:Shift] reflects every ticket near you.', 'parry'],
+    ['[K:Shift] reflects red tickets near you.', 'parry'],
     ['Close the distance: it backs away but gets stuck on walls.']
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
@@ -38,7 +41,7 @@ const FOES = {
     ['[K:Shift] into the flurry to stun it.', 'parry']
   ] },
   curtainPuller: { name: 'CURTAIN PULLER', why: 'Sweeping bullet walls with two gaps.', tips: [
-    ['Find the two open lanes as the warning appears.'],
+    ['Find the two open lanes as the warning appears. Violet slots cannot be parried.'],
     ['Kill the Puller first: it hugs the east wall.']
   ] },
   panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
@@ -53,7 +56,8 @@ const FOES = {
     ['Once her cards are gone she is exposed: save your big combos for then.']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
-    ['[K:Shift] reflects every bullet around you.', 'parry'],
+    ['Violet spiked orbs are dodge-only: move or [K:Space] dash.'],
+    ['[K:Shift] reflects red bullets around you.', 'parry'],
     ['Slash bullets back with [1:SNIP] [K:LMB].', 'snip'],
     ['Punch bullets with [3:VON] [K:LMB] to send them back.', 'von'],
     ['Hold [K:Space] dashes for the walls, not for moving around.']

@@ -260,6 +260,7 @@ export class GameRenderer {
       }
       if (e.state !== 'wind') continue;
       const flashWhite = e.stateTimer <= 0.12;
+      const dodgeOnly = e.kind === 'brute';
       if (e.kind === 'imp' || e.kind === 'understudy' || e.kind === 'ticketTaker') {
         ctx.save();
         ctx.strokeStyle = flashWhite ? '#ffffff' : PAL.vermilion;
@@ -275,16 +276,16 @@ export class GameRenderer {
         const reach = e.kind === 'brute' ? 35 : 26;
         const prog = Math.max(0, Math.min(1, 1 - e.stateTimer / (e.kind === 'brute' ? 0.58 : 0.55)));
         ctx.save();
-        ctx.fillStyle = flashWhite ? 'rgba(255,255,255,0.42)' : 'rgba(232,67,46,0.22)';
+        ctx.fillStyle = dodgeOnly ? 'rgba(168,85,247,0.3)' : (flashWhite ? 'rgba(255,255,255,0.42)' : 'rgba(232,67,46,0.22)');
         ctx.beginPath();
         ctx.arc(e.x, e.y, reach, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = flashWhite ? 'rgba(255,255,255,0.35)' : 'rgba(232,67,46,0.28)';
+        ctx.fillStyle = dodgeOnly ? 'rgba(168,85,247,0.38)' : (flashWhite ? 'rgba(255,255,255,0.35)' : 'rgba(232,67,46,0.28)');
         ctx.beginPath();
         ctx.arc(e.x, e.y, Math.max(2, reach * prog), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        pxEllipseRing(ctx, e.x, e.y, reach, reach, flashWhite ? '#ffffff' : PAL.vermilion);
+        pxEllipseRing(ctx, e.x, e.y, reach, reach, dodgeOnly ? '#c77dff' : (flashWhite ? '#ffffff' : PAL.vermilion));
       } else {
         pxEllipseRing(ctx, e.x, e.y, e.r + 5, e.r + 3, flashWhite ? '#ffffff' : PAL.vermilion, 2, Math.floor(sim.time * 12));
       }
@@ -626,8 +627,16 @@ export class GameRenderer {
       pxRect(ctx, e.x - 7, e.y - 11, 14, 1, PAL.ink);
       pxRect(ctx, e.x - 7, e.y - 11, Math.round(14 * (e.poise / e.maxPoise)), 1, e.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
     }
+    // Off balance after a missed attack: gold chevron = punish with SNIP / VON
+    if (e.recoverTimer > 0) {
+      const cy = Math.round(e.y - e.r - 15 + (Math.floor(sim.time * 10) % 2));
+      for (let row = 0; row < 4; row++) {
+        pxRect(ctx, e.x - 5 + row, cy + row, 11 - row * 2, 2, PAL.ink);
+        pxRect(ctx, e.x - 4 + row, cy + row, 9 - row * 2, 1, PAL.brassLight);
+      }
+    }
     // Brass Usher frontal velvet-rope shield arc
-    if (e.hasShield && e.shieldUp && e.stunTimer <= 0 && e.exposedTimer <= 0) {
+    if (e.hasShield && e.shieldUp && e.stunTimer <= 0 && e.exposedTimer <= 0 && !(e.recoverTimer > 0)) {
       this._drawPaperArc(ctx, e.x, e.y, e.r + 4, e.facing, e.shieldArc, 2);
     }
     if (e.bleedStacks > 0) {
@@ -1214,7 +1223,15 @@ export class GameRenderer {
       if (s.team !== 'e') continue;
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
-      if (s.isSoloist) {
+      if (s.heavy) {
+        // Violet spiked diamond: DODGE ONLY. Different shape as well as colour.
+        const spin = Math.floor(sim.time * 10 + s.id) % 2;
+        for (let row = -5; row <= 5; row++) pxRect(ctx, sx - (5 - Math.abs(row)) - 1, sy + row, (5 - Math.abs(row)) * 2 + 3, 1, PAL.ink);
+        for (let row = -4; row <= 4; row++) pxRect(ctx, sx - (4 - Math.abs(row)), sy + row, (4 - Math.abs(row)) * 2 + 1, 1, '#a855f7');
+        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#1a0726');
+        const spikes = spin ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-4, -4], [4, -4], [-4, 4], [4, 4]];
+        for (const [dx, dy] of spikes) pxRect(ctx, sx + dx, sy + dy, 1, 1, '#e9b8ff');
+      } else if (s.isSoloist) {
         // Gleaming parry orb — counter to shatter Curtain Call!
         pxRect(ctx, sx - 5, sy - 5, 10, 10, PAL.ink);
         pxRect(ctx, sx - 3, sy - 3, 6, 6, Math.floor(sim.time * 18) % 2 === 0 ? PAL.brassLight : PAL.mintHi);

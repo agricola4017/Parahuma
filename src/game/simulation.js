@@ -733,6 +733,18 @@ export class GameSimulation {
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
 
+    // PUNISH: SNIP / VON swings on a foe recovering from a missed attack hit hard and ignore its guard
+    if (opts.melee && e.recoverTimer > 0) {
+      dmg = Math.round(dmg * 1.75);
+      opts = { ...opts, dmgClass: 'payoff', ignorePaper: true, crit: true, col: '#ffcb47' };
+      if (!e.punished) {
+        e.punished = true;
+        this.j.floatText(e.x, e.y - 20, 'PUNISH!', '#ffcb47', 0.7, { kind: 'word' });
+        this.applyPoise(e, 15, 'punish');
+        this.run.punishes = (this.run.punishes || 0) + 1;
+      }
+    }
+
     const dmgClass = opts.dmgClass || 'basic';
     let finalDmg = dmg;
     let torePage = false;
@@ -932,6 +944,11 @@ export class GameSimulation {
   tryTriggerCounter(sourceX, sourceY, attackerEnemy = null, projectile = null) {
     const p = this.player;
     if (p.ctrActive <= 0) return false;
+    if ((projectile && projectile.heavy) || (attackerEnemy && attackerEnemy.kind === 'brute')) {
+      p.ctrActive = 0;
+      this.j.floatText(p.x, p.y - 26, "CAN'T PARRY!", '#c77dff', 0.7, { kind: 'word' });
+      return false;
+    }
 
     const per = this.getActivePersona();
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
@@ -954,7 +971,7 @@ export class GameSimulation {
     const reflectedIds = new Set();
     let reflectedCount = 0;
     const reflectSlug = (s, aimX, aimY) => {
-      if (!s || reflectedIds.has(s.id)) return;
+      if (!s || s.heavy || reflectedIds.has(s.id)) return;
       reflectedIds.add(s.id);
       const ang = (aimX != null && aimY != null)
         ? angleBetween(p.x, p.y, aimX, aimY)
@@ -1021,7 +1038,7 @@ export class GameSimulation {
     if (this.dead || this.dyingTimer > 0 || this.bossVictory) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    if (((projectile && !projectile.boosted) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
+    if (((projectile && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
       const lcLv = getRelicLevel(this.run.relics, 'lined_coat');
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
@@ -1381,6 +1398,7 @@ export class GameSimulation {
         if (canCarve) {
           e.carveCd = 1.0;
           this.damageEnemy(e, 15 + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+            melee: true,
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 12,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
           });
@@ -1390,6 +1408,7 @@ export class GameSimulation {
           this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
           this.damageEnemy(e, dmg, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+            melee: true,
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
             bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
@@ -1485,6 +1504,7 @@ export class GameSimulation {
           }
         }
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          melee: true,
           col: didShatter ? '#ff3d9a' : '#dfa43a',
           crit: step === 1 || didShatter, hitstop: didShatter, thrown: step === 1,
           bleed: mantleCount > 0 ? 2 : 0,
@@ -1979,6 +1999,11 @@ export class GameSimulation {
     }
 
     if (!this.started && this.input.anyActivity && !this.dead && !this.bossVictory) this.started = true;
+    // First violet orb of the run: say what it means
+    if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
+      this.run.heavySeen = true;
+      this.stageBanner = { text: 'VIOLET = DODGE!', sub: 'NO PARRY, SLASH OR PUNCH', timer: 2.2, max: 2.2 };
+    }
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
 
     const p = this.player;
@@ -2275,7 +2300,7 @@ export class GameSimulation {
         for (const s of this.slugs) if (s.stolen) stolenLive++;
         const cap = qcLv >= 2 ? 2 : 1;
         for (const s of this.slugs) {
-          if (s.team !== 'e' || s.isSoloist) continue;
+          if (s.team !== 'e' || s.isSoloist || s.heavy) continue;
           if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + 4) {
             if (inShift || stolenLive < cap) {
               s.team = 'p';
@@ -2885,6 +2910,8 @@ export class GameSimulation {
             e.poise = e.maxPoise;
             if (e.hasShield) e.shieldUp = true;
           }
+        } else if (e.recoverTimer > 0) {
+          e.recoverTimer -= dt;
         } else if (this.started) {
           this._updateEnemyAI(e, dt);
         }
@@ -2963,6 +2990,12 @@ export class GameSimulation {
     }
 
     this.lastSimMs = performance.now() - t0;
+  }
+
+  _startRecovery(e, sec) {
+    e.recoverTimer = sec;
+    e.punished = false;
+    e.vx = 0; e.vy = 0;
   }
 
   _updateEnemyAI(e, dt) {
@@ -3104,7 +3137,7 @@ export class GameSimulation {
             if (e.openSlots.has(i)) continue;
             this.slugs.push(makeSlug({
               x: b.x + b.w - 8, y: b.y + stepY * (i + 1),
-              vx: -112, vy: 0, r: 3.5, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true
+              vx: -112, vy: 0, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true, heavy: i % 3 === 0
             }));
           }
           this.sfx.shot();
@@ -3195,17 +3228,25 @@ export class GameSimulation {
             const sa = a + k * 0.22;
             this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 }));
           }
+          e.volleys = (e.volleys || 0) + 1;
+          if (e.kind === 'heckler' && e.volleys % 2 === 0) {
+            this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, team: 'e', dmg: 1, col: '#a855f7', life: 3.6, heavy: true }));
+          }
           this.sfx.shot();
           e.state = 'idle'; e.cd = 1.9;
         } else if (e.kind === 'usher') {
           this.j.addRing(e.x, e.y, 26, '#e8432e', 0.2);
-          if (distBetween(e.x, e.y, p.x, p.y) <= 26 + p.r) this.hurtPlayer(1, e.x, e.y, e, null);
+          const near = distBetween(e.x, e.y, p.x, p.y) <= 26 + p.r;
+          if (near) this.hurtPlayer(1, e.x, e.y, e, null);
           e.state = 'idle'; e.cd = 1.6;
+          if (!near) this._startRecovery(e, 0.8);
         } else {
           this.j.addRing(e.x, e.y, 35, '#e8432e', 0.24);
           this.j.bump(2.6, 0);
-          if (distBetween(e.x, e.y, p.x, p.y) <= 35 + p.r) this.hurtPlayer(2, e.x, e.y, e, null);
+          const near = distBetween(e.x, e.y, p.x, p.y) <= 35 + p.r;
+          if (near) this.hurtPlayer(2, e.x, e.y, e, null);
           e.state = 'idle'; e.cd = 1.9;
+          if (!near) this._startRecovery(e, 1.1);
         }
       }
     } else if (e.state === 'dash') {
@@ -3213,7 +3254,10 @@ export class GameSimulation {
       if (!e.attackHit && distBetween(e.x, e.y, p.x, p.y) < e.r + p.r + 3) {
         e.attackHit = true; this.hurtPlayer(1, e.x, e.y, e, null);
       }
-      if (e.stateTimer <= 0) { e.state = 'idle'; e.cd = 1.3; }
+      if (e.stateTimer <= 0) {
+        e.state = 'idle'; e.cd = 1.3;
+        if (!e.attackHit) this._startRecovery(e, 0.6);
+      }
     }
   }
 }

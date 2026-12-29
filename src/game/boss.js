@@ -392,7 +392,8 @@ export function updateLordPanning(boss, sim, dt) {
             team: 'e',
             dmg: 1,
             col: '#e8432e',
-            life: 3.8
+            life: 3.8,
+            heavy: k === 0
           }));
         }
       } else {
@@ -407,7 +408,8 @@ export function updateLordPanning(boss, sim, dt) {
             team: 'e',
             dmg: 1,
             col: '#e8432e',
-            life: 4.0
+            life: 4.0,
+            heavy: k % 4 === 0
           }));
         }
       }
