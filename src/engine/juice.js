@@ -9,6 +9,7 @@ export class JuiceSystem {
     this.afterimages = [];
     this.slashes = [];
     this.rings = [];
+    this.bursts = [];
     this.splatMarks = [];
     this.hitstop = 0;
     this.shake = 0;
@@ -50,8 +51,12 @@ export class JuiceSystem {
     this.afterimages.push({ x, y, canvas, flip, life, max: life });
   }
 
-  addSlash(x, y, angle, radius, halfSpread, col, life = 0.16, full = false) {
-    this.slashes.push({ x, y, angle, radius, halfSpread, col, life, max: life, full });
+  addSlash(x, y, angle, radius, halfSpread, col, life = 0.16, full = false, style = null, flipY = false) {
+    this.slashes.push({ x, y, angle, radius, halfSpread, col, life, max: life, full, style, flipY });
+  }
+
+  addBurst(kind, x, y, life = 0.3, scale = 1) {
+    this.bursts.push({ kind, x, y, life, max: life, scale });
   }
 
   addRing(x, y, maxR, col, life = 0.26) {
@@ -97,6 +102,11 @@ export class JuiceSystem {
     for (let i = this.rings.length - 1; i >= 0; i--) {
       this.rings[i].life -= dt;
       if (this.rings[i].life <= 0) this.rings.splice(i, 1);
+    }
+
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      this.bursts[i].life -= dt;
+      if (this.bursts[i].life <= 0) this.bursts.splice(i, 1);
     }
 
     for (let i = this.splatMarks.length - 1; i >= 0; i--) {

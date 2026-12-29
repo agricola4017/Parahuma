@@ -182,6 +182,7 @@ export class GameSimulation {
     this.comboTimer = 3.0;
 
     this.j.addRing(p.x, p.y, 26, '#ffcb47', 0.26);
+    this.j.addBurst('counterFlash', p.x, p.y, 0.26, 1);
     this.j.spark(p.x, p.y, '#ffcb47', 12, 92, 0.3);
     this.j.spark(p.x, p.y, '#5ee0a8', 6, 70, 0.24);
     this.j.floatText(p.x, p.y - 20, 'COUNTER! +1E', '#ffcb47', 0.85);
@@ -199,6 +200,7 @@ export class GameSimulation {
       projectile.life = 2.0;
       projectile.hanging = false;
       projectile.hangPhase = 'none';
+      projectile.countered = true;
       projectile.hitIds.clear();
     }
     if (attackerEnemy) {
@@ -244,6 +246,7 @@ export class GameSimulation {
     }
     p.iframes = 0.72;
     p.flash = 0.18;
+    p.hurtPortraitTimer = 0.45;
     this.combo = 0;
     const ka = angleBetween(sx, sy, p.x, p.y);
     p.vx += Math.cos(ka) * 90;
@@ -261,8 +264,8 @@ export class GameSimulation {
     if (next === p.personaIndex || p.shiftCd > 0) return;
 
     const oldPer = this.getActivePersona();
-    if (sprites && sprites.heroes[oldPer.id]) {
-      this.j.addAfterimage(p.x, p.y, sprites.heroes[oldPer.id], p.flip, 0.22);
+    if (sprites && sprites.getPlayerFrame) {
+      this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(oldPer.id, p.animState, p.animTime), p.flip, 0.22);
     }
 
     p.personaIndex = next;
@@ -283,8 +286,10 @@ export class GameSimulation {
     p.iframes = Math.max(p.iframes, 0.13);
 
     const per = this.getActivePersona();
+    p.atkPortraitTimer = 0.28;
     this.fx.convertNeedlesToMantle(this.needles, p);
     this.j.addRing(p.x, p.y, 18, per.accent, 0.22);
+    this.j.addBurst('shiftBurst', p.x, p.y, 0.28, 1);
     this.j.spark(p.x, p.y, per.accent, 7, 56, 0.24);
     this.j.floatText(p.x, p.y - 20, per.name, per.accent, 0.52);
     this.sfx.shift();
@@ -341,6 +346,8 @@ export class GameSimulation {
     const per = this.getActivePersona();
     p.aim = aim;
     p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.22;
+    p.atkPortraitTimer = 0.34;
     const mantleCount = this.countMantleNeedles();
     const mantleBonus = mantleCount > 0 ? 1 : 0;
     const isDashStrike = p.dashGrace > 0 || (p.dashTimer > 0 && per.id !== 'rig');
@@ -358,7 +365,12 @@ export class GameSimulation {
 
       p.vx += Math.cos(aim) * (step === 2 ? 78 : 42);
       p.vy += Math.sin(aim) * (step === 2 ? 78 : 42);
-      this.j.addSlash(p.x + Math.cos(aim) * 7, p.y + Math.sin(aim) * 7, aim, rad, spread, step === 2 ? '#ffcb47' : '#ff3d9a', 0.16);
+      this.j.addSlash(
+        p.x, p.y, aim, rad, spread,
+        step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false,
+        step === 2 ? 'snipFinisher' : 'snipLight',
+        step === 1
+      );
       this.sfx.slash();
 
       // Hit enemies (Carve payoff vs thrown/pinned/stunned enemies!)
@@ -399,7 +411,8 @@ export class GameSimulation {
         p.vy -= Math.sin(aim) * 18;
       }
       // Close-range razor card flick
-      this.j.addSlash(p.x + Math.cos(aim) * 7, p.y + Math.sin(aim) * 7, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.11);
+      p.cardFlip = !p.cardFlip;
+      this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, per.primary.cardRange, 0.72)) {
@@ -437,8 +450,10 @@ export class GameSimulation {
       p.vx += Math.cos(aim) * 52;
       p.vy += Math.sin(aim) * 52;
       this.j.addSlash(
-        p.x + Math.cos(aim) * 10, p.y + Math.sin(aim) * 10, aim, rad, spread,
-        mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.17
+        p.x, p.y, aim, rad, spread,
+        mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false,
+        mantleCount > 0 ? 'vonMantleFist' : 'vonFist',
+        step === 1
       );
       this.sfx.punch();
 
@@ -470,6 +485,8 @@ export class GameSimulation {
     if (!this.spendEnergy(per.spell1.cost)) return;
     p.aim = aim;
     p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.24;
+    p.atkPortraitTimer = 0.36;
 
     if (per.id === 'snip') {
       // Pin Cushion: 3 hovering spinning needle-blades
@@ -531,6 +548,8 @@ export class GameSimulation {
     if (!this.spendEnergy(per.spell2.cost)) return;
     p.aim = aim;
     p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.26;
+    p.atkPortraitTimer = 0.4;
 
     if (per.id === 'snip') {
       // Cross-Stitch: blink-slash through enemies leaving 2 needles + slicing bullets along the path!
@@ -648,6 +667,9 @@ export class GameSimulation {
     p.shiftCd = Math.max(0, p.shiftCd - dt);
     p.shiftFlash = Math.max(0, p.shiftFlash - dt);
     p.wallKickCd = Math.max(0, p.wallKickCd - dt);
+    p.atkAnimTimer = Math.max(0, p.atkAnimTimer - dt);
+    p.atkPortraitTimer = Math.max(0, p.atkPortraitTimer - dt);
+    p.hurtPortraitTimer = Math.max(0, p.hurtPortraitTimer - dt);
     if (p.dashGrace > 0) {
       p.dashGrace = Math.max(0, p.dashGrace - dt);
       if (p.dashGrace <= 0) p.chainDashCount = 0;
@@ -689,8 +711,8 @@ export class GameSimulation {
       const dSpd = activePer.dash.speed * chainMult;
       p.x += p.dashDx * dSpd * dt;
       p.y += p.dashDy * dSpd * dt;
-      if (sprites && Math.random() < 0.72) {
-        this.j.addAfterimage(p.x, p.y, sprites.heroes[activePer.id], p.flip, 0.17);
+      if (sprites && sprites.getPlayerFrame && Math.random() < 0.72) {
+        this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(activePer.id, 'dash', p.animTime), p.flip, 0.17);
       }
 
       // Signature dash behaviors!
@@ -751,6 +773,19 @@ export class GameSimulation {
       p.x += p.moveVx * dt;
       p.y += p.moveVy * dt;
       if (Math.abs(moveVec.x) > 0.1) p.flip = moveVec.x < 0;
+    }
+
+    // Update character animation state machine
+    let nextAnim = 'idle';
+    if (p.ctrActive > 0 || p.ctrWhiff > 0.1) nextAnim = 'counter';
+    else if (p.dashTimer > 0) nextAnim = 'dash';
+    else if (p.atkAnimTimer > 0) nextAnim = 'attack';
+    else if (moveVec.len > 0.1 || Math.hypot(p.moveVx, p.moveVy) > 12) nextAnim = 'run';
+    if (nextAnim !== p.animState) {
+      p.animState = nextAnim;
+      p.animTime = 0;
+    } else {
+      p.animTime += dt;
     }
 
     const canWallKick = (p.dashTimer > 0 || p.dashGrace > 0) && p.wallKickCd <= 0;
@@ -1021,6 +1056,7 @@ export class GameSimulation {
     for (const ev of this.physics.wallSplats) {
       ev.body.splatCd = 0.45;
       this.j.addSplatMark(ev.body.x, ev.body.y, ev.nx, ev.ny);
+      this.j.addBurst('wallSplat', ev.body.x, ev.body.y, 0.24, 1);
       this.j.spark(ev.body.x, ev.body.y, ev.body.impaledByLance ? '#ff3d9a' : '#dfa43a', 10, 75, 0.28);
       if (ev.body.impaledByLance) {
         ev.body.impaledByLance = false;

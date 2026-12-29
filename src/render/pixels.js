@@ -224,3 +224,63 @@ export function drawHeartPx(ctx, x, y, filled, col = '#e8432e') {
     }
   }
 }
+
+export function createPixelCanvas(w, h) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  return { canvas, ctx };
+}
+
+export function drawPixelGrid(ctx, ox, oy, rows, charMap) {
+  const bx = Math.round(ox);
+  const by = Math.round(oy);
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
+      if (ch === '.' || ch === ' ') continue;
+      const col = charMap[ch];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(bx + c, by + r, 1, 1);
+    }
+  }
+}
+
+export function applyPixelOutline(canvas, outlineHex = '#0b0710') {
+  if (!outlineHex) return canvas;
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(0, 0, w, h);
+  const src = new Uint8ClampedArray(img.data);
+  const out = img.data;
+  const [or, og, ob] = hexColorToRgb(outlineHex);
+  const has = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (src[i + 3] === 0 && (has(x - 1, y) || has(x + 1, y) || has(x, y - 1) || has(x, y + 1))) {
+        out[i] = or;
+        out[i + 1] = og;
+        out[i + 2] = ob;
+        out[i + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+
+export function bakeFlippedCanvas(srcCanvas) {
+  const { canvas, ctx } = createPixelCanvas(srcCanvas.width, srcCanvas.height);
+  ctx.save();
+  ctx.translate(srcCanvas.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(srcCanvas, 0, 0);
+  ctx.restore();
+  return canvas;
+}

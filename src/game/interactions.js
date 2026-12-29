@@ -82,6 +82,7 @@ export class InteractionSystem {
     enemy.bleedTimer = 0;
 
     this.j.addRing(enemy.x, enemy.y, 24, '#ff3d9a', 0.24);
+    this.j.addBurst('shatterBurst', enemy.x, enemy.y, 0.34, 1);
     this.j.spark(enemy.x, enemy.y, '#ff3d9a', 11, 95, 0.34);
     this.j.spark(enemy.x, enemy.y, '#f2e5c6', 7, 82, 0.26);
     this.j.floatText(enemy.x, enemy.y - 17, `SHATTER! +${bonus}`, '#ff3d9a', 0.78);
@@ -215,6 +216,7 @@ export class InteractionSystem {
     const col = trap.overcharged ? '#ffcb47' : '#e8432e';
 
     this.j.addRing(trap.x, trap.y, radius, col, 0.28);
+    this.j.addBurst('mineExplosion', trap.x, trap.y, trap.overcharged ? 0.38 : 0.3, trap.overcharged ? 1.15 : 0.85);
     this.j.spark(trap.x, trap.y, col, trap.overcharged ? 16 : 9, trap.overcharged ? 105 : 65, 0.34);
     this.j.spark(trap.x, trap.y, '#f2e5c6', 6, 75, 0.24);
     this.j.floatText(trap.x, trap.y - 12, trap.overcharged ? '18! BOOM!' : '9', col, 0.72);

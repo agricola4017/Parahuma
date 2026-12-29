@@ -47,7 +47,13 @@ export function makePlayer(x, y) {
     ctrSuccessFlash: 0,
     // Shift brief snap-cancel
     shiftCd: 0,
-    shiftFlash: 0
+    shiftFlash: 0,
+    // Character animation & portrait expression timers
+    animState: 'idle',
+    animTime: 0,
+    atkAnimTimer: 0,
+    atkPortraitTimer: 0,
+    hurtPortraitTimer: 0
   };
 }
 
@@ -115,7 +121,8 @@ export function makeSlug(opts) {
     pierce: opts.pierce ?? 1,
     hitIds: new Set(),
     explosive: !!opts.explosive,
-    isShrapnel: !!opts.isShrapnel
+    isShrapnel: !!opts.isShrapnel,
+    countered: !!opts.countered
   };
 }
 

@@ -2,9 +2,16 @@ import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
-  drawHeartPx, pxDitherEllipse, pxEllipse, pxEllipseRing,
-  pxLine, pxRect, pxStrokeRect, pxText
+  drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText
 } from './pixels.js';
+
+const SLASH_PIVOT_X = {
+  snipLight: 9,
+  snipFinisher: 9,
+  rigCard: 5,
+  vonFist: 6,
+  vonMantleFist: 5
+};
 
 export class GameRenderer {
   constructor(canvas, sprites) {
@@ -30,7 +37,18 @@ export class GameRenderer {
       );
     }
 
+    const playerFootY = sim.player.y + 8;
+    const pillarsBack = [];
+    const pillarsFront = [];
+    for (const b of ARENA.pillars) {
+      if (b.kind === 'pillar') {
+        if (b.y + b.h > playerFootY) pillarsFront.push(b);
+        else pillarsBack.push(b);
+      }
+    }
+
     this._drawArena(ctx, sim.time);
+    this._drawProps(ctx, pillarsBack);
     this._drawEffectsUnder(ctx, juice);
     this._drawTraps(ctx, sim);
     this._drawEnemies(ctx, sim);
@@ -38,6 +56,7 @@ export class GameRenderer {
     this._drawNeedles(ctx, sim, false);
     this._drawPlayer(ctx, sim);
     this._drawNeedles(ctx, sim, true);
+    this._drawProps(ctx, pillarsFront);
     this._drawSlugs(ctx, sim);
     this._drawEffectsOver(ctx, juice);
 
@@ -48,61 +67,36 @@ export class GameRenderer {
   }
 
   _drawArena(ctx, t) {
-    // Gothic plum-charcoal top wall
-    pxRect(ctx, 0, 0, WORLD_W, 30, PAL.wallDark);
-    pxRect(ctx, 0, 27, WORLD_W, 3, PAL.wallTrim);
-    for (let x = 0; x < WORLD_W; x += 28) {
-      pxRect(ctx, x + 2, 3, 24, 22, PAL.wallMid);
-      if ((x / 28) % 3 === 1) {
-        pxRect(ctx, x + 8, 4, 12, 20, PAL.carpetOuter);
-        pxRect(ctx, x + 10, 6, 8, 16, PAL.carpetMain);
-        pxRect(ctx, x + 13, 10, 2, 2, PAL.brass);
-      }
-    }
+    const env = this.sprites.env;
+    ctx.drawImage(env.floorCanvas, 0, 0);
 
-    // Cracked charcoal-plum flagstones (Velvet x Ink & Brimstone!)
-    for (let y = 30; y < WORLD_H; y += 16) {
-      const shift = ((y >> 4) & 1) * 10;
-      for (let x = -12; x < WORLD_W + 12; x += 20) {
-        const hash = (x * 7 + y * 13) & 3;
-        pxRect(ctx, x + shift, y, 19, 15, hash === 0 ? PAL.stoneA : PAL.stoneB);
-        pxRect(ctx, x + shift + 1, y + 1, 17, 1, PAL.stoneHi);
-        if (hash === 2) pxLine(ctx, x + shift + 6, y + 5, x + shift + 12, y + 10, PAL.crack);
-      }
-    }
-
-    // Royal crimson-velvet runner with tarnished brass trim
-    pxRect(ctx, 0, ARENA.carpet.y, WORLD_W, ARENA.carpet.h, PAL.carpetOuter);
-    pxRect(ctx, 0, ARENA.carpet.y + 2, WORLD_W, ARENA.carpet.h - 4, PAL.carpetMain);
-    pxRect(ctx, 0, ARENA.carpet.y + 4, WORLD_W, 2, PAL.brass);
-    pxRect(ctx, 0, ARENA.carpet.y + ARENA.carpet.h - 6, WORLD_W, 2, PAL.brass);
-
-    // Arena border rim
-    pxStrokeRect(ctx, ARENA.bounds.x, ARENA.bounds.y, ARENA.bounds.w, ARENA.bounds.h, '#4a3040');
-
-    // Bayer 4x4 ordered-dithered amber/vermilion firelight pools around braziers!
-    const flick = Math.sin(t * 9) > 0 ? 2 : 0;
+    // 4x4 Bayer ordered-dithered amber/vermilion firelight overlays
+    const flIdx = Math.floor(t * 6) % env.firelightFrames.length;
+    const flCanvas = env.firelightFrames[flIdx];
     for (const br of ARENA.braziers) {
-      pxDitherEllipse(ctx, br.x, br.y + 6, 30 + flick, 20 + Math.floor(flick * 0.5), 'rgba(223,164,58,0.22)', 0.8);
-      pxDitherEllipse(ctx, br.x, br.y + 6, 16, 11, 'rgba(232,67,46,0.20)', 0.85);
+      ctx.drawImage(flCanvas, Math.round(br.x - 36), Math.round(br.y - 18));
     }
 
-    // Pillars & corner pedestals
+    // Upper pedestals (behind players/enemies)
     for (const b of ARENA.pillars) {
+      if (b.kind !== 'pedestal') continue;
       pxEllipse(ctx, b.x + b.w / 2, b.y + b.h + 1, b.w / 2 + 2, 3, 'rgba(8,4,10,0.58)');
-      pxRect(ctx, b.x, b.y, b.w, b.h, PAL.ink);
-      pxRect(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 4, PAL.charcoal);
-      pxRect(ctx, b.x + 2, b.y + 2, b.w - 4, 5, PAL.charcoalLight);
-      pxStrokeRect(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 2, PAL.brassDark);
-      pxRect(ctx, b.x + Math.floor(b.w / 2) - 2, b.y + Math.floor(b.h / 2) - 1, 4, 3, PAL.brass);
+      ctx.drawImage(env.pedestalSprite, Math.round(b.x - 1), Math.round(b.y + b.h - env.pedestalSprite.height));
     }
 
-    // Flickering flames on braziers
+    // Animated roaring pixel brazier flames
     ARENA.braziers.forEach((br, idx) => {
-      const f = (Math.sin(t * 10 + idx) > 0) ? 1 : 0;
-      pxRect(ctx, br.x - 2, br.y - 2 - f, 4, 5, PAL.vermilion);
-      pxRect(ctx, br.x - 1, br.y - 3 - f, 2, 3, PAL.brassLight);
+      const fIdx = (Math.floor(t * 8) + idx) % env.brazierFrames.length;
+      ctx.drawImage(env.brazierFrames[fIdx], Math.round(br.x - 8), Math.round(br.y - 19));
     });
+  }
+
+  _drawProps(ctx, list) {
+    const spr = this.sprites.env.pillarSprite;
+    for (const b of list) {
+      pxEllipse(ctx, b.x + b.w / 2, b.y + b.h + 1, b.w / 2 + 2, 3, 'rgba(8,4,10,0.58)');
+      ctx.drawImage(spr, Math.round(b.x - 1), Math.round(b.y + b.h - spr.height));
+    }
   }
 
   _drawEffectsUnder(ctx, juice) {
@@ -123,20 +117,28 @@ export class GameRenderer {
   }
 
   _drawTraps(ctx, sim) {
+    const trapSets = this.sprites.abilities.traps;
     for (const tr of sim.traps) {
-      const warn = tr.detonateTimer >= 0 || tr.overcharged;
-      const pulse = Math.round(Math.sin(sim.time * 8 + tr.id) * 1.2);
-      pxEllipseRing(ctx, tr.x, tr.y + 1, 13 + pulse, 8, warn ? PAL.brassLight : PAL.mint, 3, Math.floor(sim.time * 10));
-      ctx.drawImage(this.sprites.trap, Math.round(tr.x - 7), Math.round(tr.y - 5));
+      let frames = trapSets.armed;
+      let fps = 8;
+      if (tr.detonateTimer >= 0 || tr.overcharged) {
+        frames = trapSets.overcharged;
+        fps = 14;
+      } else if (tr.armTimer > 0) {
+        frames = trapSets.arming;
+        fps = 12;
+      }
+      const f = frames[(Math.floor(sim.time * fps) + tr.id) % frames.length];
+      ctx.drawImage(f, Math.round(tr.x - f.width / 2), Math.round(tr.y - f.height / 2));
     }
   }
 
   _drawEnemies(ctx, sim) {
+    // Intentionally keep enemies as simple low-quality placeholders while we design them
     for (const e of sim.enemies) {
       const bob = e.isDummy ? 0 : Math.sin(sim.time * 4.5 + e.id) * 0.9;
       pxEllipse(ctx, e.x, e.y + 6, e.r + 2, 3, 'rgba(6,3,12,0.52)');
 
-      // Attack telegraphs
       if (e.state === 'wind') {
         if (e.kind === 'imp') {
           ctx.strokeStyle = PAL.vermilion;
@@ -164,18 +166,15 @@ export class GameRenderer {
       ctx.drawImage(spr, -Math.round(spr.width / 2), -Math.round(spr.height / 2));
       ctx.restore();
 
-      // HP bar (skip full-HP dummies)
       if (!e.isDummy && e.hp < e.maxHp) {
         pxRect(ctx, e.x - 7, e.y - 14, 14, 2, PAL.ink);
         pxRect(ctx, e.x - 7, e.y - 14, Math.max(1, 14 * (e.hp / e.maxHp)), 2, PAL.vermilion);
       }
-      // Bleed pips
       if (e.bleedStacks > 0) {
         for (let b = 0; b < e.bleedStacks; b++) {
           pxRect(ctx, e.x - 6 + b * 3, e.y - 17, 2, 2, PAL.magenta);
         }
       }
-      // Pinned enemy crimson silk threads!
       if (e.pinTimer > 0) {
         pxLine(ctx, e.pinX - 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
         pxLine(ctx, e.pinX + 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
@@ -190,34 +189,52 @@ export class GameRenderer {
     for (const a of juice.afterimages) {
       ctx.save();
       ctx.globalAlpha = (a.life / a.max) * 0.42;
-      ctx.translate(Math.round(a.x), Math.round(a.y - 4));
+      ctx.translate(Math.round(a.x), Math.round(a.y + 8));
       if (a.flip) ctx.scale(-1, 1);
-      ctx.drawImage(a.canvas, -Math.round(a.canvas.width / 2), -Math.round(a.canvas.height / 2));
+      ctx.drawImage(a.canvas, -Math.round(a.canvas.width / 2), -30);
       ctx.restore();
     }
     ctx.globalAlpha = 1;
   }
 
   _drawNeedles(ctx, sim, foreground) {
+    const sets = this.sprites.abilities.needles;
     for (const n of sim.needles) {
       const isFront = n.mode === 'lance' || n.mode !== 'mantle' || Math.sin(n.orbitAngle) >= 0;
       if (isFront !== foreground) continue;
+
       if (n.mode === 'lance') {
-        const sp = Math.hypot(n.vx, n.vy) || 1;
-        const tx = n.x - (n.vx / sp) * 20;
-        const ty = n.y - (n.vy / sp) * 20;
-        pxLine(ctx, tx, ty, n.x, n.y, PAL.magenta, 4);
-        pxLine(ctx, tx, ty, n.x, n.y, PAL.brassLight, 2);
-        pxLine(ctx, tx, ty, n.x, n.y, '#ffffff', 1);
-      } else if (n.mode === 'pin' && !n.zipUsed) {
-        pxEllipseRing(ctx, n.x, n.y, 7 + Math.round(Math.sin(sim.time * 8)), 6, PAL.magenta, 2, Math.floor(sim.time * 10));
+        const f = sets.lance[Math.floor(sim.time * 16) % sets.lance.length];
+        ctx.save();
+        ctx.translate(Math.round(n.x), Math.round(n.y));
+        ctx.rotate(n.angle);
+        ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
+        ctx.restore();
+      } else if (n.mode === 'mantle') {
+        const f = sets.mantle[Math.floor(sim.time * 10 + n.id) % sets.mantle.length];
+        ctx.save();
+        ctx.translate(Math.round(n.x), Math.round(n.y));
+        ctx.rotate(n.orbitAngle + Math.PI / 2);
+        ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
+        ctx.restore();
+      } else {
+        // Pin frames are pre-rotated to loop smoothly; do NOT rotate in code!
+        const f = sets.pin[Math.floor(sim.time * 10 + n.id) % sets.pin.length];
+        if (!n.zipUsed) {
+          pxEllipseRing(ctx, n.x, n.y, 9 + Math.round(Math.sin(sim.time * 8)), 7, PAL.magenta, 2, Math.floor(sim.time * 10));
+        }
+        ctx.drawImage(f, Math.round(n.x - f.width / 2), Math.round(n.y - f.height / 2));
       }
-      ctx.save();
-      ctx.translate(Math.round(n.x), Math.round(n.y));
-      ctx.rotate(n.angle);
-      ctx.drawImage(this.sprites.needle, -6, -3);
-      ctx.restore();
     }
+  }
+
+  _drawGauntlet(ctx, frame, x, y, aimAngle) {
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(aimAngle);
+    if (Math.cos(aimAngle) < 0) ctx.scale(1, -1);
+    ctx.drawImage(frame, -Math.round(frame.width / 2), -Math.round(frame.height / 2));
+    ctx.restore();
   }
 
   _drawPlayer(ctx, sim) {
@@ -225,92 +242,134 @@ export class GameRenderer {
     const per = sim.getActivePersona();
     if (sim.dead) return;
 
-    const bob = Math.sin(sim.time * 4.5) * 0.8;
     pxEllipse(ctx, p.x, p.y + 8, 9, 3, 'rgba(6,3,12,0.55)');
 
-    // Counter window visual ring (gold when active parry, dim red when whiffed)
     if (p.ctrActive > 0) {
       pxEllipseRing(ctx, p.x, p.y, 14, 11, PAL.brassLight);
     } else if (p.ctrWhiff > 0.08) {
       pxEllipseRing(ctx, p.x, p.y, 11, 8, PAL.vermilionDark, 2, Math.floor(sim.time * 16));
     }
 
-    // VON floating haunted gauntlets flanking hero along aim axis!
+    const gSets = this.sprites.chars.gauntlets;
+    const hasMantle = sim.countMantleNeedles() > 0;
+    const aimX = Math.cos(p.aim);
+    const aimY = Math.sin(p.aim);
+    const perpX = -aimY;
+    const perpY = aimX;
+
+    // Back gauntlet for VON
     if (per.id === 'von') {
       const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
-      const aimX = Math.cos(p.aim);
-      const aimY = Math.sin(p.aim);
-      const perpX = -aimY;
-      const perpY = aimX;
       const lReach = p.punchSide === 0 && p.punchAnim > 0 ? 14 + punch : -16;
-      const rReach = p.punchSide === 1 && p.punchAnim > 0 ? 15 + punch : 16;
       const lx = p.x + aimX * lReach - perpX * 6;
       const ly = p.y - 2 + aimY * lReach - perpY * 6 + Math.sin(sim.time * 3.5) * 1.4;
-      const rx = p.x + aimX * rReach + perpX * 6;
-      const ry = p.y - 2 + aimY * rReach + perpY * 6 + Math.cos(sim.time * 3.5) * 1.4;
-      ctx.drawImage(this.sprites.gauntlet, Math.round(lx - 8), Math.round(ly - 6));
-      ctx.drawImage(this.sprites.gauntlet, Math.round(rx - 8), Math.round(ry - 6));
-      // Blade-Clamped Gauntlets visual when wearing SNIP's Blade-Mantle!
-      if (sim.countMantleNeedles() > 0) {
-        for (const [fx, fy] of [[lx, ly], [rx, ry]]) {
-          for (const dy of [-4, 0, 4]) {
-            pxLine(ctx, fx + aimX * 6, fy + dy, fx + aimX * 11, fy + dy, PAL.magenta, 2);
-            pxRect(ctx, fx + aimX * 11, fy + dy, 1, 1, PAL.parchment);
-          }
-        }
-      }
+      const lFrames = hasMantle ? gSets.bladeClamped : (p.punchSide === 0 && p.punchAnim > 0 ? gSets.punch : gSets.idle);
+      this._drawGauntlet(ctx, lFrames[Math.floor(sim.time * 8) % lFrames.length], lx, ly, p.aim);
     }
 
     const blink = p.iframes > 0 && Math.floor(sim.time * 24) % 2 === 0;
     if (!blink) {
-      const spr = (p.flash > 0 || p.shiftFlash > 0.18) ? this.sprites.heroFlash[per.id] : this.sprites.heroes[per.id];
+      const baseFrame = this.sprites.getPlayerFrame(per.id, p.animState, p.animTime);
+      const drawFrame = (p.flash > 0 || p.shiftFlash > 0.18)
+        ? this.sprites.chars.getFlashCanvas(baseFrame)
+        : baseFrame;
       ctx.save();
-      ctx.translate(Math.round(p.x), Math.round(p.y - 4 + bob));
+      ctx.translate(Math.round(p.x), Math.round(p.y + 8));
       if (p.flip) ctx.scale(-1, 1);
-      ctx.drawImage(spr, -Math.round(spr.width / 2), -Math.round(spr.height / 2));
+      ctx.drawImage(drawFrame, -Math.round(drawFrame.width / 2), -30);
       ctx.restore();
     }
 
-    // Subtle aim reticle pip
-    const ax = p.x + Math.cos(p.aim) * 18;
-    const ay = p.y + Math.sin(p.aim) * 18;
+    // Front gauntlet for VON
+    if (per.id === 'von') {
+      const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
+      const rReach = p.punchSide === 1 && p.punchAnim > 0 ? 15 + punch : 16;
+      const rx = p.x + aimX * rReach + perpX * 6;
+      const ry = p.y - 2 + aimY * rReach + perpY * 6 + Math.cos(sim.time * 3.5) * 1.4;
+      const rFrames = hasMantle ? gSets.bladeClamped : (p.punchSide === 1 && p.punchAnim > 0 ? gSets.punch : gSets.idle);
+      this._drawGauntlet(ctx, rFrames[Math.floor(sim.time * 8 + 1) % rFrames.length], rx, ry, p.aim);
+    }
+
+    // Aim reticle pip
+    const ax = p.x + aimX * 19;
+    const ay = p.y + aimY * 19;
     pxRect(ctx, ax - 1, ay - 1, 2, 2, per.accent);
   }
 
   _drawSlugs(ctx, sim) {
+    const sets = this.sprites.abilities.slugs;
     for (const s of sim.slugs) {
-      if (s.hanging && s.hangPhase === 'hover') {
-        // Target ring signifying "PUNCH OR SLICE ME!"
-        pxEllipseRing(ctx, s.x, s.y, 7 + Math.round(Math.sin(sim.time * 9)), 7, PAL.mint, 2, Math.floor(sim.time * 12));
-      }
-      if (s.boosted) {
-        const sp = Math.hypot(s.vx, s.vy) || 1;
-        const tx = s.x - (s.vx / sp) * 16;
-        const ty = s.y - (s.vy / sp) * 16;
-        pxLine(ctx, tx, ty, s.x, s.y, PAL.vermilion, 5);
-        pxLine(ctx, tx, ty, s.x, s.y, PAL.brassLight, 3);
-        pxLine(ctx, tx, ty, s.x, s.y, '#ffffff', 1);
-      } else {
-        const sz = s.isShrapnel ? 2 : 4;
+      // Intentionally keep enemy projectiles as plain low-quality placeholders
+      if (s.team === 'e') {
+        const sz = 4;
         pxRect(ctx, s.x - sz / 2 - 1, s.y - sz / 2 - 1, sz + 2, sz + 2, PAL.ink);
         pxRect(ctx, s.x - sz / 2, s.y - sz / 2, sz, sz, s.col);
         pxRect(ctx, s.x, s.y, 1, 1, '#ffffff');
+        continue;
       }
+
+      if (s.hanging && s.hangPhase === 'hover') {
+        const f = sets.hangingHover[Math.floor(sim.time * 8 + s.id) % sets.hangingHover.length];
+        ctx.drawImage(f, Math.round(s.x - f.width / 2), Math.round(s.y - f.height / 2));
+        continue;
+      }
+
+      let frames = sets.hangingZip;
+      let fps = 10;
+      if (s.boosted) { frames = sets.boosted; fps = 16; }
+      else if (s.isShrapnel) { frames = sets.shrapnel; fps = 14; }
+      else if (s.countered) { frames = sets.countered; fps = 12; }
+
+      const f = frames[Math.floor(sim.time * fps + s.id) % frames.length];
+      const angle = Math.atan2(s.vy, s.vx);
+      ctx.save();
+      ctx.translate(Math.round(s.x), Math.round(s.y));
+      ctx.rotate(angle);
+      ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
+      ctx.restore();
     }
   }
 
   _drawEffectsOver(ctx, juice) {
+    const slashSets = this.sprites.abilities.slashes;
     for (const sl of juice.slashes) {
-      const a = sl.life / sl.max;
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = sl.col;
-      ctx.lineWidth = sl.full ? 2.5 : 3.5;
-      ctx.beginPath();
-      if (sl.full) ctx.arc(sl.x, sl.y, sl.radius, 0, Math.PI * 2);
-      else ctx.arc(sl.x, sl.y, sl.radius * 0.88, sl.angle - sl.halfSpread, sl.angle + sl.halfSpread);
-      ctx.stroke();
+      const frames = sl.style ? slashSets[sl.style] : null;
+      if (frames) {
+        const idx = Math.min(frames.length - 1, Math.floor((1 - sl.life / sl.max) * frames.length));
+        const f = frames[Math.max(0, idx)];
+        const ox = SLASH_PIVOT_X[sl.style] ?? 6;
+        ctx.save();
+        ctx.translate(Math.round(sl.x), Math.round(sl.y));
+        ctx.rotate(sl.angle);
+        if (sl.flipY) ctx.scale(1, -1);
+        ctx.drawImage(f, -ox, -Math.round(f.height / 2));
+        ctx.restore();
+      } else {
+        const a = sl.life / sl.max;
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = sl.col;
+        ctx.lineWidth = sl.full ? 2.5 : 3.5;
+        ctx.beginPath();
+        if (sl.full) ctx.arc(sl.x, sl.y, sl.radius, 0, Math.PI * 2);
+        else ctx.arc(sl.x, sl.y, sl.radius * 0.88, sl.angle - sl.halfSpread, sl.angle + sl.halfSpread);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
-    ctx.globalAlpha = 1;
+
+    const burstSets = this.sprites.abilities.bursts;
+    for (const b of juice.bursts) {
+      const frames = burstSets[b.kind];
+      if (!frames) continue;
+      const idx = Math.min(frames.length - 1, Math.floor((1 - b.life / b.max) * frames.length));
+      const f = frames[Math.max(0, idx)];
+      const sc = b.scale || 1;
+      ctx.save();
+      ctx.translate(Math.round(b.x), Math.round(b.y));
+      if (sc !== 1) ctx.scale(sc, sc);
+      ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
+      ctx.restore();
+    }
 
     for (const pt of juice.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
@@ -326,11 +385,9 @@ export class GameRenderer {
   }
 
   _drawDebugOverlay(ctx, sim) {
-    // Solid AABBs
     for (const b of ARENA.pillars) pxStrokeRect(ctx, b.x, b.y, b.w, b.h, '#ffe047');
     pxStrokeRect(ctx, ARENA.bounds.x, ARENA.bounds.y, ARENA.bounds.w, ARENA.bounds.h, 'rgba(255,224,71,0.55)');
 
-    // Player collider + momentum vector + dashGrace / counter rings
     const p = sim.player;
     pxEllipseRing(ctx, p.x, p.y, p.r, p.r, '#3ee08e');
     const pvX = p.vx + p.moveVx;
@@ -342,22 +399,19 @@ export class GameRenderer {
     if (p.ctrActive > 0) pxEllipseRing(ctx, p.x, p.y, p.r + 7, p.r + 7, '#ffffff');
     if (p.ctrWhiff > 0) pxEllipseRing(ctx, p.x, p.y, p.r + 5, p.r + 5, '#e8432e');
 
-    // Enemies + velocity vectors
     for (const e of sim.enemies) {
       pxEllipseRing(ctx, e.x, e.y, e.r, e.r, '#e8432e');
       if (Math.hypot(e.vx, e.vy) > 4) {
         pxLine(ctx, e.x, e.y, e.x + e.vx * 0.12, e.y + e.vy * 0.12, '#ffe047');
       }
     }
-    // Live tags
     for (const s of sim.slugs) pxEllipseRing(ctx, s.x, s.y, s.r, s.r, '#3cf0e8');
     for (const n of sim.needles) pxEllipseRing(ctx, n.x, n.y, n.r, n.r, '#ff3d9a');
     for (const tr of sim.traps) pxEllipseRing(ctx, tr.x, tr.y, tr.r, tr.r, '#dfa43a');
 
-    // Telemetry strip at bottom
     const entTotal = 1 + sim.enemies.length + sim.slugs.length + sim.needles.length + sim.traps.length;
     const per = sim.getActivePersona();
-    pxRect(ctx, 4, WORLD_H - 13, 286, 10, 'rgba(11,7,16,0.9)');
+    pxRect(ctx, 4, WORLD_H - 13, 294, 10, 'rgba(11,7,16,0.9)');
     pxText(
       ctx,
       `SIM:${sim.lastSimMs.toFixed(1)}MS ENT:${entTotal} SLG:${sim.slugs.length} BLD:${sim.needles.length} TRP:${sim.traps.length} | ${per.dash.name}`,
@@ -368,11 +422,15 @@ export class GameRenderer {
   _drawHud(ctx, sim) {
     const p = sim.player;
     const per = sim.getActivePersona();
+    const pSet = this.sprites.chars.personas[per.id].portraits;
+    const portrait = p.hurtPortraitTimer > 0
+      ? pSet.hurt
+      : (p.atkPortraitTimer > 0 ? pSet.attack : pSet.normal);
 
     // Portrait frame (top-left)
     pxRect(ctx, 3, 3, 26, 26, PAL.ink);
     pxRect(ctx, 4, 4, 24, 24, per.accent);
-    ctx.drawImage(this.sprites.portraits[per.id], 4, 4);
+    ctx.drawImage(portrait, 4, 4);
 
     // Name, Hearts & 4 Shared Energy Pips
     pxRect(ctx, 30, 3, 62, 24, PAL.ink);
@@ -382,7 +440,6 @@ export class GameRenderer {
     for (let i = 0; i < 6; i++) {
       drawHeartPx(ctx, 52 + i * 6, 7, i < p.hp, PAL.vermilion);
     }
-    // 4 Shared Energy pips (25 each)
     for (let i = 0; i < 4; i++) {
       const px = 34 + i * 13;
       const fill = Math.max(0, Math.min(1, (p.energy - i * 25) / 25));
@@ -419,7 +476,6 @@ export class GameRenderer {
       pxRect(ctx, WORLD_W - 22 + i * 7, 8, 5, 5, i < p.dashCharges ? PAL.mint : '#2b2029');
     }
 
-    // Active blade-mantle indicator
     const mantleCount = sim.countMantleNeedles();
     if (mantleCount > 0) {
       pxText(ctx, `MANTLE:${mantleCount}`, 34, 29, PAL.magenta, PAL.ink);
