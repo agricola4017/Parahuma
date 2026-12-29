@@ -104,6 +104,12 @@ export function makeEnemy(kind, x, y) {
     brute: {
       hp: 70, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5,
       isElite: true, maxPoise: 60, kbMult: 0.45
+    },
+    clerk: { hp: 24, r: 6.5, speed: 62, cd: 0.6, isClerk: true },
+    curtainPuller: { hp: 32, r: 7.5, speed: 18, cd: 2.2, isPuller: true },
+    choreographer: {
+      hp: 54, r: 8, speed: 40, cd: 1.2,
+      isElite: true, maxPoise: 50, kbMult: 0.5, isChoreographer: true
     }
   };
   const d = defs[kind] || defs.imp;
@@ -153,8 +159,49 @@ export function makeEnemy(kind, x, y) {
     carveCd: 0,
     volleyTimer: 0,
     volleyHits: 0,
+    isClerk: !!d.isClerk,
+    carriedItems: [],
+    grabTimer: 0,
+    grabTargetId: null,
+    fleeing: false,
+    isPuller: !!d.isPuller,
+    openSlots: new Set(),
+    isChoreographer: !!d.isChoreographer,
+    sidestepCd: 0,
+    flatFootedTimer: 0,
+    flurryLeft: 0,
+    flurryTimer: 0,
     isBoss: false,
     isDummy: kind === 'dummy' || kind === 'turretDummy'
+  };
+}
+
+export function makeToy(kind, x, y) {
+  if (kind === 'flashPot') {
+    return {
+      id: nextId(),
+      kind: 'flashPot',
+      x, y,
+      r: 7,
+      active: true,
+      fuseTimer: -1,
+      resetTimer: 0,
+      enemyLit: false
+    };
+  }
+  return {
+    id: nextId(),
+    kind: 'sandbag',
+    x, y,
+    homeX: x,
+    homeY: y,
+    r: 7,
+    state: 'hanging',
+    timer: 0,
+    resetTimer: 0,
+    swingVx: 0,
+    swingVy: 0,
+    hitIds: new Set()
   };
 }
 
@@ -189,6 +236,7 @@ export function makeSlug(opts) {
     payoffCredited: !!opts.payoffCredited,
     noBank: !!opts.noBank,
     comped: !!opts.comped,
+    fromBridge: !!opts.fromBridge,
     staked: false,
     shovedOnce: false,
     isCurtain: !!opts.isCurtain,
@@ -221,6 +269,9 @@ export function makeNeedle(opts) {
     shieldCharges: 1,
     fromLooseThread: !!opts.fromLooseThread,
     comped: !!opts.comped,
+    fromBridge: !!opts.fromBridge,
+    noPrism: !!opts.noPrism,
+    noMantle: !!opts.noMantle,
     returnStitchUsed: !!opts.returnStitchUsed,
     shovedOnce: false,
     payoffCredited: false
@@ -243,6 +294,7 @@ export function makeTrap(opts) {
     overcharged: false,
     chainDepth: opts.chainDepth ?? 0,
     comped: !!opts.comped,
+    fromBridge: !!opts.fromBridge,
     threadTimer: 0,
     threadX: opts.x,
     threadY: opts.y,

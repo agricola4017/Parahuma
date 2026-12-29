@@ -2,14 +2,16 @@
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
-export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'footwork'];
+export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'footwork', 'bridge'];
 export const FOOTWORK_IDS = ['quick_change', 'stage_left'];
+export const BRIDGE_IDS = ['plus_one', 'trapdoor_clause', 'lost_property', 'coat_tails', 'side_bet', 'refund_window'];
 
 export const PAIR_META = {
   snip_von: { label: 'SNIP × VON', colors: ['#ff3d9a', '#dfa43a'] },
   rig_von: { label: 'RIG × VON', colors: ['#5ee0a8', '#dfa43a'] },
   snip_rig: { label: 'SNIP × RIG', colors: ['#ff3d9a', '#5ee0a8'] },
-  footwork: { label: 'FOOTWORK', colors: ['#5ee0a8', '#f2e5c6'] }
+  footwork: { label: 'FOOTWORK', colors: ['#5ee0a8', '#f2e5c6'] },
+  bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] }
 };
 
 export const RELICS = {
@@ -152,6 +154,78 @@ export const RELICS = {
     accent: '#f2e5c6',
     desc1: 'Wall-Kick shoves slugs/pins/mines within 40px along kick by 50px.',
     desc2: 'Shoved objects last 1.0s longer (once each).'
+  },
+  plus_one: {
+    id: 'plus_one',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'von',
+    maxLevel: 1,
+    name: 'Plus One',
+    icon: 'ricochet',
+    accent: '#ffcb47',
+    desc1: 'Impale lance boosts the first hovering slug it crosses (10 dmg, comped, 1.5s CD).',
+    desc2: ''
+  },
+  trapdoor_clause: {
+    id: 'trapdoor_clause',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'von',
+    maxLevel: 1,
+    name: 'Trapdoor Clause',
+    icon: 'mine',
+    accent: '#ffcb47',
+    desc1: 'Wall-Pins drop an armed Chip-Mine 22px in front of the victim (comped, 1.5s CD).',
+    desc2: ''
+  },
+  lost_property: {
+    id: 'lost_property',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'snip',
+    maxLevel: 1,
+    name: 'Lost Property',
+    icon: 'needle',
+    accent: '#ffcb47',
+    desc1: 'Spent Trick-Pin prisms revert to a Pin for 2.5s (no re-prism, 1.5s CD).',
+    desc2: ''
+  },
+  coat_tails: {
+    id: 'coat_tails',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'snip',
+    maxLevel: 1,
+    name: 'Coat Tails',
+    icon: 'cloak',
+    accent: '#ffcb47',
+    desc1: 'Blade Shatter drops its used needle 26px behind target for 3s (comped, 1.5s CD).',
+    desc2: ''
+  },
+  side_bet: {
+    id: 'side_bet',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'rig',
+    maxLevel: 1,
+    name: 'Side Bet',
+    icon: 'dice',
+    accent: '#ffcb47',
+    desc1: 'Bank-Shots can target a Loaded Die after mines to force Jackpot (1.5s CD).',
+    desc2: ''
+  },
+  refund_window: {
+    id: 'refund_window',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'rig',
+    maxLevel: 1,
+    name: 'Refund Window',
+    icon: 'prism',
+    accent: '#ffcb47',
+    desc1: 'Overcharged mine blasts turn up to 3 enemy bullets into hovering slugs (comped, 1.5s CD).',
+    desc2: ''
   }
 };
 
@@ -160,6 +234,23 @@ const RLC_BY_PAIR = {
   rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip'],
   snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse']
 };
+
+const RLC_PAIR_PERSONAS = {
+  snip_von: ['snip', 'von'],
+  rig_von: ['rig', 'von'],
+  snip_rig: ['snip', 'rig']
+};
+
+function RLC_shuffle(arr) {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
 
 function RLC_makeHealFallback(pair, desc1) {
   return {
@@ -181,8 +272,9 @@ function RLC_makeHealFallback(pair, desc1) {
 
 export function makeRelicState() {
   return {
-    slots: { snip_von: null, rig_von: null, snip_rig: null, footwork: null }, // { id, level }
-    levels: Object.create(null)
+    slots: { snip_von: null, rig_von: null, snip_rig: null, footwork: null, bridge: null }, // { id, level }
+    levels: Object.create(null),
+    bridgeCd: 0
   };
 }
 
@@ -191,24 +283,80 @@ export function getRelicLevel(state, relicId) {
   return state.levels[relicId] || 0;
 }
 
-export function applyRelicChoice(state, relicId) {
+export function applyRelicChoice(state, relicId, opts = {}) {
   const def = RELICS[relicId];
   if (!def) return false;
   const slotKey = def.slot || def.pair;
   const cur = state.slots[slotKey];
+  if (opts.recast && cur) {
+    state.levels[cur.id] = 0;
+    state.levels[relicId] = cur.level;
+    state.slots[slotKey] = { id: relicId, level: cur.level };
+    return true;
+  }
   if (cur && cur.id !== relicId) return false; // Hard cap: 1 relic per slot
-  const nextLv = Math.min(2, (cur ? cur.level : 0) + 1);
+  const maxLv = def.maxLevel || 2;
+  const nextLv = Math.min(maxLv, (cur ? cur.level : 0) + 1);
   state.slots[slotKey] = { id: relicId, level: nextLv };
   state.levels[relicId] = nextLv;
   return true;
 }
 
-export function rollRelicChoices(state, preferUpgrade = false) {
+export function rollBridgeChoices(state) {
+  const slots = (state && state.slots) || {};
+  const counts = Object.create(null);
+  for (let i = 0; i < RELIC_PAIRS.length; i++) {
+    const pair = RELIC_PAIRS[i];
+    if (!slots[pair]) continue;
+    const personas = RLC_PAIR_PERSONAS[pair];
+    for (let k = 0; k < personas.length; k++) {
+      counts[personas[k]] = (counts[personas[k]] || 0) + 1;
+    }
+  }
+  const preferred = [];
+  const others = [];
+  for (let i = 0; i < BRIDGE_IDS.length; i++) {
+    const id = BRIDGE_IDS[i];
+    const sp = RELICS[id].sharedPersona;
+    if ((counts[sp] || 0) >= 2) preferred.push(id);
+    else others.push(id);
+  }
+  const picked = RLC_shuffle(preferred).concat(RLC_shuffle(others)).slice(0, 3);
+  return picked.map((id) => ({
+    id,
+    pair: 'bridge',
+    slot: 'bridge',
+    level: 1,
+    isUpgrade: false,
+    isBridge: true,
+    def: RELICS[id]
+  }));
+}
+
+function RLC_replaceNonBias(choices, card, biasPair) {
+  if (choices.length < 3) {
+    choices.push(card);
+    return;
+  }
+  if (biasPair) {
+    for (let i = choices.length - 1; i >= 0; i--) {
+      if (choices[i].pair !== biasPair) {
+        choices[i] = card;
+        return;
+      }
+    }
+  }
+  choices[choices.length - 1] = card;
+}
+
+export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
+  const biasPair = opts && opts.biasPair && RELIC_PAIRS.includes(opts.biasPair) ? opts.biasPair : null;
+  const allowRecast = !!(opts && opts.allowRecast);
   const choices = [];
   const openPairs = RELIC_PAIRS.filter((pair) => !state.slots[pair]);
   const upgradeable = RELIC_PAIRS
     .map((pair) => state.slots[pair])
-    .filter((entry) => entry && entry.level < 2);
+    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2));
 
   // Fill open pairs with 1 Lv.1 choice each
   for (let i = 0; i < openPairs.length; i++) {
@@ -221,11 +369,11 @@ export function rollRelicChoices(state, preferUpgrade = false) {
 
   // Add up to 1 Lv.2 upgrade card for an already-equipped Lv.1 relic
   if (upgradeable.length > 0 && (choices.length < 3 || preferUpgrade)) {
-    const up = upgradeable[Math.floor(Math.random() * upgradeable.length)];
+    const biasUp = biasPair ? upgradeable.find((entry) => RELICS[entry.id] && RELICS[entry.id].pair === biasPair) : null;
+    const up = biasUp || upgradeable[Math.floor(Math.random() * upgradeable.length)];
     const def = RELICS[up.id];
     const card = { id: up.id, pair: def.pair, slot: def.slot || def.pair, level: 2, isUpgrade: true, def };
-    if (choices.length >= 3) choices[choices.length - 1] = card;
-    else choices.push(card);
+    RLC_replaceNonBias(choices, card, biasPair);
   }
 
   // If fewer than 3 cards (e.g. only Lv.2 upgrades left), add any remaining Lv.2 upgrades
@@ -234,6 +382,44 @@ export function rollRelicChoices(state, preferUpgrade = false) {
     if (choices.some((c) => c.id === up.id)) continue;
     const def = RELICS[up.id];
     choices.push({ id: up.id, pair: def.pair, slot: def.slot || def.pair, level: 2, isUpgrade: true, def });
+  }
+
+  // Ensure at least 1 card belongs to biasPair if open or upgradeable
+  if (biasPair && !choices.some((c) => c.pair === biasPair)) {
+    const cur = state.slots[biasPair];
+    if (!cur) {
+      const pool = RLC_BY_PAIR[biasPair];
+      const pickId = pool[Math.floor(Math.random() * pool.length)];
+      const def = RELICS[pickId];
+      RLC_replaceNonBias(choices, { id: pickId, pair: biasPair, slot: biasPair, level: 1, isUpgrade: false, def }, null);
+    } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2)) {
+      const def = RELICS[cur.id];
+      RLC_replaceNonBias(choices, { id: cur.id, pair: biasPair, slot: biasPair, level: cur.level + 1, isUpgrade: true, def }, null);
+    }
+  }
+
+  // Optionally include 1 Recast card swapping any filled pair slot to a different relic at the same level
+  if (allowRecast) {
+    const filledPairs = RELIC_PAIRS.filter((pair) => state.slots[pair]);
+    if (filledPairs.length > 0) {
+      const recastPair = filledPairs[Math.floor(Math.random() * filledPairs.length)];
+      const cur = state.slots[recastPair];
+      const alts = RLC_BY_PAIR[recastPair].filter((id) => id !== cur.id);
+      if (alts.length > 0) {
+        const altId = alts[Math.floor(Math.random() * alts.length)];
+        const def = RELICS[altId];
+        const recastCard = {
+          id: altId,
+          pair: recastPair,
+          slot: recastPair,
+          level: cur.level,
+          isUpgrade: false,
+          isRecast: true,
+          def
+        };
+        RLC_replaceNonBias(choices, recastCard, biasPair);
+      }
+    }
   }
 
   // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card

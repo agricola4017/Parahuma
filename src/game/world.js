@@ -14,6 +14,14 @@ const BASE_BRAZIERS = [
   { x: WORLD_W - 24, y: 152 }
 ];
 
+const WLD_BACKSTAGE_RECOLOR = {
+  '#6b183c': '#422e26',
+  '#561331': '#34231d',
+  '#8a224d': '#594035',
+  '#3f1025': '#261915',
+  '#2b0a19': '#1a110e'
+};
+
 function makePillar(x, y) {
   return { x, y, w: 16, h: 22, kind: 'pillar', sprite: 'pillar', blocksLOS: true };
 }
@@ -35,7 +43,8 @@ export const ROOMS = {
       [178, 138],
       [248, 66],
       [248, 144]
-    ]
+    ],
+    toys: []
   },
   orchestraPit: {
     id: 'orchestraPit',
@@ -55,7 +64,8 @@ export const ROOMS = {
       [188, 62],
       [140, 136],
       [188, 136]
-    ]
+    ],
+    toys: []
   },
   cloakroom: {
     id: 'cloakroom',
@@ -76,7 +86,77 @@ export const ROOMS = {
       [176, 60],
       [176, 136],
       [248, 96]
-    ]
+    ],
+    toys: []
+  },
+  trapRoom: {
+    id: 'trapRoom',
+    name: 'TRAP ROOM',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [
+      makePillar(96, 126),
+      makePillar(152, 48),
+      makePillar(208, 126),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [122, 134],
+      [178, 58],
+      [234, 134],
+      [250, 74]
+    ],
+    toys: [],
+    recolor: WLD_BACKSTAGE_RECOLOR
+  },
+  propFoundry: {
+    id: 'propFoundry',
+    name: 'PROP FOUNDRY',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [
+      makePillar(104, 86),
+      makePillar(200, 86),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [130, 94],
+      [226, 94],
+      [252, 60],
+      [252, 142]
+    ],
+    toys: [
+      { kind: 'flashPot', x: 160, y: 56 },
+      { kind: 'flashPot', x: 160, y: 148 }
+    ],
+    recolor: WLD_BACKSTAGE_RECOLOR
+  },
+  flyGallery: {
+    id: 'flyGallery',
+    name: 'FLY GALLERY',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [
+      makePillar(96, 50),
+      makePillar(208, 50),
+      makePillar(152, 132),
+      ...BASE_PEDESTALS
+    ],
+    braziers: BASE_BRAZIERS,
+    perches: [
+      [126, 60],
+      [238, 60],
+      [182, 142],
+      [248, 110]
+    ],
+    toys: [
+      { kind: 'sandbag', x: 128, y: 110 },
+      { kind: 'sandbag', x: 192, y: 110 },
+      { kind: 'sandbag', x: 160, y: 62 }
+    ],
+    recolor: WLD_BACKSTAGE_RECOLOR
   },
   promptCorner: {
     id: 'promptCorner',
@@ -86,19 +166,14 @@ export const ROOMS = {
     pillars: [...BASE_PEDESTALS],
     braziers: BASE_BRAZIERS,
     perches: [],
+    toys: [],
     marks: [
       [84, 62],
       [236, 62],
       [236, 142],
       [84, 142]
     ],
-    recolor: {
-      '#6b183c': '#422e26',
-      '#561331': '#34231d',
-      '#8a224d': '#594035',
-      '#3f1025': '#261915',
-      '#2b0a19': '#1a110e'
-    }
+    recolor: WLD_BACKSTAGE_RECOLOR
   }
 };
 

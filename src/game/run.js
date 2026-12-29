@@ -1,13 +1,15 @@
-import { makeRelicState, rollFootworkChoices, rollRelicChoices } from './relics.js';
+import { makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
 
 export const RUN_STEPS = ['lobby', 'fork', 'scene2', 'footwork', 'dress', 'boss'];
 
-export const FORK_OPTIONS = [
+export const FORK_OPTIONS_ACT1 = [
   {
     roomId: 'orchestraPit',
     title: 'Orchestra Pit',
     tag: '4 SYMMETRICAL PILLARS',
-    enemies: '2 Hecklers · 1 Prompter · 2 Ticket-Takers',
+    rewardTag: 'SNIP × RIG RELIC BIAS',
+    bonus: { biasPair: 'snip_rig' },
+    enemies: 'Hecklers · Prompter · Ticket-Takers (2 waves)',
     accent: '#5ee0a8',
     desc: 'Tight bank-shot lanes and pillar cover. Best for ranged bounces and LOS games.'
   },
@@ -15,39 +17,127 @@ export const FORK_OPTIONS = [
     roomId: 'cloakroom',
     title: 'The Cloakroom',
     tag: 'SPACED RACK BLOCKS',
-    enemies: '1 Usher · 1 Brute · 1 Heckler · 2 Ticket-Takers',
+    rewardTag: 'SNIP × VON BIAS + 1 HEART',
+    bonus: { biasPair: 'snip_von', healBonus: 1 },
+    enemies: 'Usher · Brute · Heckler · Ticket-Takers (2 waves)',
     accent: '#dfa43a',
     desc: 'Close quarters with plenty of corners for Wall-Splats, Wall-Pins, and Mine chains.'
   }
 ];
 
+export const FORK_OPTIONS_ACT2 = [
+  {
+    roomId: 'propFoundry',
+    title: 'Prop Foundry',
+    tag: '2 FLASH POTS',
+    rewardTag: 'RIG × VON RECAST · FLASH POTS',
+    bonus: { biasPair: 'rig_von', allowRecast: true },
+    enemies: 'Choreographer · Puller · Clerk · Ticket-Takers (2 waves)',
+    accent: '#dfa43a',
+    desc: 'Claim explosive Flash Pots before enemy fire lights their fuse.'
+  },
+  {
+    roomId: 'flyGallery',
+    title: 'Fly Gallery',
+    tag: '3 HANGING SANDBAGS',
+    rewardTag: 'FOOTWORK LV.2 · SANDBAGS',
+    bonus: { upgradeFootwork: true, allowRecast: true },
+    enemies: 'Pullers · Prompter · Clerk · Ticket-Takers (2 waves)',
+    accent: '#5ee0a8',
+    desc: 'Cut overhead ropes with SNIP or swing sandbags with VON.'
+  }
+];
+
+export const FORK_OPTIONS = FORK_OPTIONS_ACT1;
+
+export function getForkOptions(act) {
+  return act === 2 ? FORK_OPTIONS_ACT2 : FORK_OPTIONS_ACT1;
+}
+
 export function makeRunState() {
   return {
     step: 'lobby',
+    act: 1,
     sceneIndex: 0,
     roomId: 'mainHall',
     pickedForkRoom: null,
     unpickedForkRoom: null,
-    pendingModal: null, // null | { kind: 'relic', choices, nextStep, healOnClose, title, slot? } | { kind: 'fork' }
+    pendingForkBonus: null,
+    pendingModal: null, // null | { kind: 'relic'|'bridge', choices, nextStep, healOnClose, healAmount?, title, sub?, slot? } | { kind: 'fork' }
     relics: makeRelicState(),
     clearTime: 0,
-    totalPayoffs: 0
+    act1Time: 0,
+    act2Time: 0,
+    totalPayoffs: 0,
+    maxCombo: 0
   };
 }
 
-export function makeFootworkModal(runState) {
+export function makeFootworkModal(runState, nextStep = 'dress') {
   return {
     kind: 'relic',
     slot: 'footwork',
     title: 'FOOTWORK — CHOOSE A STAGE STEP',
     choices: rollFootworkChoices(runState.relics),
-    nextStep: 'dress',
+    nextStep,
     healOnClose: false
   };
 }
 
+export function makeIntermissionModal(runState) {
+  return {
+    kind: 'bridge',
+    title: 'ACT 1 CLEARED — INTERMISSION (+3 HEARTS)',
+    sub: 'Lord Panning closed the show. Pick 1 Bridge Relic and drop below the boards.',
+    choices: rollBridgeChoices(runState.relics),
+    nextStep: 'act2_start',
+    healAmount: 3
+  };
+}
+
 export function getPostClearModal(runState) {
-  if (runState.sceneIndex === 0) {
+  const act = runState.act || 1;
+  const idx = runState.sceneIndex;
+  const bonus = runState.pendingForkBonus || null;
+
+  if (act === 2) {
+    if (idx === 0) {
+      return {
+        kind: 'relic',
+        title: 'TRAP ROOM CLEARED — UPGRADE OR RECAST',
+        choices: rollRelicChoices(runState.relics, true, { allowRecast: true }),
+        nextStep: 'fork',
+        healOnClose: false
+      };
+    }
+    if (idx === 1) {
+      if (bonus && bonus.upgradeFootwork) {
+        return makeFootworkModal(runState, 'dress');
+      }
+      return {
+        kind: 'relic',
+        title: 'SCENE 2-2 CLEARED — UPGRADE OR RECAST',
+        choices: rollRelicChoices(runState.relics, true, {
+          biasPair: bonus ? bonus.biasPair : null,
+          allowRecast: true
+        }),
+        nextStep: 'dress',
+        healOnClose: false
+      };
+    }
+    if (idx === 2) {
+      return {
+        kind: 'relic',
+        title: 'TECH REHEARSAL CLEARED (+1 HEART)',
+        choices: rollRelicChoices(runState.relics, true, { allowRecast: true }),
+        nextStep: 'boss',
+        healOnClose: true
+      };
+    }
+    return null;
+  }
+
+  if (idx === 0) {
     return {
       kind: 'relic',
       title: 'LOBBY CLEARED — CHOOSE A HOUSE RULE',
@@ -56,16 +146,19 @@ export function getPostClearModal(runState) {
       healOnClose: false
     };
   }
-  if (runState.sceneIndex === 1) {
+  if (idx === 1) {
+    const healBonus = bonus && bonus.healBonus ? bonus.healBonus : 0;
+    const biasPair = bonus ? bonus.biasPair : null;
     return {
       kind: 'relic',
-      title: 'SCENE 2 CLEARED — FILL OR UPGRADE',
-      choices: rollRelicChoices(runState.relics, true),
+      title: healBonus ? `SCENE 2 CLEARED — FILL OR UPGRADE (+${healBonus} HEART)` : 'SCENE 2 CLEARED — FILL OR UPGRADE',
+      choices: rollRelicChoices(runState.relics, true, biasPair ? { biasPair } : {}),
       nextStep: 'footwork',
-      healOnClose: false
+      healOnClose: healBonus > 0,
+      healAmount: healBonus
     };
   }
-  if (runState.sceneIndex === 2) {
+  if (idx === 2) {
     return {
       kind: 'relic',
       title: 'REHEARSAL CLEARED (+1 HEART)',
@@ -78,17 +171,119 @@ export function getPostClearModal(runState) {
 }
 
 export function getSceneConfig(runState) {
+  const act = runState.act || 1;
   const idx = runState.sceneIndex;
+
+  if (act === 2) {
+    if (idx === 0) {
+      return {
+        act: 2,
+        sceneNum: 1,
+        title: 'Scene 2-1 — Trap Room',
+        shortLabel: '2-1 TRAP',
+        roomId: 'trapRoom',
+        spawns: [
+          ['ticketTaker', 182, 74],
+          ['ticketTaker', 186, 132],
+          ['clerk', 232, 102],
+          ['curtainPuller', 278, 102]
+        ],
+        wave2: [
+          ['heckler', 252, 62],
+          ['curtainPuller', 278, 140],
+          ['ticketTaker', 220, 138]
+        ]
+      };
+    }
+    if (idx === 1) {
+      const rid = runState.pickedForkRoom || 'propFoundry';
+      if (rid === 'flyGallery') {
+        return {
+          act: 2,
+          sceneNum: 2,
+          title: 'Scene 2-2 — Fly Gallery',
+          shortLabel: '2-2 FLY',
+          roomId: 'flyGallery',
+          spawns: [
+            ['ticketTaker', 174, 102],
+            ['curtainPuller', 278, 72],
+            ['clerk', 236, 128]
+          ],
+          wave2: [
+            ['prompter', 238, 60],
+            ['curtainPuller', 278, 138],
+            ['ticketTaker', 210, 64]
+          ]
+        };
+      }
+      return {
+        act: 2,
+        sceneNum: 2,
+        title: 'Scene 2-2 — Prop Foundry',
+        shortLabel: '2-2 FOUNDRY',
+        roomId: 'propFoundry',
+        spawns: [
+          ['ticketTaker', 190, 72],
+          ['clerk', 230, 132],
+          ['choreographer', 246, 98]
+        ],
+        wave2: [
+          ['curtainPuller', 278, 102],
+          ['ticketTaker', 200, 142],
+          ['heckler', 256, 62]
+        ]
+      };
+    }
+    if (idx === 2) {
+      const rid = runState.unpickedForkRoom || 'flyGallery';
+      return {
+        act: 2,
+        sceneNum: 3,
+        title: 'Scene 2-3 — Tech Rehearsal',
+        shortLabel: '2-3 TECH',
+        roomId: rid,
+        spawns: [
+          ['usher', 224, 80],
+          ['choreographer', 248, 118],
+          ['clerk', 204, 136]
+        ],
+        wave2: [
+          ['curtainPuller', 278, 102],
+          ['ticketTaker', 196, 68],
+          ['heckler', 260, 64]
+        ]
+      };
+    }
+    return {
+      act: 2,
+      sceneNum: 4,
+      title: 'Scene 2-4 — Madam Misscue',
+      shortLabel: '2-4 MISSCUE',
+      roomId: 'promptCorner',
+      isBossScene: true,
+      bossId: 'misscue',
+      spawns: [['boss_misscue', 236, 62]],
+      wave2: []
+    };
+  }
+
   if (idx === 0) {
     return {
-      title: 'Scene 1 — The Lobby',
-      shortLabel: '1:LOBBY',
+      act: 1,
+      sceneNum: 1,
+      title: 'Scene 1-1 — The Lobby',
+      shortLabel: '1-1 LOBBY',
       roomId: 'mainHall',
       spawns: [
         ['ticketTaker', 188, 72],
         ['ticketTaker', 194, 134],
         ['heckler', 256, 70],
         ['usher', 238, 108]
+      ],
+      wave2: [
+        ['ticketTaker', 252, 62],
+        ['ticketTaker', 252, 146],
+        ['heckler', 270, 102]
       ]
     };
   }
@@ -96,50 +291,70 @@ export function getSceneConfig(runState) {
     const rid = runState.pickedForkRoom || 'orchestraPit';
     if (rid === 'cloakroom') {
       return {
-        title: 'Scene 2 — The Cloakroom',
-        shortLabel: '2:CLOAK',
+        act: 1,
+        sceneNum: 2,
+        title: 'Scene 1-2 — The Cloakroom',
+        shortLabel: '1-2 CLOAK',
         roomId: 'cloakroom',
         spawns: [
           ['ticketTaker', 190, 74],
-          ['ticketTaker', 192, 132],
           ['usher', 246, 102],
-          ['brute', 268, 66],
-          ['heckler', 268, 142]
+          ['brute', 268, 66]
+        ],
+        wave2: [
+          ['ticketTaker', 192, 132],
+          ['heckler', 268, 142],
+          ['ticketTaker', 252, 102]
         ]
       };
     }
     return {
-      title: 'Scene 2 — Orchestra Pit',
-      shortLabel: '2:PIT',
+      act: 1,
+      sceneNum: 2,
+      title: 'Scene 1-2 — Orchestra Pit',
+      shortLabel: '1-2 PIT',
       roomId: 'orchestraPit',
       spawns: [
         ['ticketTaker', 164, 102],
-        ['ticketTaker', 238, 102],
         ['heckler', 258, 60],
-        ['heckler', 258, 146],
         ['prompter', 224, 102]
+      ],
+      wave2: [
+        ['ticketTaker', 238, 102],
+        ['heckler', 258, 146],
+        ['ticketTaker', 180, 142]
       ]
     };
   }
   if (idx === 2) {
     const rid = runState.unpickedForkRoom || 'cloakroom';
     return {
-      title: 'Scene 3 — Dress Rehearsal',
-      shortLabel: '3:DRESS',
+      act: 1,
+      sceneNum: 3,
+      title: 'Scene 1-3 — Dress Rehearsal',
+      shortLabel: '1-3 DRESS',
       roomId: rid,
       spawns: [
         ['ticketTaker', 178, 102],
         ['usher', 236, 78],
-        ['prompter', 246, 128],
         ['heckler', 274, 102]
+      ],
+      wave2: [
+        ['prompter', 246, 128],
+        ['brute', 268, 102],
+        ['ticketTaker', 220, 62]
       ]
     };
   }
   return {
-    title: 'Finale — Main Stage',
-    shortLabel: 'FINALE',
+    act: 1,
+    sceneNum: 4,
+    title: 'Scene 1-4 — Lord Panning',
+    shortLabel: '1-4 PANNING',
     roomId: 'mainHall',
     isBossScene: true,
-    spawns: [['boss', 236, 102]]
+    bossId: 'panning',
+    spawns: [['boss_panning', 236, 102]],
+    wave2: []
   };
 }

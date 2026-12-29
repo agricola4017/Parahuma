@@ -71,13 +71,29 @@
 
 ---
 
-## Act 1: "Opening Night" Run Prototype (~6–8 min)
-* **4-Room Flow (`src/game/run.js`, default `Mode: Run`):**
-  1. **Scene 1 — The Lobby** (`mainHall`): `2 × Ticket-Taker`, `1 × Heckler`, `1 × Brass Usher` → Pick `1 of 3` `Lv.1` Relics (1 per Persona Pair).
-  2. **Playbill Fork:** Choose **Orchestra Pit** (`4` symmetrical pillars, bank-shot lanes) or **The Cloakroom** (`4` spaced `16×22` blocks, `≥36px` gaps) → Pick Relic / `Lv.2` upgrade.
-  3. **Scene 3 — Dress Rehearsal:** Automatically plays the unpicked room (`Usher + Prompter + Heckler + Ticket-Taker`) → Pick Relic / `Lv.2` upgrade + **Heal `+1` Heart**.
-  4. **Finale — Main Stage** (`mainHall`): **Lord Panning, The Critic**.
-* **Act 1 Enemy Roster (crisp low-quality placeholders):**
+## Act 1 & Act 2 Run Mode (`src/game/run.js`, default `Mode: Run`)
+* **Act 1 — "Opening Night" (2-wave rooms):**
+  1. **`1-1 LOBBY`** (`mainHall`): 2 waves of Ticket-Takers, Hecklers, and Brass Usher → Pick `1 of 3` `Lv.1` Relics.
+  2. **Reward-Tagged Fork:** **Orchestra Pit** (`SNIP × RIG` relic bias) or **The Cloakroom** (`SNIP × VON` bias + `+1` Heart) → Pick Relic / `Lv.2` upgrade → **Footwork** choice.
+  3. **`1-3 DRESS`** (unpicked room): 2 waves with Usher, Prompter, Heckler, Brute → Relic + **Heal `+1` Heart**.
+  4. **`1-4 PANNING`** (`mainHall`): **Lord Panning, The Critic** → **Intermission (`+3` Hearts + 1 Bridge Relic)** → Act 2.
+* **Act 2 — "Below the Boards" (walnut backstage, 2-wave rooms):**
+  1. **`2-1 TRAP`** (`trapRoom`): Ticket-Takers, **Lost-&-Found Clerk**, **Curtain Puller**, Heckler → Relic / **Recast**.
+  2. **Reward-Tagged Fork:** **Prop Foundry** (`RIG × VON` Recast + **2 Flash Pots**) or **Fly Gallery** (`FOOTWORK Lv.2` + **3 Sandbags**).
+  3. **`2-3 TECH`** (unpicked room): Usher, **Fight Choreographer**, Clerk, Puller → Relic / Recast + **Heal `+1` Heart**.
+  4. **`2-4 MISSCUE`** (`promptCorner`): **Miss Cue, The Stage Manager** → **Run Summary**.
+* **Act 2 Enemy Roster (crisp low-quality placeholders):**
+  * **Lost-&-Found Clerk (`24 HP`):** Steals idle pins/prisms/slugs/dice (`>1.0s`, max `3`), flees east gate at `78 px/s`, drops loot on death, triggers armed mines.
+  * **Curtain Puller (`32 HP`):** Hugs east wall, fires 9-slot `112 px/s` sweeping curtain walls (`1.4s` shared lock, 2 open lanes).
+  * **Fight Choreographer (`54 HP / 50 Poise`):** Elite; sidesteps 1st Boost/Impale (`34px`, `5s` CD, `1.4s` flat-footed), 3-hit flurry strips 1 Mantle needle per hit.
+* **Act 2 Stage Toys (interactive for both sides, zero Encore):**
+  * **Flash Pots (`propFoundry`):** Friendly force/boost/lance/bank detonates (`18` dmg / `20` poise, `10s` reset); enemy bullets light a `1.0s` fuse (`14` dmg to foes, `1` to player unless reclaimed).
+  * **Sandbags (`flyGallery`):** `BLADE` cuts rope (`0.35s` fall, `30px` `14` dmg / `20` poise + `1` self dmg, `8s` reset); `FORCE` swings `48px` (`10` dmg).
+* **6 Bridge Relics (1 per run, `1.5s` lockout, `comped` / `fromBridge`):**
+  * *Plus One* (`VON`), *Trapdoor Clause* (`VON`), *Lost Property* (`SNIP`), *Coat Tails* (`SNIP`), *Side Bet* (`RIG`), *Refund Window* (`RIG`).
+* **Act 1 Polish:** 2-wave reinforcements when `≤1` foe remains, **RIG Prism Snipe** (`±14°`, `245 px/s` straight into Trick-Pin prisms), **Heckler** lateral wall-avoidance strafe, coalesced `CUT FUSE X2!`, pixel-locked `Cross-Stitch` FX, distinct dashed parchment anchor line vs taut magenta Garrote wire, non-vermilion `heckler`/`brute`/`turretDummy`, 4-pip scene tracker, and Lord Panning Phase-2 `NO:<PAYOFF>` indicator.
+
+## Act 1 Base Roster (crisp low-quality placeholders)
   * **Ticket-Taker (`12 HP`):** Fast fodder (bowling, Carve, Jackpot fuel).
   * **Heckler (`22 HP`):** Fires `4`-ticket fan — teaches Slice reversal, enemy-bullet Boost, Mantle shred, and bullet Counter before the boss.
   * **Brass Usher (`48 HP / 50 Poise`):** Elite front velvet-rope shield (`100°/s` turn rate so flankable; 1 `BOOM` breaks the whole shield).

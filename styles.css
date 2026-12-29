@@ -178,7 +178,7 @@ kbd {
 
 .relic-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 5px;
 }
 .rslot {
@@ -201,6 +201,13 @@ kbd {
   border-color: #6b4c24;
   color: #f2e5c6;
   background: #1c131d;
+}
+.rslot.bridge.filled {
+  border-color: #dfa43a;
+  background: #241914;
+}
+.rslot.bridge.filled .rpair {
+  color: #ffcb47;
 }
 .rslot .rpair { color: #9c8899; font-size: 8.5px; letter-spacing: 0.06em; }
 .rslot .rname { font-weight: 700; }
@@ -308,6 +315,20 @@ kbd {
   background: #130c15;
   border: 1px solid #6b183c;
   color: #ffcb47;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mcard-reward {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 0;
+  background: #2a1d14;
+  border: 1px solid #dfa43a;
+  color: #ffcb47;
 }
 .mcard-desc {
   font-family: var(--font-sans, system-ui, sans-serif);
@@ -325,14 +346,67 @@ kbd {
   font-size: 9px;
   color: #9e8a9c;
 }
+.run-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #1c131d;
+  border: 2px solid #dfa43a;
+  border-radius: 0;
+}
+.sum-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+.sum-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  background: #140d16;
+  border: 1px solid #6b4c24;
+  border-radius: 0;
+}
+.sum-label {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  color: #9c8899;
+}
+.sum-val {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffcb47;
+}
+.sum-relics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 1px dashed #6b4c24;
+}
+.sum-relic {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9.5px;
+  padding: 3px 7px;
+  background: #140d16;
+  border: 1px solid #6b4c24;
+  border-radius: 0;
+  color: #f2e5c6;
+}
 .modal-actions {
   display: flex;
   justify-content: center;
   gap: 8px;
   margin-top: 12px;
 }
-@media (max-width: 600px) {
+@media (max-width: 680px) {
   .relic-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
   .modal-cards { grid-template-columns: 1fr; }
   .mcard { min-height: 64px; }
 }

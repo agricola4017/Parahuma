@@ -129,7 +129,9 @@ export function makeLordPanning() {
     kbMult: 0.12,
     carveCd: 0,
     volleyTimer: 0,
-    volleyHits: 0
+    volleyHits: 0,
+    cardMarkedTimer: 0,
+    lockTurnTimer: 0
   };
 }
 
@@ -314,6 +316,7 @@ export function updateLordPanning(boss, sim, dt) {
     }
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
+      if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       if (boss.cycleStep === 0) {
         boss.state = 'review_wind';
         boss.stateTimer = boss.phase === 1 ? 0.6 : 0.55;

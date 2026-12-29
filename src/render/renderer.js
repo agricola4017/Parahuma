@@ -63,16 +63,23 @@ export class GameRenderer {
 
     this._drawArena(ctx, sim.time);
     this._drawEffectsUnder(ctx, sim, juice);
+    this._drawToysUnder(ctx, sim);
     this._drawTraps(ctx, sim);
     this._drawDice(ctx, sim);
     this._drawAfterimages(ctx, juice);
     this._drawNeedles(ctx, sim, 'ground');
 
-    // Per-entity Y-sorting across pillars, enemies/boss, and player (so boss never clips under pillars!)
+    // Per-entity Y-sorting across pillars, enemies/boss, toys, and player (so boss never clips under pillars!)
     const drawQueue = [];
     for (const b of ARENA.pillars) {
       if (!(b.blocksLOS ?? (b.kind === 'pillar'))) continue;
       drawQueue.push({ y: b.y + b.h, draw: () => this._drawPillar(ctx, b) });
+    }
+    const toys = sim.toys || [];
+    for (let i = 0; i < toys.length; i++) {
+      const toy = toys[i];
+      if (!toy || (toy.kind === 'sandbag' && toy.state === 'reset')) continue;
+      drawQueue.push({ y: toy.y + 5, draw: () => this._drawToyBody(ctx, sim, toy) });
     }
     for (const e of sim.enemies) {
       drawQueue.push({ y: e.y + e.r, draw: () => this._drawSingleEnemy(ctx, sim, e) });
@@ -229,6 +236,137 @@ export class GameRenderer {
       pxEllipseRing(ctx, r.x, r.y, rad, Math.round(rad * 0.75), r.col);
     }
     ctx.globalAlpha = 1;
+
+    // Wave 2 trapdoor spawn cues (pulsing brass/magenta rings + X + shrinking fill)
+    const pendingSpawns = sim.pendingSpawns || [];
+    for (let i = 0; i < pendingSpawns.length; i++) {
+      const sp = pendingSpawns[i];
+      if (!sp) continue;
+      const sx = Math.round(sp.x);
+      const sy = Math.round(sp.y);
+      const rem = Math.max(0, sp.timer ?? 0);
+      const max = Math.max(0.01, sp.max ?? sp.maxTimer ?? sp.delay ?? 1.0);
+      const frac = Math.max(0, Math.min(1, rem / max));
+      const pulse = Math.floor(sim.time * 12 + i) % 2 === 0;
+      const col = pulse ? PAL.brassLight : PAL.magenta;
+      pxEllipseRing(ctx, sx, sy, 10, 7, col, 2, Math.floor(sim.time * 10));
+      const innerR = Math.max(2, Math.round(10 * frac));
+      pxEllipseRing(ctx, sx, sy, innerR, Math.max(2, Math.round(7 * frac)), pulse ? PAL.magenta : PAL.brass);
+      pxLine(ctx, sx - 4, sy - 3, sx + 4, sy + 3, col, 1);
+      pxLine(ctx, sx + 4, sy - 3, sx - 4, sy + 3, col, 1);
+      pxRect(ctx, sx - 6, sy + 8, 12, 2, PAL.ink);
+      const fillW = Math.round(12 * frac);
+      if (fillW > 0) pxRect(ctx, sx - 6, sy + 8, fillW, 2, col);
+    }
+  }
+
+  _drawToysUnder(ctx, sim) {
+    const toys = sim.toys || [];
+    for (let i = 0; i < toys.length; i++) {
+      const toy = toys[i];
+      if (!toy) continue;
+      const tx = Math.round(toy.x);
+      const ty = Math.round(toy.y);
+      if (toy.kind === 'flashPot') {
+        if (!toy.active) {
+          pxEllipseRing(ctx, tx, ty, 6, 4, PAL.charcoalLight, 2, 0);
+          pxEllipse(ctx, tx, ty, 4, 2, PAL.wallDeep);
+          pxRect(ctx, tx - 3, ty - 2, 6, 3, PAL.brassDeep);
+        }
+      } else if (toy.kind === 'sandbag') {
+        if (toy.state === 'reset') {
+          ctx.globalAlpha = 0.32;
+          pxEllipseRing(ctx, tx, ty, 6, 4, PAL.parchmentSh, 2, 0);
+          ctx.globalAlpha = 1;
+        } else if (toy.state === 'hanging') {
+          pxEllipse(ctx, tx, ty, 8, 4, 'rgba(6,3,12,0.44)');
+          pxEllipseRing(ctx, tx, ty, 7, 4, PAL.brassDark, 2, Math.floor(sim.time * 4));
+        } else if (toy.state === 'falling') {
+          const maxFall = Math.max(0.01, toy.fallMax ?? toy.maxFall ?? 0.35);
+          const prog = toy.fallProgress != null
+            ? Math.max(0, Math.min(1, toy.fallProgress))
+            : Math.max(0, Math.min(1, 1 - (toy.fallTimer ?? toy.timer ?? 0) / maxFall));
+          const flash = prog >= 0.78 && Math.floor(sim.time * 18) % 2 === 0;
+          ctx.globalAlpha = 0.2;
+          pxEllipse(ctx, tx, ty, 30, 30, flash ? '#ffffff' : PAL.vermilion);
+          ctx.globalAlpha = 0.28;
+          const fillR = Math.max(2, Math.round(30 * prog));
+          pxEllipse(ctx, tx, ty, fillR, fillR, flash ? '#ffffff' : PAL.vermilion);
+          ctx.globalAlpha = 1;
+          pxEllipseRing(ctx, tx, ty, 30, 30, flash ? '#ffffff' : PAL.vermilion);
+        } else if (toy.state === 'swinging') {
+          pxEllipse(ctx, tx, ty + 5, 7, 3, 'rgba(6,3,12,0.48)');
+        }
+      }
+    }
+  }
+
+  _drawToyBody(ctx, sim, toy) {
+    const tx = Math.round(toy.x);
+    const ty = Math.round(toy.y);
+    if (toy.kind === 'flashPot') {
+      if (!toy.active) return;
+      pxEllipse(ctx, tx, ty + 4, 7, 3, 'rgba(6,3,12,0.52)');
+      pxRect(ctx, tx - 5, ty + 1, 2, 4, PAL.charcoal);
+      pxRect(ctx, tx + 3, ty + 1, 2, 4, PAL.charcoal);
+      pxRect(ctx, tx - 1, ty + 2, 2, 3, PAL.charcoal);
+      pxEllipse(ctx, tx, ty - 1, 6, 4, PAL.ink);
+      pxEllipse(ctx, tx, ty - 1, 5, 3, PAL.brassDark);
+      pxEllipse(ctx, tx, ty - 2, 4, 2, PAL.brass);
+      pxRect(ctx, tx - 2, ty - 3, 4, 1, PAL.parchmentHi);
+      pxRect(ctx, tx - 1, ty - 4, 2, 1, PAL.parchment);
+      if (toy.fuseTimer > 0) {
+        const sparkWhite = Math.floor(sim.time * 22) % 2 === 0;
+        const sc = sparkWhite ? '#ffffff' : PAL.vermilion;
+        pxRect(ctx, tx - 1, ty - 7, 3, 1, sc);
+        pxRect(ctx, tx, ty - 8, 1, 3, sc);
+        const fMax = Math.max(0.01, toy.fuseMax ?? toy.maxFuse ?? 1.0);
+        const pct = Math.max(0, Math.min(1, toy.fuseTimer / fMax));
+        pxRect(ctx, tx - 7, ty - 12, 14, 2, PAL.ink);
+        pxRect(ctx, tx - 7, ty - 12, Math.max(1, Math.round(14 * pct)), 2, sparkWhite ? PAL.brassLight : PAL.vermilion);
+      }
+    } else if (toy.kind === 'sandbag') {
+      const ropeTop = Math.max(0, ARENA.bounds.y - 16);
+      if (toy.state === 'hanging') {
+        const sy = ty - 16;
+        pxRect(ctx, tx, ropeTop, 1, Math.max(2, sy - 5 - ropeTop), PAL.brassDark);
+        pxEllipse(ctx, tx, sy, 6, 5, PAL.ink);
+        pxEllipse(ctx, tx, sy, 5, 4, PAL.parchmentSh);
+        pxRect(ctx, tx - 3, sy - 2, 5, 3, PAL.parchment);
+        pxRect(ctx, tx - 3, sy - 5, 6, 2, PAL.brassDark);
+        pxRect(ctx, tx - 2, sy - 5, 4, 1, PAL.brass);
+      } else if (toy.state === 'falling') {
+        const maxFall = Math.max(0.01, toy.fallMax ?? toy.maxFall ?? 0.45);
+        const prog = toy.fallProgress != null
+          ? Math.max(0, Math.min(1, toy.fallProgress))
+          : Math.max(0, Math.min(1, 1 - (toy.fallTimer ?? 0) / maxFall));
+        const sy = Math.round(ty - 16 * (1 - prog));
+        pxRect(ctx, tx, ropeTop, 1, Math.max(2, sy - 5 - ropeTop), PAL.brassDark);
+        pxEllipse(ctx, tx, sy, 6, 5, PAL.ink);
+        pxEllipse(ctx, tx, sy, 5, 4, PAL.parchmentSh);
+        pxRect(ctx, tx - 3, sy - 2, 5, 3, PAL.parchment);
+        pxRect(ctx, tx - 3, sy - 5, 6, 2, PAL.brassDark);
+        pxRect(ctx, tx - 2, sy - 5, 4, 1, PAL.brass);
+      } else if (toy.state === 'swinging') {
+        const vx = toy.swingVx ?? toy.vx ?? 0;
+        const vy = toy.swingVy ?? toy.vy ?? 0;
+        const spd = Math.hypot(vx, vy);
+        const dx = spd > 1 ? -vx / spd : -1;
+        const dy = spd > 1 ? -vy / spd : 0;
+        for (let k = 1; k <= 3; k++) {
+          const jitter = Math.round(Math.sin(sim.time * 24 + k * 2) * 2);
+          pxRect(ctx, tx + dx * (k * 5) + jitter, ty + dy * (k * 5) + (k % 2 === 0 ? -2 : 2), k === 1 ? 3 : 2, k === 1 ? 2 : 1, k === 1 ? PAL.brassLight : PAL.brass);
+        }
+        if (toy.anchorX != null && toy.anchorY != null) {
+          pxLine(ctx, Math.round(toy.anchorX), Math.round(toy.anchorY), tx, ty - 4, PAL.brassDark, 1);
+        }
+        pxEllipse(ctx, tx, ty, 6, 5, PAL.ink);
+        pxEllipse(ctx, tx, ty, 5, 4, PAL.parchmentSh);
+        pxRect(ctx, tx - 3, ty - 2, 5, 3, PAL.parchment);
+        pxRect(ctx, tx - 3, ty - 5, 6, 2, PAL.brassDark);
+        pxRect(ctx, tx - 2, ty - 5, 4, 1, PAL.brass);
+      }
+    }
   }
 
   _drawBossTelegraph(ctx, tg, t) {
@@ -278,13 +416,24 @@ export class GameRenderer {
       ctx.strokeRect(0.5, -tg.w / 2 + 0.5, tg.len - 1, tg.w - 1);
     } else if (tg.kind === 'wall') {
       const b = ARENA.bounds;
-      const stepY = b.h / (tg.slots + 1);
-      for (let i = 0; i < tg.slots; i++) {
-        if (tg.openSlots && tg.openSlots.has(i)) continue;
-        const sy = Math.round(b.y + stepY * (i + 1));
-        pxRect(ctx, b.x + b.w - 12, sy - 2, 10, 4, tg.flash ? '#ffffff' : PAL.vermilion);
+      if (tg.axis === 'north') {
+        const slots = tg.slots || 19;
+        const stepX = b.w / (slots + 1);
+        for (let i = 0; i < slots; i++) {
+          if (tg.openSlots && tg.openSlots.has(i)) continue;
+          const sx = Math.round(b.x + stepX * (i + 1));
+          pxRect(ctx, sx - 2, b.y + 2, 4, 10, tg.flash ? '#ffffff' : PAL.vermilion);
+        }
+        pxRect(ctx, b.x, b.y + 1, b.w, 2, tg.flash ? '#ffffff' : 'rgba(232,67,46,0.55)');
+      } else {
+        const stepY = b.h / (tg.slots + 1);
+        for (let i = 0; i < tg.slots; i++) {
+          if (tg.openSlots && tg.openSlots.has(i)) continue;
+          const sy = Math.round(b.y + stepY * (i + 1));
+          pxRect(ctx, b.x + b.w - 12, sy - 2, 10, 4, tg.flash ? '#ffffff' : PAL.vermilion);
+        }
+        pxRect(ctx, b.x + b.w - 3, b.y, 2, b.h, tg.flash ? '#ffffff' : 'rgba(232,67,46,0.55)');
       }
-      pxRect(ctx, b.x + b.w - 3, b.y, 2, b.h, tg.flash ? '#ffffff' : 'rgba(232,67,46,0.55)');
     } else if (tg.kind === 'v_dash') {
       ctx.strokeStyle = tg.flash ? '#ffffff' : PAL.vermilion;
       ctx.setLineDash([4, 3]);
@@ -387,6 +536,40 @@ export class GameRenderer {
     if (e.cardMarkedTimer > 0) {
       pxRect(ctx, e.x - 2, e.y - 20, 4, 4, PAL.ink);
       pxRect(ctx, e.x - 1, e.y - 19, 2, 2, PAL.mintHi);
+    }
+    if (e.isClerk) {
+      const items = Array.isArray(e.carriedItems)
+        ? e.carriedItems
+        : (Array.isArray(e.carried) ? e.carried : (Array.isArray(e.items) ? e.items : (Array.isArray(e.bag) ? e.bag : [])));
+      const count = Math.min(3, items.length);
+      if (count > 0) {
+        const startX = Math.round(e.x - (count * 5 - 1) / 2);
+        for (let i = 0; i < count; i++) {
+          const it = items[i];
+          const k = typeof it === 'string' ? it : (it && (it.kind || it.type)) || '';
+          let col = PAL.brassLight;
+          if (k === 'pin' || k === 'prism' || k === 'needle') col = '#ff3d9a';
+          else if (k === 'slug' || k === 'bullet') col = '#5ee0a8';
+          else if (k === 'die' || k === 'dice') col = '#ffcb47';
+          pxRect(ctx, startX + i * 5, e.y - 19, 4, 4, PAL.ink);
+          pxRect(ctx, startX + i * 5 + 1, e.y - 18, 2, 2, col);
+        }
+      }
+      if (e.fleeing) {
+        pxText(ctx, 'FLEE!', e.x, e.y - (count > 0 ? 27 : 21), PAL.payoffGold || PAL.brassLight, PAL.ink, 'center');
+      }
+    }
+    if (e.isChoreographer) {
+      if (e.flatFootedTimer > 0) {
+        pxText(ctx, 'OPEN!', e.x, e.y - 21, PAL.mintHi, PAL.ink, 'center');
+      } else if (e.sidestepCd <= 0) {
+        const dir = e.x > sim.player.x ? -1 : 1;
+        const gx = Math.round(e.x + dir * 6);
+        const gy = Math.round(e.y - 6 + bob);
+        const glintCol = Math.floor(sim.time * 10) % 2 === 0 ? PAL.brassLight : PAL.brass;
+        pxRect(ctx, gx - 1, gy - 1, 3, 3, PAL.ink);
+        pxRect(ctx, gx, gy, 1, 1, glintCol);
+      }
     }
     if (e.pinTimer > 0) {
       pxLine(ctx, e.pinX - 10, e.pinY - 10, e.x, e.y, PAL.magenta, 1);
@@ -717,10 +900,25 @@ export class GameRenderer {
     }
     if (p.stitchAnchor) {
       const sa = p.stitchAnchor;
-      const pulse = Math.floor(sim.time * 16) % 2 === 0;
-      pxLine(ctx, sa.x, sa.y, p.x, p.y, PAL.magenta, 1);
-      pxRect(ctx, sa.x - 2, sa.y - 2, 5, 5, PAL.ink);
-      pxRect(ctx, sa.x - 1, sa.y - 1, 3, 3, pulse ? PAL.magenta : PAL.parchmentHi);
+      const pulse = Math.floor(sim.time * 14) % 2 === 0;
+      ctx.save();
+      ctx.strokeStyle = pulse ? PAL.parchmentHi : PAL.brass;
+      ctx.setLineDash([2, 3]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.round(sa.x) + 0.5, Math.round(sa.y) + 0.5);
+      ctx.lineTo(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      const ax0 = Math.round(sa.x);
+      const ay0 = Math.round(sa.y);
+      const ac = pulse ? PAL.parchmentHi : PAL.brassLight;
+      pxRect(ctx, ax0 - 1, ay0 - 3, 3, 7, PAL.ink);
+      pxRect(ctx, ax0 - 3, ay0 - 1, 7, 3, PAL.ink);
+      pxRect(ctx, ax0, ay0 - 2, 1, 5, ac);
+      pxRect(ctx, ax0 - 2, ay0, 5, 1, ac);
+      pxRect(ctx, ax0, ay0, 1, 1, pulse ? '#ffffff' : PAL.brass);
     }
     if (p.stakeState) {
       const pct = Math.max(0, Math.min(1, p.stakeState.timer / (p.stakeState.maxTimer || 1.5)));
@@ -889,12 +1087,21 @@ export class GameRenderer {
       } else {
         const a = sl.life / sl.max;
         ctx.globalAlpha = a;
-        ctx.strokeStyle = sl.col;
-        ctx.lineWidth = sl.full ? 2.5 : 3.5;
-        ctx.beginPath();
-        if (sl.full) ctx.arc(sl.x, sl.y, sl.radius, 0, Math.PI * 2);
-        else ctx.arc(sl.x, sl.y, sl.radius * 0.88, sl.angle - sl.halfSpread, sl.angle + sl.halfSpread);
-        ctx.stroke();
+        if (sl.full) {
+          pxEllipseRing(ctx, sl.x, sl.y, sl.radius, sl.radius, sl.col);
+        } else {
+          const rad = sl.radius * 0.88;
+          const half = sl.halfSpread || 0.7;
+          const span = Math.max(0.05, half * 2);
+          const steps = Math.max(6, Math.ceil((span * rad) / 2.5));
+          const start = sl.angle - half;
+          for (let i = 0; i <= steps; i++) {
+            const ang = start + (span * i) / steps;
+            const bx = Math.round(sl.x + Math.cos(ang) * rad);
+            const by = Math.round(sl.y + Math.sin(ang) * rad);
+            pxRect(ctx, bx - 1, by - 1, 2, 2, sl.col);
+          }
+        }
         ctx.globalAlpha = 1;
       }
     }
@@ -1050,7 +1257,29 @@ export class GameRenderer {
       }
     });
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT` : sim.getRoomLabel();
-    pxText(ctx, statusTxt, 160, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
+    const showScenePips = sim.mode === 'run' && sim.run;
+    if (showScenePips) {
+      pxText(ctx, statusTxt, 149, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
+      const curIdx = sim.run.sceneIndex ?? 0;
+      const pulse = Math.floor(sim.time * 10) % 2 === 0;
+      for (let i = 0; i < 4; i++) {
+        const px = 186 + i * 5;
+        const py = 17;
+        if (i < curIdx) {
+          pxRect(ctx, px, py, 3, 3, PAL.brass);
+        } else if (i === curIdx) {
+          pxRect(ctx, px, py, 3, 3, pulse ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
+          if (i === 3) pxRect(ctx, px + 1, py + 1, 1, 1, PAL.vermilion);
+        } else if (i === 3) {
+          pxRect(ctx, px, py, 3, 3, PAL.vermilion);
+          pxRect(ctx, px + 1, py + 1, 1, 1, PAL.brassLight);
+        } else {
+          pxRect(ctx, px, py, 3, 3, '#2e2230');
+        }
+      }
+    } else {
+      pxText(ctx, statusTxt, 160, 16, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
+    }
 
     // Boss Bar right beneath tabs (x=96..224, y=24) — HP 104x4, Poise 104x2, Pages!
     const boss = sim.getBoss();
@@ -1086,6 +1315,10 @@ export class GameRenderer {
         }
         if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
         else if (boss.exposedTimer > 0) pxText(ctx, 'EXPOSED', 160, 36, PAL.magenta, PAL.ink, 'center');
+        else if (boss.phase === 2 && boss.lastPayoffKind) {
+          const banned = String(boss.lastPayoffKind).toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (banned) pxText(ctx, `NO:${banned}`, 160, 36, PAL.brassDark, PAL.ink, 'center');
+        }
       }
     }
 
@@ -1136,6 +1369,25 @@ export class GameRenderer {
       pxStrokeRect(ctx, sx, sy, 43, 12, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
       const txt = (!isUlt && cd > 0) ? `${labels[i]}:${cd.toFixed(1)}` : `${labels[i]}:${sp.short}`;
       pxText(ctx, txt, sx + 21, sy + 3, ready ? PAL.parchmentHi : PAL.parchmentSh, null, 'center');
+    }
+
+    if (sim.stageBanner && sim.stageBanner.timer > 0 && sim.stageBanner.text) {
+      const bTxt = String(sim.stageBanner.text).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
+      if (bTxt) {
+        const bCol = sim.stageBanner.col || PAL.brassLight;
+        const bw = pxTextWidth(bTxt) + 16;
+        const bx = Math.round(WORLD_W / 2 - bw / 2);
+        const by = 54;
+        ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
+        pxRect(ctx, bx, by, bw, 13, PAL.hudBg);
+        pxStrokeRect(ctx, bx, by, bw, 13, bCol);
+        pxText(ctx, bTxt, WORLD_W / 2, by + 4, bCol, PAL.ink, 'center');
+        if (sim.stageBanner.sub) {
+          const bSub = String(sim.stageBanner.sub).toUpperCase().replace(/[^0-9A-Z!.,?+\-:/[\]|& ]/g, '');
+          if (bSub) pxText(ctx, bSub, WORLD_W / 2, by + 15, PAL.parchment, PAL.ink, 'center');
+        }
+        ctx.globalAlpha = 1;
+      }
     }
 
     if (!sim.started && !sim.dead && !sim.bossVictory) {

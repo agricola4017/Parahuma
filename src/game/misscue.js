@@ -169,7 +169,9 @@ export function makeMissCue() {
     kbMult: 0.25,
     carveCd: 0,
     volleyTimer: 0,
-    volleyHits: 0
+    volleyHits: 0,
+    cardMarkedTimer: 0,
+    lockTurnTimer: 0
   };
 }
 

@@ -10,6 +10,10 @@ export const LANCE_SPEED = 460;
 export const TRAP_BLAST_RADIUS = 36;
 export const TRAP_CHAIN_DELAY = 0.06;
 
+function INT_bridgeReady(relics, id) {
+  return !!(relics && (relics.bridgeCd || 0) <= 0 && getRelicLevel(relics, id) >= 1);
+}
+
 /**
  * Implements Parahuma's 4-tag systemic physics rules:
  * SLUG + FORCE  -> Hyper-Boosted fiery rail-slug (420 px/s, piercing 16!)
@@ -93,7 +97,7 @@ export class InteractionSystem {
     }
   }
 
-  tryBladeShatter(enemy, needles = []) {
+  tryBladeShatter(enemy, needles = [], relics = null, sourcePos = null) {
     let mantleNeedle = null;
     for (let i = 0; i < needles.length; i++) {
       const n = needles[i];
@@ -101,7 +105,37 @@ export class InteractionSystem {
     }
     if (enemy.bleedStacks <= 0 && !mantleNeedle) return 0;
     const bonus = Math.min(18, enemy.bleedStacks * 5 + (mantleNeedle ? 4 : 0));
-    if (mantleNeedle) mantleNeedle.life = 0;
+    if (mantleNeedle) {
+      if (!mantleNeedle.fromBridge && !mantleNeedle.noMantle && INT_bridgeReady(relics, 'coat_tails')) {
+        const dir = sourcePos
+          ? angleBetween(sourcePos.x, sourcePos.y, enemy.x, enemy.y)
+          : (enemy.facing ?? 0) + Math.PI;
+        const pt = pushPointOutOfBlocks(
+          enemy.x + Math.cos(dir) * 26,
+          enemy.y + Math.sin(dir) * 26,
+          6,
+          ARENA.bounds,
+          ARENA.pillars
+        );
+        mantleNeedle.x = pt.x;
+        mantleNeedle.y = pt.y;
+        mantleNeedle.vx = 0;
+        mantleNeedle.vy = 0;
+        mantleNeedle.mode = 'pin';
+        mantleNeedle.life = 3.0;
+        mantleNeedle.maxLife = 3.0;
+        mantleNeedle.noMantle = true;
+        mantleNeedle.comped = true;
+        mantleNeedle.fromBridge = true;
+        mantleNeedle.shieldCharges = 0;
+        mantleNeedle.zipUsed = false;
+        relics.bridgeCd = 1.5;
+        this.j.floatText(pt.x, pt.y - 10, 'COAT TAILS!', '#ffcb47', 0.58, { kind: 'word' });
+        this.j.spark(pt.x, pt.y, '#ffcb47', 6, 48, 0.22);
+      } else {
+        mantleNeedle.life = 0;
+      }
+    }
     enemy.bleedStacks = 0;
     enemy.bleedTimer = 0;
 
@@ -158,6 +192,8 @@ export class InteractionSystem {
   cutFuseTraps(ox, oy, arcAngle, arcRadius, halfSpread, traps, relics = null) {
     const lfLv = getRelicLevel(relics, 'long_fuse');
     let slid = 0;
+    let lastX = ox;
+    let lastY = oy;
     for (let i = 0; i < traps.length; i++) {
       const tr = traps[i];
       if (tr.detonateTimer >= 0) continue;
@@ -170,9 +206,13 @@ export class InteractionSystem {
         tr.threadX = ox;
         tr.threadY = oy;
       }
+      lastX = tr.x;
+      lastY = tr.y;
       slid++;
       this.j.spark(tr.x, tr.y, '#ff3d9a', 6, 56, 0.22);
-      this.j.floatText(tr.x, tr.y - 10, 'CUT FUSE!', '#ff3d9a', 0.56, { kind: 'word' });
+    }
+    if (slid > 0) {
+      this.j.floatText(lastX, lastY - 10, slid > 1 ? `CUT FUSE X${slid}!` : 'CUT FUSE!', '#ff3d9a', 0.56, { kind: 'word' });
       this.sfx.slice();
     }
     return slid;
@@ -302,6 +342,36 @@ export class InteractionSystem {
     }
     if (trap.overcharged && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
 
+    // Refund Window bridge relic: overcharged blasts convert up to 3 enemy bullets into hovering slugs
+    if (trap.overcharged && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window') && slugs) {
+      let converted = 0;
+      for (let i = 0; i < slugs.length && converted < 3; i++) {
+        const s = slugs[i];
+        if (s.life <= 0 || s.team !== 'e' || s.isSoloist) continue;
+        if (distBetween(trap.x, trap.y, s.x, s.y) > 52) continue;
+        s.team = 'p';
+        s.hanging = true;
+        s.hangPhase = 'hover';
+        s.hangTimer = 2.0;
+        s.life = 3.4;
+        s.maxLife = 3.4;
+        s.vx = 0;
+        s.vy = 0;
+        s.col = '#5ee0a8';
+        s.dmg = 6;
+        s.comped = true;
+        s.fromBridge = true;
+        s.isCurtain = false;
+        if (s.hitIds) s.hitIds.clear();
+        this.j.spark(s.x, s.y, '#ffcb47', 4, 42, 0.2);
+        converted++;
+      }
+      if (converted > 0) {
+        relics.bridgeCd = 1.5;
+        this.j.floatText(trap.x, trap.y - 20, 'REFUND!', '#ffcb47', 0.62, { kind: 'word' });
+      }
+    }
+
     // Chain Letter relic: chained blasts (depth >= 1) spawn a hovering slug & Lv.2 shoves nearby mines
     if (!trap.comped && (trap.chainDepth || 0) >= 1 && clLv >= 1 && slugs) {
       const pt = pushPointOutOfBlocks(trap.x, trap.y, 6, ARENA.bounds, ARENA.pillars);
@@ -351,7 +421,7 @@ export class InteractionSystem {
     if (newPersonaId === 'von') {
       let wrapped = 0;
       active.forEach((n) => {
-        if (distBetween(player.x, player.y, n.x, n.y) <= 30) {
+        if (!n.noMantle && distBetween(player.x, player.y, n.x, n.y) <= 30) {
           n.mode = 'mantle';
           n.life = 4.5;
           n.maxLife = 4.5;
@@ -378,6 +448,7 @@ export class InteractionSystem {
 
     const coatLv = getRelicLevel(relics, 'coat_check');
     let flungIdx = 0;
+    let prismCount = 0;
     const mantleCount = active.filter((n) => n.mode === 'mantle').length;
     active.forEach((n) => {
       if (n.mode === 'mantle') {
@@ -415,17 +486,22 @@ export class InteractionSystem {
         flungIdx++;
       }
       if (newPersonaId === 'rig') {
-        n.mode = 'prism';
-        n.life = Math.max(n.life, 5.5);
-        n.maxLife = 5.5;
-        n.ricochetCharges = 2;
+        if (n.noPrism) {
+          n.mode = 'pin';
+        } else {
+          n.mode = 'prism';
+          n.life = Math.max(n.life, 5.5);
+          n.maxLife = 5.5;
+          n.ricochetCharges = 2;
+          prismCount++;
+        }
       } else {
         n.mode = 'pin';
         n.life = Math.max(n.life, 4.0);
       }
     });
 
-    if (newPersonaId === 'rig') {
+    if (newPersonaId === 'rig' && prismCount > 0) {
       this.j.floatText(player.x, player.y - 18, 'TRICK-PINS!', '#5ee0a8', 0.68, { kind: 'word' });
       this.j.spark(player.x, player.y, '#5ee0a8', 7, 52, 0.24);
     } else if (coatLv >= 1 && flungIdx > 0) {
@@ -436,14 +512,31 @@ export class InteractionSystem {
 
   // RIG Bank-Shot Ricochet: shooting a Trick-Pin prism chains across nearby prisms
   // and snaps straight into a Chip-Mine (BANK-BOOM!) or enemy (BANK-SHOT!)
-  triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onPayoff = null, relics = null, slugs = null) {
+  triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onPayoff = null, relics = null, slugs = null, dice = null) {
     const heLv = getRelicLevel(relics, 'house_edge');
     const mdLv = getRelicLevel(relics, 'marked_deck');
     const hopRange = 165 + (heLv >= 2 ? 35 : 0);
     const visited = new Set([hitNeedle.id]);
     const chain = [hitNeedle];
-    hitNeedle.ricochetCharges = Math.max(0, (hitNeedle.ricochetCharges ?? 2) - 1);
-    if (hitNeedle.ricochetCharges <= 0) hitNeedle.life = 0;
+    const spendPrism = (n) => {
+      n.ricochetCharges = Math.max(0, (n.ricochetCharges ?? 2) - 1);
+      if (n.ricochetCharges <= 0) {
+        if (!n.fromBridge && !n.noPrism && INT_bridgeReady(relics, 'lost_property')) {
+          n.mode = 'pin';
+          n.life = 2.5;
+          n.maxLife = 2.5;
+          n.noPrism = true;
+          n.comped = true;
+          n.fromBridge = true;
+          relics.bridgeCd = 1.5;
+          this.j.floatText(n.x, n.y - 11, 'LOST PROP!', '#ffcb47', 0.58, { kind: 'word' });
+          this.j.spark(n.x, n.y, '#ffcb47', 6, 48, 0.22);
+        } else {
+          n.life = 0;
+        }
+      }
+    };
+    spendPrism(hitNeedle);
 
     let cur = hitNeedle;
     for (let hop = 0; hop < 2; hop++) {
@@ -456,8 +549,7 @@ export class InteractionSystem {
       }
       if (!best) break;
       visited.add(best.id);
-      best.ricochetCharges = Math.max(0, (best.ricochetCharges ?? 2) - 1);
-      if (best.ricochetCharges <= 0) best.life = 0;
+      spendPrism(best);
       chain.push(best);
       cur = best;
     }
@@ -497,6 +589,26 @@ export class InteractionSystem {
         this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72, { kind: 'word' });
         this.queueTrapDetonation(bestTrap, true, 0);
         if (onPayoff) onPayoff('bank', 'snip', { comped: isComped });
+        this.j.bump(2.6, 0.024);
+        return;
+      }
+    }
+
+    if (INT_bridgeReady(relics, 'side_bet') && dice) {
+      let bestDie = null;
+      let bestDieD = Infinity;
+      for (let i = 0; i < dice.length; i++) {
+        const die = dice[i];
+        if (die.cracked) continue;
+        const d = distBetween(end.x, end.y, die.x, die.y);
+        if (d <= 175 && d < bestDieD) { bestDieD = d; bestDie = die; }
+      }
+      if (bestDie) {
+        this.j.addBeam(end.x, end.y, bestDie.x, bestDie.y, '#ffcb47', 0.26);
+        bestDie.sideBetTrigger = true;
+        relics.bridgeCd = 1.5;
+        this.j.floatText(bestDie.x, bestDie.y - 14, 'SIDE BET!', '#ffcb47', 0.68, { kind: 'word' });
+        if (onPayoff) onPayoff('bank', 'snip', { comped: true });
         this.j.bump(2.6, 0.024);
         return;
       }
