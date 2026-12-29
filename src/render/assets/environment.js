@@ -852,6 +852,32 @@ function envMakeFirelight(rx, ry, lift) {
   return canvas;
 }
 
+function envHexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function envRecolorCanvas(canvas, recolorMap) {
+  const pairs = Object.entries(recolorMap).map(([src, dst]) => [...envHexToRgb(src), ...envHexToRgb(dst)]);
+  if (pairs.length === 0) return;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    for (let p = 0; p < pairs.length; p++) {
+      const pr = pairs[p];
+      if (d[i] === pr[0] && d[i + 1] === pr[1] && d[i + 2] === pr[2]) {
+        d[i] = pr[3];
+        d[i + 1] = pr[4];
+        d[i + 2] = pr[5];
+        break;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 /* ------------------------------------------------------------------- export */
 
 export function createEnvironmentAssets(arena) {
@@ -863,6 +889,7 @@ export function createEnvironmentAssets(arena) {
   envDrawAmbientOcclusion(ctx, arena);
   envDrawBorder(ctx, arena);
   envDrawNorthWall(ctx, arena.bounds.y);
+  if (arena.recolor) envRecolorCanvas(floorCanvas, arena.recolor);
 
   return {
     floorCanvas,

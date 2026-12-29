@@ -189,7 +189,7 @@ function bootParahuma() {
         elModalCards.appendChild(btn);
       });
     } else if (modal.kind === 'end') {
-      elModalTitle.textContent = modal.victory ? 'CRITIC SILENCED!' : 'MIND FRACTURED';
+      elModalTitle.textContent = modal.victory ? (sim.victoryTitle || 'CRITIC SILENCED!') : 'MIND FRACTURED';
       elModalSub.textContent = modal.victory
         ? `Cleared in ${modal.time.toFixed(1)}s · ${modal.payoffs} unique payoffs used.`
         : `Fell at ${sim.getRoomLabel()} · ${sim.bossPayoffKinds.size} unique payoffs used.`;
@@ -226,9 +226,9 @@ function bootParahuma() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', boss: 'Mode: Boss', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
-    btnMode.textContent = labels[sim.mode] || 'Mode: Run';
-    btnMode.classList.toggle('accent', sim.mode === 'run' || sim.mode === 'boss');
+    const labels = { misscue: 'Mode: Miss Cue', run: 'Mode: Run', boss: 'Mode: Panning', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    btnMode.textContent = labels[sim.mode] || 'Mode: Miss Cue';
+    btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss');
     btnDebug.classList.toggle('on', renderer.debug);
     btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
     btnSfx.classList.toggle('on', sfx.enabled);

@@ -128,5 +128,23 @@ export function rollRelicChoices(state, preferUpgrade = false) {
     choices.push({ id: up.id, pair: def.pair, level: 2, isUpgrade: true, def });
   }
 
+  // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card
+  if (choices.length === 0) {
+    choices.push({
+      id: '__encore_heal',
+      pair: 'snip_von',
+      level: 1,
+      isUpgrade: false,
+      isFallback: true,
+      def: {
+        id: '__encore_heal',
+        name: 'Encore Recovery',
+        icon: 'cloak',
+        accent: '#5ee0a8',
+        desc1: 'All relic pairs maxed! Restore +2 Hearts and +50 Encore.'
+      }
+    });
+  }
+
   return choices;
 }

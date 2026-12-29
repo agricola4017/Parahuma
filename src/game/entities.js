@@ -178,7 +178,9 @@ export function makeSlug(opts) {
     bouncedOnce: !!opts.bouncedOnce,
     poiseCredited: !!opts.poiseCredited,
     payoffCredited: !!opts.payoffCredited,
-    noBank: !!opts.noBank
+    noBank: !!opts.noBank,
+    isCurtain: !!opts.isCurtain,
+    isSoloist: !!opts.isSoloist
   };
 }
 

@@ -71,7 +71,13 @@ export function makeLordPanning() {
   return {
     id: 9001,
     kind: 'boss',
+    bossId: 'panning',
     name: 'LORD PANNING',
+    victoryTitle: 'CRITIC SILENCED!',
+    phase2Hp: 270,
+    hasDerivative: true,
+    danmakuActive: false,
+    spellTitle: null,
     isBoss: true,
     isDummy: false,
     x: 236,
@@ -143,7 +149,7 @@ export function isBlockedByGuard(e, srcX, srcY) {
 }
 
 export function isBlockedByNewspaper(boss, srcX, srcY) {
-  if (!boss.isBoss || boss.stunTimer > 0 || boss.exposedTimer > 0) {
+  if (!boss.isBoss || (boss.bossId && boss.bossId !== 'panning') || boss.stunTimer > 0 || boss.exposedTimer > 0) {
     return { blocked: false, plateIdx: -1 };
   }
   const hitAngle = angleBetween(boss.x, boss.y, srcX, srcY);

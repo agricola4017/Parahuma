@@ -16,6 +16,7 @@ import {
 } from './boss.js';
 import { applyRelicChoice, getRelicLevel, rollRelicChoices } from './relics.js';
 import { getSceneConfig, makeRunState } from './run.js';
+import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 
 export const COUNTER_ACTIVE = 0.22;
 export const COUNTER_WHIFF = 0.36;
@@ -55,11 +56,11 @@ export class GameSimulation {
     this.input = input;
     this.fx = new InteractionSystem(juice, sfx);
     this.barks = new BarkDirector();
-    this.mode = 'run'; // 'run' | 'boss' | 'sandbox' | 'combat'
+    this.mode = 'misscue'; // 'misscue' | 'run' | 'boss' | 'sandbox' | 'combat'
     this.time = 0;
     this.lastSimMs = 0;
     this.onModalChange = null;
-    this.reset('run');
+    this.reset('misscue');
   }
 
   getActivePersona() {
@@ -74,6 +75,7 @@ export class GameSimulation {
   }
 
   getRoomLabel() {
+    if (this.mode === 'misscue') return 'PROMPT CRNR';
     if (this.mode === 'run') return getSceneConfig(this.run).shortLabel;
     if (this.mode === 'boss') return 'CRITIC HALL';
     if (this.mode === 'sandbox') return 'SANDBOX';
@@ -94,7 +96,9 @@ export class GameSimulation {
     this.run = makeRunState();
     this.started = false;
     this.dead = false;
+    this.actCleared = false;
     this.bossVictory = false;
+    this.victoryTitle = '';
     this.bossClearTime = 0;
     this.bossPayoffKinds = new Set();
     this.wave = 1;
@@ -104,8 +108,8 @@ export class GameSimulation {
     this.clickMarker = null;
     this.slicePayoffCd = 0;
     this.splitSeen = new Set();
-    setArena('mainHall');
-    this.player = makePlayer(this.mode === 'boss' ? 74 : 78, 102);
+    setArena(this.mode === 'misscue' ? 'promptCorner' : 'mainHall');
+    this.player = makePlayer(this.mode === 'misscue' ? 84 : (this.mode === 'boss' ? 74 : 78), 102);
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
@@ -173,7 +177,12 @@ export class GameSimulation {
   chooseRelic(relicId) {
     const m = this.run.pendingModal;
     if (!m || m.kind !== 'relic') return;
-    applyRelicChoice(this.run.relics, relicId);
+    if (relicId === '__encore_heal') {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
+      this.player.encore = clampVal(this.player.encore + 50, 0, this.player.maxEncore);
+    } else {
+      applyRelicChoice(this.run.relics, relicId);
+    }
     if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
     this._setPendingModal(null);
@@ -208,7 +217,12 @@ export class GameSimulation {
 
   setupModeEntities() {
     this.enemies.length = 0;
-    if (this.mode === 'run') {
+    if (this.mode === 'misscue') {
+      setArena('promptCorner');
+      this.enemies.push(makeMissCue());
+      this._spawnPin(132, 84, -0.35, 18, false);
+      this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
+    } else if (this.mode === 'run') {
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
     } else if (this.mode === 'boss') {
@@ -287,7 +301,7 @@ export class GameSimulation {
   }
 
   toggleMode() {
-    const order = ['run', 'boss', 'sandbox', 'combat'];
+    const order = ['misscue', 'run', 'boss', 'sandbox', 'combat'];
     const idx = order.indexOf(this.mode);
     this.reset(order[(idx + 1) % order.length]);
   }
@@ -359,11 +373,11 @@ export class GameSimulation {
   applyPoise(e, amount, payoffKind = null) {
     if (!e || e.maxPoise <= 0 || e.stunTimer > 0 || (e.isBoss && e.invulnTimer > 0) || amount <= 0) return false;
     let finalPoise = amount;
-    if (e.isBoss && e.phase === 2 && payoffKind && payoffKind !== 'lunge_crash' && payoffKind === e.lastPayoffKind) {
+    if (e.hasDerivative && e.phase === 2 && payoffKind && payoffKind !== 'lunge_crash' && payoffKind === e.lastPayoffKind) {
       finalPoise = Math.round(amount * 0.5);
       this.j.floatText(e.x, e.y - 26, 'DERIVATIVE!', '#d49b35', 0.62, { kind: 'word' });
     }
-    if (e.isBoss && payoffKind && payoffKind !== 'lunge_crash') e.lastPayoffKind = payoffKind;
+    if (e.hasDerivative && payoffKind && payoffKind !== 'lunge_crash') e.lastPayoffKind = payoffKind;
 
     e.poise = Math.max(0, e.poise - finalPoise);
     e.poiseRegenDelay = 4.0;
@@ -398,6 +412,16 @@ export class GameSimulation {
     const dmgClass = opts.dmgClass || 'basic';
     let finalDmg = dmg;
     let torePage = false;
+    let skipPoise = false;
+
+    if (e.isBoss && e.bossId === 'misscue') {
+      const mcState = tryMissCueCardDodge(e, opts.payoff || null, this, opts);
+      if (mcState === 'dodged') return;
+      if (mcState === 'half_bank') {
+        finalDmg = Math.max(1, Math.round(dmg * 0.5));
+        skipPoise = true;
+      }
+    }
 
     if (e.isBoss || e.isElite) {
       let srcX = null;
@@ -405,7 +429,7 @@ export class GameSimulation {
       if (opts.srcX != null && opts.srcY != null) { srcX = opts.srcX; srcY = opts.srcY; }
       else if (Math.hypot(kx, ky) > 1) { srcX = e.x - kx; srcY = e.y - ky; }
 
-      if (srcX != null && !opts.ignorePaper && (e.isBoss || e.hasShield)) {
+      if (srcX != null && !opts.ignorePaper && (e.bossId === 'panning' || e.hasShield)) {
         const guard = isBlockedByGuard(e, srcX, srcY);
         if (guard.blocked) {
           if (opts.tearPage) {
@@ -505,26 +529,30 @@ export class GameSimulation {
     if (opts.crit) { this.j.bump(2.2, opts.hitstop ? 0.022 : 0); this.sfx.boost(); }
     else if (!opts.silent) { this.j.bump(1.0, 0); this.sfx.hit(); }
 
-    if (e.maxPoise > 0 && opts.poise > 0) this.applyPoise(e, opts.poise, opts.payoff || null);
+    if (e.maxPoise > 0 && opts.poise > 0 && !skipPoise) this.applyPoise(e, opts.poise, opts.payoff || null);
 
     if (e.isBoss) {
-      if (!e.understudiesSpawned && e.hp <= 405 && e.hp > 270) {
+      if (e.bossId === 'panning' && !e.understudiesSpawned && e.hp <= 405 && e.hp > 270) {
         e.understudiesSpawned = true;
         spawnBossUnderstudies(this, 2);
       }
-      if (!e.phase2Triggered && e.hp <= 270) {
-        triggerBossPhase2(e, this);
+      const p2Hp = e.phase2Hp ?? 270;
+      if (!e.phase2Triggered && e.hp <= p2Hp) {
+        if (e.bossId === 'misscue') triggerMissCuePhase2(e, this);
+        else triggerBossPhase2(e, this);
         return;
       }
       if (e.hp <= 0) {
         e.hp = 0;
+        this.actCleared = true;
         this.bossVictory = true;
+        this.victoryTitle = e.victoryTitle || 'BOSS DEFEATED!';
         this.bossClearTime = this.time;
         this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
         this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
         this.j.bump(5.0, 0.032);
         this.sfx.jackpot();
-        this.j.floatText(e.x, e.y - 20, 'CRITIC SILENCED!', '#ffcb47', 1.4, { kind: 'word' });
+        this.j.floatText(e.x, e.y - 20, this.victoryTitle, '#ffcb47', 1.4, { kind: 'word' });
       }
     } else if (e.hp <= 0 && !e.isDummy) {
       this.j.spark(e.x, e.y, '#ff3d9a', 12, 74, 0.34);
@@ -561,8 +589,15 @@ export class GameSimulation {
       projectile.hanging = false; projectile.hangPhase = 'none'; projectile.countered = true;
       projectile.hitIds.clear();
     }
+    const liveBoss = (attackerEnemy && attackerEnemy.isBoss) ? attackerEnemy : this.getBoss();
+    if (liveBoss && liveBoss.bossId === 'misscue' && projectile && projectile.isSoloist) {
+      onMissCueCounter(liveBoss, this, projectile);
+      return true;
+    }
     if (attackerEnemy) {
-      if (attackerEnemy.isBoss) {
+      if (attackerEnemy.bossId === 'misscue') {
+        onMissCueCounter(attackerEnemy, this, projectile);
+      } else if (attackerEnemy.isBoss) {
         tearBossPage(attackerEnemy, -1, this.j, this.sfx);
         attackerEnemy.exposedTimer = Math.max(attackerEnemy.exposedTimer, 1.0);
         this.applyPoise(attackerEnemy, 20, 'counter');
@@ -665,7 +700,7 @@ export class GameSimulation {
 
     if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
-    } else if (this.mode !== 'boss' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
+    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
       if (Math.random() < 0.52) this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
       else this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
     }
@@ -926,18 +961,21 @@ export class GameSimulation {
           if (d < bestScore) { bestScore = d; target = e; }
         }
       }
-      if (!target && this.enemies.length > 0) target = this.enemies[0];
+      // Fixed: never yank enemies outside Garrote range!
       const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
       const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
       this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: 0.28, max: 0.28 });
       if (target) {
         const pullA = angleBetween(target.x, target.y, p.x, p.y);
-        if (target.isBoss || target.hasShield) {
+        if (target.bossId === 'panning' || target.hasShield) {
           target.exposedTimer = Math.max(target.exposedTimer, 1.2);
           this.j.floatText(target.x, target.y - 22, 'GUARD SNATCHED!', '#ff3d9a', 0.72, { kind: 'word' });
         }
         this.damageEnemy(target, per.spells.w.dmg + bonus, Math.cos(pullA) * 210, Math.sin(pullA) * 210, {
-          col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell', ignorePaper: target.isBoss || target.hasShield, srcX: p.x, srcY: p.y
+          col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell',
+          spendsCueCard: target.bossId === 'misscue',
+          ignorePaper: target.bossId === 'panning' || target.hasShield,
+          srcX: p.x, srcY: p.y
         });
       }
       for (const tr of this.traps) {
@@ -1566,8 +1604,12 @@ export class GameSimulation {
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
             }
           }
-        } else if (distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + p.r) {
-          if (this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj)) return { stop: true, hitEntity: true };
+        } else {
+          const lb = this.getBoss();
+          const hitR = (lb && lb.danmakuActive) ? 3.5 : p.r;
+          if (distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + hitR) {
+            if (this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj)) return { stop: true, hitEntity: true };
+          }
         }
         return null;
       });
@@ -1642,12 +1684,15 @@ export class GameSimulation {
       }
 
       if (e.isBoss) {
-        if (this.started) updateLordPanning(e, this, dt);
+        if (this.started) {
+          if (e.bossId === 'misscue') updateMissCue(e, this, dt);
+          else updateLordPanning(e, this, dt);
+        }
         this.physics.integrateBody(e, dt, 0.015);
         const preX = e.x; const preY = e.y;
         this.physics.resolveBounds(e, ARENA.bounds, false);
         for (const box of ARENA.pillars) this.physics.resolveCircleAABB(e, box, false);
-        if (e.state === 'lunge_go' && Math.hypot(e.x - preX, e.y - preY) > 0.5) {
+        if (e.bossId === 'panning' && e.state === 'lunge_go' && Math.hypot(e.x - preX, e.y - preY) > 0.5) {
           e.vx = 0; e.vy = 0; e.state = 'broken'; e.stunTimer = 1.4; e.exposedTimer = 1.4; e.telegraph = null;
           this.j.spark(e.x, e.y, '#dfa43a', 12, 75, 0.3);
           this.j.floatText(e.x, e.y - 20, 'CRASHED!', '#ffcb47', 0.78, { kind: 'word' });

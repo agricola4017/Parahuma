@@ -42,7 +42,8 @@ src/
     run.js           # Act 1 "Opening Night" 4-room Playbill Fork & scene director
     interactions.js  # Systemic combo physics + all 6 relic hooks + Volley Falloff
     boss.js          # Lord Panning, The Critic + generalized elite guard checks
-    simulation.js    # Fixed-step loop, Run/Boss/Sandbox/Combat, corner-steering AI
+    misscue.js       # Miss Cue, The Stage Manager + Touhou movement Spell Cards
+    simulation.js    # Fixed-step loop, Miss Cue/Run/Panning/Sandbox/Combat
   render/
     palette.js       # Disgaea Velvet x Ink & Brimstone color sheet
     pixels.js        # Integer-snapped Bresenham lines, ellipses, 4x4 Bayer dither, 3x5 bitmap font
@@ -66,7 +67,8 @@ src/
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
 | `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
 | **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (`1.5×` faster when benched; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
-| **Run Mode — Act 1: Opening Night** | Default mode: 4-room run (*Lobby* → Fork *Orchestra Pit* / *Cloakroom* → *Dress Rehearsal* in the unpicked room → *Lord Panning* Finale) with HTML relic picker & fork modals |
+| **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards dodge-to-mark guard, route mining (`OFF BOOK!`), `STRIKE THE SET!` mine suction, `PLACES!` V-dashes, and **Touhou Spell Cards** (`LIGHTS!`, `CURTAIN CALL` spiral + **Soloist Parry Orb**, `3.5px` micro-hurtbox + focus pip) |
+| **Run Mode — Act 1: Opening Night** | 4-room run (*Lobby* → Fork *Orchestra Pit* / *Cloakroom* → *Dress Rehearsal* in the unpicked room → *Lord Panning* Finale) with HTML relic picker & fork modals |
 | **3-Pair Levelled Relics** | Hard cap of **1 relic per Persona Pair** (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`), max **`Lv.2`** (*Loose Thread*, *Coat Check*, *Double Booking*, *Chain Letter*, *House Edge*, *Split the Pot*) |
 | **Lord Panning, The Critic** (`Boss` Mode) | Directional/orbiting Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
 | Rapid Shifts → **Fracture Heat** | Heat climbs when a payoff landed since the last shift, firing split-soul glitch frames, corner brackets, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
@@ -95,6 +97,6 @@ src/
 | Shift Persona | `F` / `Tab` / `1-3` / Wheel | `SFT` |
 | Dash | `Space` | `DSH` |
 | Timing Counter | `Shift` | `CTR` |
-| Run / Boss / Sandbox / Combat | `M` or top button | Top button |
+| Miss Cue / Run / Panning / Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
 | Reset | `Backspace` or top button | Top button |

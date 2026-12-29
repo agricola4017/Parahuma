@@ -92,8 +92,20 @@ Hard caps prevent choice overload and single-combo snowballing: **max 1 relic pe
 
 ---
 
+## Act 2 Boss Testbed: **MISS CUE, THE STAGE MANAGER** (`src/game/misscue.js`)
+*Default **Miss Cue Mode** in **`promptCorner`** (recolored velvet → wooden stage planks, zero pillars, 4 diagonal floor tape `X` marks — next mark pulses gold).*
+
+* **Stats:** `520 HP` (Phase 2 **"Cue to Cue"** clamped at `260`), `90 Poise`, `r=10`, `kbMult 0.25`.
+* **3 Cue Cards Guard:** `Boost`, `Impale`, `Slice`, `Counter`, and **Garrote** spend 1 card as she slides (`400 px/s`) to the lit floor mark (`0.6s` CD). **Mine her route** (`≥95 px/s` auto-overcharges mines) to empty all cards into **`OFF BOOK` (`3.0s` exposed)**!
+* **Moves & Touhou Movement Spell Cards:**
+  * **`LIGHTS!` (`GRID` in Phase 2):** Sweeping East-West `9`-slot walls (`118 px/s`, 2 open lanes) + North-South `19`-slot walls (`126 px/s`, 3 open).
+  * **`CURTAIN CALL` (Phase 2 Spell Card):** Counter-rotating `62 px/s` spiral arms designed for **Wall-Kicks**, **Chain-Dash**, **Thread-Zip**, and **Shift-Step** — plus **1 gleaming brass-white Soloist Parry Orb** (`88 px/s`)! **Countering** it shatters the Spell Card (`SHOWSTOPPER!`, `OFF BOOK!`, `25` poise).
+  * **Touhou Micro-Hurtbox:** While `danmakuActive` is true, player hurtbox shrinks to a **`3.5px` core** with a crisp flashing focus pip at `(p.x, p.y)`.
+  * **`PLACES!`:** `0.5s` V-shaped dash through player's spot to lit mark (Phase 2 chains `3` dashes; countering the 3rd triggers `OFF BOOK!`).
+  * **`STRIKE THE SET!`:** Pulls idle objects (`>1.0s`) inward; pulling an armed Chip-Mine within `18px` detonates overcharged (`SET WRECKED!`, `OFF BOOK!`).
+
 ## Controls
 * **`WASD` / Arrows** Move · **Mouse** 360° Aim (auto-aim fallback on touch)
 * **`LMB`** Primary Attack · **`RMB / Q / E`** Per-Persona Spells (`CD`, `1.5×` benched) · **`R`** Overdrive (`100` Encore)
 * **`F / Tab / 1–3 / Wheel`** Shift Persona · **`Space`** Dash · **`Shift`** Counter
-* **`M`** Cycle Mode (`Run → Boss → Sandbox → Combat`) · **`F3`** Debug Overlay · **`Backspace`** Reset
+* **`M`** Cycle Mode (`Miss Cue → Run → Panning → Sandbox → Combat`) · **`F3`** Debug Overlay · **`Backspace`** Reset

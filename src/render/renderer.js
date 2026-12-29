@@ -145,6 +145,21 @@ export class GameRenderer {
   _drawEffectsUnder(ctx, sim, juice) {
     const frc = this.sprites.fracture;
 
+    // Floor tape X marks for Miss Cue's Prompt Corner (next mark pulses gold!)
+    const bossUnder = sim.getBoss();
+    if (ARENA.marks) {
+      for (let i = 0; i < ARENA.marks.length; i++) {
+        const [mx, my] = ARENA.marks[i];
+        const isNext = bossUnder && bossUnder.bossId === 'misscue' && bossUnder.nextMarkIdx === i;
+        const c = isNext ? PAL.brassLight : '#6e5b4f';
+        pxLine(ctx, mx - 5, my - 4, mx + 5, my + 4, c, 1);
+        pxLine(ctx, mx + 5, my - 4, mx - 5, my + 4, c, 1);
+        if (isNext) {
+          pxEllipseRing(ctx, mx, my, 9 + Math.round(Math.sin(sim.time * 10)), 7, PAL.brassLight, 2, Math.floor(sim.time * 12));
+        }
+      }
+    }
+
     if (sim.clickMarker) {
       const cm = sim.clickMarker;
       const pct = Math.max(0, Math.min(0.999, 1 - cm.timer / cm.max));
@@ -261,6 +276,30 @@ export class GameRenderer {
       ctx.strokeStyle = tg.flash ? '#ffffff' : PAL.vermilion;
       ctx.lineWidth = 1;
       ctx.strokeRect(0.5, -tg.w / 2 + 0.5, tg.len - 1, tg.w - 1);
+    } else if (tg.kind === 'wall') {
+      const b = ARENA.bounds;
+      const stepY = b.h / (tg.slots + 1);
+      for (let i = 0; i < tg.slots; i++) {
+        if (tg.openSlots && tg.openSlots.has(i)) continue;
+        const sy = Math.round(b.y + stepY * (i + 1));
+        pxRect(ctx, b.x + b.w - 12, sy - 2, 10, 4, tg.flash ? '#ffffff' : PAL.vermilion);
+      }
+      pxRect(ctx, b.x + b.w - 3, b.y, 2, b.h, tg.flash ? '#ffffff' : 'rgba(232,67,46,0.55)');
+    } else if (tg.kind === 'v_dash') {
+      ctx.strokeStyle = tg.flash ? '#ffffff' : PAL.vermilion;
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = tg.flash ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(tg.x0, tg.y0);
+      ctx.lineTo(tg.x1, tg.y1);
+      ctx.lineTo(tg.x2, tg.y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      pxEllipseRing(ctx, tg.x2, tg.y2, 8, 6, tg.flash ? '#ffffff' : PAL.brassLight);
+    } else if (tg.kind === 'suction') {
+      const rr = Math.max(12, Math.round(tg.r * (1 - tg.progress)));
+      pxEllipseRing(ctx, tg.x, tg.y, rr, Math.round(rr * 0.78), PAL.magenta, 2, Math.floor(t * 16));
+      pxEllipseRing(ctx, tg.x, tg.y, Math.max(8, rr - 14), Math.max(6, Math.round((rr - 14) * 0.78)), PAL.brassLight, 2, Math.floor(t * 12));
     }
     ctx.restore();
   }
@@ -284,6 +323,21 @@ export class GameRenderer {
 
   _drawDice(ctx, sim) {
     const frc = this.sprites.fracture;
+
+    // Floor tape X marks for Miss Cue's Prompt Corner (next mark pulses gold!)
+    const bossUnder = sim.getBoss();
+    if (ARENA.marks) {
+      for (let i = 0; i < ARENA.marks.length; i++) {
+        const [mx, my] = ARENA.marks[i];
+        const isNext = bossUnder && bossUnder.bossId === 'misscue' && bossUnder.nextMarkIdx === i;
+        const c = isNext ? PAL.brassLight : '#6e5b4f';
+        pxLine(ctx, mx - 5, my - 4, mx + 5, my + 4, c, 1);
+        pxLine(ctx, mx + 5, my - 4, mx - 5, my + 4, c, 1);
+        if (isNext) {
+          pxEllipseRing(ctx, mx, my, 9 + Math.round(Math.sin(sim.time * 10)), 7, PAL.brassLight, 2, Math.floor(sim.time * 12));
+        }
+      }
+    }
     for (const die of sim.dice) {
       pxEllipse(ctx, die.x, die.y + 6, 6, 2.5, 'rgba(6,3,12,0.52)');
       const sprite = die.face === 6
@@ -336,8 +390,52 @@ export class GameRenderer {
     }
   }
 
-  // Intentionally crisp low-quality geometric placeholder for Lord Panning, The Critic
+  // Intentionally crisp low-quality geometric placeholders for Act bosses
   _drawBoss(ctx, sim, boss) {
+    if (boss.bossId === 'misscue') {
+      const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 5.2) * 1.1;
+      pxEllipse(ctx, boss.x, boss.y + 9, 12, 4, 'rgba(6,3,12,0.58)');
+      if (boss.invulnTimer > 0) {
+        pxEllipseRing(ctx, boss.x, boss.y + bob, 14, 14, Math.floor(sim.time * 18) % 2 === 0 ? '#ffffff' : PAL.mintHi);
+      }
+      const bx = Math.round(boss.x);
+      const by = Math.round(boss.y + bob);
+      // Charcoal Stage Manager circle + 1px ink edge
+      pxEllipse(ctx, bx, by, 11, 11, PAL.ink);
+      pxEllipse(ctx, bx, by, 10, 10, boss.flash > 0 ? '#fff0d2' : (boss.stunTimer > 0 || boss.exposedTimer > 0 ? PAL.charcoalLight : PAL.charcoal));
+      // Parchment clipboard on her side
+      pxRect(ctx, bx + 7, by - 3, 6, 8, PAL.ink);
+      pxRect(ctx, bx + 8, by - 2, 4, 6, PAL.parchmentHi);
+      pxRect(ctx, bx + 9, by - 4, 2, 2, PAL.brass);
+      // Mint headset arc & mic pip
+      pxRect(ctx, bx - 9, by - 4, 3, 3, PAL.mint);
+      pxLine(ctx, bx - 7, by - 2, bx - 1, by + 2, PAL.mintHi, 1);
+      // Eyes (X-eyes + spinning stars when broken/exposed)
+      if (boss.stunTimer > 0 || boss.exposedTimer > 0) {
+        pxRect(ctx, bx - 4, by - 3, 1, 1, '#ffffff');
+        pxRect(ctx, bx - 2, by - 1, 1, 1, '#ffffff');
+        pxRect(ctx, bx + 2, by - 3, 1, 1, '#ffffff');
+        pxRect(ctx, bx + 4, by - 1, 1, 1, '#ffffff');
+        const sa = sim.time * 7;
+        pxRect(ctx, bx + Math.cos(sa) * 9, by - 14 + Math.sin(sa) * 3, 2, 2, PAL.mintHi);
+        pxRect(ctx, bx - Math.cos(sa) * 9, by - 14 - Math.sin(sa) * 3, 2, 2, PAL.brassLight);
+      } else {
+        pxRect(ctx, bx - 4, by - 2, 2, 2, PAL.brassLight);
+        pxRect(ctx, bx + 2, by - 2, 2, 2, PAL.brassLight);
+      }
+      // 3 Cue Cards overhead
+      for (let i = 0; i < boss.cards; i++) {
+        const cx = bx - 8 + i * 6;
+        const cy = by - 17;
+        pxRect(ctx, cx, cy, 4, 5, PAL.ink);
+        pxRect(ctx, cx + 1, cy + 1, 2, 3, PAL.brassLight);
+      }
+      if (boss.bleedStacks > 0) {
+        for (let b = 0; b < boss.bleedStacks; b++) pxRect(ctx, bx - 7 + b * 3, by - 22, 2, 2, PAL.magenta);
+      }
+      return;
+    }
+
     const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 3.8) * 1.1;
     pxEllipse(ctx, boss.x, boss.y + 11, 15, 5, 'rgba(6,3,12,0.6)');
 
@@ -601,6 +699,13 @@ export class GameRenderer {
     const ax = p.x + aimX * 19;
     const ay = p.y + aimY * 19;
     pxRect(ctx, ax - 1, ay - 1, 2, 2, per.accent);
+
+    // Touhou focus micro-hurtbox core pip during Spell Card danmaku!
+    const lb = sim.getBoss();
+    if (lb && lb.danmakuActive) {
+      pxRect(ctx, p.x - 2, p.y - 2, 4, 4, PAL.ink);
+      pxRect(ctx, p.x - 1, p.y - 1, 2, 2, Math.floor(sim.time * 16) % 2 === 0 ? '#ffffff' : PAL.mintHi);
+    }
   }
 
   _drawSlugs(ctx, sim) {
@@ -633,16 +738,27 @@ export class GameRenderer {
     }
   }
 
-  // Exclusive high-contrast enemy bullet look (8x8 ink edge, 4x4 vermilion, 2x2 white core) drawn LAST!
+  // Exclusive high-contrast enemy bullet look drawn LAST!
   _drawEnemyBullets(ctx, sim) {
     for (let i = 0; i < sim.slugs.length; i++) {
       const s = sim.slugs[i];
       if (s.team !== 'e') continue;
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
-      pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
-      pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
-      pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      if (s.isSoloist) {
+        // Gleaming parry orb — counter to shatter Curtain Call!
+        pxRect(ctx, sx - 5, sy - 5, 10, 10, PAL.ink);
+        pxRect(ctx, sx - 3, sy - 3, 6, 6, Math.floor(sim.time * 18) % 2 === 0 ? PAL.brassLight : PAL.mintHi);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      } else if (s.isCurtain) {
+        pxRect(ctx, sx - 3, sy - 3, 6, 6, PAL.ink);
+        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      } else {
+        pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
+        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      }
     }
   }
 
@@ -914,15 +1030,26 @@ export class GameRenderer {
       pxRect(ctx, 99, 31, 104, 2, '#241e18');
       pxRect(ctx, 99, 31, Math.round(104 * poPct), 2, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
-      // Page icons (Phase 1: 3 pages; Phase 2: 2 orbiting plates)
-      const count = boss.phase === 1 ? 3 : 2;
-      for (let i = 0; i < count; i++) {
-        const up = boss.phase === 1 ? i < boss.pages : (boss.plates[i] && boss.plates[i].downTimer <= 0);
-        pxRect(ctx, 206 + i * 5, 26, 4, 6, up ? PAL.parchmentHi : '#2b2029');
-        if (up) pxRect(ctx, 207 + i * 5, 27, 2, 1, PAL.vermilion);
+      // Page / Cue-Card icons
+      if (boss.bossId === 'misscue') {
+        for (let i = 0; i < boss.maxCards; i++) {
+          const up = i < boss.cards;
+          pxRect(ctx, 206 + i * 5, 26, 4, 6, up ? PAL.brassLight : '#2b2029');
+          if (up) pxRect(ctx, 207 + i * 5, 27, 2, 2, PAL.mintHi);
+        }
+        if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
+        else if (boss.exposedTimer > 0) pxText(ctx, 'OFF BOOK', 160, 36, PAL.mintHi, PAL.ink, 'center');
+        else if (boss.spellTitle) pxText(ctx, boss.spellTitle, 160, 36, PAL.vermilion, PAL.ink, 'center');
+      } else {
+        const count = boss.phase === 1 ? 3 : 2;
+        for (let i = 0; i < count; i++) {
+          const up = boss.phase === 1 ? i < boss.pages : (boss.plates[i] && boss.plates[i].downTimer <= 0);
+          pxRect(ctx, 206 + i * 5, 26, 4, 6, up ? PAL.parchmentHi : '#2b2029');
+          if (up) pxRect(ctx, 207 + i * 5, 27, 2, 1, PAL.vermilion);
+        }
+        if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
+        else if (boss.exposedTimer > 0) pxText(ctx, 'EXPOSED', 160, 36, PAL.magenta, PAL.ink, 'center');
       }
-      if (boss.stunTimer > 0) pxText(ctx, 'BROKEN', 160, 36, PAL.brassLight, PAL.ink, 'center');
-      else if (boss.exposedTimer > 0) pxText(ctx, 'EXPOSED', 160, 36, PAL.magenta, PAL.ink, 'center');
     }
 
     // Top-right Dash pips & Counter state
@@ -987,7 +1114,7 @@ export class GameRenderer {
       pxRect(ctx, 0, 0, WORLD_W, WORLD_H, 'rgba(11,7,16,0.62)');
       pxRect(ctx, WORLD_W / 2 - 70, WORLD_H / 2 - 22, 140, 44, PAL.hudBg);
       pxStrokeRect(ctx, WORLD_W / 2 - 70, WORLD_H / 2 - 22, 140, 44, PAL.brassLight);
-      pxText(ctx, 'CRITIC SILENCED!', WORLD_W / 2, WORLD_H / 2 - 15, PAL.brassLight, null, 'center');
+      pxText(ctx, sim.victoryTitle || 'BOSS DEFEATED!', WORLD_W / 2, WORLD_H / 2 - 15, PAL.brassLight, null, 'center');
       pxText(ctx, `TIME:${sim.bossClearTime.toFixed(1)}S  PAYOFFS:${sim.bossPayoffKinds.size}`, WORLD_W / 2, WORLD_H / 2 - 4, PAL.mint, null, 'center');
       pxText(ctx, 'BACKSPACE TO REPLAY', WORLD_W / 2, WORLD_H / 2 + 8, PAL.parchmentHi, null, 'center');
     }
@@ -997,7 +1124,7 @@ export class GameRenderer {
       pxRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.hudBg);
       pxStrokeRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.vermilion);
       pxText(ctx, 'MIND FRACTURED', WORLD_W / 2, WORLD_H / 2 - 11, PAL.vermilion, null, 'center');
-      pxText(ctx, `${sim.mode === 'boss' ? 'BOSS' : `WAVE ${sim.wave}`} - BKSP`, WORLD_W / 2, WORLD_H / 2 + 2, PAL.brassLight, null, 'center');
+      pxText(ctx, `${sim.mode === 'boss' || sim.mode === 'misscue' ? 'BOSS' : `WAVE ${sim.wave}`} - BKSP`, WORLD_W / 2, WORLD_H / 2 + 2, PAL.brassLight, null, 'center');
     }
   }
 }

@@ -77,6 +77,28 @@ export const ROOMS = {
       [176, 136],
       [248, 96]
     ]
+  },
+  promptCorner: {
+    id: 'promptCorner',
+    name: 'PROMPT CORNER',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [...BASE_PEDESTALS],
+    braziers: BASE_BRAZIERS,
+    perches: [],
+    marks: [
+      [84, 62],
+      [236, 62],
+      [236, 142],
+      [84, 142]
+    ],
+    recolor: {
+      '#6b183c': '#422e26',
+      '#561331': '#34231d',
+      '#8a224d': '#594035',
+      '#3f1025': '#261915',
+      '#2b0a19': '#1a110e'
+    }
   }
 };
 
