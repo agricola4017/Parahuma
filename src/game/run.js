@@ -1,10 +1,8 @@
 import { RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
 import {
   PERSONA_LORE,
-  unlockCounterMilestone,
-  unlockESpellsMilestone,
-  unlockEncoreMilestone,
-  unlockQSpellsMilestone
+  makeBonusUnlockRibbon,
+  makeHijackPayload
 } from './progression.js';
 
 export const RUN_STEPS = ['lobby', 'scene2', 'scene3', 'boss'];
@@ -14,6 +12,14 @@ const RUN_PAIR_PERSONAS = {
   rig_von: ['rig', 'von'],
   snip_rig: ['snip', 'rig']
 };
+
+function RUN_withCurseWave2(wave2, act, idx, runState) {
+  const out = wave2.map((entry) => entry.slice());
+  if (act === 2 && idx < 3 && runState && runState.criticCurse) {
+    out.push(idx % 2 === 0 ? ['clerk', 228, 122] : ['heckler', 246, 84]);
+  }
+  return out;
+}
 
 export function makeRunState() {
   return {
@@ -25,6 +31,8 @@ export function makeRunState() {
     unpickedForkRoom: null,
     pendingForkBonus: null,
     pendingModal: null,
+    criticCurse: false,
+    intermissionPicked: null,
     relics: makeRelicState(),
     clearTime: 0,
     act1Time: 0,
@@ -52,14 +60,148 @@ export function makeFootworkModal(runState, nextStep = 'scene_2_3') {
   };
 }
 
-export function makeIntermissionModal(runState) {
+export function makeForkModal(runState, prog, act) {
+  if (act === 2) {
+    const fw = rollFootworkChoices(runState.relics);
+    const quick = fw.find((c) => c && c.id === 'quick_change');
+    const stage = fw.find((c) => c && c.id === 'stage_left');
+    const foundryRelic = (quick && stage) ? quick : (fw[0] || null);
+    const flyRelic = (quick && stage) ? stage : (fw[1] || fw[0] || null);
+    return {
+      kind: 'fork',
+      act: 2,
+      title: 'PICK NEXT DOOR — SCENE 2-2',
+      sub: 'Choose your next room & Footwork step. The other door returns as Tech Rehearsal.',
+      doors: [
+        {
+          roomId: 'propFoundry',
+          otherRoomId: 'flyGallery',
+          title: 'PROP FOUNDRY',
+          hazardTag: 'FLASH POTS',
+          castLine: 'Choreographer · Clerk · Curtain Puller',
+          diagram: 'fork_foundry',
+          accent: '#ffcb47',
+          relicChoice: foundryRelic
+        },
+        {
+          roomId: 'flyGallery',
+          otherRoomId: 'propFoundry',
+          title: 'FLY GALLERY',
+          hazardTag: 'SANDBAGS & WALLS',
+          castLine: 'Curtain Pullers · Prompter · Clerk',
+          diagram: 'fork_fly',
+          accent: '#ff3d9a',
+          relicChoice: flyRelic
+        }
+      ],
+      nextSceneIndex: 1,
+      bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.e)) ? null : makeBonusUnlockRibbon(prog, 'e')
+    };
+  }
+
+  const rolled = rollRelicChoices(runState.relics, false, { maxChoices: 2, prog });
+  const r0 = rolled[0] || null;
+  const r1 = rolled[1] || r0;
   return {
-    kind: 'bridge',
-    title: 'ACT 1 CLEARED — PICK 1 BRIDGE RELIC (+3 HEARTS)',
-    sub: 'Lord Panning is down. Pick 1 Bridge Relic and drop below the boards.',
-    choices: rollBridgeChoices(runState.relics),
+    kind: 'fork',
+    act: 1,
+    title: 'PICK NEXT DOOR — SCENE 1-2',
+    sub: 'Choose your next room & House Rule. The other door returns as Dress Rehearsal.',
+    doors: [
+      {
+        roomId: 'orchestraPit',
+        otherRoomId: 'cloakroom',
+        title: 'ORCHESTRA PIT',
+        hazardTag: 'SNIPERS & COVER',
+        castLine: 'Prompter · Heckler · Ticket-Takers',
+        diagram: 'fork_pit',
+        accent: '#5ee0a8',
+        relicChoice: r0
+      },
+      {
+        roomId: 'cloakroom',
+        otherRoomId: 'orchestraPit',
+        title: 'THE CLOAKROOM',
+        hazardTag: 'SHIELDS & BRUTE',
+        castLine: 'Brass Usher · Brute · Ticket-Takers',
+        diagram: 'fork_cloak',
+        accent: '#dfa43a',
+        relicChoice: r1
+      }
+    ],
+    nextSceneIndex: 1,
+    bonusUnlock: (!prog || prog.fullKit || prog.counter) ? null : makeBonusUnlockRibbon(prog, 'counter')
+  };
+}
+
+export function makeIntermissionModal(runState, prog = null) {
+  const bridges = rollBridgeChoices(runState.relics);
+  const b1 = bridges[0] || null;
+  const b2 = bridges[1] || b1;
+  const hijack = (prog && !prog.fullKit && prog.hijackPersona && (!prog.personas || !prog.personas[prog.hijackPersona]))
+    ? makeHijackPayload(prog)
+    : null;
+  const deals = [];
+  if (b1 && b1.def) {
+    deals.push({
+      id: 'bridge_a',
+      title: b1.def.name,
+      tag: 'BRIDGE · SAFE',
+      accent: '#ffcb47',
+      diagram: b1.def.diagram,
+      desc: b1.def.desc1,
+      bridgeChoice: b1,
+      healAmount: 3,
+      upgradeEquipped: false,
+      curse: false
+    });
+  }
+  if (b2 && b2.def) {
+    deals.push({
+      id: 'bridge_b',
+      title: b2.def.name,
+      tag: 'BRIDGE · SAFE',
+      accent: '#ffcb47',
+      diagram: b2.def.diagram,
+      desc: b2.def.desc1,
+      bridgeChoice: b2,
+      healAmount: 3,
+      upgradeEquipped: false,
+      curse: false
+    });
+  }
+  // The Dare must always pay out a Lv.2: with no Lv.1 relic left to upgrade, bring a new one for an open pair
+  const hasLv1 = RELIC_PAIRS.some((pair) => runState.relics.slots[pair] && runState.relics.slots[pair].level === 1);
+  let newRelic = null;
+  if (!hasLv1) {
+    const after = hijack ? { ...prog, personas: { ...prog.personas, [hijack.personaId]: true } } : prog;
+    newRelic = rollRelicChoices(runState.relics, false, { prog: after })
+      .find((c) => c && !c.isFallback && !c.isRecast && !c.isUpgrade) || null;
+  }
+  if (b1 && b1.def && (hasLv1 || newRelic)) {
+    deals.push({
+      id: 'critic_dare',
+      title: "CRITIC'S DARE",
+      tag: 'RISK / REWARD',
+      accent: '#e8432e',
+      diagram: 'critic_dare',
+      desc: `Take ${b1.def.name} + ${newRelic ? `a Lv.2 ${newRelic.def.name}` : 'upgrade 1 Lv.1 relic to Lv.2'} (+1 Heart). Act 2 spawns +1 extra foe per scene.`,
+      bridgeChoice: b1,
+      newRelic,
+      healAmount: 1,
+      upgradeEquipped: true,
+      curse: true
+    });
+  }
+  return {
+    kind: 'intermission',
+    title: 'INTERMISSION — ACT 1 CLEARED',
+    sub: hijack
+      ? `Lord Panning is down — ${hijack.name} claims Seat ${hijack.num}. Pick 1 Deal.`
+      : 'Lord Panning is down. Pick 1 Deal and drop below the boards.',
     nextStep: 'act2_start',
-    healAmount: 3
+    hijack,
+    deals
   };
 }
 
@@ -69,68 +211,62 @@ export function getPostClearModal(runState, prog = null) {
 
   if (act === 2) {
     if (idx === 0) {
+      return makeForkModal(runState, prog, 2);
+    }
+    if (idx === 1) {
       const hijackId = (prog && prog.hijackPersona) || null;
       const hijackPairs = hijackId
         ? RELIC_PAIRS.filter((pair) => RUN_PAIR_PERSONAS[pair].includes(hijackId))
         : null;
+      const roomName = (runState.pickedForkRoom === 'flyGallery') ? 'FLY GALLERY' : 'PROP FOUNDRY';
       const title = (prog && !prog.fullKit && hijackId && PERSONA_LORE[hijackId])
-        ? `TRAP ROOM CLEARED — PICK 1 ${PERSONA_LORE[hijackId].name} RELIC`
-        : 'TRAP ROOM CLEARED — UPGRADE OR RECAST';
+        ? `${roomName} CLEARED — PICK 1 ${PERSONA_LORE[hijackId].name} RELIC`
+        : `${roomName} CLEARED — UPGRADE OR RECAST`;
       return {
         kind: 'relic',
         title,
-        choices: rollRelicChoices(runState.relics, !(prog && !prog.fullKit), {
-          preferPairs: (prog && !prog.fullKit) ? hijackPairs : null,
-          allowRecast: !(prog && !prog.fullKit),
+        choices: rollRelicChoices(runState.relics, true, {
+          preferPairs: hijackPairs,
+          allowRecast: true,
           maxChoices: 2,
           prog
         }),
-        nextStep: 'scene_2_2',
+        nextStep: 'scene_2_3',
         healOnClose: false
       };
     }
-    if (idx === 1) {
-      if (prog && !prog.fullKit && !prog.slots.e) return unlockESpellsMilestone(prog);
-      return makeFootworkModal(runState, 'scene_2_3');
-    }
     if (idx === 2) {
-      if (prog && !prog.fullKit && !prog.slots.r) return unlockEncoreMilestone(prog);
       return {
         kind: 'relic',
-        title: 'FLY GALLERY CLEARED — PICK 1 OF 2 (+1 HEART)',
+        title: 'TECH REHEARSAL CLEARED — PICK 1 OF 2 (+1 HEART)',
         choices: rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog }),
         nextStep: 'scene_2_4',
-        healOnClose: true
+        healOnClose: true,
+        bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.r)) ? null : makeBonusUnlockRibbon(prog, 'r')
       };
     }
     return null;
   }
 
-  // Act 1 — Strict 1 modal per room clear, ZERO chained popups!
+  // Act 1 — Strict 1 modal per room clear, full 5-slot progression in both Ramp and Full Kit
   if (idx === 0) {
-    if (prog && !prog.fullKit && !prog.counter) return unlockCounterMilestone(prog);
-    return {
-      kind: 'relic',
-      title: 'LOBBY CLEARED — PICK 1 OF 2 HOUSE RULES',
-      choices: rollRelicChoices(runState.relics, false, { maxChoices: 2, prog }),
-      nextStep: 'scene_1_2',
-      healOnClose: false
-    };
+    return makeForkModal(runState, prog, 1);
   }
   if (idx === 1) {
+    const roomName = (runState.pickedForkRoom === 'cloakroom') ? 'CLOAKROOM' : 'ORCHESTRA PIT';
     return {
       kind: 'relic',
-      title: 'ORCHESTRA PIT CLEARED — PICK 1 OF 2 HOUSE RULES',
+      title: `${roomName} CLEARED — PICK 1 OF 2 HOUSE RULES`,
       choices: rollRelicChoices(runState.relics, false, { allowRecast: true, maxChoices: 2, prog }),
       nextStep: 'scene_1_3',
-      healOnClose: false
+      healOnClose: false,
+      bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.w)) ? null : makeBonusUnlockRibbon(prog, 'w')
     };
   }
   if (idx === 2) {
-    if (prog && !prog.fullKit && !prog.slots.w) return unlockQSpellsMilestone(prog);
     return {
       kind: 'relic',
-      title: 'CLOAKROOM CLEARED — PICK 1 OF 2 (+1 HEART)',
+      title: 'DRESS REHEARSAL CLEARED — PICK 1 OF 2 (+1 HEART)',
       choices: rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog }),
       nextStep: 'scene_1_4',
       healOnClose: true
@@ -157,14 +293,34 @@ export function getSceneConfig(runState) {
           ['clerk', 232, 102],
           ['curtainPuller', 278, 102]
         ],
-        wave2: [
+        wave2: RUN_withCurseWave2([
           ['heckler', 252, 62],
           ['curtainPuller', 278, 140],
           ['ticketTaker', 220, 138]
-        ]
+        ], act, idx, runState)
       };
     }
     if (idx === 1) {
+      const room = runState.pickedForkRoom || 'propFoundry';
+      if (room === 'flyGallery') {
+        return {
+          act: 2,
+          sceneNum: 2,
+          title: 'Scene 2-2 — Fly Gallery',
+          shortLabel: '2-2 FLY',
+          roomId: 'flyGallery',
+          spawns: [
+            ['ticketTaker', 174, 102],
+            ['curtainPuller', 278, 72],
+            ['clerk', 236, 128]
+          ],
+          wave2: RUN_withCurseWave2([
+            ['prompter', 238, 60],
+            ['curtainPuller', 278, 138],
+            ['ticketTaker', 210, 64]
+          ], act, idx, runState)
+        };
+      }
       return {
         act: 2,
         sceneNum: 2,
@@ -176,30 +332,31 @@ export function getSceneConfig(runState) {
           ['clerk', 230, 132],
           ['choreographer', 246, 98]
         ],
-        wave2: [
+        wave2: RUN_withCurseWave2([
           ['curtainPuller', 278, 102],
           ['ticketTaker', 200, 142],
           ['heckler', 256, 62]
-        ]
+        ], act, idx, runState)
       };
     }
     if (idx === 2) {
+      const unpicked = runState.unpickedForkRoom || (runState.pickedForkRoom === 'flyGallery' ? 'propFoundry' : 'flyGallery');
       return {
         act: 2,
         sceneNum: 3,
-        title: 'Scene 2-3 — Fly Gallery',
-        shortLabel: '2-3 FLY',
-        roomId: 'flyGallery',
+        title: 'Scene 2-3 — Tech Rehearsal',
+        shortLabel: '2-3 TECH',
+        roomId: unpicked,
         spawns: [
-          ['ticketTaker', 174, 102],
+          ['choreographer', 246, 98],
           ['curtainPuller', 278, 72],
-          ['clerk', 236, 128]
+          ['clerk', 232, 128]
         ],
-        wave2: [
-          ['prompter', 238, 60],
+        wave2: RUN_withCurseWave2([
+          [unpicked === 'flyGallery' ? 'prompter' : 'usher', 238, 60],
           ['curtainPuller', 278, 138],
           ['ticketTaker', 210, 64]
-        ]
+        ], act, idx, runState)
       };
     }
     return {
@@ -236,6 +393,26 @@ export function getSceneConfig(runState) {
     };
   }
   if (idx === 1) {
+    const room = runState.pickedForkRoom || 'orchestraPit';
+    if (room === 'cloakroom') {
+      return {
+        act: 1,
+        sceneNum: 2,
+        title: 'Scene 1-2 — The Cloakroom',
+        shortLabel: '1-2 CLOAK',
+        roomId: 'cloakroom',
+        spawns: [
+          ['ticketTaker', 190, 74],
+          ['usher', 246, 102],
+          ['brute', 268, 66]
+        ],
+        wave2: [
+          ['ticketTaker', 192, 132],
+          ['heckler', 268, 142],
+          ['ticketTaker', 252, 102]
+        ]
+      };
+    }
     return {
       act: 1,
       sceneNum: 2,
@@ -255,21 +432,41 @@ export function getSceneConfig(runState) {
     };
   }
   if (idx === 2) {
+    const unpicked = runState.unpickedForkRoom || (runState.pickedForkRoom === 'cloakroom' ? 'orchestraPit' : 'cloakroom');
+    if (unpicked === 'cloakroom') {
+      return {
+        act: 1,
+        sceneNum: 3,
+        title: 'Scene 1-3 — Dress Rehearsal',
+        shortLabel: '1-3 DRESS',
+        roomId: 'cloakroom',
+        spawns: [
+          ['usher', 238, 102],
+          ['brute', 268, 66],
+          ['ticketTaker', 190, 74]
+        ],
+        wave2: [
+          ['heckler', 268, 142],
+          ['ticketTaker', 192, 132],
+          ['ticketTaker', 252, 102]
+        ]
+      };
+    }
     return {
       act: 1,
       sceneNum: 3,
-      title: 'Scene 1-3 — The Cloakroom',
-      shortLabel: '1-3 CLOAK',
-      roomId: 'cloakroom',
+      title: 'Scene 1-3 — Dress Rehearsal',
+      shortLabel: '1-3 DRESS',
+      roomId: 'orchestraPit',
       spawns: [
-        ['ticketTaker', 190, 74],
+        ['prompter', 224, 102],
         ['usher', 246, 102],
-        ['brute', 268, 66]
+        ['heckler', 258, 60]
       ],
       wave2: [
-        ['ticketTaker', 192, 132],
-        ['heckler', 268, 142],
-        ['ticketTaker', 252, 102]
+        ['ticketTaker', 180, 142],
+        ['heckler', 258, 146],
+        ['ticketTaker', 238, 102]
       ]
     };
   }

@@ -499,6 +499,166 @@ function DGM_render(g, id, accent) {
       pxRect(g, 29, 18, 6, 1, DGM_PAL.ink);
       DGM_slash(g, 32, 14, 11, DGM_PAL.snip, false);
       break;
+    case 'cash_out':
+      DGM_enemy(g, 14, 15, true);
+      pxRect(g, 10, 6, 2, 2, DGM_PAL.snip);
+      pxRect(g, 14, 5, 2, 2, DGM_PAL.red);
+      pxRect(g, 18, 6, 2, 2, DGM_PAL.snipHi);
+      DGM_arrow(g, 19, 15, 26, 15, DGM_PAL.gold);
+      DGM_blast(g, 34, 14, 8, DGM_PAL.gold);
+      pxRect(g, 28, 7, 3, 3, DGM_PAL.ink);
+      pxRect(g, 29, 8, 1, 1, DGM_PAL.gold);
+      pxRect(g, 39, 6, 3, 3, DGM_PAL.ink);
+      pxRect(g, 40, 7, 1, 1, DGM_PAL.white);
+      pxRect(g, 29, 20, 3, 3, DGM_PAL.ink);
+      pxRect(g, 30, 21, 1, 1, DGM_PAL.gold);
+      pxRect(g, 39, 21, 3, 3, DGM_PAL.ink);
+      pxRect(g, 40, 22, 1, 1, DGM_PAL.gold);
+      DGM_arrow(g, 42, 11, 50, 8, DGM_PAL.rigHi);
+      DGM_arrow(g, 42, 17, 50, 20, DGM_PAL.rigHi);
+      DGM_slug(g, 54, 8, DGM_PAL.rig, true);
+      DGM_slug(g, 54, 20, DGM_PAL.rig, true);
+      break;
+    case 'fork_pit':
+      g.save();
+      g.globalAlpha = 0.24;
+      g.fillStyle = DGM_PAL.gold;
+      g.beginPath();
+      g.moveTo(28, 2);
+      g.lineTo(36, 2);
+      g.lineTo(44, 21);
+      g.lineTo(20, 21);
+      g.closePath();
+      g.fill();
+      g.restore();
+      pxLine(g, 28, 2, 21, 20, DGM_PAL.gold, 1);
+      pxLine(g, 36, 2, 43, 20, DGM_PAL.gold, 1);
+      pxEllipse(g, 32, 21, 11, 4, '#2a1f10');
+      pxEllipseRing(g, 32, 21, 11, 4, DGM_PAL.gold, 2, 0);
+      DGM_wall(g, 6, 4, 8, 9);
+      DGM_wall(g, 50, 4, 8, 9);
+      DGM_wall(g, 6, 15, 8, 10);
+      DGM_wall(g, 50, 15, 8, 10);
+      pxRect(g, 29, 10, 6, 10, DGM_PAL.ink);
+      pxRect(g, 28, 9, 8, 2, DGM_PAL.ink);
+      pxRect(g, 30, 11, 4, 3, DGM_PAL.parchSh);
+      pxRect(g, 31, 12, 2, 1, DGM_PAL.gold);
+      pxRect(g, 30, 15, 4, 4, DGM_PAL.wallDark);
+      pxRect(g, 34, 15, 3, 4, DGM_PAL.ink);
+      pxRect(g, 35, 16, 1, 2, DGM_PAL.parch);
+      break;
+    case 'fork_cloak':
+      // Spaced coat-rack pillars
+      pxRect(g, 8, 5, 3, 18, DGM_PAL.ink);
+      pxRect(g, 9, 6, 1, 16, DGM_PAL.von);
+      pxRect(g, 6, 7, 7, 2, DGM_PAL.vonDark);
+      pxRect(g, 6, 22, 7, 2, DGM_PAL.wall);
+      pxRect(g, 19, 4, 3, 10, DGM_PAL.ink);
+      pxRect(g, 20, 5, 1, 8, DGM_PAL.vonDark);
+      pxRect(g, 17, 6, 7, 2, DGM_PAL.von);
+      pxRect(g, 52, 5, 3, 18, DGM_PAL.ink);
+      pxRect(g, 53, 6, 1, 16, DGM_PAL.von);
+      pxRect(g, 50, 7, 7, 2, DGM_PAL.vonDark);
+      pxRect(g, 50, 22, 7, 2, DGM_PAL.wall);
+      // Incoming bolt deflected by brass shield arc
+      DGM_slug(g, 14, 16, DGM_PAL.red, false);
+      DGM_arrow(g, 17, 16, 24, 16, DGM_PAL.red);
+      pxRect(g, 26, 9, 3, 11, DGM_PAL.ink);
+      pxRect(g, 27, 10, 2, 9, DGM_PAL.gold);
+      pxRect(g, 29, 7, 3, 4, DGM_PAL.ink);
+      pxRect(g, 29, 8, 2, 2, DGM_PAL.von);
+      pxRect(g, 29, 18, 3, 4, DGM_PAL.ink);
+      pxRect(g, 29, 19, 2, 2, DGM_PAL.von);
+      pxRect(g, 25, 13, 1, 3, DGM_PAL.white);
+      // Brute silhouette behind shield
+      pxEllipse(g, 39, 15, 7, 8, DGM_PAL.ink);
+      pxEllipse(g, 39, 15, 6, 7, DGM_PAL.wallDark);
+      pxRect(g, 35, 10, 8, 4, DGM_PAL.wall);
+      pxRect(g, 36, 11, 2, 2, DGM_PAL.red);
+      pxRect(g, 40, 11, 2, 2, DGM_PAL.red);
+      pxRect(g, 35, 16, 8, 5, DGM_PAL.ink);
+      pxRect(g, 36, 17, 6, 3, DGM_PAL.vonDark);
+      break;
+    case 'fork_foundry':
+      // Choreographer blade cross & silhouette
+      pxEllipse(g, 32, 13, 5, 7, DGM_PAL.ink);
+      pxEllipse(g, 32, 13, 4, 6, DGM_PAL.wallDark);
+      pxRect(g, 30, 8, 4, 3, DGM_PAL.parchSh);
+      DGM_slash(g, 32, 13, 10, DGM_PAL.snip, false);
+      DGM_slash(g, 32, 13, 10, DGM_PAL.gold, true);
+      pxRect(g, 20, 4, 2, 2, DGM_PAL.white);
+      pxRect(g, 42, 4, 2, 2, DGM_PAL.white);
+      // Two glowing flash pots flanking the floor
+      for (const fx of [13, 51]) {
+        pxEllipse(g, fx, 20, 7, 4, DGM_PAL.ink);
+        pxEllipse(g, fx, 20, 6, 3, DGM_PAL.vonDark);
+        pxEllipse(g, fx, 19, 4, 2, DGM_PAL.gold);
+        pxRect(g, fx - 2, 16, 4, 3, DGM_PAL.red);
+        pxRect(g, fx - 1, 15, 2, 3, DGM_PAL.gold);
+        pxRect(g, fx, 14, 1, 2, DGM_PAL.white);
+        pxEllipseRing(g, fx, 19, 8, 5, DGM_PAL.red, 2, 0);
+      }
+      break;
+    case 'fork_fly':
+      // Three hanging sandbags at staggered heights
+      for (const [sx, sy] of [[13, 13], [26, 20], [39, 11]]) {
+        pxRect(g, sx, 1, 1, sy - 4, DGM_PAL.vonDark);
+        pxEllipse(g, sx, sy, 5, 4, DGM_PAL.ink);
+        pxEllipse(g, sx, sy, 4, 3, DGM_PAL.parchSh);
+        pxRect(g, sx - 2, sy - 2, 4, 2, DGM_PAL.parch);
+        pxRect(g, sx - 2, sy - 4, 4, 1, DGM_PAL.gold);
+      }
+      // East bullet-curtain wall marching left
+      pxRect(g, 52, 2, 1, 24, DGM_PAL.redDark);
+      for (const by of [5, 11, 17, 23]) {
+        pxRect(g, 54, by - 2, 4, 4, DGM_PAL.ink);
+        pxRect(g, 55, by - 1, 2, 2, DGM_PAL.red);
+        pxRect(g, 55, by - 1, 1, 1, DGM_PAL.white);
+      }
+      for (const by of [8, 14, 20]) {
+        pxRect(g, 58, by - 2, 4, 4, DGM_PAL.ink);
+        pxRect(g, 59, by - 1, 2, 2, DGM_PAL.red);
+        pxRect(g, 59, by - 1, 1, 1, DGM_PAL.white);
+      }
+      DGM_arrow(g, 51, 14, 44, 14, DGM_PAL.red);
+      break;
+    case 'critic_dare':
+      // Golden crown + bridge arch on the left
+      pxRect(g, 8, 19, 20, 4, DGM_PAL.ink);
+      pxRect(g, 9, 20, 18, 2, DGM_PAL.von);
+      pxRect(g, 13, 21, 10, 2, DGM_PAL.bg);
+      pxRect(g, 10, 10, 16, 7, DGM_PAL.ink);
+      pxRect(g, 11, 12, 14, 4, DGM_PAL.gold);
+      pxRect(g, 11, 9, 3, 3, DGM_PAL.gold);
+      pxRect(g, 16, 7, 4, 5, DGM_PAL.gold);
+      pxRect(g, 22, 9, 3, 3, DGM_PAL.gold);
+      pxRect(g, 17, 13, 2, 2, DGM_PAL.red);
+      pxRect(g, 17, 8, 2, 1, DGM_PAL.white);
+      // Crimson flame + skull on the right
+      pxEllipse(g, 42, 14, 8, 9, DGM_PAL.redDark);
+      pxEllipse(g, 42, 12, 6, 8, DGM_PAL.red);
+      pxRect(g, 40, 4, 4, 4, DGM_PAL.gold);
+      pxRect(g, 41, 3, 2, 2, DGM_PAL.white);
+      pxEllipse(g, 42, 15, 5, 5, DGM_PAL.ink);
+      pxEllipse(g, 42, 14, 4, 4, DGM_PAL.parch);
+      pxRect(g, 40, 13, 2, 2, DGM_PAL.red);
+      pxRect(g, 43, 13, 2, 2, DGM_PAL.red);
+      pxRect(g, 40, 18, 5, 3, DGM_PAL.ink);
+      pxRect(g, 41, 18, 1, 2, DGM_PAL.parchSh);
+      pxRect(g, 43, 18, 1, 2, DGM_PAL.parchSh);
+      // +Lv.2 accent pips (gold/crimson)
+      pxRect(g, 51, 5, 5, 1, DGM_PAL.gold);
+      pxRect(g, 53, 3, 1, 5, DGM_PAL.gold);
+      pxRect(g, 57, 3, 4, 1, DGM_PAL.gold);
+      pxRect(g, 60, 4, 1, 2, DGM_PAL.gold);
+      pxRect(g, 57, 6, 4, 1, DGM_PAL.gold);
+      pxRect(g, 57, 7, 1, 2, DGM_PAL.gold);
+      pxRect(g, 57, 8, 4, 1, DGM_PAL.gold);
+      pxRect(g, 52, 12, 4, 4, DGM_PAL.ink);
+      pxRect(g, 53, 13, 2, 2, DGM_PAL.gold);
+      pxRect(g, 57, 12, 4, 4, DGM_PAL.ink);
+      pxRect(g, 58, 13, 2, 2, DGM_PAL.red);
+      break;
     default: {
       const col = accent || DGM_PAL.gold;
       pxEllipseRing(g, 24, 14, 7, 7, col, 0, 0);

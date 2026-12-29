@@ -307,6 +307,18 @@ kbd {
   overflow: hidden;
   scrollbar-color: #dfa43a #140d16;
 }
+.modal-panel.fork-panel {
+  max-width: 880px;
+}
+.modal-panel.fork-panel .modal-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.modal-panel.intermission-panel {
+  max-width: 960px;
+}
+.modal-panel.intermission-panel .modal-cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .modal-title {
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
   font-size: 18px;
@@ -536,6 +548,263 @@ kbd {
   letter-spacing: 0.05em;
   line-height: 1.35;
   color: #fff6e5;
+}
+.hijack-hero.with-kit {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+.hijack-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.hijack-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.hijack-eyebrow {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.hijack-kit-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 61, 154, 0.55);
+}
+.hijack-kit-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  background: #140a14;
+  border: 1px solid #ff3d9a;
+  min-width: 0;
+}
+.hijack-chip-diagram {
+  width: 64px;
+  height: 28px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  background: #0d0912;
+  border: 1px solid #4a3347;
+  flex-shrink: 0;
+  display: block;
+}
+.hijack-chip-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hijack-chip-name {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.hijack-chip-desc {
+  font-size: 11.5px;
+  line-height: 1.32;
+  color: #e8dcc8;
+}
+
+/* Bonus Unlock Ribbon (Relic / Fork / Intermission) */
+.unlock-ribbon {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  background: linear-gradient(90deg, #241910 0%, #1c121e 60%, #241910 100%);
+  border: 3px double #dfa43a;
+  outline: 1px solid #6b183c;
+  outline-offset: 1px;
+}
+.unlock-ribbon-diagram {
+  width: 128px;
+  height: 56px;
+  flex-shrink: 0;
+  border-color: #dfa43a;
+}
+.unlock-ribbon-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.unlock-ribbon-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.unlock-ribbon-badge {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  padding: 2px 7px;
+  background: #120b14;
+  border: 1px solid #dfa43a;
+  color: #ffcb47;
+  white-space: nowrap;
+}
+.unlock-ribbon-name {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffcb47;
+}
+.unlock-ribbon-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fff6e5;
+}
+
+/* Stage Door Fork Cards */
+.door-card {
+  gap: 10px;
+  padding: 14px 16px;
+}
+.door-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+}
+.door-hazard {
+  background: #240f1a;
+  color: #fff6e5;
+}
+.door-cast {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #e8dcc8;
+}
+.door-diagram {
+  width: 160px;
+  height: 70px;
+}
+.door-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #dfa43a;
+}
+.door-divider::before,
+.door-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  border-top: 1px dashed #6b4c24;
+}
+.door-relic {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  width: 100%;
+}
+.door-relic-name {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.door-relic-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Green Room Intermission Deal Cards */
+.deal-card {
+  gap: 9px;
+  padding: 13px 14px;
+  min-width: 0;
+}
+.deal-card .mcard-name {
+  font-size: 14.5px;
+}
+.deal-card .mcard-desc {
+  font-size: 13px;
+  line-height: 1.44;
+}
+.deal-card.curse {
+  background: #240d14;
+  border: 3px double #e8432e;
+  outline: 1px solid #822015;
+  outline-offset: 1px;
+}
+.deal-card.curse:hover,
+.deal-card.curse:focus-visible {
+  background: #33121b;
+  border-color: #ff6e59;
+  outline-color: #ffcb47;
+  outline-style: solid;
+}
+.deal-card.curse .mcard-key {
+  border-top-color: #822015;
+  color: #ff8f7d;
+}
+.mcard-pill.curse {
+  background: #3a1014;
+  border-color: #e8432e;
+  color: #ff8f7d;
+}
+.deal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+}
+.deal-chip {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border: 1px solid #6b4c24;
+  background: #140d16;
+  color: #fff6e5;
+  white-space: nowrap;
+}
+.deal-chip.heal {
+  border-color: #5ee0a8;
+  background: #14362d;
+  color: #a6ffe0;
+}
+.deal-chip.upgrade {
+  border-color: #dfa43a;
+  background: #3b2a14;
+  color: #ffcb47;
+}
+.deal-chip.bridge {
+  border-color: #ffcb47;
+  background: #241914;
+  color: #ffcb47;
+}
+.deal-chip.curse {
+  border-color: #e8432e;
+  background: #3a1014;
+  color: #ff8f7d;
 }
 
 /* Auto-Pause Discovery Spotlight */
@@ -845,6 +1114,11 @@ kbd {
   border-radius: 0;
   color: #fff6e5;
 }
+.sum-relic.critic-dare {
+  background: #3a1014;
+  border: 1px solid #e8432e;
+  color: #ff8f7d;
+}
 
 .disc-prefs {
   display: flex;
@@ -1025,6 +1299,11 @@ kbd {
 }
 @media (max-width: 680px) {
   .relic-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal-panel.fork-panel .modal-cards { grid-template-columns: 1fr; }
+  .modal-panel.intermission-panel .modal-cards { grid-template-columns: 1fr; }
+  .unlock-ribbon { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .hijack-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .hijack-kit-strip { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .modal-cards { grid-template-columns: 1fr; }

@@ -703,6 +703,20 @@ export class GameRenderer {
       if (boss.bleedStacks > 0) {
         for (let b = 0; b < boss.bleedStacks; b++) pxRect(ctx, bx - 7 + b * 3, by - 22, 2, 2, PAL.magenta);
       }
+      if (boss.state === 'spiral_fire' && boss.danmakuActive) {
+        const spin = Math.floor(sim.time * 16);
+        const colOuter = Math.floor(sim.time * 10) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
+        const colInner = Math.floor(sim.time * 10) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.magenta;
+        pxEllipseRing(ctx, bx, by, 17, 17, colOuter, 3, spin);
+        pxEllipseRing(ctx, bx, by, 14, 14, colInner, 2, -spin);
+        for (let k = 0; k < 4; k++) {
+          const a = sim.time * 5 + k * (Math.PI / 2);
+          const ox = Math.round(bx + Math.cos(a) * 17);
+          const oy = Math.round(by + Math.sin(a) * 17);
+          pxRect(ctx, ox - 1, oy - 1, 3, 3, PAL.ink);
+          pxRect(ctx, ox, oy, 1, 1, k % 2 === 0 ? '#ffffff' : PAL.brassLight);
+        }
+      }
       return;
     }
 
@@ -1241,6 +1255,32 @@ export class GameRenderer {
       const c = candidates[i];
       rndCornerBrackets(ctx, c.x, c.y, c.r, c.col, c.active);
     }
+
+    // Enemy payoff-eligibility brackets (CARVE for SNIP, CASH OUT for RIG)
+    const pulse = Math.floor(sim.time * 12) % 2 === 0;
+    const snipUnlocked = isPersonaUnlocked(sim.prog, 'snip');
+    const rigUnlocked = isPersonaUnlocked(sim.prog, 'rig');
+    const rigQReady = !!(p.cds && p.cds.rig && p.cds.rig.q <= 0);
+    for (const e of sim.enemies) {
+      const d = distBetween(p.x, p.y, e.x, e.y);
+      const carveOk = snipUnlocked && d <= 64 &&
+        (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) &&
+        (e.carveCd ?? 0) <= 0;
+      const cashOutOk = rigUnlocked && d <= 82 &&
+        (e.bleedStacks >= 1 || e.cardMarkedTimer > 0) &&
+        rigQReady;
+      if (carveOk) {
+        const active = per.id === 'snip';
+        const rr = e.r + (active && pulse ? 6 : 4);
+        rndCornerBrackets(ctx, e.x, e.y, rr, active && pulse ? '#ff85c0' : PAL.magenta, active);
+      }
+      if (cashOutOk) {
+        const active = per.id === 'rig';
+        const pad = carveOk ? 3 : 0;
+        const rr = e.r + (active && pulse ? 6 : 4) + pad;
+        rndCornerBrackets(ctx, e.x, e.y, rr, active && pulse ? (PAL.payoffGold || PAL.brassLight) : PAL.brass, active);
+      }
+    }
   }
 
   _drawEffectsOver(ctx, sim, juice) {
@@ -1595,6 +1635,43 @@ export class GameRenderer {
     if (p.sceneStealReady) {
       const uc = Math.floor(sim.time * 12) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
       rndHudText(ctx, 'SCENE STEAL READY!', RND_HUD_W - 8, tagY, uc, 10, 'right', PAL.ink);
+      tagY += 15;
+    }
+
+    const allPersonasUnlocked = PERSONA_ORDER.every((id) => isPersonaUnlocked(sim.prog, id));
+    if (allPersonasUnlocked && (p.fractureHeat > 0 || p.sceneStealReady)) {
+      const pipW = 10;
+      const pipH = 4;
+      const pipGap = 2;
+      const barW = 5 * pipW + 4 * pipGap;
+      const pipX = RND_HUD_W - 8 - barW;
+      const flash = Math.floor(sim.time * 12) % 2 === 0;
+      const heatCol = p.sceneStealReady
+        ? (flash ? PAL.magenta : (PAL.payoffGold || PAL.brassLight))
+        : (PAL.payoffGold || PAL.brassLight);
+      rndHudText(ctx, 'HEAT', pipX - 6, tagY - 1, heatCol, 9, 'right', PAL.ink);
+      pxRect(ctx, pipX - 2, tagY, barW + 4, pipH + 4, PAL.ink);
+      const filled = p.sceneStealReady ? 5 : Math.min(5, Math.max(0, p.fractureHeat || 0));
+      for (let i = 0; i < 5; i++) {
+        const px = pipX + i * (pipW + pipGap);
+        let col = '#2b2029';
+        if (i < filled) {
+          if (p.sceneStealReady) {
+            col = (i + (flash ? 0 : 1)) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
+          } else {
+            col = i >= 3 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
+          }
+        }
+        pxRect(ctx, px, tagY + 2, pipW, pipH, col);
+      }
+      tagY += 14;
+    }
+
+    if (sim.run && sim.run.criticCurse) {
+      pxRect(ctx, RND_HUD_W - 60, tagY, 52, 14, '#2d0b10');
+      pxStrokeRect(ctx, RND_HUD_W - 60, tagY, 52, 14, PAL.vermilion);
+      rndHudText(ctx, 'CURSED', RND_HUD_W - 34, tagY + 2, '#ff8f7d', 9, 'center', PAL.ink);
+      tagY += 16;
     }
 
     // Bottom-center RMB / Q / E / R Spell Strip (native 640x384, crisp & legible!)

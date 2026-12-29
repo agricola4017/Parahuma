@@ -6,7 +6,7 @@
   * **RIG (*Box Office*):** Calm gambler; stakes things belonging to the host.
   * **VON (*Royal Box*):** Keeps his hands in his pockets because they shake.
 * **Theatre Aesthetic North Star:** *If a theatre wouldn't own it, it doesn't ship.* Oiled `8px` wooden stage floorboards, velvet box seats with watching silhouettes, crimson wing curtains with brass tie-backs. **One color, one promise:** Magenta = blade, Mint = yours/counter, Payoff Gold (`#ffcb47`) = payoff landed, Vermilion = danger/enemy bullets, Plum = VON only, Charcoal/Parchment/Dull Brass = theatre staff & bosses. Quiet floor, loud actors, one pixel size everywhere.
-* **Scene Steal (replaces `FRACTURE +3`):** Payoffs build Fracture Heat on shifts. At Heat `3`, the next shift triggers the *third* persona (neither leaving nor arriving) to barge in with one free primary strike along aim — zero cooldown refund, zero Heat.
+* **Scene Steal (replaces `FRACTURE +3`):** Payoffs build Fracture Heat on shifts. At Heat `5`, the next shift triggers the *third* persona (neither leaving nor arriving) to barge in with one free primary strike along aim — zero cooldown refund, zero Heat.
 * **Top-down dark-cartoon pixel roguelike** — theatrical gothic comedy (*Disgaea Velvet × Ink & Brimstone*, witty and playful, zero grimdark edge).
 * **Act = 4 handcrafted stages (60–90s each) → Boss fight (~10–12 min):**
   1. *Cloakroom* (front-plated elites) — armor breaking & flanking.
@@ -44,14 +44,14 @@
 ## First Prototype Boss: **LORD PANNING, THE CRITIC**
 *Intentionally crisp low-quality placeholder (`plum` circle `r=13`, brass monocle, curved parchment newspaper shield) in **Boss Mode** (default).*
 
-* **Stats:** HP **`540`** (Phase 2 clamped at **`270`**), Poise **`100`** (regenerates `4/s` after `4s` idle), KB `×0.12`. Bleed persists `6.0s` as Shatter ammo and ticks only during break.
+* **Stats:** HP **`480`** (Phase 2 clamped at **`240`**), Poise **`100`** (regenerates `4/s` after `4s` idle), KB `×0.12`. Bleed persists `6.0s` as Shatter ammo and ticks only during break.
 * **Phase 1 — Reading & Review:**
   * **Newspaper:** Front `140°` arc, turns `240°/s`, **`3` pages** (`0` pages = `8s` exposed).
   * **Scathing Review:** `0.6s` windup → 3 fans of 7 bullets (`paperUp = false` during `0.9s` recovery).
   * **Monologue:** `2.6s` LOS channel (`2` dmg unless blocked by a pillar). **Impale** silences him (`+15` poise, `1.5s` exposed).
   * **Swat:** `0.55s` honest `38px` telegraph (flashes white last `0.12s`), counterable (`20` poise + page tear).
   * At `405` HP: spawns 2 **Understudies** (`12` HP imps for bowling).
-* **Phase 2 — "Second Edition" (`270` HP):**
+* **Phase 2 — "Second Edition" (`240` HP):**
   * `2.0s` invulnerable clear + 2 Understudies.
   * **Two Orbiting `100°` Plates** (`60°/s`, `80°` gaps; tearing a plate drops it for `6s`).
   * **Review:** 3 offset rings of 12 bullets.
@@ -73,32 +73,33 @@
 
 ## Act 1 Onboarding Ramp & Combo Discovery (`src/game/progression.js`, `src/render/diagrams.js`)
 * **Dev Reset (`PERSIST_UNLOCKS = false`):** Unlocks reset on reload/Reset during dev (1-line flag flips to `localStorage` persistence for release). Top-bar **`Kit: Ramp / Full`** toggles full kit instantly.
-* **Milestone-Driven Ramp (Act 1):**
-  1. **`1-1 LOBBY`:** Starts with **`RIG + VON`**, **`LMB` + `RMB` only** — teaches `BOOST!` and `BOOM!` with minimal buttons.
-  2. **Scene 1 Clear Spotlight:** Unlocks **`Q` spells** (`Loaded Dice`, `Royal Decree`) + **Timing Counter (`Shift`)**, then offers `RIG × VON` Relics.
-  3. **Scene 2 Clear — SNIP Hijack Cut-In:** `"TERRIBLE FIT. MOVE OVER."` — unlocks **SNIP** (`LMB`/`RMB`/`Q`), **`E` spells**, and **`R` Encore Overdrives**, then opens `SNIP × VON` / `SNIP × RIG` relic pools + **Footwork**.
-  4. **`1-3 DRESS` & `1-4 PANNING`:** Full 3-persona playground leading into Lord Panning.
-* **2-Tier Relic-Unlocked Combos & Visual Clarity:**
-  * Always-on **Core Physics:** `BOOST`, `BOOM`, `COUNTER`, `IMPALE`, `SLICE`.
-  * **Relic-Unlocked Combos (Lv.1 unlocks, Lv.2 boosts/twists):** `BANK-SHOT` (*House Edge* / *Marked Deck*), `BLADE MANTLE` (*Coat Check* / *Lined Coat*), `FORCE JACKPOT` (*High Roller* / *Split the Pot*), `CARVE` (*Loose Thread* / *Return Stitch*), `CUT FUSE` (*Long Fuse*).
+* **Milestone-Driven Ramp (kit unlocks ride along as a ribbon on the reward; they never replace it):**
+  1. **Start:** a random two of **`SNIP` / `RIG` / `VON`**, `LMB` + `RMB` only.
+  2. **`1-1` clear:** Timing Counter (`Shift`) · **`1-2` clear:** `Q` spells.
+  3. **Intermission:** the third persona hijacks (`SNIP` / `RIG` / `VON`, whichever was locked).
+  4. **`2-1` clear:** `E` spells · **`2-3` clear:** `R` Encore Overdrives.
+* **Combos & Visual Clarity:**
+  * **Core (always on):** `BOOST`, `BOOM`, `COUNTER`, `IMPALE`, `SLICE`, `FORCE JACKPOT`, `BANK-SHOT`, `CASH OUT`, `CARVE`.
+  * **Finishers:** `CARVE` (SNIP `LMB` lunges up to `44px` onto a stunned, pinned, thrown or `2+` Bleed foe, `15` dmg) · `CASH OUT` (RIG `RMB` near a bleeding or marked foe, `12 + 4/stack` blast, sets off mines).
+  * **Relic-unlocked:** `BLADE MANTLE` (*Coat Check* / *Lined Coat*), `CUT FUSE` (*Long Fuse*).
   * Every relic card renders a **`64×28` pixel schematic diagram** + concise `triggerTag` (`UNLOCKS ...` highlighted) + punchy ≤10-word description.
   * Landing any combo for the first time triggers a non-blocking **Discovery Toast** (`3.8s`) logged inside the **`[C]` Combo Playbill** (`???` mystery cards for undiscovered combos).
 
 ## Act 1 & Act 2 Run Mode (`src/game/run.js`, default `Mode: Run`)
 * **Act 1 — "Opening Night" (2-wave rooms):**
-  1. **`1-1 LOBBY`** (`mainHall`): 2 waves of Ticket-Takers, Hecklers, and Brass Usher → Pick `1 of 3` `Lv.1` Relics.
-  2. **Reward-Tagged Fork:** **Orchestra Pit** (`SNIP × RIG` relic bias) or **The Cloakroom** (`SNIP × VON` bias + `+1` Heart) → Pick Relic / `Lv.2` upgrade → **Footwork** choice.
-  3. **`1-3 DRESS`** (unpicked room): 2 waves with Usher, Prompter, Heckler, Brute → Relic + **Heal `+1` Heart**.
-  4. **`1-4 PANNING`** (`mainHall`): **Lord Panning, The Critic** → **Intermission (`+3` Hearts + 1 Bridge Relic)** → Act 2.
+  1. **`1-1 LOBBY`** → **2-door Stage Fork**: **Orchestra Pit** or **The Cloakroom**, each door showing its hazard, cast and the relic you get.
+  2. **`1-2`** (picked door) → Relic / Recast.
+  3. **`1-3 DRESS REHEARSAL`** (the other door) → Relic / recovery + `+1` Heart.
+  4. **`1-4 PANNING`** → **Intermission**: hijack, then 1 of 3 deals (two Bridge Relics at `+3` Hearts, or **Critic's Dare**: Bridge + a `Lv.2` at `+1` Heart, with `+1` foe per Act 2 room).
 * **Act 2 — "Below the Boards" (walnut backstage, 2-wave rooms):**
-  1. **`2-1 TRAP`** (`trapRoom`): Ticket-Takers, **Lost-&-Found Clerk**, **Curtain Puller**, Heckler → Relic / **Recast**.
-  2. **Reward-Tagged Fork:** **Prop Foundry** (`RIG × VON` Recast + **2 Flash Pots**) or **Fly Gallery** (`FOOTWORK Lv.2` + **3 Sandbags**).
-  3. **`2-3 TECH`** (unpicked room): Usher, **Fight Choreographer**, Clerk, Puller → Relic / Recast + **Heal `+1` Heart**.
+  1. **`2-1 TRAP`** → **2-door Stage Fork**: **Prop Foundry** (Flash Pots) or **Fly Gallery** (Sandbags), each with a Footwork step.
+  2. **`2-2`** (picked door) → Relic for the hijacker.
+  3. **`2-3 TECH REHEARSAL`** (the other door) → Relic / Recast + `+1` Heart.
   4. **`2-4 MISSCUE`** (`promptCorner`): **Miss Cue, The Stage Manager** → **Run Summary**.
 * **Act 2 Enemy Roster (crisp low-quality placeholders):**
-  * **Lost-&-Found Clerk (`24 HP`):** Steals idle pins/prisms/slugs/dice (`>1.0s`, max `3`), flees east gate at `78 px/s`, drops loot on death, triggers armed mines.
-  * **Curtain Puller (`32 HP`):** Hugs east wall, fires 9-slot `112 px/s` sweeping curtain walls (`1.4s` shared lock, 2 open lanes).
-  * **Fight Choreographer (`54 HP / 50 Poise`):** Elite; sidesteps 1st Boost/Impale (`34px`, `5s` CD, `1.4s` flat-footed), 3-hit flurry strips 1 Mantle needle per hit.
+  * **Lost-&-Found Clerk (`36 HP`):** Steals idle pins/prisms/slugs/dice (`>1.0s`, max `3`), flees east gate at `78 px/s`, drops loot on death, triggers armed mines.
+  * **Curtain Puller (`52 HP`):** Hugs east wall, fires 9-slot `112 px/s` sweeping curtain walls (`1.4s` shared lock, 2 open lanes).
+  * **Fight Choreographer (`82 HP / 70 Poise`):** Elite; sidesteps 1st Boost/Impale (`34px`, `5s` CD, `1.4s` flat-footed), 3-hit flurry strips 1 Mantle needle per hit.
 * **Act 2 Stage Toys (interactive for both sides, zero Encore):**
   * **Flash Pots (`propFoundry`):** Friendly force/boost/lance/bank detonates (`18` dmg / `20` poise, `10s` reset); enemy bullets light a `1.0s` fuse (`14` dmg to foes, `1` to player unless reclaimed).
   * **Sandbags (`flyGallery`):** `BLADE` cuts rope (`0.35s` fall, `30px` `14` dmg / `20` poise + `1` self dmg, `8s` reset); `FORCE` swings `48px` (`10` dmg).
@@ -138,11 +139,11 @@ Hard caps prevent choice overload and single-combo snowballing: **max 1 relic pe
 ## Act 2 Boss Testbed: **MISS CUE, THE STAGE MANAGER** (`src/game/misscue.js`)
 *Default **Miss Cue Mode** in **`promptCorner`** (recolored velvet → wooden stage planks, zero pillars, 4 diagonal floor tape `X` marks — next mark pulses gold).*
 
-* **Stats:** `520 HP` (Phase 2 **"Cue to Cue"** clamped at `260`), `90 Poise`, `r=10`, `kbMult 0.25`.
+* **Stats:** `680 HP` (Phase 2 **"Cue to Cue"** clamped at `340`), `120 Poise`, `r=10`, `kbMult 0.25`.
 * **3 Cue Cards Guard:** `Boost`, `Impale`, `Slice`, `Counter`, and **Garrote** spend 1 card as she slides (`400 px/s`) to the lit floor mark (`0.6s` CD). **Mine her route** (`≥95 px/s` auto-overcharges mines) to empty all cards into **`OFF BOOK` (`3.0s` exposed)**!
 * **Moves & Touhou Movement Spell Cards:**
   * **`LIGHTS!` (`GRID` in Phase 2):** Sweeping East-West `9`-slot walls (`118 px/s`, 2 open lanes) + North-South `19`-slot walls (`126 px/s`, 3 open).
-  * **`CURTAIN CALL` (Phase 2 Spell Card):** Counter-rotating `62 px/s` spiral arms designed for **Wall-Kicks**, **Chain-Dash**, **Thread-Zip**, and **Shift-Step** — plus **1 gleaming brass-white Soloist Parry Orb** (`88 px/s`)! **Countering** it shatters the Spell Card (`SHOWSTOPPER!`, `OFF BOOK!`, `25` poise).
+  * **`CURTAIN CALL` (Phase 2 Spell Card):** Counter-rotating `62 px/s` spiral arms designed for **Wall-Kicks**, **Chain-Dash**, **Thread-Zip**, and **Shift-Step** — plus **2 brass-white Soloist Parry Orbs** (`88 px/s`). Opens Phase 2 automatically; while it runs she takes `35%` damage, and **Countering** an orb shatters the card (`SHOWSTOPPER!`, `OFF BOOK!`, `30` poise).
   * **Touhou Micro-Hurtbox:** While `danmakuActive` is true, player hurtbox shrinks to a **`3.5px` core** with a crisp flashing focus pip at `(p.x, p.y)`.
   * **`PLACES!`:** `0.5s` V-shaped dash through player's spot to lit mark (Phase 2 chains `3` dashes; countering the 3rd triggers `OFF BOOK!`).
   * **`STRIKE THE SET!`:** Pulls idle objects (`>1.0s`) inward; pulling an armed Chip-Mine within `18px` detonates overcharged (`SET WRECKED!`, `OFF BOOK!`).

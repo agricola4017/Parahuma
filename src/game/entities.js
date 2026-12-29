@@ -107,11 +107,11 @@ export function makeEnemy(kind, x, y) {
       hp: 70, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5,
       isElite: true, maxPoise: 60, kbMult: 0.45
     },
-    clerk: { hp: 24, r: 6.5, speed: 62, cd: 0.6, isClerk: true },
-    curtainPuller: { hp: 32, r: 7.5, speed: 18, cd: 2.2, isPuller: true },
+    clerk: { hp: 36, r: 6.5, speed: 62, cd: 0.6, isClerk: true },
+    curtainPuller: { hp: 52, r: 7.5, speed: 18, cd: 1.4, isPuller: true },
     choreographer: {
-      hp: 54, r: 8, speed: 40, cd: 1.2,
-      isElite: true, maxPoise: 50, kbMult: 0.5, isChoreographer: true
+      hp: 82, r: 8, speed: 40, cd: 1.2,
+      isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
     }
   };
   const d = defs[kind] || defs.imp;

@@ -180,7 +180,43 @@ function bootParahuma() {
 
   function resetPanelClasses() {
     if (!elModalPanel) return;
-    elModalPanel.classList.remove('compact', 'playbill-panel');
+    elModalPanel.classList.remove('compact', 'playbill-panel', 'fork-panel', 'intermission-panel');
+  }
+
+  function renderBonusUnlockRibbon(container, bonus) {
+    if (!bonus) return;
+    const ribbon = document.createElement('div');
+    ribbon.className = 'unlock-ribbon';
+    const accent = bonus.accent || '#ffcb47';
+
+    const diag = drawDiagramCanvas(bonus.diagram || bonus.unlockType || 'unlock_r', accent);
+    diag.classList.add('unlock-ribbon-diagram');
+    ribbon.appendChild(diag);
+
+    const body = document.createElement('div');
+    body.className = 'unlock-ribbon-body';
+
+    const head = document.createElement('div');
+    head.className = 'unlock-ribbon-head';
+    if (bonus.badge) {
+      const badge = document.createElement('span');
+      badge.className = 'unlock-ribbon-badge';
+      badge.style.borderColor = accent;
+      badge.style.color = accent;
+      badge.textContent = bonus.badge;
+      head.appendChild(badge);
+    }
+    const nm = makeRichEl('span', 'unlock-ribbon-name', bonus.name || '');
+    nm.style.color = accent;
+    head.appendChild(nm);
+    body.appendChild(head);
+
+    if (bonus.desc) {
+      body.appendChild(makeRichEl('div', 'unlock-ribbon-desc', bonus.desc));
+    }
+
+    ribbon.appendChild(body);
+    container.appendChild(ribbon);
   }
 
   function drawPersonaPortraitCanvas(personaId, cls = 'hijack-portrait', pose = 'attack') {
@@ -814,6 +850,7 @@ function bootParahuma() {
         : (isFootwork
           ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
           : `Max 1 relic per pair, up to Lv.2. Click or press ${pickRange}.`));
+      renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -924,6 +961,247 @@ function bootParahuma() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
+    } else if (modal.kind === 'fork') {
+      modalUnlockAt = performance.now() + 300;
+      if (elModalPanel) elModalPanel.classList.add('fork-panel');
+      elModalTitle.textContent = modal.title || 'CHOOSE THE NEXT STAGE';
+      elModalSub.textContent = modal.sub || 'Pick a Stage Door — its house rule equips automatically.';
+      renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
+
+      (modal.doors || []).forEach((door, idx) => {
+        const doorAccent = door.accent || '#dfa43a';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard door-card';
+        btn.style.borderColor = doorAccent;
+
+        const top = document.createElement('div');
+        top.className = 'door-top';
+
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.style.color = doorAccent;
+        nm.textContent = door.title || door.roomId || `Door ${idx + 1}`;
+        head.appendChild(nm);
+        if (door.hazardTag) {
+          const hazard = document.createElement('span');
+          hazard.className = 'mcard-pill door-hazard';
+          hazard.style.borderColor = doorAccent;
+          hazard.textContent = door.hazardTag;
+          head.appendChild(hazard);
+        }
+        top.appendChild(head);
+
+        if (door.castLine) {
+          top.appendChild(makeRichEl('div', 'door-cast', door.castLine));
+        }
+        const roomDiag = drawDiagramCanvas(door.diagram || door.roomId, doorAccent);
+        roomDiag.classList.add('door-diagram');
+        top.appendChild(roomDiag);
+        btn.appendChild(top);
+
+        const divider = document.createElement('div');
+        divider.className = 'door-divider';
+        const divLbl = document.createElement('span');
+        divLbl.textContent = 'EQUIPS ON ENTRY';
+        divider.appendChild(divLbl);
+        btn.appendChild(divider);
+
+        const rc = door.relicChoice;
+        const rdef = rc ? (rc.def || RELICS[rc.id]) : null;
+        if (rc && rdef) {
+          const relicBox = document.createElement('div');
+          relicBox.className = 'door-relic';
+
+          const rHead = document.createElement('div');
+          rHead.className = 'mcard-head';
+          const rName = document.createElement('div');
+          rName.className = 'door-relic-name';
+          rName.style.color = rdef.accent || '#ffcb47';
+          rName.textContent = rdef.name;
+          const rPill = document.createElement('span');
+          rPill.className = 'mcard-pill';
+          const slotKey = rc.pair || rc.slot || 'snip_von';
+          const slotLabel = (PAIR_META[slotKey] && PAIR_META[slotKey].label) || slotKey.toUpperCase();
+          rPill.textContent = rc.isRecast
+            ? `RECAST LV.${rc.level}`
+            : (rc.isBridge
+              ? 'BRIDGE RELIC'
+              : (rc.isUpgrade ? 'LV.2 UPGRADE' : slotLabel));
+          rHead.appendChild(rName);
+          rHead.appendChild(rPill);
+          relicBox.appendChild(rHead);
+
+          const rRow = document.createElement('div');
+          rRow.className = 'door-relic-row';
+          rRow.appendChild(drawDiagramCanvas(rdef.diagram || rc.id, rdef.accent || doorAccent));
+
+          const triggerTag = rc.triggerTag || rdef.triggerTag;
+          const unlocksCombo = rc.unlocksCombo || rdef.unlocksCombo;
+          if (triggerTag) {
+            const tag = document.createElement('span');
+            const isNewUnlock = !!(unlocksCombo && !sim.hasComboUnlocked(unlocksCombo));
+            tag.className = 'mcard-tag' + (isNewUnlock ? ' unlock' : '');
+            tag.textContent = triggerTag;
+            rRow.appendChild(tag);
+          }
+          relicBox.appendChild(rRow);
+
+          const rawDesc = (rc.isUpgrade || (rc.isRecast && rc.level >= 2))
+            ? (rdef.desc2 || rdef.desc1)
+            : rdef.desc1;
+          relicBox.appendChild(makeRichEl('div', 'mcard-desc', rawDesc));
+          btn.appendChild(relicBox);
+        }
+
+        const keyHint = document.createElement('div');
+        keyHint.className = 'mcard-key';
+        keyHint.textContent = `[${idx + 1}] ENTER & EQUIP`;
+        btn.appendChild(keyHint);
+
+        const pick = () => {
+          if (performance.now() < modalUnlockAt) return;
+          sim.chooseFork(door.roomId);
+          syncLegendAndButtons();
+          syncRelicBar();
+        };
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
+    } else if (modal.kind === 'intermission') {
+      modalUnlockAt = performance.now() + 300;
+      if (elModalPanel) elModalPanel.classList.add('intermission-panel');
+      elModalTitle.textContent = modal.title || 'GREEN ROOM INTERMISSION';
+      elModalSub.textContent = modal.sub || 'Choose one deal before the next curtain rises.';
+      renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
+
+      if (modal.hijack) {
+        const hj = modal.hijack;
+        const accent = hj.accent || '#ff3d9a';
+        const hero = document.createElement('div');
+        hero.className = 'hijack-hero with-kit';
+        hero.style.borderColor = accent;
+        hero.style.gridColumn = '1 / -1';
+
+        const hTop = document.createElement('div');
+        hTop.className = 'hijack-top';
+        const port = drawPersonaPortraitCanvas(hj.personaId || 'snip', 'hijack-portrait', 'attack');
+        port.style.borderColor = accent;
+        hTop.appendChild(port);
+
+        const meta = document.createElement('div');
+        meta.className = 'hijack-meta';
+        const eyebrow = document.createElement('div');
+        eyebrow.className = 'hijack-eyebrow';
+        eyebrow.style.color = accent;
+        eyebrow.textContent = `HIJACK · [${hj.num || 1}] ${hj.name || (hj.personaId || 'SNIP').toUpperCase()}${hj.dept ? ` · ${hj.dept}` : ''}`;
+        meta.appendChild(eyebrow);
+        const quote = document.createElement('div');
+        quote.className = 'hijack-quote';
+        quote.style.color = '#fff6e5';
+        quote.textContent = hj.quote || 'MOVE OVER.';
+        meta.appendChild(quote);
+        hTop.appendChild(meta);
+        hero.appendChild(hTop);
+
+        const hjItems = (hj.items || []).slice(0, 2);
+        if (hjItems.length > 0) {
+          const strip = document.createElement('div');
+          strip.className = 'hijack-kit-strip';
+          hjItems.forEach((item) => {
+            const chip = document.createElement('div');
+            chip.className = 'hijack-kit-chip';
+            chip.style.borderColor = item.accent || accent;
+            const cDiag = drawDiagramCanvas(item.diagram || item.name, item.accent || accent);
+            cDiag.className = 'hijack-chip-diagram';
+            chip.appendChild(cDiag);
+            const info = document.createElement('div');
+            info.className = 'hijack-chip-info';
+            const cName = makeRichEl('div', 'hijack-chip-name', item.name || '');
+            cName.style.color = item.accent || accent;
+            info.appendChild(cName);
+            if (item.desc) info.appendChild(makeRichEl('div', 'hijack-chip-desc', item.desc));
+            chip.appendChild(info);
+            strip.appendChild(chip);
+          });
+          hero.appendChild(strip);
+        }
+        elModalCards.appendChild(hero);
+      }
+
+      (modal.deals || []).forEach((deal, idx) => {
+        const isCurse = !!deal.curse;
+        const accent = deal.accent || (isCurse ? '#e8432e' : '#ffcb47');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard deal-card' + (isCurse ? ' curse' : '');
+        if (!isCurse) btn.style.borderColor = accent;
+
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.style.color = isCurse ? '#ff8f7d' : '#fff6e5';
+        nm.textContent = deal.title || `Deal ${idx + 1}`;
+        const pill = document.createElement('span');
+        pill.className = 'mcard-pill' + (isCurse ? ' curse' : '');
+        pill.textContent = deal.tag || (isCurse ? "CRITIC'S DARE" : 'DEAL');
+        head.appendChild(nm);
+        head.appendChild(pill);
+        btn.appendChild(head);
+
+        btn.appendChild(drawDiagramCanvas(deal.diagram || deal.id || (isCurse ? 'critic_dare' : 'boost'), accent));
+
+        const chips = document.createElement('div');
+        chips.className = 'deal-chips';
+        if (deal.healAmount > 0) {
+          const ch = document.createElement('span');
+          ch.className = 'deal-chip heal';
+          ch.textContent = `+${deal.healAmount} ${deal.healAmount === 1 ? 'HEART' : 'HEARTS'}`;
+          chips.appendChild(ch);
+        }
+        if (deal.upgradeEquipped) {
+          const ch = document.createElement('span');
+          ch.className = 'deal-chip upgrade';
+          ch.textContent = 'LV.2 UPGRADE';
+          chips.appendChild(ch);
+        }
+        if (deal.bridgeChoice && deal.bridgeChoice.def) {
+          const ch = document.createElement('span');
+          ch.className = 'deal-chip bridge';
+          ch.textContent = `${deal.bridgeChoice.isRecast ? 'RECAST' : 'BRIDGE'}: ${deal.bridgeChoice.def.name}`;
+          chips.appendChild(ch);
+        }
+        if (isCurse) {
+          const ch = document.createElement('span');
+          ch.className = 'deal-chip curse';
+          ch.textContent = '+1 ENEMY/SCENE';
+          chips.appendChild(ch);
+        }
+        if (chips.childNodes.length > 0) btn.appendChild(chips);
+
+        if (deal.desc) {
+          btn.appendChild(makeRichEl('div', 'mcard-desc', deal.desc));
+        }
+
+        const keyHint = document.createElement('div');
+        keyHint.className = 'mcard-key';
+        keyHint.textContent = `[${idx + 1}] ${isCurse ? 'ACCEPT DARE' : 'TAKE DEAL'}`;
+        btn.appendChild(keyHint);
+
+        const pick = () => {
+          if (performance.now() < modalUnlockAt) return;
+          sim.chooseIntermission(idx);
+          syncLegendAndButtons();
+          syncRelicBar();
+        };
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
     } else if (modal.kind === 'end') {
       const run = sim.run || {};
       elModalTitle.textContent = modal.victory ? (sim.victoryTitle || 'CRITIC SILENCED!') : 'MIND FRACTURED';
@@ -975,6 +1253,12 @@ function bootParahuma() {
         chip.style.borderColor = L.accent;
         relicsWrap.appendChild(chip);
       });
+      if (run.criticCurse) {
+        const cursePill = document.createElement('span');
+        cursePill.className = 'sum-relic critic-dare';
+        cursePill.textContent = "CRITIC'S DARE";
+        relicsWrap.appendChild(cursePill);
+      }
       const slots = (run.relics && run.relics.slots) || {};
       let equippedCount = 0;
       for (const slotKey of ALL_SLOTS) {
@@ -1134,6 +1418,9 @@ function bootParahuma() {
     if (['Digit1', 'Digit2', 'Digit3', 'Enter', 'Space'].includes(e.code)) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      if ((activeModalKind === 'fork' || activeModalKind === 'intermission') && performance.now() < modalUnlockAt) {
+        return;
+      }
       const idx = e.code === 'Digit1' ? 0 : (e.code === 'Digit2' ? 1 : (e.code === 'Digit3' ? 2 : 0));
       if (activePickHandlers[idx]) activePickHandlers[idx]();
     }

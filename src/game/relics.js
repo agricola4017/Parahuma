@@ -24,11 +24,11 @@ export const RELICS = {
     name: 'Loose Thread',
     icon: 'needle',
     diagram: 'loose_thread',
-    triggerTag: 'UNLOCKS CARVE',
+    triggerTag: 'CARVE UPGRADE',
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks Carve! Slamming enemies into walls drops a [1:SNIP] Pin.',
+    desc1: 'Slamming enemies into walls drops a [1:SNIP] Pin.',
     desc2: 'Dropped [1:SNIP] Pins last +2.5s longer and deal +3 damage.'
   },
   coat_check: {
@@ -52,11 +52,11 @@ export const RELICS = {
     name: 'Return Stitch',
     icon: 'needle',
     diagram: 'return_stitch',
-    triggerTag: 'UNLOCKS CARVE',
+    triggerTag: 'CARVE UPGRADE',
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks Carve! [3:VON] lances that hit walls stick as fresh Pins.',
+    desc1: '[3:VON] lances that hit walls stick as fresh Pins.',
     desc2: '[1:SNIP] [K:Q] Silk Garrote reels stuck Pins straight back to you.'
   },
   lined_coat: {
@@ -136,11 +136,11 @@ export const RELICS = {
     name: 'House Edge',
     icon: 'prism',
     diagram: 'house_edge',
-    triggerTag: 'UNLOCKS BANK-SHOT',
+    triggerTag: 'BANK-SHOT UPGRADE',
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Unlocks Bank-Shot! Shooting [1:SNIP] prisms with [2:RIG] [K:LMB] spawns a bullet.',
+    desc1: 'Shooting [1:SNIP] prisms with [2:RIG] [K:LMB] spawns a bullet.',
     desc2: 'Bank-Shot ricochets jump +35px farther between prisms.'
   },
   split_pot: {
@@ -164,11 +164,11 @@ export const RELICS = {
     name: 'Marked Deck',
     icon: 'prism',
     diagram: 'marked_deck',
-    triggerTag: 'UNLOCKS BANK-SHOT',
+    triggerTag: 'BANK-SHOT UPGRADE',
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Unlocks Bank-Shot! [2:RIG] [K:LMB] card hits mark enemies for homing shots.',
+    desc1: '[2:RIG] [K:LMB] card hits mark enemies for homing shots.',
     desc2: 'Bank-Shots hitting a marked enemy lock its facing for 0.5s.'
   },
   long_fuse: {
@@ -419,6 +419,24 @@ export function applyRelicChoice(state, relicId, opts = {}) {
   return true;
 }
 
+export function upgradeFirstLv1Relic(state, prog = null) {
+  if (!state || !state.slots) return { upgraded: false };
+  for (let i = 0; i < RELIC_PAIRS.length; i++) {
+    const pair = RELIC_PAIRS[i];
+    const cur = state.slots[pair];
+    if (!cur || cur.level !== 1) continue;
+    const def = RELICS[cur.id];
+    if (!def) continue;
+    const maxLv = def.maxLevel || 2;
+    if (cur.level >= maxLv) continue;
+    cur.level = 2;
+    if (!state.levels) state.levels = Object.create(null);
+    state.levels[cur.id] = 2;
+    return { upgraded: true, id: cur.id, name: def.name, level: 2 };
+  }
+  return { upgraded: false };
+}
+
 export function rollBridgeChoices(state) {
   const slots = (state && state.slots) || {};
   const counts = Object.create(null);
@@ -595,6 +613,11 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const unique = [];
   for (let i = 0; i < choices.length && unique.length < maxChoices; i++) {
     if (!unique.some((c) => c.id === choices[i].id)) unique.push(choices[i]);
+  }
+
+  // A lone card is no choice (e.g. only a Recast left): pair it with a recovery card
+  if (unique.length === 1 && maxChoices > 1) {
+    unique.push(RLC_makeHealFallback(unique[0].pair, 'Skip the Recast. Restore +2 Hearts and +50 Encore.'));
   }
 
   // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card

@@ -62,7 +62,7 @@ export const PERSONA_LORE = {
   }
 };
 
-export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'mantle', 'carve', 'cut_fuse'];
+export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse'];
 
 export const COMBO_CODEX = {
   boost: {
@@ -146,7 +146,7 @@ export const COMBO_CODEX = {
   bank: {
     id: 'bank',
     name: 'BANK-SHOT',
-    tier: 'relic',
+    tier: 'core',
     personas: ['snip', 'rig'],
     formula: '[1:SNIP] [K:RMB] + [2:RIG] [K:LMB]',
     diagram: 'bank',
@@ -154,7 +154,20 @@ export const COMBO_CODEX = {
     effect: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     spiel: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     accent: '#5ee0a8',
-    relicIds: ['house_edge', 'marked_deck']
+    relicIds: []
+  },
+  cash_out: {
+    id: 'cash_out',
+    name: 'CASH OUT',
+    tier: 'core',
+    personas: ['rig', 'snip'],
+    formula: 'BLEED / MARK + [2:RIG] [K:RMB]',
+    diagram: 'cash_out',
+    how: 'Apply Bleed ([1:SNIP]) or Mark, then cast [2:RIG] [K:RMB] House Chips near the target.',
+    effect: 'Cashes out Bleed into a gold-chip blast (12 + 4/stack, tears armor, 18 poise), detonates nearby mines & drops 2 slugs.',
+    spiel: 'Cashes out Bleed into a gold-chip blast (12 + 4/stack, tears armor, 18 poise), detonates nearby mines & drops 2 slugs.',
+    accent: '#ffcb47',
+    relicIds: []
   },
   mantle: {
     id: 'mantle',
@@ -172,15 +185,15 @@ export const COMBO_CODEX = {
   carve: {
     id: 'carve',
     name: 'CARVE',
-    tier: 'relic',
+    tier: 'core',
     personas: ['snip', 'von'],
     formula: 'STUN ([3:VON]) + [1:SNIP] [K:LMB]',
     diagram: 'carve',
-    how: 'Stun or break an enemy with [3:VON], then slash them with [1:SNIP] [K:LMB].',
-    effect: 'Deals a heavy 14-damage crit and drops a fresh Pin on the floor.',
-    spiel: 'Deals a heavy 14-damage crit and drops a fresh Pin on the floor.',
+    how: 'Stun, pin, throw, or stack 2+ Bleed on a foe, then press [1:SNIP] [K:LMB] within 44px.',
+    effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 15 damage, 12 poise, and drops a fresh Pin.',
+    spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 15 damage, 12 poise, and drops a fresh Pin.',
     accent: '#ff3d9a',
-    relicIds: ['loose_thread', 'return_stitch']
+    relicIds: []
   },
   cut_fuse: {
     id: 'cut_fuse',
@@ -460,6 +473,86 @@ export function unlockQSpellsMilestone(prog) {
     }),
     healAmount: 1,
     nextStep: 'scene_1_4'
+  };
+}
+
+export function applyBonusUnlock(prog, unlockType) {
+  if (!prog) return;
+  if (unlockType === 'counter') {
+    prog.counter = true;
+  } else if (unlockType === 'w' || unlockType === 'e' || unlockType === 'r') {
+    if (!prog.slots) prog.slots = { q: true, w: false, e: false, r: false };
+    prog.slots[unlockType] = true;
+  } else {
+    return;
+  }
+  saveProgression(prog);
+}
+
+export function makeBonusUnlockRibbon(prog, unlockType) {
+  if (unlockType === 'counter') {
+    return {
+      unlockType: 'counter',
+      badge: 'BONUS UNLOCK',
+      name: 'Timing Counter [K:Shift]',
+      desc: '360° parry right before melee or bullets hit — reflects shots (14!), breaks armor, restores 1 Dash & cuts cooldowns by 1.5s.',
+      diagram: 'counter',
+      accent: '#5ee0a8'
+    };
+  }
+  if (unlockType === 'w') {
+    const duo = (prog && Array.isArray(prog.startingPersonas) && prog.startingPersonas.length > 0)
+      ? prog.startingPersonas.slice(0, 2)
+      : ['rig', 'von'];
+    const names = duo.map((pid) => (PERSONA_LORE[pid] || PERSONA_LORE.rig).qName).join(' & ');
+    return {
+      unlockType: 'w',
+      badge: 'BONUS UNLOCK',
+      name: '[K:Q] Spells Unlocked',
+      desc: `${names} — both active personas gain their signature [K:Q] setups.`,
+      diagram: duo.includes('snip') ? 'impale' : 'jackpot',
+      accent: '#dfa43a'
+    };
+  }
+  if (unlockType === 'e') {
+    return {
+      unlockType: 'e',
+      badge: 'BONUS UNLOCK',
+      name: 'Signature [K:E] Spells',
+      desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing stakes bullets. [3:VON] [K:E] Dismissed throws foes or your gauntlet.',
+      diagram: 'unlock_e',
+      accent: '#5ee0a8'
+    };
+  }
+  if (unlockType === 'r') {
+    return {
+      unlockType: 'r',
+      badge: 'BONUS UNLOCK',
+      name: 'Encore Overdrives [K:R]',
+      desc: 'Fill Encore to 100 via combos to unleash [1:SNIP] [K:R], [2:RIG] [K:R], or [3:VON] [K:R]. Start Madam Misscue at 50 Encore.',
+      diagram: 'unlock_r',
+      accent: '#ffcb47'
+    };
+  }
+  return null;
+}
+
+export function makeHijackPayload(prog) {
+  const hid = (prog && prog.hijackPersona && PERSONA_LORE[prog.hijackPersona])
+    ? prog.hijackPersona
+    : 'snip';
+  const L = PERSONA_LORE[hid];
+  return {
+    personaId: hid,
+    name: L.name,
+    dept: L.dept,
+    num: L.num,
+    accent: L.accent,
+    quote: L.quote,
+    items: [
+      { name: L.lmbName, diagram: L.lmbDiagram, accent: L.accent, desc: L.lmbDesc },
+      { name: L.rmbQName, diagram: L.rmbQDiagram, accent: L.accent, desc: L.rmbQDesc }
+    ]
   };
 }
 

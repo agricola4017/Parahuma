@@ -80,6 +80,7 @@ function mcEnsureStuntDouble(sim) {
 
 function mcPutOffBook(boss, sim, label = 'OFF BOOK!') {
   boss.cards = 0;
+  boss.offBookCd = 0.85;
   boss.isSliding = false;
   boss.danmakuActive = false;
   boss.spellTitle = null;
@@ -110,11 +111,11 @@ export function makeMissCue() {
     vx: 0,
     vy: 0,
     r: 10,
-    hp: 520,
-    maxHp: 520,
-    phase2Hp: 260,
-    poise: 90,
-    maxPoise: 90,
+    hp: 680,
+    maxHp: 680,
+    phase2Hp: 340,
+    poise: 120,
+    maxPoise: 120,
     poiseRegenDelay: 0,
     lastPayoffKind: null,
     hasDerivative: false,
@@ -127,6 +128,7 @@ export function makeMissCue() {
     cards: 3,
     maxCards: 3,
     cardCd: 0,
+    offBookCd: 0,
     cardsRegenTimer: 0,
     isSliding: false,
     slideTx: MC_MARKS[2][0],
@@ -136,6 +138,7 @@ export function makeMissCue() {
     spiralAngle: 0,
     spiralTimer: 0,
     soloistFired: false,
+    soloistCount: 0,
     facing: Math.PI,
     state: 'mark_idle',
     stateTimer: 1.1,
@@ -179,9 +182,14 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
   if (boss.bossId !== 'misscue') return 'hit';
 
   // Mine her slide route! Overcharged BOOM mid-slide empties all Cue Cards -> OFF BOOK!
-  if (boss.isSliding && payoffKind === 'boom') {
+  if (boss.isSliding && payoffKind === 'boom' && (boss.offBookCd || 0) <= 0) {
     mcPutOffBook(boss, sim, 'OFF BOOK!');
     return 'hit';
+  }
+
+  // Cannot be dodged or off-booked during CURTAIN CALL except by Soloist Parry!
+  if (boss.state === 'spiral_fire' && boss.danmakuActive) {
+    return 'spell_armor';
   }
 
   if (boss.cards > 0 && boss.stunTimer <= 0 && boss.exposedTimer <= 0 && !boss.isSliding) {
@@ -212,6 +220,16 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
       return 'dodged';
     }
 
+    if (payoffKind === 'boom') {
+      if (boss.cardCd <= 0) {
+        boss.cards = Math.max(0, boss.cards - 1);
+        boss.cardCd = 0.6;
+        if (boss.cards === 0) boss.cardsRegenTimer = 3.0;
+        sim.j.floatText(boss.x, boss.y - 18, 'CARD SINGED!', '#ffcb47', 0.58, { kind: 'word' });
+      }
+      return 'card_armored';
+    }
+
     if (payoffKind === 'bank') return 'half_bank';
   }
 
@@ -234,7 +252,7 @@ export function triggerMissCuePhase2(boss, sim) {
   boss.spellTitle = null;
   boss.telegraph = null;
   boss.state = 'phase2_intro';
-  boss.stateTimer = 1.5;
+  boss.stateTimer = 1.35;
   boss.cycleStep = 0;
   boss.vx = 0;
   boss.vy = 0;
@@ -254,7 +272,7 @@ export function onMissCueCounter(boss, sim, projectile) {
   if (projectile && projectile.isSoloist) {
     sim.slugs = sim.slugs.filter((s) => !s.isCurtain && !s.isSoloist);
     mcPutOffBook(boss, sim, 'SHOWSTOPPER!');
-    sim.applyPoise(boss, 25, 'counter');
+    sim.applyPoise(boss, 30, 'counter');
     return true;
   }
 
@@ -280,6 +298,7 @@ export function updateMissCue(boss, sim, dt) {
   boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);
   boss.exposedTimer = Math.max(0, boss.exposedTimer - dt);
   boss.cardCd = Math.max(0, boss.cardCd - dt);
+  boss.offBookCd = Math.max(0, (boss.offBookCd || 0) - dt);
   boss.telegraph = null;
 
   if (boss.cards <= 0 && boss.stunTimer <= 0) {
@@ -315,9 +334,15 @@ export function updateMissCue(boss, sim, dt) {
     boss.stateTimer -= dt;
     boss.vx = 0; boss.vy = 0;
     if (boss.stateTimer <= 0) {
-      boss.state = 'mark_idle';
-      boss.stateTimer = 0.85;
-      boss.cycleStep = 1; // Lead into Curtain Call early so players feel the Touhou Spell Card!
+      boss.state = 'spiral_wind';
+      boss.stateTimer = 0.55;
+      boss.spiralAngle = 0;
+      boss.spiralTimer = 0;
+      boss.soloistFired = false;
+      boss.soloistCount = 0;
+      boss.danmakuActive = true;
+      boss.spellTitle = 'CURTAIN CALL';
+      boss.cycleStep = 2;
     }
     return;
   }
@@ -384,6 +409,7 @@ export function updateMissCue(boss, sim, dt) {
         boss.spiralAngle = 0;
         boss.spiralTimer = 0;
         boss.soloistFired = false;
+        boss.soloistCount = 0;
         boss.danmakuActive = true;
         boss.spellTitle = 'CURTAIN CALL';
       } else if ((boss.phase === 1 && boss.cycleStep === 1) || (boss.phase === 2 && boss.cycleStep === 2)) {
@@ -464,9 +490,10 @@ export function updateMissCue(boss, sim, dt) {
     if (boss.stateTimer <= 0) {
       boss.x = cx; boss.y = cy; boss.vx = 0; boss.vy = 0;
       boss.state = 'spiral_fire';
-      boss.stateTimer = 2.6;
+      boss.stateTimer = 3.2;
       boss.spiralTimer = 0;
       boss.soloistFired = false;
+      boss.soloistCount = 0;
     }
     return;
   }
@@ -493,8 +520,12 @@ export function updateMissCue(boss, sim, dt) {
       }
       sim.sfx.shot();
     }
-    // Fire 1 gleaming brass-white Soloist Parry Orb at 1.2s elapsed!
-    if (!boss.soloistFired && boss.stateTimer <= 1.4) {
+    // Fire 2 gleaming brass-white Soloist Parry Orbs during Curtain Call!
+    if (
+      ((boss.soloistCount || 0) === 0 && boss.stateTimer <= 2.2) ||
+      (boss.soloistCount === 1 && boss.stateTimer <= 1.1)
+    ) {
+      boss.soloistCount = (boss.soloistCount || 0) + 1;
       boss.soloistFired = true;
       const aim = angleBetween(boss.x, boss.y, p.x, p.y);
       sim.slugs.push(makeSlug({
