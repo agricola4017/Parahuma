@@ -86,14 +86,26 @@ const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
 const DRAW_CUT_GRACE = 0.25;
 // Boss DISARM: a warning, then no attacks while violet rings with one gap roll out. Survive it, the boss is winded.
-const DISARM_FIRST = 10;
-const DISARM_EVERY = 16;
-const DISARM_WARN = 1.1;
+const DISARM_FIRST = 14;
+const DISARM_EVERY = 20;
+export const DISARM_WARN = 1.4;
 const DISARM_WINDED = 2.5;
-export const DISARM_SECONDS = 4.5; // phase 2 runs longer
+export const DISARM_SECONDS = 3.5; // phase 2 runs longer
 // RIG up close: a shot that lands with the foe this near hits harder and comes back to the clip.
 export const POINT_BLANK = 36; // gap between RIG and the foe's edge
 const POINT_BLANK_MULT = 1.25;
+// Forgiveness, tuned against a deliberately sloppy test player.
+const HURT_GRACE = 1.1; // seconds of invulnerability after a hit
+const STAGE_HEAL = 2; // hearts back on every new stage of a run
+const ACT1_TEMPO = 0.78; // Act 1 foes wind up and recover this much slower
+const ACT1_BULLET = 0.85;
+const SNIP_AUTO_RELEASE = 0.45; // held past full charge, the swing goes on its own
+const BULLET_FORGIVE = 2.5; // enemy bullets must reach this far inside the body to count
+const FLINCH_EVERY = 2; // a hit cancels a light foe's windup, at most this often per foe
+const MERCY_CHANCE = 0.25; // at 2 hearts or fewer a kill may drop one
+const MERCY_PER_ROOM = 2;
+const BOSS_EASE = 0.1; // each loss to a boss takes this much off its health next time
+const BOSS_EASE_MAX = 3;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -368,15 +380,26 @@ export class GameSimulation {
     }
   }
 
+  // A boss that has beaten you goes a little easier. Kept until the page is reloaded.
+  _easedBoss(boss) {
+    const losses = (this.bossLosses && this.bossLosses[boss.bossId]) || 0;
+    if (!losses) return boss;
+    const k = 1 - BOSS_EASE * losses;
+    boss.hp = boss.maxHp = Math.round(boss.maxHp * k);
+    boss.phase2Hp = Math.round(boss.phase2Hp * k);
+    this.j.floatText(boss.x, boss.y - 30, `${boss.name || 'THE BOSS'} IS GETTING TIRED`, '#c9b6c6', 2.2, { kind: 'word' });
+    return boss;
+  }
+
   _spawnRoomEnemy(kind, sx, sy) {
     if (kind === 'boss' || kind === 'boss_panning') {
-      this.enemies.push(makeLordPanning());
+      this.enemies.push(this._easedBoss(makeLordPanning()));
       this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
       return;
     }
     if (kind === 'boss_misscue') {
-      this.enemies.push(makeMissCue());
+      this.enemies.push(this._easedBoss(makeMissCue()));
       this._spawnPin(132, 84, -0.35, 18, false);
       this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
       return;
@@ -438,6 +461,14 @@ export class GameSimulation {
       p.cds[pid].q = 0; p.cds[pid].w = 0; p.cds[pid].e = 0;
     }
 
+    this.mercyLeft = MERCY_PER_ROOM;
+    // a breather between stages of a run
+    if (this.mode === 'run' && this.started && p.hp < p.maxHp) {
+      // boss doors restore everything
+      const heal = sceneCfg.isBossScene ? p.maxHp - p.hp : Math.min(STAGE_HEAL, p.maxHp - p.hp);
+      p.hp += heal;
+      this.j.floatText(p.x, p.y - 26, `+${heal} HEARTS`, '#ff5a6e', 1.4, { kind: 'word' });
+    }
     const delayWave1 = this.started && !sceneCfg.isBossScene;
     for (const [kind, sx, sy] of sceneCfg.spawns) {
       if (delayWave1) {
@@ -940,6 +971,19 @@ export class GameSimulation {
         e.thrownTimer = 0.65;
         e.hitByBowling.clear();
       }
+      const light = !e.isElite && e.kind !== 'brute';
+      if (light && e.state === 'wind' && finalDmg > 0 && !opts.silent && this.time - (e.flinchedAt ?? -9) > FLINCH_EVERY) {
+        e.flinchedAt = this.time;
+        e.state = 'idle'; e.stateTimer = 0; e.telegraph = null;
+        e.cd = Math.max(e.cd, 0.6);
+      }
+    }
+    const pl = this.player;
+    if (e.hp <= 0 && !e.isDummy && !e.isBoss && this.mode === 'run' && pl.hp > 0 && pl.hp <= 2 && this.mercyLeft > 0 && Math.random() < MERCY_CHANCE) {
+      this.mercyLeft--;
+      pl.hp = Math.min(pl.maxHp, pl.hp + 1);
+      this.j.floatText(e.x, e.y - 14, '+1 HEART', '#ff5a6e', 1.2, { kind: 'word' });
+      this.j.addRing(pl.x, pl.y, 24, '#ff5a6e', 0.3);
     }
 
     if (opts.bleed) {
@@ -1167,6 +1211,11 @@ export class GameSimulation {
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;
+        const lostTo = this.enemies.find((e) => e.isBoss && e.hp > 0);
+        if (lostTo) {
+          const losses = this.bossLosses || (this.bossLosses = {});
+          losses[lostTo.bossId] = Math.min(BOSS_EASE_MAX, (losses[lostTo.bossId] || 0) + 1);
+        }
         this.dyingTimer = DEATH_SECONDS;
         this.dyingMax = DEATH_SECONDS;
         this.slugs = this.slugs.filter((s) => s.team !== 'e');
@@ -1180,7 +1229,7 @@ export class GameSimulation {
         return true;
       }
     }
-    p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
+    p.iframes = HURT_GRACE; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
     p.hitFx = 0.45; p.hitDmg = dmg;
     p.phraseTimer = 0; // getting hit drops the phrase
     this.j.addRing(p.x, p.y, 30, '#ffffff', 0.22);
@@ -1465,16 +1514,16 @@ export class GameSimulation {
       return;
     }
     if (d.t >= d.nextWave) {
-      d.nextWave += 0.8;
+      d.nextWave += 1.0;
       const COUNT = 30;
-      const HALF_GAP = Math.PI / 6;
+      const HALF_GAP = 0.7;
       // the gap walks, so you have to move with it
-      d.gap += (d.wave % 4 < 2 ? 1 : -1) * 0.55;
+      d.gap += (d.wave % 4 < 2 ? 1 : -1) * 0.4;
       for (let i = 0; i < COUNT; i++) {
         const a = (i / COUNT) * Math.PI * 2;
         if (Math.abs(simWrapAngle(a - d.gap)) < HALF_GAP) continue;
         this.slugs.push(makeSlug({
-          x: boss.x + Math.cos(a) * 18, y: boss.y + Math.sin(a) * 18, vx: Math.cos(a) * 55, vy: Math.sin(a) * 55,
+          x: boss.x + Math.cos(a) * 18, y: boss.y + Math.sin(a) * 18, vx: Math.cos(a) * 46, vy: Math.sin(a) * 46,
           r: 3, team: 'e', dmg: 1, col: '#a855f7', life: 5, heavy: true
         }));
       }
@@ -2605,7 +2654,8 @@ export class GameSimulation {
           this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
           this.j.addRing(p.x, p.y, 20, '#ffffff', 0.18);
         }
-        if (p.chargeT >= prim.windup && !this.input.isPrimaryHeld()) {
+        const overheld = p.chargeT >= prim.windup + prim.chargeTime + SNIP_AUTO_RELEASE;
+        if (p.chargeT >= prim.windup && (overheld || !this.input.isPrimaryHeld())) {
           const charge = this.chargeLevel();
           p.pendingSwing = 0;
           this.doPrimary(aim, true, charge);
@@ -3197,7 +3247,7 @@ export class GameSimulation {
             }
           }
         } else {
-          const hitR = this.hasCurtainBullets() ? 3.5 : p.r;
+          const hitR = this.hasCurtainBullets() ? 3.5 : p.r - BULLET_FORGIVE;
           if (!(proj.warp > 0) && distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + hitR) {
             if (this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj)) return { stop: true, hitEntity: true };
           }
@@ -3344,8 +3394,12 @@ export class GameSimulation {
 
       if (e.isBoss) {
         if (this.started && !(this.disarm && this.disarm.boss === e)) { // its own AI waits out a disarm
+          const before = this.slugs.length;
           if (e.bossId === 'misscue') updateMissCue(e, this, dt);
-          else updateLordPanning(e, this, dt);
+          else {
+            updateLordPanning(e, this, dt);
+            for (let n = before; n < this.slugs.length; n++) { this.slugs[n].vx *= ACT1_BULLET; this.slugs[n].vy *= ACT1_BULLET; }
+          }
         }
         this.physics.integrateBody(e, dt, 0.015);
         const preX = e.x; const preY = e.y;
@@ -3371,7 +3425,10 @@ export class GameSimulation {
         } else if (e.recoverTimer > 0) {
           e.recoverTimer -= dt;
         } else if (this.started) {
-          this._updateEnemyAI(e, dt);
+          const early = this.run.act !== 2;
+          const before = this.slugs.length;
+          this._updateEnemyAI(e, early ? dt * ACT1_TEMPO : dt);
+          if (early) for (let n = before; n < this.slugs.length; n++) { this.slugs[n].vx *= ACT1_BULLET; this.slugs[n].vy *= ACT1_BULLET; }
         }
         if (e.pinTimer <= 0) {
           this.physics.integrateBody(e, dt, 0.015);
@@ -3743,13 +3800,13 @@ export class GameSimulation {
           const la = angleBetween(e.x, e.y, e.tx, e.ty);
           e.vx = Math.cos(la) * 168; e.vy = Math.sin(la) * 168;
         } else if (e.kind === 'turret' || e.kind === 'heckler') {
-          const half = e.kind === 'heckler' ? 1.5 : 1;
+          const half = e.kind === 'heckler' && this.run.act === 2 ? 1.5 : 1;
           for (let k = -half; k <= half; k++) {
             const sa = a + k * 0.22;
             this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 }));
           }
           e.volleys = (e.volleys || 0) + 1;
-          if (e.kind === 'heckler' && e.volleys % 2 === 0) {
+          if (e.kind === 'heckler' && this.run.act === 2 && e.volleys % 2 === 0) {
             this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(a) * 68, vy: Math.sin(a) * 68, team: 'e', dmg: 1, col: '#a855f7', life: 3.6, heavy: true }));
           }
           this.sfx.shot();
@@ -3764,7 +3821,7 @@ export class GameSimulation {
           this.j.addRing(e.x, e.y, 35, '#e8432e', 0.24);
           this.j.bump(2.6, 0);
           const near = distBetween(e.x, e.y, p.x, p.y) <= 35 + p.r;
-          if (near) this.hurtPlayer(2, e.x, e.y, e, null);
+          if (near) this.hurtPlayer(this.run.act === 2 ? 2 : 1, e.x, e.y, e, null);
           e.state = 'idle'; e.cd = 1.9;
           if (!near) this._startRecovery(e, 1.1);
         }

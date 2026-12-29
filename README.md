@@ -97,6 +97,7 @@ src/
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
+* **Forgiveness:** 2 hearts back each stage (all of them at a boss door), a long grace after a hit, a small bullet hurtbox, slower Act 1 foes, light foes flinch out of a windup when hit, a rare heart drop when nearly dead, and a boss that has beaten you loses 10% health (up to 30%).
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.
