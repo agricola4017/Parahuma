@@ -2,6 +2,11 @@
 
 Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where one protagonist shifts between chaotic split personalities (**SNIP**, **RIG**, **VON**) sharing a single Energy pool and triggering physical cross-persona combos.
 
+## Play Online (GitHub Pages)
+
+* **Live URL:** https://agricola4017.github.io/Parahuma/
+* Deploys automatically from `main` via [pages.yml](.github/workflows/pages.yml). One-time setup on GitHub: open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
+
 ## Run Locally (Windows & Android LAN)
 
 Requires only Python 3 (zero Node/bundler dependencies):
