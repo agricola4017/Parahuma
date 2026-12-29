@@ -67,6 +67,7 @@ export function makePlayer(x, y) {
     fractureTimer: 0,
     sceneStealReady: false,
     refundCd: { snip: 0, rig: 0, von: 0 },
+    phraseChain: [], phraseRank: 0, phraseTimer: 0, phraseAt: 0,
     stakeState: null,
     stitchAnchor: null,
     oneHandTimer: 0,

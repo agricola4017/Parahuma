@@ -1566,6 +1566,14 @@ export class GameRenderer {
         pxRect(ctx, tx + 5 + s * 18, 30, 14, 2, tickCol);
       }
     });
+    if (sim.phraseRank() > 0) {
+      const names = p.phraseChain.map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase())).join(' > ');
+      const label = `PHRASE ${p.phraseRank}  ${names}`;
+      const w = Math.min(440, label.length * 6 + 24);
+      pxRect(ctx, 320 - w / 2, 326, w, 20, PAL.ink);
+      pxRect(ctx, 320 - w / 2, 344, Math.round(w * (p.phraseTimer / 2.5)), 2, '#7df9ff');
+      rndHudText(ctx, label, 320, 330, '#7df9ff', 10, 'center', null);
+    }
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {

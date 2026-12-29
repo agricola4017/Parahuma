@@ -577,6 +577,7 @@ export class GameSimulation {
     this.bossPayoffKinds.add(kind);
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
+    if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
     if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
       if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
@@ -742,10 +743,12 @@ export class GameSimulation {
         this.j.floatText(e.x, e.y - 20, 'PUNISH!', '#ffcb47', 0.7, { kind: 'word' });
         this.applyPoise(e, 15, 'punish');
         this.run.punishes = (this.run.punishes || 0) + 1;
+        this.registerPayoff('punish');
       }
     }
 
     const dmgClass = opts.dmgClass || 'basic';
+    if (dmgClass !== 'basic') dmg = Math.round(dmg * (1 + 0.1 * this.phraseRank()));
     let finalDmg = dmg;
     let torePage = false;
     let skipPoise = false;
@@ -831,7 +834,7 @@ export class GameSimulation {
         if (e.stunTimer > 0) {
           finalDmg = Math.max(1, Math.round(dmg * volleyMult));
         } else if (dmgClass === 'basic') {
-          finalDmg = 1;
+          finalDmg = opts.melee && !e.isBoss ? Math.max(1, Math.round(dmg * 0.5)) : 1;
         } else if (dmgClass === 'spell') {
           finalDmg = Math.max(1, Math.round(dmg * 0.5));
         } else {
@@ -1095,6 +1098,7 @@ export class GameSimulation {
     }
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
     p.hitFx = 0.45; p.hitDmg = dmg;
+    p.phraseTimer = 0; // getting hit drops the phrase
     this.j.addRing(p.x, p.y, 30, '#ffffff', 0.22);
     this.j.addRing(p.x, p.y, 46, '#e8432e', 0.36);
     const ka = angleBetween(sx, sy, p.x, p.y);
@@ -1834,12 +1838,14 @@ export class GameSimulation {
           candidates.push(s);
         }
       }
-      if (candidates.length === 0) {
-        p.cds.rig.e = 0;
-        p.atkCd = 0;
-        this.j.floatText(p.x, p.y - 19, 'NEED SLUGS', '#e8432e', 0.5, { kind: 'word' });
-        this.sfx.whiff();
-        return;
+      // Nothing hanging? The house deals two chips to bet.
+      for (let i = candidates.length; i < 2; i++) {
+        const a = aim + (i === 0 ? -0.6 : 0.6);
+        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 22, p.y + Math.sin(a) * 22, 6, ARENA.bounds, ARENA.pillars);
+        const s = makeSlug({ x: pt.x, y: pt.y, vx: Math.cos(aim) * 8, vy: Math.sin(aim) * 8, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4 });
+        s.hangPhase = 'hover';
+        this.slugs.push(s);
+        candidates.push(s);
       }
       const dur = Math.max(0.55, (per.spells.e.dur || 1.5) - (wk.active ? 0.35 : 0));
       const ids = [];
@@ -1922,9 +1928,9 @@ export class GameSimulation {
         const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 6, ARENA.bounds, ARENA.pillars);
         const sl = makeSlug({
           x: pt.x, y: pt.y, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16,
-          team: 'p', dmg: 6 + bonus, col: '#5ee0a8', hanging: true, life: 3.8
+          team: 'p', dmg: 14 + bonus, col: '#5ee0a8', hanging: true, life: 3.8
         });
-        sl.hangPhase = 'hover'; sl.hangTimer = 2.0;
+        sl.hangPhase = 'hover'; sl.hangTimer = 1.0 + i * 0.08; sl.seek = true;
         this.slugs.push(sl);
       }
       for (const n of this.needles) {
@@ -2013,7 +2019,7 @@ export class GameSimulation {
     if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
       const pid = PERSONA_ORDER[i];
-      const rate = pid === activePer.id ? 1.0 : 1.5;
+      const rate = (pid === activePer.id ? 1.0 : 1.5) * (1 + 0.12 * this.phraseRank());
       const sc = p.cds[pid];
       sc.q = Math.max(0, sc.q - dt * rate);
       sc.w = Math.max(0, sc.w - dt * rate);
@@ -2050,7 +2056,8 @@ export class GameSimulation {
         for (const s of this.slugs) {
           if (stakedIds.has(s.id)) {
             s.staked = false;
-            s.hangTimer = 2.4;
+            s.seek = true; s.dmg = 12;
+            s.hangTimer = 0.6;
             s.life = Math.max(s.life, 3.4);
             if (k < toSpawn) {
               const a = (k / Math.max(1, toSpawn)) * Math.PI * 2;
@@ -2060,7 +2067,7 @@ export class GameSimulation {
                 team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4
               });
               bonus.hangPhase = 'hover';
-              bonus.hangTimer = 2.4;
+              bonus.hangTimer = 0.75; bonus.seek = true; bonus.dmg = 12;
               this.slugs.push(bonus);
               k++;
             }
@@ -2118,7 +2125,8 @@ export class GameSimulation {
       p.encore = clampVal(p.encore + 18 * dt, 0, p.maxEncore);
     }
 
-    p.atkCd = Math.max(0, p.atkCd - dt);
+    p.phraseTimer = Math.max(0, (p.phraseTimer || 0) - dt);
+    p.atkCd = Math.max(0, p.atkCd - dt * (1 + 0.1 * this.phraseRank()));
     p.comboStepTimer = Math.max(0, p.comboStepTimer - dt);
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
@@ -2169,7 +2177,7 @@ export class GameSimulation {
           if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, a, 34, 1.35)) {
             const sb = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
             if (sb > 0) this.registerPayoff('shatter', 'snip');
-            this.damageEnemy(e, 7 + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
+            this.damageEnemy(e, 10 + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
               col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
               dmgClass: 'payoff', payoff: sb > 0 ? 'shatter' : 'barrage',
               poise: sb >= 14 ? 20 : 8, tearPage: sb >= 14, srcX: p.x, srcY: p.y
@@ -2178,6 +2186,22 @@ export class GameSimulation {
         }
         this.fx.applyForceArc(p.x, p.y, a, 38, 1.35, this.slugs, this.traps, this.needles, 1.2);
         this._checkForceCrackDice(p.x, p.y, a, 38, 1.35);
+        if (p.barrageTicks === 0) {
+          this.j.addRing(p.x, p.y, 72, '#ffcb47', 0.4);
+          this.j.addRing(p.x, p.y, 44, '#e8432e', 0.3);
+          this.j.bump(5.0, 0.032);
+          this.sfx.slam();
+          this.j.floatText(p.x, p.y - 24, 'ROYAL FINALE!', '#ffcb47', 0.8, { kind: 'word' });
+          for (const e of this.enemies.slice()) {
+            const d = distBetween(p.x, p.y, e.x, e.y);
+            if (d > 72 + e.r) continue;
+            const oa = angleBetween(p.x, p.y, e.x, e.y);
+            this.damageEnemy(e, 32, Math.cos(oa) * 220, Math.sin(oa) * 220, {
+              col: '#ffcb47', crit: true, thrown: true, stun: 0.6, dmgClass: 'payoff', payoff: 'barrage', poise: 30, tearPage: true, srcX: p.x, srcY: p.y
+            });
+          }
+          for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.06);
+        }
       }
     }
 
@@ -2190,13 +2214,19 @@ export class GameSimulation {
       if (this.input.consumeBuffered('shift0')) this.shiftPersona(0, sprites);
       if (this.input.consumeBuffered('shift1')) this.shiftPersona(1, sprites);
       if (this.input.consumeBuffered('shift2')) this.shiftPersona(2, sprites);
-      if (this.input.consumeBuffered('ctr')) this.doCounter();
-      if (this.input.consumeBuffered('dash')) this.doDash(moveVec);
-      if (this.input.consumeBuffered('sp1')) this.doSpellQ(aim);
-      if (this.input.consumeBuffered('sp2')) this.doSpellW(aim);
-      if (this.input.consumeBuffered('sp3')) this.doSpellE(aim);
+      // Queued presses fire on the first frame they can; presses that can't make it in time fail at once
+      const queued = (name, wait) => this.input.peekBuffered(name) && wait <= 0 || wait > (this.input.buffers[name] || 0) && this.input.peekBuffered(name) ? this.input.consumeBuffered(name) : false;
+      const cd = () => p.cds[this.getActivePersona().id];
+      if (queued('ctr', Math.max(p.ctrCd, p.ctrActive))) this.doCounter();
+      const canDash = p.dashTimer <= 0 && (p.dashCharges > 0 || (p.dashGrace > 0 && p.chainDashCount < 1));
+      if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
+      if (queued('sp1', cd().q)) this.doSpellQ(aim);
+      if (queued('sp2', cd().w)) this.doSpellW(aim);
+      const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
+      if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
-      if (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld()) this.doPrimary(aim);
+      const canSwing = p.atkCd <= 0 && p.ctrWhiff <= 0.08;
+      if (canSwing && (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld())) this.doPrimary(aim);
     }
 
     const curPer = this.getActivePersona();
@@ -2689,6 +2719,10 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 16; s.vy = Math.sin(s.baseAngle) * 16;
         } else if (s.hangPhase === 'hover' && s.hangTimer <= 0) {
           s.hangPhase = 'accel';
+          if (s.seek && this.enemies.length) {
+            const near = this.enemies.reduce((best, e) => (distBetween(s.x, s.y, e.x, e.y) < distBetween(s.x, s.y, best.x, best.y) ? e : best));
+            s.baseAngle = angleBetween(s.x, s.y, near.x, near.y);
+          }
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
@@ -2729,7 +2763,7 @@ export class GameSimulation {
               if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
                 col: proj.col, crit: proj.boosted, thrown: proj.boosted, bleed: proj.bleedOnHit,
-                dmgClass: isPayoff ? 'payoff' : 'basic',
+                dmgClass: isPayoff ? 'payoff' : (proj.seek ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05
@@ -2990,6 +3024,31 @@ export class GameSimulation {
     }
 
     this.lastSimMs = performance.now() - t0;
+  }
+
+  phraseRank() {
+    const p = this.player;
+    return p.phraseTimer > 0 ? p.phraseRank || 0 : 0;
+  }
+
+  // A link needs a different combo (not either of the last two) landed by a different character.
+  // That takes a switch on purpose; repeating or mashing one character builds nothing.
+  _phraseLink(kind) {
+    const p = this.player;
+    const live = p.phraseTimer > 0;
+    if (live && this.time - p.phraseAt < 0.2) return; // one swing, one link
+    const who = this.getActivePersona().id;
+    if (live && (who === p.phraseWho || p.phraseChain.slice(-2).includes(kind))) return;
+    p.phraseWho = who;
+    p.phraseChain = live ? [...p.phraseChain, kind].slice(-5) : [kind];
+    p.phraseRank = live ? Math.min(4, (p.phraseRank || 0) + 1) : 0;
+    p.phraseTimer = 2.5;
+    p.phraseAt = this.time;
+    if (p.phraseRank > 0) {
+      this.run.bestPhrase = Math.max(this.run.bestPhrase || 0, p.phraseRank);
+      this.j.floatText(p.x, p.y - 30, `PHRASE ${p.phraseRank}!`, '#7df9ff', 0.7, { kind: 'word' });
+      this.sfx.playTone(440 + p.phraseRank * 140, 660 + p.phraseRank * 180, 0.12, 'triangle', 0.09);
+    }
   }
 
   _startRecovery(e, sec) {

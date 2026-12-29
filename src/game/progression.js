@@ -519,7 +519,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'e',
       badge: 'BONUS UNLOCK',
       name: 'Signature [K:E] Spells',
-      desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing stakes bullets. [3:VON] [K:E] Dismissed throws foes or your gauntlet.',
+      desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing bets bullets: stay unhit and they double and seek. [3:VON] [K:E] Dismissed throws foes or your gauntlet.',
       diagram: 'unlock_e',
       accent: '#5ee0a8'
     };
@@ -598,7 +598,7 @@ export function unlockESpellsMilestone(prog) {
         name: 'Signature [K:E] Spells',
         diagram: 'unlock_e',
         accent: '#5ee0a8',
-        desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing stakes bullets. [3:VON] [K:E] Dismissed throws enemies or your gauntlet.'
+        desc: '[1:SNIP] [K:E] Cross-Stitch dashes & snaps back. [2:RIG] [K:E] Double or Nothing bets bullets: stay unhit and they double and seek. [3:VON] [K:E] Dismissed throws enemies or your gauntlet.'
       }
     ],
     nextStep: 'scene_2_3'

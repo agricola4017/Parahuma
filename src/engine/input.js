@@ -1,6 +1,6 @@
 import { angleBetween, normalizeVec } from './math.js';
 
-export const INPUT_BUFFER_WINDOW = 0.14;
+export const INPUT_BUFFER_WINDOW = 0.3; // how long an early press stays queued
 
 export class InputManager {
   constructor(canvas, worldW, worldH) {

@@ -532,6 +532,7 @@ function bootParahuma() {
       ['FOES SLAIN', String(run.kills || 0)],
       ['DAMAGE DEALT', String(run.dmgDealt || 0)],
       ['MAX COMBO', String(run.maxCombo || 0)],
+      ['BEST PHRASE', String(run.bestPhrase || 0)],
       ['PARRIES / KICKS', `${run.counters || 0} / ${run.wallKicks || 0}`]
     ].forEach(([label, val]) => {
       const box = document.createElement('div');
@@ -1404,6 +1405,7 @@ function bootParahuma() {
         { label: 'DAMAGE DEALT', val: String(run.dmgDealt || 0) },
         { label: 'UNIQUE PAYOFFS', val: String(modal.victory && modal.payoffs != null ? modal.payoffs : sim.bossPayoffKinds.size) },
         { label: 'MAX COMBO', val: String(run.maxCombo || 0) },
+        { label: 'BEST PHRASE', val: String(run.bestPhrase || 0) },
         { label: 'PARRIES / KICKS', val: `${run.counters || 0} / ${run.wallKicks || 0}` }
       ];
 
