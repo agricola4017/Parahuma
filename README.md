@@ -7,6 +7,12 @@ Barebones modular physics and game engine for **Parahuma** — a top-down dark-c
 * **Live URL:** https://agricola4017.github.io/Parahuma/
 * Deploys automatically from `main` via [pages.yml](.github/workflows/pages.yml). One-time setup on GitHub: open **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
 
+## Docs & Art Direction
+
+* [Design Plan & Roadmap](docs/DESIGN.md) — Core pillars, **SNIP / RIG / VON** kits, 4-tag systemic combo rules, fluid movement tech, and phased roadmap.
+* [Art Direction Guide](docs/ART_DIRECTION.md) — **Disgaea Velvet × Ink & Brimstone** palette sheet, lighting/outline/HUD rules, and zero-quota prototyping workflow.
+* [Aesthetic Demos Study](docs/art-studies/aesthetic-demos.html) — Programmatic 4-way visual comparison board (*Velvet*, *Neon Noir*, *Ink & Brimstone*, *16-Bit Arcade Pop*).
+
 ## Run Locally (Windows & Android LAN)
 
 Requires only Python 3 (zero Node/bundler dependencies):

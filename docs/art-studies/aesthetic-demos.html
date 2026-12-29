@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4 Dark-Cartoon Pixel Art Aesthetic Directions</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    color: var(--foreground, #f2eef8);
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--card, #181421);
+    border: 1px solid var(--border, #2e2740);
+    border-radius: var(--radius, 10px);
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .title {
+    font-weight: 700;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    color: var(--foreground, #f2eef8);
+  }
+  .pill {
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+    font-size: 9.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--secondary, #262035);
+    border: 1px solid var(--border, #382f52);
+    color: var(--muted-foreground, #b8aec9);
+    white-space: nowrap;
+  }
+  canvas.scene {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 240 / 148;
+    display: block;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: pixelated;
+    border-radius: 6px;
+    border: 1px solid var(--border, #342c4a);
+    background: #0b0814;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .swatches {
+    display: inline-flex;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .sw {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    border: 1px solid rgba(255,255,255,0.16);
+  }
+  .note {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted-foreground, #b0a6c2);
+  }
+</style>
+</head>
+<body>
+<div class="grid">
+  <section class="card">
+    <div class="head">
+      <span class="title">A. DISGAEA VELVET</span>
+      <span class="pill">GOTHIC-POP · CEL</span>
+    </div>
+    <canvas id="c-velvet" class="scene" width="240" height="148"></canvas>
+    <div class="foot">
+      <span class="swatches">
+        <i class="sw" style="background:#1c112b"></i>
+        <i class="sw" style="background:#6d1b40"></i>
+        <i class="sw" style="background:#7e3ff2"></i>
+        <i class="sw" style="background:#ff3d9a"></i>
+        <i class="sw" style="background:#ffcb47"></i>
+        <i class="sw" style="background:#f7efff"></i>
+      </span>
+      <p class="note">Plum velvet, bold ink outlines, chibi-expressive head, comic bursts.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="title">B. NEON NOIR</span>
+      <span class="pill">SYNTH-GOTH · RIM</span>
+    </div>
+    <canvas id="c-noir" class="scene" width="240" height="148"></canvas>
+    <div class="foot">
+      <span class="swatches">
+        <i class="sw" style="background:#080e18"></i>
+        <i class="sw" style="background:#142238"></i>
+        <i class="sw" style="background:#263b5c"></i>
+        <i class="sw" style="background:#2cf5e8"></i>
+        <i class="sw" style="background:#ff2e88"></i>
+        <i class="sw" style="background:#e9fbff"></i>
+      </span>
+      <p class="note">Wet slate reflections, taller sleek coat, 1px cyan/magenta rim-light.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="title">C. INK &amp; BRIMSTONE</span>
+      <span class="pill">WOODCUT · WARM</span>
+    </div>
+    <canvas id="c-ink" class="scene" width="240" height="148"></canvas>
+    <div class="foot">
+      <span class="swatches">
+        <i class="sw" style="background:#161210"></i>
+        <i class="sw" style="background:#362c25"></i>
+        <i class="sw" style="background:#d49b35"></i>
+        <i class="sw" style="background:#e8432e"></i>
+        <i class="sw" style="background:#5ee0a8"></i>
+        <i class="sw" style="background:#f2e5c6"></i>
+      </span>
+      <p class="note">Zero neon — charcoal, parchment, brass, Bayer-dithered firelight.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="head">
+      <span class="title">D. 16-BIT ARCADE POP</span>
+      <span class="pill">12-COLOR · STEPPED</span>
+    </div>
+    <canvas id="c-arcade" class="scene" width="240" height="148"></canvas>
+    <div class="foot">
+      <span class="swatches">
+        <i class="sw" style="background:#0d0e1c"></i>
+        <i class="sw" style="background:#222842"></i>
+        <i class="sw" style="background:#c94bff"></i>
+        <i class="sw" style="background:#ff3b5c"></i>
+        <i class="sw" style="background:#ffe047"></i>
+        <i class="sw" style="background:#47ffd1"></i>
+      </span>
+      <p class="note">No gradients, hard stepped rings, punchy arcade contrast for phone size.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const W = 240, H = 148;
+
+  // 4x4 Bayer ordered dither matrix (0..15)
+  const BAYER4 = [
+    [ 0,  8,  2, 10],
+    [12,  4, 14,  6],
+    [ 3, 11,  1,  9],
+    [15,  7, 13,  5]
+  ];
+
+  // Compact 3x5 pixel bitmap font
+  const FONT = {
+    '0':['111','101','101','101','111'],'1':['010','110','010','010','111'],
+    '2':['111','001','111','100','111'],'3':['111','001','111','001','111'],
+    '4':['101','101','111','001','001'],'5':['111','100','111','001','111'],
+    '6':['111','100','111','101','111'],'7':['111','001','010','010','010'],
+    '8':['111','101','111','101','111'],'9':['111','101','111','001','111'],
+    'A':['010','101','111','101','101'],'B':['110','101','110','101','110'],
+    'C':['111','100','100','100','111'],'D':['110','101','101','101','110'],
+    'E':['111','100','110','100','111'],'F':['111','100','110','100','100'],
+    'G':['111','100','101','101','111'],'H':['101','101','111','101','101'],
+    'I':['111','010','010','010','111'],'J':['001','001','001','101','010'],
+    'K':['101','101','110','101','101'],'L':['100','100','100','100','111'],
+    'M':['101','111','101','101','101'],'N':['111','101','101','101','101'],
+    'O':['111','101','101','101','111'],'P':['111','101','111','100','100'],
+    'Q':['111','101','101','111','001'],'R':['110','101','110','101','101'],
+    'S':['111','100','111','001','111'],'T':['111','010','010','010','010'],
+    'U':['101','101','101','101','111'],'V':['101','101','101','101','010'],
+    'W':['101','101','101','111','101'],'X':['101','101','010','101','101'],
+    'Y':['101','101','010','010','010'],'Z':['111','001','010','100','111'],
+    '!':['1','1','1','0','1'],'+':['000','010','111','010','000'],
+    '.':['0','0','0','0','1'],'-':['000','000','111','000','000'],
+    '/':['001','001','010','100','100'],' ':['0','0','0','0','0']
+  };
+
+  // Integer-snapped crisp pixel drawing primitives
+  function rect(ctx, x, y, w, h, c) {
+    ctx.fillStyle = c;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function pxLine(ctx, x0, y0, x1, y1, c, sz = 1) {
+    x0 = Math.round(x0); y0 = Math.round(y0);
+    x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+    const dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    ctx.fillStyle = c;
+    for (;;) {
+      ctx.fillRect(x0, y0, sz, sz);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
+  }
+  function pxEllipse(ctx, cx, cy, rx, ry, c) {
+    cx = Math.round(cx); cy = Math.round(cy);
+    ctx.fillStyle = c;
+    for (let dy = -ry; dy <= ry; dy++) {
+      const ny = dy / (ry + 0.25);
+      if (ny * ny > 1) continue;
+      const hw = Math.floor(rx * Math.sqrt(1 - ny * ny));
+      ctx.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1);
+    }
+  }
+  function pxDitherEllipse(ctx, cx, cy, rx, ry, c, strength = 0.85) {
+    cx = Math.round(cx); cy = Math.round(cy);
+    ctx.fillStyle = c;
+    for (let dy = -ry; dy <= ry; dy++) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        const d2 = (dx / rx) ** 2 + (dy / ry) ** 2;
+        if (d2 >= 1) continue;
+        const density = (1 - Math.sqrt(d2)) * strength;
+        const thr = (BAYER4[(cy + dy + 400) & 3][(cx + dx + 400) & 3] + 0.5) / 16;
+        if (density > thr) ctx.fillRect(cx + dx, cy + dy, 1, 1);
+      }
+    }
+  }
+  function pxEllipseRing(ctx, cx, cy, rx, ry, c, dash = 0, phase = 0) {
+    const steps = Math.max(24, Math.round(Math.max(rx, ry) * 6));
+    ctx.fillStyle = c;
+    for (let i = 0; i < steps; i++) {
+      if (dash > 0 && Math.floor((i + phase) / dash) % 2 === 1) continue;
+      const a = (i / steps) * Math.PI * 2;
+      ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1);
+    }
+  }
+  function pxTri(ctx, x0, y0, x1, y1, x2, y2, c) {
+    const minY = Math.floor(Math.min(y0, y1, y2));
+    const maxY = Math.ceil(Math.max(y0, y1, y2));
+    const pts = [[x0,y0],[x1,y1],[x2,y2]];
+    ctx.fillStyle = c;
+    for (let y = minY; y <= maxY; y++) {
+      let lx = 1e9, rx = -1e9;
+      for (let i = 0; i < 3; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % 3];
+        if ((ay <= y && by > y) || (by <= y && ay > y)) {
+          const ix = ax + ((y - ay) / (by - ay)) * (bx - ax);
+          if (ix < lx) lx = ix;
+          if (ix > rx) rx = ix;
+        }
+      }
+      if (rx >= lx) ctx.fillRect(Math.round(lx), y, Math.max(1, Math.round(rx) - Math.round(lx) + 1), 1);
+    }
+  }
+  function drawPxText(ctx, str, x, y, fill, outline = null, align = 'left') {
+    const s = str.toUpperCase();
+    let tw = 0;
+    for (let i = 0; i < s.length; i++) tw += (FONT[s[i]] || FONT[' '])[0].length + (i < s.length - 1 ? 1 : 0);
+    let sx = Math.round(align === 'center' ? x - tw / 2 : (align === 'right' ? x - tw : x));
+    const sy = Math.round(y);
+    if (outline) {
+      ctx.fillStyle = outline;
+      let cx = sx;
+      for (let i = 0; i < s.length; i++) {
+        const g = FONT[s[i]] || FONT[' '];
+        for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) {
+          if (g[r][c] === '1') {
+            ctx.fillRect(cx + c - 1, sy + r, 3, 1);
+            ctx.fillRect(cx + c, sy + r - 1, 1, 3);
+          }
+        }
+        cx += g[0].length + 1;
+      }
+    }
+    ctx.fillStyle = fill;
+    let cx = sx;
+    for (let i = 0; i < s.length; i++) {
+      const g = FONT[s[i]] || FONT[' '];
+      for (let r = 0; r < 5; r++) for (let c = 0; c < g[r].length; c++) {
+        if (g[r][c] === '1') ctx.fillRect(cx + c, sy + r, 1, 1);
+      }
+      cx += g[0].length + 1;
+    }
+  }
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  // Offscreen pixel sprite builder with automatic 1px outline or selective rim-light pass!
+  function makeSprite(w, h, drawFn, opts = {}) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const sc = c.getContext('2d');
+    sc.imageSmoothingEnabled = false;
+    drawFn(sc);
+    const img = sc.getImageData(0, 0, w, h);
+    const src = new Uint8ClampedArray(img.data);
+    const out = img.data;
+    const alpha = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? 0 : src[(y * w + x) * 4 + 3];
+    const ink = opts.outline ? hexToRgb(opts.outline) : null;
+    const rimT = opts.rimTop ? hexToRgb(opts.rimTop) : null;
+    const rimR = opts.rimSide ? hexToRgb(opts.rimSide) : null;
+
+    if (ink || rimT || rimR) {
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          if (src[i + 3] === 0) {
+            const touchL = alpha(x - 1, y) > 0;
+            const touchR = alpha(x + 1, y) > 0;
+            const touchU = alpha(x, y - 1) > 0;
+            const touchD = alpha(x, y + 1) > 0;
+            if (touchL || touchR || touchU || touchD) {
+              let col = ink;
+              if (rimR && touchL && !touchR) col = rimR;
+              else if (rimT && touchD && !touchU) col = rimT;
+              if (col) { out[i] = col[0]; out[i + 1] = col[1]; out[i + 2] = col[2]; out[i + 3] = 255; }
+            }
+          }
+        }
+      }
+      sc.putImageData(img, 0, 0);
+    }
+    return c;
+  }
+
+  // Palette configs for 4 dramatically distinct aesthetics
+  const THEMES = {
+    velvet: {
+      id: 'velvet', canvasId: 'c-velvet',
+      outline: '#0b0614', rimTop: null, rimSide: null,
+      skin: '#f2e8f7', skinSh: '#c9b3d6',
+      hair: '#fff0f7', hairSh: '#c7a4d6', horn: '#ffcb47', hornSh: '#c97728',
+      coat: '#422066', coatHi: '#7e3ff2', coatSh: '#26113d', trim: '#ffcb47', scarf: '#ff3d9a', scarfSh: '#b01c67',
+      eye: '#ff3d9a', boot: '#1f1030',
+      gaunt: '#6b3ec7', gauntHi: '#a97dff', gauntSh: '#341963', brass: '#ffcb47', gem: '#ff3d9a',
+      needle: '#f7efff', needleEdge: '#ff3d9a',
+      mine: '#2b1b42', mineRing: '#3cf0e8', mineCore: '#ffcb47',
+      imp: '#e83862', impSh: '#941e44', impEye: '#fff3a1', imp2: '#3ec7c0', imp2Sh: '#1b6d7a',
+      accent1: '#ff3d9a', accent2: '#ffcb47', accent3: '#3cf0e8', energy: '#ff3d9a',
+      dmg1: '#ffcb47', dmg2: '#ff3d9a', hudBg: '#160d26', hudBorder: '#ffcb47',
+      chibi: true
+    },
+    noir: {
+      id: 'noir', canvasId: 'c-noir',
+      outline: '#05080f', rimTop: '#2cf5e8', rimSide: '#ff2e88',
+      skin: '#d3dfed', skinSh: '#8398b5',
+      hair: '#1f2e47', hairSh: '#101829', horn: '#2cf5e8', hornSh: '#157d8a',
+      coat: '#131d2e', coatHi: '#263b5c', coatSh: '#0b111c', trim: '#2cf5e8', scarf: '#ff2e88', scarfSh: '#9e1953',
+      eye: '#2cf5e8', boot: '#0a0f18',
+      gaunt: '#1d2d45', gauntHi: '#3d5c8a', gauntSh: '#0d1521', brass: '#2cf5e8', gem: '#ff2e88',
+      needle: '#e9fbff', needleEdge: '#2cf5e8',
+      mine: '#162336', mineRing: '#ff2e88', mineCore: '#2cf5e8',
+      imp: '#2d3b54', impSh: '#171f30', impEye: '#ff2e88', imp2: '#233b4d', imp2Sh: '#111d29',
+      accent1: '#2cf5e8', accent2: '#ff2e88', accent3: '#ffffff', energy: '#2cf5e8',
+      dmg1: '#2cf5e8', dmg2: '#ff2e88', hudBg: '#09111f', hudBorder: '#2cf5e8',
+      tall: true
+    },
+    ink: {
+      id: 'ink', canvasId: 'c-ink',
+      outline: '#0c0907', rimTop: null, rimSide: null,
+      skin: '#f2e5c6', skinSh: '#bfa982',
+      hair: '#2b221e', hairSh: '#140f0d', horn: '#d49b35', hornSh: '#7d521b',
+      coat: '#3d2f28', coatHi: '#634c3f', coatSh: '#211915', trim: '#d49b35', scarf: '#e8432e', scarfSh: '#8f2419',
+      eye: '#5ee0a8', boot: '#17110d',
+      gaunt: '#785a32', gauntHi: '#d49b35', gauntSh: '#3d2c16', brass: '#f2e5c6', gem: '#5ee0a8',
+      needle: '#f2e5c6', needleEdge: '#5ee0a8',
+      mine: '#2b221d', mineRing: '#d49b35', mineCore: '#e8432e',
+      imp: '#c9432e', impSh: '#702116', impEye: '#f2e5c6', imp2: '#488a72', imp2Sh: '#244a3c',
+      accent1: '#e8432e', accent2: '#d49b35', accent3: '#5ee0a8', energy: '#d49b35',
+      dmg1: '#f2e5c6', dmg2: '#e8432e', hudBg: '#1c1613', hudBorder: '#d49b35',
+      chunky: true
+    },
+    arcade: {
+      id: 'arcade', canvasId: 'c-arcade',
+      outline: '#0d0e1c', rimTop: null, rimSide: null,
+      skin: '#ffffff', skinSh: '#8fa0cc',
+      hair: '#c94bff', hairSh: '#6b28a8', horn: '#ffe047', hornSh: '#ff7a2f',
+      coat: '#222842', coatHi: '#3b466b', coatSh: '#0d0e1c', trim: '#ffe047', scarf: '#ff3b5c', scarfSh: '#8f1f40',
+      eye: '#47ffd1', boot: '#0d0e1c',
+      gaunt: '#3b466b', gauntHi: '#8fa0cc', gauntSh: '#222842', brass: '#ffe047', gem: '#47ffd1',
+      needle: '#ffffff', needleEdge: '#47ffd1',
+      mine: '#222842', mineRing: '#ff3b5c', mineCore: '#ffe047',
+      imp: '#ff3b5c', impSh: '#8f1f40', impEye: '#ffe047', imp2: '#c94bff', imp2Sh: '#6b28a8',
+      accent1: '#47ffd1', accent2: '#ffe047', accent3: '#ff3b5c', energy: '#47ffd1',
+      dmg1: '#ffe047', dmg2: '#47ffd1', hudBg: '#0d0e1c', hudBorder: '#47ffd1',
+      chibi: true
+    }
+  };
+
+  // Build expressive ~24x32 protagonist (VON — Aristocrat with flared coat, hands in pockets!)
+  function buildHero(T) {
+    return makeSprite(28, 36, (s) => {
+      const hy = T.tall ? 3 : 5;
+      const headH = T.chibi ? 10 : (T.tall ? 8 : 9);
+      const torsoY = hy + headH + 1;
+      const torsoH = T.tall ? 15 : (T.chibi ? 11 : 12);
+
+      // Boots
+      rect(s, 9, torsoY + torsoH - 1, 4, 4, T.boot);
+      rect(s, 15, torsoY + torsoH - 1, 4, 4, T.boot);
+      rect(s, 10, torsoY + torsoH + 2, 4, 1, T.trim);
+      rect(s, 16, torsoY + torsoH + 2, 4, 1, T.trim);
+
+      // Flowing coat tails behind
+      pxTri(s, 7, torsoY + 3, 2, torsoY + torsoH + 1, 12, torsoY + torsoH - 1, T.coatSh);
+      pxTri(s, 20, torsoY + 3, 26, torsoY + torsoH + 1, 16, torsoY + torsoH - 1, T.coatSh);
+
+      // Coat torso & high aristocratic lapels
+      rect(s, 8, torsoY, 12, torsoH, T.coat);
+      rect(s, 9, torsoY + 1, 4, torsoH - 2, T.coatHi);
+      rect(s, 16, torsoY + 1, 3, torsoH - 2, T.coatSh);
+      // Center waistcoat + gold/cyan trim buttons
+      rect(s, 12, torsoY + 1, 4, torsoH - 2, T.trim);
+      rect(s, 13, torsoY + 2, 2, torsoH - 4, T.coatSh);
+      rect(s, 13, torsoY + 3, 2, 1, T.trim);
+      rect(s, 13, torsoY + 6, 2, 1, T.trim);
+      // High collar behind neck
+      pxTri(s, 6, torsoY - 2, 9, torsoY + 3, 12, torsoY + 1, T.coatHi);
+      pxTri(s, 22, torsoY - 2, 19, torsoY + 3, 16, torsoY + 1, T.coatSh);
+
+      // Flowing scarf / cravat fluttering left
+      rect(s, 10, torsoY, 8, 3, T.scarf);
+      rect(s, 4, torsoY + 1, 7, 3, T.scarf);
+      rect(s, 1, torsoY + 3, 5, 2, T.scarfSh);
+      rect(s, 12, torsoY + 1, 4, 1, T.scarfSh);
+
+      // Head (larger for Disgaea/Arcade chibi, sharper for Noir)
+      const hw = T.chibi ? 13 : (T.tall ? 10 : 11);
+      const hx = Math.round(14 - hw / 2);
+      pxEllipse(s, 14, hy + Math.round(headH / 2), Math.floor(hw / 2), Math.floor(headH / 2), T.skin);
+      rect(s, hx, hy + headH - 2, 3, 2, T.skinSh); // jaw shade
+
+      // Dramatic hair + pointed side bangs
+      pxEllipse(s, 14, hy + 2, Math.floor(hw / 2) + 1, 3, T.hair);
+      pxTri(s, hx - 1, hy + 2, hx - 3, hy + 6, hx + 2, hy + 4, T.hair);
+      pxTri(s, hx + hw + 1, hy + 2, hx + hw + 2, hy + 6, hx + hw - 2, hy + 4, T.hairSh);
+      pxTri(s, 10, hy, 13, hy - 3, 15, hy + 1, T.hair);
+      pxTri(s, 15, hy, 19, hy - 3, 19, hy + 2, T.hairSh);
+
+      // Demon horns curving up!
+      pxTri(s, hx, hy + 1, hx - 3, hy - 4, hx + 3, hy, T.horn);
+      pxTri(s, hx + hw - 1, hy + 1, hx + hw + 3, hy - 4, hx + hw - 2, hy, T.hornSh);
+      rect(s, hx - 2, hy - 3, 1, 2, '#ffffff');
+
+      // Sharp expressive glowing eyes + smug grin
+      const ey = hy + Math.round(headH * 0.56);
+      rect(s, 11, ey - 1, 3, 3, T.outline);
+      rect(s, 15, ey - 1, 3, 3, T.outline);
+      rect(s, 12, ey, 2, 2, T.eye);
+      rect(s, 16, ey, 2, 2, T.eye);
+      rect(s, 12, ey, 1, 1, '#ffffff');
+      rect(s, 16, ey, 1, 1, '#ffffff');
+      // Smug tilted smirk
+      pxLine(s, 12, ey + 3, 16, ey + 2, T.outline);
+    }, { outline: T.outline, rimTop: T.rimTop, rimSide: T.rimSide });
+  }
+
+  // Giant disembodied haunted brass-iron gauntlet!
+  function buildGauntlet(T, punchPose) {
+    return makeSprite(20, 16, (s) => {
+      // Armored cuff
+      rect(s, 1, 4, 5, 8, T.gauntSh);
+      rect(s, 2, 3, 4, 10, T.brass);
+      rect(s, 3, 6, 2, 4, T.gem);
+      // Big chunky fist + knuckles
+      rect(s, 6, 2, 11, 12, T.gaunt);
+      rect(s, 7, 2, 9, 4, T.gauntHi);
+      rect(s, 7, 11, 9, 3, T.gauntSh);
+      // Knuckle plates
+      for (let i = 0; i < 3; i++) {
+        rect(s, 14, 3 + i * 4, 4, 3, T.brass);
+        rect(s, 15, 3 + i * 4, 2, 1, '#ffffff');
+      }
+      // Thumb plate on bottom
+      rect(s, 8, 12, 6, 3, T.gauntSh);
+      rect(s, 9, 12, 4, 1, T.brass);
+      if (punchPose) {
+        // Hot tip flare pixels
+        rect(s, 18, 4, 1, 8, T.accent2);
+      }
+    }, { outline: T.outline, rimTop: T.rimTop, rimSide: T.rimSide });
+  }
+
+  // Floating shear-blade needle (SNIP carryover barrier!)
+  function buildNeedle(T) {
+    return makeSprite(15, 7, (s) => {
+      pxTri(s, 2, 3, 13, 3, 6, 1, T.needle);
+      pxTri(s, 2, 3, 13, 3, 6, 5, T.needleEdge);
+      rect(s, 1, 2, 2, 3, T.brass);
+      rect(s, 10, 3, 3, 1, '#ffffff');
+    }, { outline: T.outline, rimTop: T.rimTop });
+  }
+
+  // Floor rigged Chip-Mine (RIG spell!)
+  function buildMine(T) {
+    return makeSprite(16, 11, (s) => {
+      pxEllipse(s, 8, 6, 6, 3, T.mine);
+      pxEllipseRing(s, 8, 6, 6, 3, T.mineRing);
+      pxEllipse(s, 8, 5, 3, 1, T.mineCore);
+      rect(s, 7, 4, 2, 2, '#ffffff');
+    }, { outline: T.outline });
+  }
+
+  // Startled ~18x20 demon grunts
+  function buildImp(T, alt) {
+    const body = alt ? T.imp2 : T.imp;
+    const shade = alt ? T.imp2Sh : T.impSh;
+    return makeSprite(20, 22, (s) => {
+      // Feet
+      rect(s, 6, 17, 3, 3, shade);
+      rect(s, 11, 17, 3, 3, shade);
+      // Wings
+      pxTri(s, 4, 9, 1, 5, 6, 13, shade);
+      pxTri(s, 16, 9, 19, 5, 14, 13, shade);
+      // Chubby demon body/cape
+      pxEllipse(s, 10, 12, 6, 6, body);
+      rect(s, 10, 11, 6, 6, shade);
+      // Horns
+      pxTri(s, 5, 6, 3, 1, 8, 5, T.horn);
+      pxTri(s, 15, 6, 17, 1, 12, 5, T.hornSh);
+      // Big panicked cartoon eyes + open O mouth!
+      rect(s, 6, 8, 3, 4, '#ffffff');
+      rect(s, 11, 8, 3, 4, '#ffffff');
+      rect(s, 7, 10, 1, 1, T.outline);
+      rect(s, 11, 10, 1, 1, T.outline);
+      rect(s, 8, 13, 4, 2, T.outline);
+      rect(s, 9, 13, 2, 1, T.impEye);
+    }, { outline: T.outline, rimTop: T.rimTop, rimSide: T.rimSide });
+  }
+
+  // 28x28 Expressive HUD Portrait bust of VON
+  function buildPortrait(T) {
+    const c = document.createElement('canvas');
+    c.width = 26; c.height = 26;
+    const s = c.getContext('2d');
+    s.imageSmoothingEnabled = false;
+    rect(s, 0, 0, 26, 26, T.hudBg);
+    // Subtle diagonal comic backdrop accent
+    pxTri(s, 0, 0, 26, 0, 0, 20, T.coatSh);
+    pxLine(s, 0, 20, 26, 0, T.accent1);
+    // Shoulders & high collar
+    rect(s, 2, 19, 22, 7, T.coat);
+    pxTri(s, 2, 15, 8, 22, 10, 19, T.coatHi);
+    pxTri(s, 24, 15, 18, 22, 16, 19, T.coatSh);
+    rect(s, 8, 21, 10, 5, T.scarf);
+    // Face
+    pxEllipse(s, 13, 12, 7, 7, T.skin);
+    rect(s, 6, 13, 2, 4, T.skinSh);
+    // Hair & horns
+    pxEllipse(s, 13, 7, 8, 4, T.hair);
+    pxTri(s, 6, 7, 3, 2, 9, 5, T.horn);
+    pxTri(s, 20, 7, 23, 2, 17, 5, T.hornSh);
+    pxTri(s, 5, 7, 4, 15, 8, 11, T.hair);
+    pxTri(s, 21, 7, 22, 15, 18, 11, T.hairSh);
+    // Smug glowing eyes & grin
+    rect(s, 8, 11, 4, 3, T.outline);
+    rect(s, 14, 11, 4, 3, T.outline);
+    rect(s, 9, 12, 3, 2, T.eye);
+    rect(s, 15, 12, 3, 2, T.eye);
+    rect(s, 9, 12, 1, 1, '#ffffff');
+    rect(s, 15, 12, 1, 1, '#ffffff');
+    pxLine(s, 10, 16, 16, 15, T.outline);
+    return c;
+  }
+
+  // Pre-build sprite pack per theme
+  const packs = {};
+  for (const key in THEMES) {
+    const T = THEMES[key];
+    packs[key] = {
+      T,
+      hero: buildHero(T),
+      gauntL: buildGauntlet(T, false),
+      gauntR: buildGauntlet(T, true),
+      needle: buildNeedle(T),
+      mine: buildMine(T),
+      imp1: buildImp(T, false),
+      imp2: buildImp(T, true),
+      portrait: buildPortrait(T)
+    };
+  }
+
+  // Shared HUD renderer (top-left portrait + persona tag + 4 Shared Energy pips)
+  function drawHud(ctx, pack, t) {
+    const T = pack.T;
+    // Frame
+    rect(ctx, 4, 4, 30, 30, T.outline);
+    rect(ctx, 5, 5, 28, 28, T.hudBorder);
+    ctx.drawImage(pack.portrait, 6, 6);
+
+    // Name & 4 Shared Energy Pips
+    rect(ctx, 35, 6, 56, 21, T.outline);
+    rect(ctx, 36, 7, 54, 19, T.hudBg);
+    rect(ctx, 36, 7, 54, 1, T.hudBorder);
+    drawPxText(ctx, 'VON', 39, 10, T.accent2, null);
+    drawPxText(ctx, 'E3/4', 87, 10, T.accent1, null, 'right');
+    for (let i = 0; i < 4; i++) {
+      const lit = i < 3;
+      const px0 = 39 + i * 12;
+      rect(ctx, px0, 18, 10, 5, lit ? (i === 2 && Math.sin(t * 7) > 0 ? '#ffffff' : T.energy) : '#242230');
+      if (lit) rect(ctx, px0 + 1, 19, 8, 1, '#ffffff');
+    }
+
+    // Mini persona shift indicators (top-right)
+    rect(ctx, W - 56, 5, 52, 13, T.outline);
+    rect(ctx, W - 55, 6, 50, 11, T.hudBg);
+    rect(ctx, W - 55, 6, 50, 1, T.accent1);
+    const tabs = [['SN', T.accent1, false], ['RG', T.accent3, false], ['VN', T.accent2, true]];
+    tabs.forEach(([lbl, col, act], i) => {
+      const tx = W - 52 + i * 16;
+      if (act) rect(ctx, tx - 1, 8, 13, 7, col);
+      drawPxText(ctx, lbl, tx + 1, 9, act ? T.outline : col, null);
+    });
+  }
+
+  // Shared core combat scene drawn inside each aesthetic's distinct environment & FX style!
+  function drawScene(ctx, pack, t) {
+    const T = pack.T;
+    const id = T.id;
+
+    // 1. DISTINCT BACKGROUNDS & LIGHTING
+    if (id === 'velvet') {
+      // Deep royal plum walls + ornate banners
+      rect(ctx, 0, 0, W, 32, '#13091f');
+      rect(ctx, 0, 29, W, 3, '#3c1f63');
+      for (let x = 0; x < W; x += 24) {
+        rect(ctx, x + 2, 3, 20, 24, '#211138');
+        if ((x / 24) % 2 === 1) {
+          rect(ctx, x + 6, 4, 12, 23, '#7d1646');
+          rect(ctx, x + 8, 6, 8, 18, '#ff3d9a');
+          pxTri(ctx, x + 8, 22, x + 16, 22, x + 12, 27, '#ffcb47');
+        }
+      }
+      // Checkered plum dungeon tiles
+      for (let y = 32; y < H; y += 16) {
+        for (let x = 0; x < W; x += 16) {
+          const alt = ((x >> 4) + (y >> 4)) & 1;
+          rect(ctx, x, y, 16, 16, alt ? '#1c112b' : '#26173b');
+          rect(ctx, x, y, 15, 1, alt ? '#28183d' : '#34204f');
+        }
+      }
+      // Royal crimson velvet carpet runner through center!
+      rect(ctx, 0, 74, W, 34, '#3d0e28');
+      rect(ctx, 0, 76, W, 30, '#6d1b40');
+      rect(ctx, 0, 78, W, 2, '#ffcb47');
+      rect(ctx, 0, 102, W, 2, '#ffcb47');
+      // Soft comic spotlight behind clash
+      const sp = ctx.createRadialGradient(132, 86, 4, 132, 86, 62);
+      sp.addColorStop(0, 'rgba(255,203,71,0.34)');
+      sp.addColorStop(0.55, 'rgba(255,61,154,0.16)');
+      sp.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sp; ctx.fillRect(60, 20, 150, 120);
+    } else if (id === 'noir') {
+      // Wet midnight slate walls + thin neon trim strips
+      rect(ctx, 0, 0, W, 34, '#060a12');
+      rect(ctx, 0, 32, W, 1, '#2cf5e8');
+      rect(ctx, 0, 33, W, 2, '#101a2a');
+      for (let x = 0; x < W; x += 40) {
+        rect(ctx, x + 6, 6, 28, 22, '#0b1322');
+        rect(ctx, x + 8, 8, 24, 1, '#ff2e88');
+      }
+      // Slick wet stone tiles
+      for (let y = 35; y < H; y += 16) {
+        for (let x = 0; x < W; x += 24) {
+          const alt = ((x / 24) + (y >> 4)) & 1;
+          rect(ctx, x, y, 24, 16, alt ? '#080e18' : '#0f1828');
+          rect(ctx, x, y + 15, 24, 1, '#04070d');
+        }
+      }
+      // Horizontal glowing neon guide lines on wet floor
+      rect(ctx, 0, 88, W, 1, 'rgba(44,245,232,0.45)');
+      rect(ctx, 0, 108, W, 1, 'rgba(255,46,136,0.38)');
+      // Wet vertical mirror reflections under hero & enemies!
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.scale(1, -0.55);
+      ctx.drawImage(pack.hero, 52, -(104 * 1.82 + 44));
+      ctx.drawImage(pack.imp1, 174, -(100 * 1.82 + 28));
+      ctx.drawImage(pack.imp2, 198, -(112 * 1.82 + 28));
+      ctx.restore();
+      // Rain streaks
+      ctx.fillStyle = 'rgba(180,245,255,0.22)';
+      for (let i = 0; i < 14; i++) {
+        const rx = (i * 23 + t * 18) % W;
+        const ry = (i * 31 + t * 72) % H;
+        rect(ctx, rx, ry, 1, 5, 'rgba(180,245,255,0.22)');
+      }
+    } else if (id === 'ink') {
+      // Warm charcoal cracked dungeon masonry — ZERO purple/neon!
+      rect(ctx, 0, 0, W, 32, '#100d0b');
+      rect(ctx, 0, 29, W, 3, '#4a3a2f');
+      for (let x = 0; x < W; x += 28) {
+        rect(ctx, x + 2, 4, 24, 22, '#1e1814');
+        rect(ctx, x + 4, 6, 20, 2, '#2e251e');
+        if (x === 112 || x === 196) {
+          // Brass wall sconce
+          rect(ctx, x + 12, 18, 4, 6, '#785a32');
+          rect(ctx, x + 12, 13, 4, 5, '#e8432e');
+          rect(ctx, x + 13, 12, 2, 3, '#f2e5c6');
+        }
+      }
+      // Flagstone floor with cracked ink joints
+      for (let y = 32; y < H; y += 16) {
+        const shift = ((y >> 4) & 1) * 10;
+        for (let x = -16; x < W + 16; x += 20) {
+          const hash = ((x * 7 + y * 13) & 3);
+          const col = hash === 0 ? '#1b1613' : (hash === 1 ? '#241d19' : '#2b231d');
+          rect(ctx, x + shift, y, 19, 15, col);
+          rect(ctx, x + shift + 1, y + 1, 17, 1, '#3b3027');
+          if (hash === 2) pxLine(ctx, x + shift + 5, y + 5, x + shift + 11, y + 10, '#120e0c');
+        }
+      }
+      // 4x4 Bayer ordered-dithered amber firelight pools!
+      pxDitherEllipse(ctx, 118, 86, 62, 38, 'rgba(212,155,53,0.28)', 0.9);
+      pxDitherEllipse(ctx, 118, 86, 36, 22, 'rgba(232,67,46,0.22)', 0.85);
+      pxDitherEllipse(ctx, 210, 40, 32, 24, 'rgba(212,155,53,0.24)', 0.75);
+    } else {
+      // D. 16-BIT ARCADE POP — strict 12-color palette, ZERO soft alpha gradients!
+      rect(ctx, 0, 0, W, 32, '#0d0e1c');
+      rect(ctx, 0, 29, W, 3, '#3b466b');
+      for (let x = 0; x < W; x += 16) {
+        rect(ctx, x + 1, 4, 14, 22, '#222842');
+        if ((x >> 4) % 4 === 2) rect(ctx, x + 5, 8, 6, 12, '#c94bff');
+      }
+      // Crisp high-contrast arcade floor grid
+      for (let y = 32; y < H; y += 16) {
+        for (let x = 0; x < W; x += 16) {
+          const alt = ((x >> 4) + (y >> 4)) & 1;
+          rect(ctx, x, y, 16, 16, alt ? '#0d0e1c' : '#222842');
+          rect(ctx, x, y, 15, 1, alt ? '#222842' : '#3b466b');
+        }
+      }
+      // Hard-edged stepped pixel spotlight rings (pure arcade!)
+      pxEllipse(ctx, 128, 92, 58, 30, '#222842');
+      pxEllipseRing(ctx, 128, 92, 58, 30, '#3b466b');
+      pxEllipse(ctx, 128, 92, 34, 18, '#3b466b');
+      pxEllipseRing(ctx, 128, 92, 34, 18, '#c94bff', 3, Math.floor(t * 4));
+    }
+
+    // 2. FLOOR PROPS & GROUND SHADOWS
+    const bob = Math.sin(t * 4) * 1.1;
+    const heroX = 52, heroY = 66 + bob;
+    const shCol = id === 'arcade' ? '#0d0e1c' : 'rgba(6,3,14,0.52)';
+    pxEllipse(ctx, heroX + 14, 102, 11, 4, shCol);
+
+    // Rig's Floor Chip-Mine right in the blast lane
+    const mineX = 148, mineY = 88;
+    pxEllipseRing(ctx, mineX + 8, mineY + 6, 16 + Math.round(Math.sin(t * 6)), T.mineRing, 3, Math.floor(t * 8));
+    ctx.drawImage(pack.mine, mineX, mineY);
+
+    // 3. ENEMIES (startled by boosted slug + mine!)
+    const e1x = 172, e1y = 66 + Math.sin(t * 5 + 1) * 1;
+    const e2x = 196, e2y = 82 + Math.sin(t * 5 + 2) * 1.2;
+    pxEllipse(ctx, e1x + 10, e1y + 20, 7, 3, shCol);
+    pxEllipse(ctx, e2x + 10, e2y + 20, 7, 3, shCol);
+    ctx.drawImage(pack.imp1, e1x, e1y);
+    ctx.drawImage(pack.imp2, e2x, e2y);
+
+    // 4. BACK ORBITING BLADE (SNIP's Blade-Barrier!)
+    const na1 = t * 2.2;
+    const backNx = heroX + 12 + Math.cos(na1 + Math.PI) * 20;
+    const backNy = heroY + 14 + Math.sin(na1 + Math.PI) * 7;
+    ctx.drawImage(pack.needle, Math.round(backNx - 7), Math.round(backNy - 3));
+
+    // Left resting haunted gauntlet hovering beside hero
+    ctx.drawImage(pack.gauntL, heroX - 18, Math.round(heroY + 12 + Math.sin(t * 3.2) * 1.8));
+
+    // 5. PROTAGONIST (VON)
+    ctx.drawImage(pack.hero, heroX, Math.round(heroY));
+
+    // Front orbiting blade wrapping around the gauntlet lane!
+    const fNx = heroX + 14 + Math.cos(na1) * 22;
+    const fNy = heroY + 18 + Math.sin(na1) * 7;
+    ctx.drawImage(pack.needle, Math.round(fNx - 7), Math.round(fNy - 3));
+
+    // 6. PUNCHED / HYPER-BOOSTED BULLET ACTION!
+    const fistX = heroX + 28, fistY = Math.round(heroY + 12);
+    // Punch smear arc behind right gauntlet
+    pxTri(ctx, fistX - 12, fistY + 2, fistX + 6, fistY - 3, fistX + 6, fistY + 15, T.accent1);
+    pxTri(ctx, fistX - 8, fistY + 5, fistX + 5, fistY + 1, fistX + 5, fistY + 11, T.accent2);
+
+    // Impact starburst at point where fist punches RIG's hanging slug!
+    const ix = fistX + 21, iy = fistY + 8;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (id === 'arcade' ? 0 : t * 0.6);
+      const len = i % 2 === 0 ? 11 : 7;
+      pxLine(ctx, ix, iy, ix + Math.cos(a) * len, iy + Math.sin(a) * len, i % 2 === 0 ? '#ffffff' : T.accent2, id === 'ink' ? 2 : 1);
+    }
+
+    // Screaming boosted rail-slug tearing straight into the Chip-Mine & enemies!
+    pxLine(ctx, ix, iy, mineX + 2, mineY + 4, T.accent1, 5);
+    pxLine(ctx, ix, iy, mineX + 2, mineY + 4, T.accent2, 3);
+    pxLine(ctx, ix, iy, mineX + 2, mineY + 4, '#ffffff', 1);
+    // Bullet tip diamond
+    pxTri(ctx, mineX + 1, mineY + 4, mineX - 10, mineY - 2, mineX - 10, mineY + 10, '#ffffff');
+    pxLine(ctx, ix - 4, iy + 5, mineX - 8, mineY + 9, T.accent1, 1);
+
+    // Right giant punching gauntlet (foreground hero focal point!)
+    ctx.drawImage(pack.gauntR, fistX, fistY);
+
+    // Crisp action sparks
+    for (let i = 0; i < 6; i++) {
+      const sx = ix + 10 + ((i * 19 + t * 24) % 72);
+      const sy = iy - 12 + ((i * 11) % 28) + Math.sin(t * 8 + i) * 1.5;
+      rect(ctx, sx, sy, i % 2 ? 2 : 1, i % 2 ? 2 : 1, i % 2 ? T.accent2 : '#ffffff');
+    }
+
+    // 7. CRISP FLOATING COMBO NUMBERS & ACTION CALLOUT
+    drawPxText(ctx, '16!', ix - 2, iy - 17 + Math.sin(t * 5) * 1, T.dmg1, T.outline, 'center');
+    drawPxText(ctx, '18!', e1x + 10, e1y - 8, T.dmg2, T.outline, 'center');
+    drawPxText(ctx, 'BOOST!', ix + 4, iy + 18, T.accent3, T.outline, 'center');
+
+    // 8. HUD PORTRAIT + ENERGY PIPS
+    drawHud(ctx, pack, t);
+  }
+
+  // Wait: clean helper ref fix (`pxTri` calls used `s=ctx` typo? Let's avoid any global leak by calling directly!)
+  const list = Object.values(packs).map(pack => {
+    const cv = document.getElementById(pack.T.canvasId);
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    return { ctx, pack };
+  });
+
+  function renderAll(t) {
+    for (const item of list) drawScene(item.ctx, item.pack, t);
+  }
+  renderAll(0);
+
+  let start = null;
+  function tick(now) {
+    if (start === null) start = now;
+    renderAll((now - start) / 1000);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
