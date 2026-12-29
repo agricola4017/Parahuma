@@ -397,6 +397,195 @@ kbd {
   border-radius: 0;
   color: #f2e5c6;
 }
+.mcard-diagram {
+  width: 64px;
+  height: 28px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  background: #0d0912;
+  border: 1px solid #3a2738;
+  border-radius: 0;
+  flex-shrink: 0;
+  display: block;
+}
+.mcard-tag {
+  display: inline-block;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 5px;
+  border-radius: 0;
+  background: #140d16;
+  border: 1px solid #6b4c24;
+  color: #d4c3d1;
+}
+.mcard-tag.unlock {
+  background: #17332b;
+  border-color: #5ee0a8;
+  color: #ffcb47;
+}
+.hijack-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: #240b18;
+  border: 3px double #ff3d9a;
+  outline: 1px solid #e8432e;
+  outline-offset: 1px;
+  border-radius: 0;
+}
+.hijack-portrait {
+  width: 48px;
+  height: 48px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  background: #0d0912;
+  border: 2px solid #ff3d9a;
+  border-radius: 0;
+  flex-shrink: 0;
+  display: block;
+}
+.hijack-quote {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  color: #ff85c0;
+}
+.codex-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.codex-section:last-child {
+  margin-bottom: 0;
+}
+.codex-heading {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #dfa43a;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #6b183c;
+}
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.codex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: #21161f;
+  border: 1px solid #6b4c24;
+  border-radius: 0;
+  color: #f2e5c6;
+  min-width: 0;
+}
+.codex-card.undiscovered {
+  background: #140d16;
+  border-style: dashed;
+  border-color: #3a2738;
+  color: #7c677a;
+}
+.codex-card.undiscovered .mcard-diagram {
+  opacity: 0.35;
+}
+.codex-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.codex-card-title {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f2e5c6;
+}
+.codex-card.undiscovered .codex-card-title {
+  color: #7c677a;
+}
+.codex-card-formula {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9px;
+  color: #ffcb47;
+}
+.codex-card.undiscovered .codex-card-formula {
+  color: #6b566a;
+}
+.codex-card-spiel {
+  font-size: 10px;
+  line-height: 1.3;
+  color: #d4c3d1;
+}
+.codex-card.undiscovered .codex-card-spiel {
+  color: #6e596c;
+}
+.toast {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 35;
+  pointer-events: none;
+  max-width: 310px;
+  width: calc(100vw - 32px);
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  background: #160f16;
+  border: 3px double #dfa43a;
+  outline: 1px solid #6b183c;
+  outline-offset: 1px;
+  border-radius: 0;
+  color: #f2e5c6;
+}
+.toast.show {
+  display: flex;
+}
+.toast-kicker {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #5ee0a8;
+}
+.toast-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.toast-title {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffcb47;
+}
+.toast-formula {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 9px;
+  color: #ff85c0;
+}
+.toast-spiel {
+  font-size: 10px;
+  line-height: 1.25;
+  color: #d4c3d1;
+}
 .modal-actions {
   display: flex;
   justify-content: center;
@@ -408,6 +597,10 @@ kbd {
 }
 @media (max-width: 600px) {
   .modal-cards { grid-template-columns: 1fr; }
+  .codex-grid { grid-template-columns: 1fr; }
+  .hijack-hero { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .hijack-quote { font-size: 11.5px; }
+  .toast { right: 8px; bottom: 8px; width: calc(100vw - 16px); max-width: none; }
   .mcard { min-height: 64px; }
 }
 @media (max-width: 380px) {

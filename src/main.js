@@ -2,77 +2,20 @@ import { SoundFX } from './engine/audio.js';
 import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
+import { COMBO_CODEX, COMBO_ORDER, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './game/progression.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { getForkOptions } from './game/run.js';
 import { GameSimulation } from './game/simulation.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
+import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
 import { createSpriteBank } from './render/sprites.js';
-
-function drawRelicIconCanvas(kind, accent) {
-  const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 16;
-  c.className = 'mcard-icon';
-  const g = c.getContext('2d');
-  g.imageSmoothingEnabled = false;
-  g.fillStyle = '#0b0710';
-  g.fillRect(0, 0, 16, 16);
-  g.fillStyle = accent;
-  if (kind === 'needle') {
-    g.fillRect(7, 2, 2, 11);
-    g.fillRect(6, 10, 4, 2);
-    g.fillStyle = '#f2e5c6';
-    g.fillRect(7, 3, 1, 7);
-  } else if (kind === 'cloak') {
-    g.fillRect(4, 3, 8, 9);
-    g.fillStyle = '#6b183c';
-    g.fillRect(5, 5, 6, 7);
-    g.fillStyle = '#ffcb47';
-    g.fillRect(6, 3, 4, 2);
-  } else if (kind === 'ricochet') {
-    g.fillRect(2, 11, 5, 2);
-    g.fillRect(6, 7, 3, 3);
-    g.fillRect(9, 4, 5, 2);
-    g.fillStyle = '#ffcb47';
-    g.fillRect(10, 3, 3, 3);
-  } else if (kind === 'mine') {
-    g.fillRect(3, 5, 10, 6);
-    g.fillStyle = '#e8432e';
-    g.fillRect(6, 7, 4, 2);
-    g.fillStyle = '#f2e5c6';
-    g.fillRect(4, 5, 8, 1);
-  } else if (kind === 'prism') {
-    g.fillRect(7, 2, 2, 12);
-    g.fillRect(3, 7, 10, 2);
-    g.fillStyle = '#f2e5c6';
-    g.fillRect(6, 6, 4, 4);
-  } else if (kind === 'boot' || kind === 'dash') {
-    g.fillRect(4, 9, 9, 4);
-    g.fillRect(6, 4, 4, 5);
-    g.fillStyle = '#f2e5c6';
-    g.fillRect(2, 10, 2, 1);
-    g.fillRect(1, 12, 3, 1);
-  } else if (kind === 'shove' || kind === 'kick') {
-    g.fillRect(3, 6, 6, 4);
-    g.fillRect(9, 4, 2, 8);
-    g.fillRect(11, 6, 2, 4);
-    g.fillStyle = '#ffcb47';
-    g.fillRect(4, 7, 4, 2);
-  } else {
-    g.fillRect(3, 3, 10, 10);
-    g.fillStyle = '#0b0710';
-    g.fillRect(5, 5, 2, 2);
-    g.fillRect(9, 9, 2, 2);
-    g.fillStyle = '#e8432e';
-    g.fillRect(7, 7, 2, 2);
-  }
-  return c;
-}
 
 function bootParahuma() {
   const canvas = document.getElementById('game');
   const btnMode = document.getElementById('btn-mode');
+  const btnKit = document.getElementById('btn-kit');
+  const btnCodex = document.getElementById('btn-codex');
   const btnDebug = document.getElementById('btn-debug');
   const btnSfx = document.getElementById('btn-sfx');
   const btnTouch = document.getElementById('btn-touch');
@@ -87,6 +30,7 @@ function bootParahuma() {
   const elModalSub = document.getElementById('modal-sub');
   const elModalCards = document.getElementById('modal-cards');
   const elModalActions = document.getElementById('modal-actions');
+  const elToast = document.getElementById('toast');
 
   const sfx = new SoundFX();
   const juice = new JuiceSystem();
@@ -97,7 +41,48 @@ function bootParahuma() {
   const renderer = new GameRenderer(canvas, sprites);
 
   let modalOpen = false;
+  let codexOpen = false;
+  let activeModalKind = null;
   let activePickHandlers = [];
+  let toastTimer = null;
+
+  function showDiscoveryToast(entry) {
+    if (!entry || !elToast) return;
+    elToast.innerHTML = '';
+    const kicker = document.createElement('div');
+    kicker.className = 'toast-kicker';
+    kicker.textContent = 'NEW COMBO DISCOVERED';
+    elToast.appendChild(kicker);
+
+    const body = document.createElement('div');
+    body.className = 'toast-body';
+    body.appendChild(drawDiagramCanvas(entry.diagram || entry.id, entry.accent));
+
+    const text = document.createElement('div');
+    text.className = 'toast-text';
+    const title = document.createElement('div');
+    title.className = 'toast-title';
+    title.style.color = entry.accent || '#ffcb47';
+    title.textContent = entry.name;
+    const formula = document.createElement('div');
+    formula.className = 'toast-formula';
+    formula.textContent = entry.formula || '';
+    const spiel = document.createElement('div');
+    spiel.className = 'toast-spiel';
+    spiel.textContent = entry.spiel || '';
+    text.appendChild(title);
+    text.appendChild(formula);
+    text.appendChild(spiel);
+    body.appendChild(text);
+    elToast.appendChild(body);
+
+    elToast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      elToast.classList.remove('show');
+      toastTimer = null;
+    }, 3800);
+  }
 
   function syncRelicBar() {
     elRelicBar.innerHTML = '';
@@ -139,12 +124,172 @@ function bootParahuma() {
     }
   }
 
+  function syncLegendAndButtons() {
+    const per = sim.getActivePersona();
+    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    btnMode.textContent = labels[sim.mode] || 'Mode: Run';
+    btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss');
+    const fullKit = !!(sim.prog && sim.prog.fullKit);
+    btnKit.textContent = fullKit ? 'Kit: Full' : 'Kit: Ramp';
+    btnKit.classList.toggle('on', fullKit);
+    btnCodex.classList.toggle('on', codexOpen);
+    btnDebug.classList.toggle('on', renderer.debug);
+    btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
+    btnSfx.classList.toggle('on', sfx.enabled);
+
+    const hasW = isSlotUnlocked(sim.prog, 'w');
+    const hasE = isSlotUnlocked(sim.prog, 'e');
+    const hasR = isSlotUnlocked(sim.prog, 'r');
+    const hasCtr = isCounterUnlocked(sim.prog);
+    const spellKeys = hasE ? 'RMB/Q/E' : (hasW ? 'RMB/Q' : 'RMB');
+    let html =
+      `<span><kbd>WASD</kbd> Move</span>` +
+      `<span><kbd>LMB</kbd> ${per.primary.name}</span>` +
+      `<span><kbd>${spellKeys}</kbd> Spells</span>`;
+    if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;
+    html += `<span><kbd>F/1-3/Wheel</kbd> Shift</span>`;
+    html += `<span><kbd>Space</kbd> Dash</span>`;
+    if (hasCtr) html += `<span><kbd>Shift</kbd> Counter</span>`;
+    html += `<span><kbd>C</kbd> Playbill</span>`;
+    elLegend.innerHTML = html;
+  }
+
   function closeModal() {
     modalOpen = false;
+    codexOpen = false;
+    activeModalKind = null;
     activePickHandlers = [];
     elModal.classList.remove('show');
     input.clearTransient();
+    syncLegendAndButtons();
     canvas.focus({ preventScroll: true });
+  }
+
+  function drawHijackPortraitCanvas(personaId) {
+    const c = document.createElement('canvas');
+    c.width = 48;
+    c.height = 48;
+    c.className = 'hijack-portrait';
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#0d0912';
+    g.fillRect(0, 0, 48, 48);
+    const pData = sprites.chars.personas[personaId] || sprites.chars.personas.snip;
+    const portrait = pData && pData.portraits && pData.portraits.attack;
+    if (portrait) {
+      g.drawImage(portrait, 0, 0, 48, 48);
+    }
+    return c;
+  }
+
+  function showCodexModal() {
+    modalOpen = true;
+    codexOpen = true;
+    activeModalKind = 'codex';
+    activePickHandlers = [];
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+
+    const discoveredSet = (sim.prog && sim.prog.discovered) || new Set();
+    let discoveredCount = 0;
+    for (let i = 0; i < COMBO_ORDER.length; i++) {
+      if (discoveredSet.has(COMBO_ORDER[i])) discoveredCount++;
+    }
+
+    elModalTitle.textContent = 'COMBO PLAYBILL';
+    elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos discovered. Press C or Esc to close.`;
+
+    const wrap = document.createElement('div');
+    wrap.style.gridColumn = '1 / -1';
+
+    const sections = [
+      { title: 'CORE PHYSICS', tier: 'core' },
+      { title: 'RELIC-UNLOCKED COMBOS', tier: 'relic' }
+    ];
+
+    sections.forEach((sec) => {
+      const box = document.createElement('div');
+      box.className = 'codex-section';
+      const head = document.createElement('div');
+      head.className = 'codex-heading';
+      head.textContent = sec.title;
+      box.appendChild(head);
+
+      const grid = document.createElement('div');
+      grid.className = 'codex-grid';
+
+      COMBO_ORDER.forEach((id) => {
+        const entry = COMBO_CODEX[id];
+        if (!entry || entry.tier !== sec.tier) return;
+        const discovered = discoveredSet.has(id);
+        const hasPersonas = id === 'counter'
+          ? isCounterUnlocked(sim.prog)
+          : (entry.personas || []).every((pid) => isPersonaUnlocked(sim.prog, pid));
+        const unlocked = sim.hasComboUnlocked(id);
+
+        const card = document.createElement('div');
+        card.className = 'codex-card' + (discovered ? '' : ' undiscovered');
+        if (discovered && entry.accent) card.style.borderColor = entry.accent;
+
+        const top = document.createElement('div');
+        top.className = 'codex-card-top';
+        top.appendChild(drawDiagramCanvas(entry.diagram || id, discovered ? entry.accent : '#554457'));
+
+        const status = document.createElement('span');
+        status.className = 'mcard-tag' + (discovered ? ' unlock' : '');
+        if (discovered) status.textContent = 'ACTIVE';
+        else if (!hasPersonas) status.textContent = 'LOCKED';
+        else if (entry.tier === 'relic' && !unlocked) status.textContent = 'NEEDS RELIC';
+        else status.textContent = 'UNDISCOVERED';
+        top.appendChild(status);
+        card.appendChild(top);
+
+        const title = document.createElement('div');
+        title.className = 'codex-card-title';
+        if (discovered && entry.accent) title.style.color = entry.accent;
+        title.textContent = discovered ? entry.name : '???';
+        card.appendChild(title);
+
+        const formula = document.createElement('div');
+        formula.className = 'codex-card-formula';
+        formula.textContent = discovered
+          ? entry.formula
+          : (id === 'counter' ? 'SHIFT PARRY = ???' : `${(entry.personas || []).map((pid) => pid.toUpperCase()).join(' + ')} = ???`);
+        card.appendChild(formula);
+
+        const spiel = document.createElement('div');
+        spiel.className = 'codex-card-spiel';
+        if (discovered) spiel.textContent = entry.spiel;
+        else if (!hasPersonas) spiel.textContent = id === 'counter' ? 'Clear Scene 1-1 to unlock Timing Counter.' : 'Unlock these personas to discover this combo.';
+        else if (entry.tier === 'relic' && !unlocked) spiel.textContent = 'Equip a matching House Rule relic to unlock.';
+        else spiel.textContent = 'Trigger in combat to record on the Playbill.';
+        card.appendChild(spiel);
+
+        grid.appendChild(card);
+      });
+
+      box.appendChild(grid);
+      wrap.appendChild(box);
+    });
+
+    elModalCards.appendChild(wrap);
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'accent';
+    closeBtn.style.cssText = 'padding:8px 16px;font-size:11px;';
+    closeBtn.textContent = '[C / Esc] Close Playbill';
+    closeBtn.addEventListener('click', closeModal);
+    elModalActions.appendChild(closeBtn);
+
+    elModal.classList.add('show');
+    syncLegendAndButtons();
+  }
+
+  function toggleCodex() {
+    if (modalOpen && !codexOpen) return;
+    if (codexOpen) closeModal();
+    else showCodexModal();
   }
 
   function showModal(modal) {
@@ -153,7 +298,13 @@ function bootParahuma() {
       syncRelicBar();
       return;
     }
+    if (modal.kind === 'codex') {
+      showCodexModal();
+      return;
+    }
     modalOpen = true;
+    codexOpen = false;
+    activeModalKind = modal.kind;
     activePickHandlers = [];
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
@@ -172,15 +323,12 @@ function bootParahuma() {
         btn.type = 'button';
         btn.className = 'mcard';
         btn.style.borderColor = choice.def.accent;
+
         const head = document.createElement('div');
         head.className = 'mcard-head';
-        const leftWrap = document.createElement('div');
-        leftWrap.style.cssText = 'display:flex;align-items:center;gap:8px;';
-        leftWrap.appendChild(drawRelicIconCanvas(choice.def.icon, choice.def.accent));
         const nm = document.createElement('div');
         nm.className = 'mcard-name';
         nm.textContent = choice.def.name;
-        leftWrap.appendChild(nm);
         const pill = document.createElement('span');
         pill.className = 'mcard-pill';
         const slotKey = choice.pair || choice.slot || (isBridge ? 'bridge' : (isFootwork ? 'footwork' : 'snip_von'));
@@ -190,8 +338,21 @@ function bootParahuma() {
           : (choice.isBridge
             ? 'BRIDGE RELIC'
             : (choice.isUpgrade ? 'LV.2 UPGRADE' : slotLabel));
-        head.appendChild(leftWrap);
+        head.appendChild(nm);
         head.appendChild(pill);
+        btn.appendChild(head);
+
+        btn.appendChild(drawDiagramCanvas(choice.def.diagram || choice.id, choice.def.accent));
+
+        const triggerTag = choice.triggerTag || choice.def.triggerTag;
+        const unlocksCombo = choice.unlocksCombo || choice.def.unlocksCombo;
+        if (triggerTag) {
+          const tag = document.createElement('span');
+          const isNewUnlock = !!(unlocksCombo && !sim.hasComboUnlocked(unlocksCombo));
+          tag.className = 'mcard-tag' + (isNewUnlock ? ' unlock' : '');
+          tag.textContent = triggerTag;
+          btn.appendChild(tag);
+        }
 
         const desc = document.createElement('div');
         desc.className = 'mcard-desc';
@@ -203,7 +364,6 @@ function bootParahuma() {
         keyHint.className = 'mcard-key';
         keyHint.textContent = `[${idx + 1}] Select`;
 
-        btn.appendChild(head);
         btn.appendChild(desc);
         btn.appendChild(keyHint);
         const pick = () => {
@@ -214,6 +374,61 @@ function bootParahuma() {
         activePickHandlers.push(pick);
         elModalCards.appendChild(btn);
       });
+    } else if (modal.kind === 'unlock' || modal.kind === 'hijack') {
+      const isHijack = modal.kind === 'hijack';
+      elModalTitle.textContent = modal.title || (isHijack ? 'HIJACK! SNIP TAKES THE STAGE' : 'NEW KIT UNLOCKED');
+      elModalSub.textContent = modal.sub || '';
+
+      if (isHijack) {
+        const hero = document.createElement('div');
+        hero.className = 'hijack-hero';
+        hero.style.gridColumn = '1 / -1';
+        hero.appendChild(drawHijackPortraitCanvas(modal.personaId || 'snip'));
+        const quote = document.createElement('div');
+        quote.className = 'hijack-quote';
+        quote.textContent = modal.quote || 'TERRIBLE FIT. MOVE OVER.';
+        hero.appendChild(quote);
+        elModalCards.appendChild(hero);
+      }
+
+      (modal.items || []).forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'mcard';
+        card.style.borderColor = item.accent || '#ffcb47';
+        card.style.cursor = 'default';
+
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.style.color = item.accent || '#ffcb47';
+        nm.textContent = item.name;
+        head.appendChild(nm);
+        card.appendChild(head);
+
+        card.appendChild(drawDiagramCanvas(item.diagram || item.name, item.accent || '#ffcb47'));
+
+        const desc = document.createElement('div');
+        desc.className = 'mcard-desc';
+        desc.textContent = item.desc || '';
+        card.appendChild(desc);
+
+        elModalCards.appendChild(card);
+      });
+
+      const contBtn = document.createElement('button');
+      contBtn.type = 'button';
+      contBtn.className = 'accent';
+      contBtn.style.cssText = 'padding:10px 18px;font-size:12px;';
+      contBtn.textContent = isHijack ? '[Space / Enter] TAKE THE STAGE' : '[Space / Enter] CONTINUE';
+      const goNext = () => {
+        sim.continueUnlockModal();
+        syncLegendAndButtons();
+        syncRelicBar();
+      };
+      contBtn.addEventListener('click', goNext);
+      activePickHandlers.push(goNext);
+      elModalActions.appendChild(contBtn);
     } else if (modal.kind === 'fork') {
       const act = (sim.run && sim.run.act) || 1;
       elModalTitle.textContent = modal.title || `ACT ${act} PLAYBILL FORK — PICK NEXT SCENE`;
@@ -342,14 +557,32 @@ function bootParahuma() {
     }
 
     elModal.classList.add('show');
+    syncLegendAndButtons();
     syncRelicBar();
   }
 
   sim.onModalChange = showModal;
+  sim.onDiscovery = showDiscoveryToast;
 
-  // Intercept 1–3 / Enter cleanly when modal is open so persona shifts never leak!
+  // Intercept modal keys cleanly so gameplay actions never leak while paused!
   window.addEventListener('keydown', (e) => {
     if (!modalOpen) return;
+    if (codexOpen) {
+      if (e.code === 'Escape' || e.code === 'KeyC') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        closeModal();
+      }
+      return;
+    }
+    if (activeModalKind === 'unlock' || activeModalKind === 'hijack') {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (activePickHandlers[0]) activePickHandlers[0]();
+      }
+      return;
+    }
     if (['Digit1', 'Digit2', 'Digit3', 'Enter', 'Space'].includes(e.code)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -358,36 +591,21 @@ function bootParahuma() {
     }
   }, true);
 
-  function syncLegendAndButtons() {
-    const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
-    btnMode.textContent = labels[sim.mode] || 'Mode: Run';
-    btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss');
-    btnDebug.classList.toggle('on', renderer.debug);
-    btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
-    btnSfx.classList.toggle('on', sfx.enabled);
-
-    elLegend.innerHTML =
-      `<span><kbd>WASD</kbd> Move</span>` +
-      `<span><kbd>LMB</kbd> ${per.primary.name}</span>` +
-      `<span><kbd>RMB/Q/E</kbd> Spells</span>` +
-      `<span><kbd>R</kbd> Encore</span>` +
-      `<span><kbd>F/1-3/Wheel</kbd> Shift</span>` +
-      `<span><kbd>Space</kbd> Dash</span>` +
-      `<span><kbd>Shift</kbd> Counter</span>`;
-  }
-
   let lastPersonaIdx = sim.player.personaIndex;
   let lastEndState = false;
   const doToggleDebug = () => { renderer.toggleDebug(); syncLegendAndButtons(); canvas.focus({ preventScroll: true }); };
   const doToggleMode = () => { sim.toggleMode(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
+  const doToggleKit = () => { sim.setFullKit(!sim.prog.fullKit); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
   const doReset = () => { sim.reset(); syncLegendAndButtons(); syncRelicBar(); canvas.focus({ preventScroll: true }); };
 
   input.on('debug', doToggleDebug);
   input.on('mode', doToggleMode);
+  input.on('codex', toggleCodex);
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);
   btnMode.addEventListener('click', doToggleMode);
+  btnKit.addEventListener('click', doToggleKit);
+  btnCodex.addEventListener('click', toggleCodex);
   btnReset.addEventListener('click', doReset);
   btnSfx.addEventListener('click', () => {
     sfx.setEnabled(!sfx.enabled);

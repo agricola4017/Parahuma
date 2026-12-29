@@ -1,5 +1,6 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
@@ -1222,7 +1223,7 @@ export class GameRenderer {
       pxRect(ctx, 34, 16, Math.round(50 * encPct), 6, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
       if (encPct > 0.08) pxRect(ctx, 34, 16, Math.round(50 * encPct), 1, encReady ? '#ffffff' : PAL.brassLight);
     }
-    if (encReady) pxText(ctx, 'R!', 86, 16, PAL.brassLight, null);
+    if (encReady && isSlotUnlocked(sim.prog, 'r')) pxText(ctx, 'R!', 86, 16, PAL.brassLight, null);
 
     // Comic Quote Bark Banner (only appears on payoffs/breaks/fracture during Boss fights!)
     const bark = sim.barks.current;
@@ -1245,15 +1246,25 @@ export class GameRenderer {
     pxRect(ctx, 113, 4, 94, 1, PAL.brass);
     PERSONA_ORDER.forEach((key, idx) => {
       const tab = PERSONAS[key];
-      const act = idx === p.personaIndex;
+      const unlocked = isPersonaUnlocked(sim.prog, key);
+      const act = unlocked && idx === p.personaIndex;
       const tx = 117 + idx * 30;
+      if (!unlocked) {
+        pxText(ctx, `${idx + 1}:???`, tx, 7, '#4a3a4d', null);
+        for (let s = 0; s < 3; s++) {
+          pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, '#1e1620');
+        }
+        return;
+      }
       if (act) pxRect(ctx, tx - 2, 6, 26, 7, tab.accent);
       pxText(ctx, `${idx + 1}:${tab.short}`, tx, 7, act ? PAL.ink : tab.accent, null);
       // 3x 6x1 cooldown readiness ticks underneath each tab!
       const sc = p.cds[key];
       const slotKeys = ['q', 'w', 'e'];
       for (let s = 0; s < 3; s++) {
-        pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, sc[slotKeys[s]] <= 0 ? tab.accent : '#2e2230');
+        const sk = slotKeys[s];
+        const tickCol = !isSlotUnlocked(sim.prog, sk) ? '#1e1620' : (sc[sk] <= 0 ? tab.accent : '#2e2230');
+        pxRect(ctx, tx - 1 + s * 8, 14, 6, 1, tickCol);
       }
     });
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT` : sim.getRoomLabel();
@@ -1323,10 +1334,11 @@ export class GameRenderer {
     }
 
     // Top-right Dash pips & Counter state
+    const ctrUnlocked = isCounterUnlocked(sim.prog);
     pxRect(ctx, WORLD_W - 64, 3, 60, 15, PAL.ink);
     pxRect(ctx, WORLD_W - 63, 4, 58, 13, PAL.hudBg);
-    pxRect(ctx, WORLD_W - 63, 4, 58, 1, p.ctrCd <= 0 ? PAL.mint : PAL.wallTrim);
-    pxText(ctx, 'CTR', WORLD_W - 60, 8, p.ctrCd <= 0 ? PAL.mint : PAL.parchmentSh, null);
+    pxRect(ctx, WORLD_W - 63, 4, 58, 1, !ctrUnlocked ? '#3a2a38' : (p.ctrCd <= 0 ? PAL.mint : PAL.wallTrim));
+    pxText(ctx, 'CTR', WORLD_W - 60, 8, !ctrUnlocked ? '#3a2a38' : (p.ctrCd <= 0 ? PAL.mint : PAL.parchmentSh), null);
     pxText(ctx, 'DS', WORLD_W - 35, 8, PAL.parchmentSh, null);
     for (let i = 0; i < 2; i++) {
       pxRect(ctx, WORLD_W - 22 + i * 7, 8, 5, 5, i < p.dashCharges ? PAL.mint : '#2b2029');
@@ -1353,11 +1365,17 @@ export class GameRenderer {
       const sp = per.spells[sk];
       const sx = 72 + i * 44;
       const sy = WORLD_H - 14;
+      const unlocked = isSlotUnlocked(sim.prog, sk);
+      pxRect(ctx, sx, sy, 43, 12, PAL.hudBg);
+      if (!unlocked) {
+        pxStrokeRect(ctx, sx, sy, 43, 12, '#2b2029');
+        pxText(ctx, `${labels[i]}:LOCK`, sx + 21, sy + 3, '#554457', null, 'center');
+        continue;
+      }
       const isUlt = sk === 'r';
       const cd = isUlt ? 0 : p.cds[per.id][sk];
       const ready = isUlt ? p.encore >= p.maxEncore : cd <= 0;
 
-      pxRect(ctx, sx, sy, 43, 12, PAL.hudBg);
       if (!isUlt && cd > 0) {
         const wipeH = Math.max(1, Math.round(10 * Math.min(1, cd / sp.cd)));
         pxRect(ctx, sx + 1, sy + 11 - wipeH, 41, wipeH, 'rgba(6,4,10,0.78)');
@@ -1391,7 +1409,17 @@ export class GameRenderer {
     }
 
     if (!sim.started && !sim.dead && !sim.bossVictory) {
-      const hint = 'WASD MOVE | LMB ATK | RMB/Q/E SPELLS | R ENCORE';
+      const hintParts = ['WASD MOVE', 'LMB ATK'];
+      if (isSlotUnlocked(sim.prog, 'e')) hintParts.push('RMB/Q/E SPELLS');
+      else if (isSlotUnlocked(sim.prog, 'w')) hintParts.push('RMB/Q SPELLS');
+      else if (isSlotUnlocked(sim.prog, 'q')) hintParts.push('RMB SPELL');
+      if (isSlotUnlocked(sim.prog, 'r')) hintParts.push('R ENCORE');
+      if (!isSlotUnlocked(sim.prog, 'w')) {
+        hintParts.push('F SHIFT');
+        hintParts.push('SPACE DASH');
+      }
+      if (ctrUnlocked) hintParts.push('SHIFT PARRY');
+      const hint = hintParts.join(' | ');
       const hintW = pxTextWidth(hint) + 14;
       const hintX = Math.round(WORLD_W / 2 - hintW / 2);
       pxRect(ctx, hintX, WORLD_H - 29, hintW, 12, PAL.ink);

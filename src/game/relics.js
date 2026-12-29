@@ -1,6 +1,8 @@
 // 3-Persona-Pair Levelled Relics ("House Rules") + Footwork Relics
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
+import { isPersonaUnlocked, isSlotUnlocked } from './progression.js';
+
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
 export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'footwork', 'bridge'];
 export const FOOTWORK_IDS = ['quick_change', 'stage_left'];
@@ -21,9 +23,13 @@ export const RELICS = {
     slot: 'snip_von',
     name: 'Loose Thread',
     icon: 'needle',
+    diagram: 'loose_thread',
+    triggerTag: 'UNLOCKS CARVE',
+    unlocksCombo: 'carve',
+    requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Wall-Splats, Wall-Pins & Lunge crashes drop a Pin (max 2 live).',
-    desc2: 'Dropped Pins last +2.5s and deal +3 damage when impaled.'
+    desc1: 'Unlocks CARVE! (14!). Wall-Splats drop a Pin.',
+    desc2: 'Dropped Pins last +2.5s & deal +3.'
   },
   coat_check: {
     id: 'coat_check',
@@ -31,9 +37,13 @@ export const RELICS = {
     slot: 'snip_von',
     name: 'Coat Check',
     icon: 'cloak',
+    diagram: 'coat_check',
+    triggerTag: 'UNLOCKS MANTLE',
+    unlocksCombo: 'mantle',
+    requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Leaving VON flings worn Mantle needles 60px along aim as Pins/Prisms.',
-    desc2: 'Flung needles apply bleed and tug nearby hanging slugs inward.'
+    desc1: 'Unlocks MANTLE! Leaving VON flings needles 60px.',
+    desc2: 'Flung Pins apply bleed & tug slugs.'
   },
   return_stitch: {
     id: 'return_stitch',
@@ -41,9 +51,13 @@ export const RELICS = {
     slot: 'snip_von',
     name: 'Return Stitch',
     icon: 'needle',
+    diagram: 'return_stitch',
+    triggerTag: 'UNLOCKS CARVE',
+    unlocksCombo: 'carve',
+    requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Lance hitting a wall sticks as a Pin for 2.5s (once per needle).',
-    desc2: 'Garrote reels stuck Pins to 30px in front of you.'
+    desc1: 'Unlocks CARVE! Wall-hit lances stick as Pins.',
+    desc2: 'Garrote reels stuck Pins to you.'
   },
   lined_coat: {
     id: 'lined_coat',
@@ -51,9 +65,13 @@ export const RELICS = {
     slot: 'snip_von',
     name: 'Lined Coat',
     icon: 'cloak',
+    diagram: 'lined_coat',
+    triggerTag: 'UNLOCKS MANTLE',
+    unlocksCombo: 'mantle',
+    requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Mantle needle shredding a bullet drops as a Pin.',
-    desc2: 'Dropped Pin lands 30px toward shooter lined up for Impale.'
+    desc1: 'Unlocks MANTLE! Shredded bullets drop a Pin.',
+    desc2: 'Dropped Pin lands 30px toward shooter.'
   },
   double_booking: {
     id: 'double_booking',
@@ -61,9 +79,13 @@ export const RELICS = {
     slot: 'rig_von',
     name: 'Double Booking',
     icon: 'ricochet',
+    diagram: 'double_booking',
+    triggerTag: 'BOOST UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'VON-boosted player slugs bounce once off walls/pillars (poise once).',
-    desc2: 'Rebounded slugs gain +1 pierce and detonate mines on bounce.'
+    desc1: 'Boosted slugs bounce once off walls & pillars.',
+    desc2: 'Rebounds add +1 pierce & blast mines.'
   },
   chain_letter: {
     id: 'chain_letter',
@@ -71,9 +93,13 @@ export const RELICS = {
     slot: 'rig_von',
     name: 'Chain Letter',
     icon: 'mine',
+    diagram: 'chain_letter',
+    triggerTag: 'BOOM UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['rig', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Each chained mine blast after the first spawns a hovering slug.',
-    desc2: 'Chained blasts shove nearby mines 40px toward the nearest enemy.'
+    desc1: 'Chained mine blasts drop a hovering slug.',
+    desc2: 'Blasts shove nearby mines toward foes.'
   },
   high_roller: {
     id: 'high_roller',
@@ -81,9 +107,13 @@ export const RELICS = {
     slot: 'rig_von',
     name: 'High Roller',
     icon: 'dice',
+    diagram: 'high_roller',
+    triggerTag: 'UNLOCKS JACKPOT',
+    unlocksCombo: 'jackpot',
+    requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#dfa43a',
-    desc1: 'Punching a die launches it at 280px/s and Jackpots on first body or wall.',
-    desc2: 'Its 2 Jackpot slugs fly back toward VON.'
+    desc1: 'Punching a Die launches it into a JACKPOT blast.',
+    desc2: 'Jackpot slugs fly back toward VON.'
   },
   table_flip: {
     id: 'table_flip',
@@ -91,9 +121,13 @@ export const RELICS = {
     slot: 'rig_von',
     name: 'Table Flip',
     icon: 'mine',
+    diagram: 'table_flip',
+    triggerTag: 'DECREE UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#5ee0a8',
-    desc1: 'Royal Decree flings mines 70px outward, blowing on contact or at end.',
-    desc2: 'Flung mine carries first non-boss enemy with it.'
+    desc1: 'Royal Decree flings mines 70px outward.',
+    desc2: 'Flung mine drags first non-boss foe.'
   },
   house_edge: {
     id: 'house_edge',
@@ -101,9 +135,13 @@ export const RELICS = {
     slot: 'snip_rig',
     name: 'House Edge',
     icon: 'prism',
+    diagram: 'house_edge',
+    triggerTag: 'UNLOCKS BANK-SHOT',
+    unlocksCombo: 'bank',
+    requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Bank-Shots hitting enemies drop 1 hovering slug beside them (no re-bank).',
-    desc2: 'Bank-Shot prism hop range increases by +35px.'
+    desc1: 'Unlocks BANK-SHOT! Bank hits drop a slug.',
+    desc2: 'Bank-Shot chains +35px farther.'
   },
   split_pot: {
     id: 'split_pot',
@@ -111,9 +149,13 @@ export const RELICS = {
     slot: 'snip_rig',
     name: 'Split the Pot',
     icon: 'dice',
+    diagram: 'split_pot',
+    triggerTag: 'UNLOCKS JACKPOT',
+    unlocksCombo: 'jackpot',
+    requires: { personas: ['snip', 'rig'], slots: ['w'] },
     accent: '#ff3d9a',
-    desc1: 'SNIP slashing a Loaded Die splits it once into 2 dice (shared refund).',
-    desc2: 'Split dice start rolling at face 4+ for higher Jackpot odds.'
+    desc1: 'Unlocks JACKPOT! Slash a Die to split into 2.',
+    desc2: 'Split dice start rolling at 4+.'
   },
   marked_deck: {
     id: 'marked_deck',
@@ -121,8 +163,12 @@ export const RELICS = {
     slot: 'snip_rig',
     name: 'Marked Deck',
     icon: 'prism',
+    diagram: 'marked_deck',
+    triggerTag: 'UNLOCKS BANK-SHOT',
+    unlocksCombo: 'bank',
+    requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'RIG razor card marks target so Bank-Shots seek it over nearer foes and mines.',
+    desc1: 'Unlocks BANK-SHOT! Card hits mark homing targets.',
     desc2: 'Banked mark cannot turn for 0.5s.'
   },
   long_fuse: {
@@ -131,9 +177,13 @@ export const RELICS = {
     slot: 'snip_rig',
     name: 'Long Fuse',
     icon: 'needle',
+    diagram: 'long_fuse',
+    triggerTag: 'UNLOCKS CUT FUSE',
+    unlocksCombo: 'cut_fuse',
+    requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
-    desc1: 'Cut-Fuse mine trails thread for 1.2s dragging crossing enemies 40px to mine.',
-    desc2: 'Slashing the thread detonates mine on demand.'
+    desc1: 'Unlocks CUT FUSE! Slashed mines trail snare thread.',
+    desc2: 'Slash thread to detonate on demand.'
   },
   quick_change: {
     id: 'quick_change',
@@ -141,9 +191,13 @@ export const RELICS = {
     slot: 'footwork',
     name: 'Quick Change',
     icon: 'cloak',
+    diagram: 'quick_change',
+    triggerTag: 'FOOTWORK',
+    unlocksCombo: null,
+    requires: {},
     accent: '#5ee0a8',
-    desc1: 'Shift-Stepping through enemy bullet steals it as hovering slug (1 per shift, excludes Soloist Orb).',
-    desc2: 'Dashes steal too (max 2 stolen live).'
+    desc1: 'Shift-Step through bullets to steal as slugs.',
+    desc2: 'Dashes steal too (max 2 live).'
   },
   stage_left: {
     id: 'stage_left',
@@ -151,9 +205,13 @@ export const RELICS = {
     slot: 'footwork',
     name: 'Stage Left',
     icon: 'ricochet',
+    diagram: 'stage_left',
+    triggerTag: 'FOOTWORK',
+    unlocksCombo: null,
+    requires: {},
     accent: '#f2e5c6',
-    desc1: 'Wall-Kick shoves slugs/pins/mines within 40px along kick by 50px.',
-    desc2: 'Shoved objects last 1.0s longer (once each).'
+    desc1: 'Wall-Kick shoves nearby setups 50px forward.',
+    desc2: 'Shoved objects last +1.0s once.'
   },
   plus_one: {
     id: 'plus_one',
@@ -163,8 +221,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Plus One',
     icon: 'ricochet',
+    diagram: 'plus_one',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Impale lance boosts the first hovering slug it crosses (10 dmg, comped, 1.5s CD).',
+    desc1: 'Impale lance boosts first crossed slug (1.5s CD).',
     desc2: ''
   },
   trapdoor_clause: {
@@ -175,8 +237,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Trapdoor Clause',
     icon: 'mine',
+    diagram: 'trapdoor_clause',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Wall-Pins drop an armed Chip-Mine 22px in front of the victim (comped, 1.5s CD).',
+    desc1: 'Wall-Pins drop an armed Chip-Mine (1.5s CD).',
     desc2: ''
   },
   lost_property: {
@@ -187,8 +253,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Lost Property',
     icon: 'needle',
+    diagram: 'lost_property',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Spent Trick-Pin prisms revert to a Pin for 2.5s (no re-prism, 1.5s CD).',
+    desc1: 'Spent Trick-Pins revert to Pins for 2.5s (1.5s CD).',
     desc2: ''
   },
   coat_tails: {
@@ -199,8 +269,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Coat Tails',
     icon: 'cloak',
+    diagram: 'coat_tails',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Blade Shatter drops its used needle 26px behind target for 3s (comped, 1.5s CD).',
+    desc1: 'Blade Shatter drops its needle behind target (1.5s CD).',
     desc2: ''
   },
   side_bet: {
@@ -211,8 +285,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Side Bet',
     icon: 'dice',
+    diagram: 'side_bet',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Bank-Shots can target a Loaded Die after mines to force Jackpot (1.5s CD).',
+    desc1: 'Bank-Shots can trigger Loaded Die Jackpots (1.5s CD).',
     desc2: ''
   },
   refund_window: {
@@ -223,8 +301,12 @@ export const RELICS = {
     maxLevel: 1,
     name: 'Refund Window',
     icon: 'prism',
+    diagram: 'refund_window',
+    triggerTag: 'BRIDGE',
+    unlocksCombo: null,
+    requires: {},
     accent: '#ffcb47',
-    desc1: 'Overcharged mine blasts turn up to 3 enemy bullets into hovering slugs (comped, 1.5s CD).',
+    desc1: 'Overcharged blasts convert 3 bullets to slugs (1.5s CD).',
     desc2: ''
   }
 };
@@ -252,6 +334,40 @@ function RLC_shuffle(arr) {
   return out;
 }
 
+function RLC_isRelicAllowed(def, prog) {
+  if (!def) return false;
+  if (!prog || prog.fullKit) return true;
+  const req = def.requires;
+  if (!req) return true;
+  if (req.personas) {
+    for (let i = 0; i < req.personas.length; i++) {
+      if (!isPersonaUnlocked(prog, req.personas[i])) return false;
+    }
+  }
+  if (req.slots) {
+    for (let i = 0; i < req.slots.length; i++) {
+      if (!isSlotUnlocked(prog, req.slots[i])) return false;
+    }
+  }
+  return true;
+}
+
+function RLC_makeCard(id, pair, level, extra = {}) {
+  const def = RELICS[id];
+  const card = {
+    id,
+    pair,
+    slot: (def && def.slot) || pair,
+    level,
+    isUpgrade: !!extra.isUpgrade,
+    unlocksCombo: (def && def.unlocksCombo) || null,
+    def
+  };
+  if (extra.isRecast) card.isRecast = true;
+  if (extra.isBridge) card.isBridge = true;
+  return card;
+}
+
 function RLC_makeHealFallback(pair, desc1) {
   return {
     id: '__encore_heal',
@@ -260,6 +376,7 @@ function RLC_makeHealFallback(pair, desc1) {
     level: 1,
     isUpgrade: false,
     isFallback: true,
+    unlocksCombo: null,
     def: {
       id: '__encore_heal',
       name: 'Encore Recovery',
@@ -322,15 +439,7 @@ export function rollBridgeChoices(state) {
     else others.push(id);
   }
   const picked = RLC_shuffle(preferred).concat(RLC_shuffle(others)).slice(0, 3);
-  return picked.map((id) => ({
-    id,
-    pair: 'bridge',
-    slot: 'bridge',
-    level: 1,
-    isUpgrade: false,
-    isBridge: true,
-    def: RELICS[id]
-  }));
+  return picked.map((id) => RLC_makeCard(id, 'bridge', 1, { isBridge: true }));
 }
 
 function RLC_replaceNonBias(choices, card, biasPair) {
@@ -352,19 +461,20 @@ function RLC_replaceNonBias(choices, card, biasPair) {
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const biasPair = opts && opts.biasPair && RELIC_PAIRS.includes(opts.biasPair) ? opts.biasPair : null;
   const allowRecast = !!(opts && opts.allowRecast);
+  const prog = opts && opts.prog ? opts.prog : null;
   const choices = [];
-  const openPairs = RELIC_PAIRS.filter((pair) => !state.slots[pair]);
+  const allowedPool = (pair) => RLC_BY_PAIR[pair].filter((id) => RLC_isRelicAllowed(RELICS[id], prog));
+  const openPairs = RELIC_PAIRS.filter((pair) => !state.slots[pair] && allowedPool(pair).length > 0);
   const upgradeable = RELIC_PAIRS
     .map((pair) => state.slots[pair])
-    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2));
+    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog));
 
   // Fill open pairs with 1 Lv.1 choice each
   for (let i = 0; i < openPairs.length; i++) {
     const pair = openPairs[i];
-    const pool = RLC_BY_PAIR[pair];
+    const pool = allowedPool(pair);
     const pickId = pool[Math.floor(Math.random() * pool.length)];
-    const def = RELICS[pickId];
-    choices.push({ id: pickId, pair, slot: pair, level: 1, isUpgrade: false, def });
+    choices.push(RLC_makeCard(pickId, pair, 1));
   }
 
   // Add up to 1 Lv.2 upgrade card for an already-equipped Lv.1 relic
@@ -372,7 +482,7 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
     const biasUp = biasPair ? upgradeable.find((entry) => RELICS[entry.id] && RELICS[entry.id].pair === biasPair) : null;
     const up = biasUp || upgradeable[Math.floor(Math.random() * upgradeable.length)];
     const def = RELICS[up.id];
-    const card = { id: up.id, pair: def.pair, slot: def.slot || def.pair, level: 2, isUpgrade: true, def };
+    const card = RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true });
     RLC_replaceNonBias(choices, card, biasPair);
   }
 
@@ -381,44 +491,54 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
     const up = upgradeable[i];
     if (choices.some((c) => c.id === up.id)) continue;
     const def = RELICS[up.id];
-    choices.push({ id: up.id, pair: def.pair, slot: def.slot || def.pair, level: 2, isUpgrade: true, def });
+    choices.push(RLC_makeCard(up.id, def.pair, 2, { isUpgrade: true }));
   }
 
   // Ensure at least 1 card belongs to biasPair if open or upgradeable
   if (biasPair && !choices.some((c) => c.pair === biasPair)) {
     const cur = state.slots[biasPair];
     if (!cur) {
-      const pool = RLC_BY_PAIR[biasPair];
-      const pickId = pool[Math.floor(Math.random() * pool.length)];
-      const def = RELICS[pickId];
-      RLC_replaceNonBias(choices, { id: pickId, pair: biasPair, slot: biasPair, level: 1, isUpgrade: false, def }, null);
-    } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2)) {
-      const def = RELICS[cur.id];
-      RLC_replaceNonBias(choices, { id: cur.id, pair: biasPair, slot: biasPair, level: cur.level + 1, isUpgrade: true, def }, null);
+      const pool = allowedPool(biasPair);
+      if (pool.length > 0) {
+        const pickId = pool[Math.floor(Math.random() * pool.length)];
+        RLC_replaceNonBias(choices, RLC_makeCard(pickId, biasPair, 1), null);
+      }
+    } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog)) {
+      RLC_replaceNonBias(choices, RLC_makeCard(cur.id, biasPair, cur.level + 1, { isUpgrade: true }), null);
     }
   }
 
-  // Optionally include 1 Recast card swapping any filled pair slot to a different relic at the same level
+  // Optionally include 1 Recast card swapping any filled pair slot to a different allowed relic at the same level
   if (allowRecast) {
-    const filledPairs = RELIC_PAIRS.filter((pair) => state.slots[pair]);
-    if (filledPairs.length > 0) {
-      const recastPair = filledPairs[Math.floor(Math.random() * filledPairs.length)];
+    const recastablePairs = RELIC_PAIRS.filter((pair) => {
+      const cur = state.slots[pair];
+      if (!cur) return false;
+      return allowedPool(pair).some((id) => id !== cur.id);
+    });
+    if (recastablePairs.length > 0) {
+      const recastPair = recastablePairs[Math.floor(Math.random() * recastablePairs.length)];
       const cur = state.slots[recastPair];
-      const alts = RLC_BY_PAIR[recastPair].filter((id) => id !== cur.id);
-      if (alts.length > 0) {
-        const altId = alts[Math.floor(Math.random() * alts.length)];
-        const def = RELICS[altId];
-        const recastCard = {
-          id: altId,
-          pair: recastPair,
-          slot: recastPair,
-          level: cur.level,
-          isUpgrade: false,
-          isRecast: true,
-          def
-        };
-        RLC_replaceNonBias(choices, recastCard, biasPair);
+      const alts = allowedPool(recastPair).filter((id) => id !== cur.id);
+      const altId = alts[Math.floor(Math.random() * alts.length)];
+      const recastCard = RLC_makeCard(altId, recastPair, cur.level, { isRecast: true });
+      RLC_replaceNonBias(choices, recastCard, biasPair);
+    }
+  }
+
+  // When fewer than 3 pairs are unlocked, fill up to 3 distinct choices from open unlocked pairs
+  if (choices.length < 3 && openPairs.length > 0) {
+    const extras = [];
+    for (let i = 0; i < openPairs.length; i++) {
+      const pair = openPairs[i];
+      const pool = allowedPool(pair);
+      for (let j = 0; j < pool.length; j++) {
+        const id = pool[j];
+        if (!choices.some((c) => c.id === id)) extras.push({ id, pair });
       }
+    }
+    const shuffled = RLC_shuffle(extras);
+    for (let i = 0; i < shuffled.length && choices.length < 3; i++) {
+      choices.push(RLC_makeCard(shuffled[i].id, shuffled[i].pair, 1));
     }
   }
 
@@ -433,24 +553,10 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
 export function rollFootworkChoices(state) {
   const cur = state && state.slots ? state.slots.footwork : null;
   if (!cur) {
-    return FOOTWORK_IDS.map((id) => ({
-      id,
-      pair: 'footwork',
-      slot: 'footwork',
-      level: 1,
-      isUpgrade: false,
-      def: RELICS[id]
-    }));
+    return FOOTWORK_IDS.map((id) => RLC_makeCard(id, 'footwork', 1));
   }
   if (cur.level < 2 && RELICS[cur.id]) {
-    return [{
-      id: cur.id,
-      pair: 'footwork',
-      slot: 'footwork',
-      level: 2,
-      isUpgrade: true,
-      def: RELICS[cur.id]
-    }];
+    return [RLC_makeCard(cur.id, 'footwork', 2, { isUpgrade: true })];
   }
   return [RLC_makeHealFallback('footwork', 'Footwork slot maxed! Restore +2 Hearts and +50 Encore.')];
 }

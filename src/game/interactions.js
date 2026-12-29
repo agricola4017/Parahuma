@@ -189,7 +189,7 @@ export class InteractionSystem {
   }
 
   // SNIP slash hook: cut a Chip-Mine fuse to slide it forward overcharged!
-  cutFuseTraps(ox, oy, arcAngle, arcRadius, halfSpread, traps, relics = null) {
+  cutFuseTraps(ox, oy, arcAngle, arcRadius, halfSpread, traps, relics = null, onCutFuse = null) {
     const lfLv = getRelicLevel(relics, 'long_fuse');
     let slid = 0;
     let lastX = ox;
@@ -214,6 +214,7 @@ export class InteractionSystem {
     if (slid > 0) {
       this.j.floatText(lastX, lastY - 10, slid > 1 ? `CUT FUSE X${slid}!` : 'CUT FUSE!', '#ff3d9a', 0.56, { kind: 'word' });
       this.sfx.slice();
+      if (onCutFuse) onCutFuse(slid);
     }
     return slid;
   }
@@ -414,11 +415,17 @@ export class InteractionSystem {
   // - VON  -> orbiting Blade-Mantle (VON-ONLY spinning knives within 30px!)
   // - RIG  -> grounded Trick-Pin ricochet prisms for Bank-Shot combos!
   // - SNIP -> stationary Pin-Needles (Coat Check flings worn needles 60px along aim!)
-  handleNeedlesOnShift(needles, player, newPersonaId, relics = null, enemies = [], slugs = []) {
+  handleNeedlesOnShift(needles, player, newPersonaId, relics = null, enemies = [], slugs = [], allowMantle = true, allowPrism = true) {
     const active = needles.filter((n) => n.mode !== 'lance');
     if (active.length === 0) return 0;
 
     if (newPersonaId === 'von') {
+      if (!allowMantle) {
+        active.forEach((n) => {
+          n.mode = 'pin';
+        });
+        return 0;
+      }
       let wrapped = 0;
       active.forEach((n) => {
         if (!n.noMantle && distBetween(player.x, player.y, n.x, n.y) <= 30) {
@@ -485,7 +492,7 @@ export class InteractionSystem {
         }
         flungIdx++;
       }
-      if (newPersonaId === 'rig') {
+      if (newPersonaId === 'rig' && allowPrism) {
         if (n.noPrism) {
           n.mode = 'pin';
         } else {
@@ -500,6 +507,13 @@ export class InteractionSystem {
         n.life = Math.max(n.life, 4.0);
       }
     });
+
+    if (newPersonaId === 'rig' && !allowPrism) {
+      if (coatLv >= 1 && flungIdx > 0) {
+        this.j.floatText(player.x, player.y - 18, 'COAT CHECK!', '#dfa43a', 0.6, { kind: 'word' });
+      }
+      return 0;
+    }
 
     if (newPersonaId === 'rig' && prismCount > 0) {
       this.j.floatText(player.x, player.y - 18, 'TRICK-PINS!', '#5ee0a8', 0.68, { kind: 'word' });

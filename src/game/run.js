@@ -1,4 +1,5 @@
 import { makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
+import { unlockScene1Milestone, unlockScene2Hijack } from './progression.js';
 
 export const RUN_STEPS = ['lobby', 'fork', 'scene2', 'footwork', 'dress', 'boss'];
 
@@ -95,7 +96,33 @@ export function makeIntermissionModal(runState) {
   };
 }
 
-export function getPostClearModal(runState) {
+export function makePostSceneRelicModal(runState, sceneIdx, prog = null) {
+  if (sceneIdx === 0) {
+    return {
+      kind: 'relic',
+      title: 'LOBBY CLEARED — PICK YOUR FIRST HOUSE RULE',
+      choices: rollRelicChoices(runState.relics, false, { prog }),
+      nextStep: 'fork',
+      healOnClose: false
+    };
+  }
+  if (sceneIdx === 1) {
+    const bonus = runState.pendingForkBonus || null;
+    const healBonus = bonus && bonus.healBonus ? bonus.healBonus : 0;
+    const biasPair = bonus ? bonus.biasPair : null;
+    return {
+      kind: 'relic',
+      title: healBonus ? 'SCENE 2 CLEARED — FILL OR UPGRADE (+' + healBonus + ' HEART)' : 'SCENE 2 CLEARED — FILL OR UPGRADE',
+      choices: rollRelicChoices(runState.relics, true, { biasPair, prog }),
+      nextStep: 'footwork',
+      healOnClose: healBonus > 0,
+      healAmount: healBonus
+    };
+  }
+  return null;
+}
+
+export function getPostClearModal(runState, prog = null) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
   const bonus = runState.pendingForkBonus || null;
@@ -105,7 +132,7 @@ export function getPostClearModal(runState) {
       return {
         kind: 'relic',
         title: 'TRAP ROOM CLEARED — UPGRADE OR RECAST',
-        choices: rollRelicChoices(runState.relics, true, { allowRecast: true }),
+        choices: rollRelicChoices(runState.relics, true, { allowRecast: true, prog }),
         nextStep: 'fork',
         healOnClose: false
       };
@@ -119,7 +146,8 @@ export function getPostClearModal(runState) {
         title: 'SCENE 2-2 CLEARED — UPGRADE OR RECAST',
         choices: rollRelicChoices(runState.relics, true, {
           biasPair: bonus ? bonus.biasPair : null,
-          allowRecast: true
+          allowRecast: true,
+          prog
         }),
         nextStep: 'dress',
         healOnClose: false
@@ -129,7 +157,7 @@ export function getPostClearModal(runState) {
       return {
         kind: 'relic',
         title: 'TECH REHEARSAL CLEARED (+1 HEART)',
-        choices: rollRelicChoices(runState.relics, true, { allowRecast: true }),
+        choices: rollRelicChoices(runState.relics, true, { allowRecast: true, prog }),
         nextStep: 'boss',
         healOnClose: true
       };
@@ -138,31 +166,18 @@ export function getPostClearModal(runState) {
   }
 
   if (idx === 0) {
-    return {
-      kind: 'relic',
-      title: 'LOBBY CLEARED — CHOOSE A HOUSE RULE',
-      choices: rollRelicChoices(runState.relics, false),
-      nextStep: 'fork',
-      healOnClose: false
-    };
+    if (prog && !prog.fullKit && !prog.slots.w) return unlockScene1Milestone(prog);
+    return makePostSceneRelicModal(runState, 0, prog);
   }
   if (idx === 1) {
-    const healBonus = bonus && bonus.healBonus ? bonus.healBonus : 0;
-    const biasPair = bonus ? bonus.biasPair : null;
-    return {
-      kind: 'relic',
-      title: healBonus ? `SCENE 2 CLEARED — FILL OR UPGRADE (+${healBonus} HEART)` : 'SCENE 2 CLEARED — FILL OR UPGRADE',
-      choices: rollRelicChoices(runState.relics, true, biasPair ? { biasPair } : {}),
-      nextStep: 'footwork',
-      healOnClose: healBonus > 0,
-      healAmount: healBonus
-    };
+    if (prog && !prog.fullKit && !prog.personas.snip) return unlockScene2Hijack(prog);
+    return makePostSceneRelicModal(runState, 1, prog);
   }
   if (idx === 2) {
     return {
       kind: 'relic',
       title: 'REHEARSAL CLEARED (+1 HEART)',
-      choices: rollRelicChoices(runState.relics, true),
+      choices: rollRelicChoices(runState.relics, true, { prog }),
       nextStep: 'boss',
       healOnClose: true
     };

@@ -71,6 +71,19 @@
 
 ---
 
+## Act 1 Onboarding Ramp & Combo Discovery (`src/game/progression.js`, `src/render/diagrams.js`)
+* **Dev Reset (`PERSIST_UNLOCKS = false`):** Unlocks reset on reload/Reset during dev (1-line flag flips to `localStorage` persistence for release). Top-bar **`Kit: Ramp / Full`** toggles full kit instantly.
+* **Milestone-Driven Ramp (Act 1):**
+  1. **`1-1 LOBBY`:** Starts with **`RIG + VON`**, **`LMB` + `RMB` only** — teaches `BOOST!` and `BOOM!` with minimal buttons.
+  2. **Scene 1 Clear Spotlight:** Unlocks **`Q` spells** (`Loaded Dice`, `Royal Decree`) + **Timing Counter (`Shift`)**, then offers `RIG × VON` Relics.
+  3. **Scene 2 Clear — SNIP Hijack Cut-In:** `"TERRIBLE FIT. MOVE OVER."` — unlocks **SNIP** (`LMB`/`RMB`/`Q`), **`E` spells**, and **`R` Encore Overdrives**, then opens `SNIP × VON` / `SNIP × RIG` relic pools + **Footwork**.
+  4. **`1-3 DRESS` & `1-4 PANNING`:** Full 3-persona playground leading into Lord Panning.
+* **2-Tier Relic-Unlocked Combos & Visual Clarity:**
+  * Always-on **Core Physics:** `BOOST`, `BOOM`, `COUNTER`, `IMPALE`, `SLICE`.
+  * **Relic-Unlocked Combos (Lv.1 unlocks, Lv.2 boosts/twists):** `BANK-SHOT` (*House Edge* / *Marked Deck*), `BLADE MANTLE` (*Coat Check* / *Lined Coat*), `FORCE JACKPOT` (*High Roller* / *Split the Pot*), `CARVE` (*Loose Thread* / *Return Stitch*), `CUT FUSE` (*Long Fuse*).
+  * Every relic card renders a **`64×28` pixel schematic diagram** + concise `triggerTag` (`UNLOCKS ...` highlighted) + punchy ≤10-word description.
+  * Landing any combo for the first time triggers a non-blocking **Discovery Toast** (`3.8s`) logged inside the **`[C]` Combo Playbill** (`???` mystery cards for undiscovered combos).
+
 ## Act 1 & Act 2 Run Mode (`src/game/run.js`, default `Mode: Run`)
 * **Act 1 — "Opening Night" (2-wave rooms):**
   1. **`1-1 LOBBY`** (`mainHall`): 2 waves of Ticket-Takers, Hecklers, and Brass Usher → Pick `1 of 3` `Lv.1` Relics.
