@@ -130,8 +130,10 @@ function bootParahuma() {
     const elapsed = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
+    if (juice.hitstopCd > 0) juice.hitstopCd = Math.max(0, juice.hitstopCd - elapsed);
     if (juice.hitstop > 0) {
       juice.hitstop -= elapsed;
+      accumulator = Math.min(accumulator, FIXED_DT);
       juice.update(elapsed * 0.25);
     } else {
       accumulator += elapsed;

@@ -199,6 +199,31 @@ export class GameRenderer {
 
   _drawNeedles(ctx, sim, foreground) {
     const sets = this.sprites.abilities.needles;
+    // Draw dashed mint sightlines linking pairs of RIG Trick-Pin prisms within 165px
+    if (!foreground) {
+      const prisms = [];
+      for (const n of sim.needles) if (n.mode === 'prism') prisms.push(n);
+      if (prisms.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(94, 224, 168, 0.52)';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        for (let i = 0; i < prisms.length; i++) {
+          for (let j = i + 1; j < prisms.length; j++) {
+            const a = prisms[i], b = prisms[j];
+            if (Math.hypot(b.x - a.x, b.y - a.y) <= 165) {
+              ctx.beginPath();
+              ctx.moveTo(Math.round(a.x), Math.round(a.y));
+              ctx.lineTo(Math.round(b.x), Math.round(b.y));
+              ctx.stroke();
+            }
+          }
+        }
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+
     for (const n of sim.needles) {
       const isFront = n.mode === 'lance' || n.mode !== 'mantle' || Math.sin(n.orbitAngle) >= 0;
       if (isFront !== foreground) continue;
@@ -217,6 +242,15 @@ export class GameRenderer {
         ctx.rotate(n.orbitAngle + Math.PI / 2);
         ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
         ctx.restore();
+      } else if (n.mode === 'prism') {
+        // RIG Trick-Pin ricochet prism (mint-gold ring + charge pips)
+        const f = sets.pin[Math.floor(sim.time * 8 + n.id) % sets.pin.length];
+        pxEllipseRing(ctx, n.x, n.y, 10 + Math.round(Math.sin(sim.time * 7)), 8, PAL.mint, 2, Math.floor(sim.time * 10));
+        ctx.drawImage(f, Math.round(n.x - f.width / 2), Math.round(n.y - f.height / 2));
+        const ch = n.ricochetCharges ?? 2;
+        for (let k = 0; k < ch; k++) {
+          pxRect(ctx, n.x - 3 + k * 4, n.y + 9, 2, 2, PAL.mintHi);
+        }
       } else {
         // Pin frames are pre-rotated to loop smoothly; do NOT rotate in code!
         const f = sets.pin[Math.floor(sim.time * 10 + n.id) % sets.pin.length];
@@ -371,6 +405,14 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Bank-shot ricochet laser beams
+    for (const bm of juice.beams) {
+      ctx.globalAlpha = Math.max(0.15, bm.life / bm.max);
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, bm.col, 3);
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, PAL.parchmentHi, 1);
+    }
+    ctx.globalAlpha = 1;
+
     for (const pt of juice.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
       pxRect(ctx, pt.x, pt.y, pt.size, pt.size, pt.col);
@@ -477,8 +519,11 @@ export class GameRenderer {
     }
 
     const mantleCount = sim.countMantleNeedles();
-    if (mantleCount > 0) {
+    const prismCount = sim.countPrismNeedles();
+    if (per.id === 'von' && mantleCount > 0) {
       pxText(ctx, `MANTLE:${mantleCount}`, 34, 29, PAL.magenta, PAL.ink);
+    } else if (per.id === 'rig' && prismCount > 0) {
+      pxText(ctx, `PRISMS:${prismCount}`, 34, 29, PAL.mint, PAL.ink);
     }
 
     if (!sim.started && !sim.dead) {

@@ -71,7 +71,7 @@ export function pxEllipse(ctx, cx, cy, rx, ry, col) {
 }
 
 export function pxEllipseRing(ctx, cx, cy, rx, ry, col, dash = 0, phase = 0) {
-  const steps = Math.max(20, Math.round(Math.max(rx, ry) * 6));
+  const steps = Math.min(64, Math.max(18, Math.round(Math.max(rx, ry) * 3.5)));
   ctx.fillStyle = col;
   for (let i = 0; i < steps; i++) {
     if (dash > 0 && Math.floor((i + phase) / dash) % 2 === 1) continue;

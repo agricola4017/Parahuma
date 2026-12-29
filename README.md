@@ -54,8 +54,9 @@ src/
 | `FORCE` → `SLUG` | **Hyper-Boost:** Redirects any bullet at `420 px/s` piercing `16!` rail-slug (detonates traps & walls) |
 | `FORCE` → `BLADE` (Pin) | **Impale Harpoon:** Launches hovering needle at `460 px/s` (`15!` pierce, **Wall-Pins** enemies for `1.35s`!) |
 | `BLADE` → `SLUG` | **Multi-Slice Spray:** Splits bullet into a `3`-pellet bleed fan (`5` pellets on 2nd slice; capped) |
+| `SLUG` → `PRISM` (**RIG**) | **Trick-Pin Bank-Shot:** Shifting to **RIG** turns Pin-Needles into linked ricochet prisms (`2` charges). Shooting one chains across prisms into the nearest Chip-Mine (`BANK-BOOM!`) or enemy (`12!/16!/20!` + `+10E`) |
 | `TRAP` + (`FORCE` / `Boosted SLUG` / `Lance` / `Flying Enemy`) | **Overcharged Detonation:** `18!` AoE blast, strong knockback, `0.06s` chain-detonates adjacent traps |
-| Shift with active `BLADE` needles | **Blade-Mantle:** Orbiting needles wrap the active persona (`4.5s`), blade-clamp **VON**'s fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
+| Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting needles wrap **VON** (`4.5s`), blade-clamp fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
 | **Timing Counter** (`Shift`/`F`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |

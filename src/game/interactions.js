@@ -12,8 +12,9 @@ export const TRAP_CHAIN_DELAY = 0.06;
  * SLUG + FORCE  -> Hyper-Boosted fiery rail-slug (420 px/s, piercing 16!)
  * BLADE + FORCE -> Impale Harpoon lance (460 px/s, piercing 15!, wall-pins enemies!)
  * SLUG + BLADE  -> Multi-Slice shrapnel bleed fan (3 -> 5 pellets, capped at 2)
+ * SLUG + PRISM (RIG) -> Trick-Pin Bank-Shot ricochet across prisms into Mines/Enemies!
  * TRAP + (FORCE | Boosted SLUG | Flying Enemy) -> Overcharged chain detonation (18!)
- * Active BLADE Needles on Persona Shift -> Orbiting Blade-Mantle (4.5s, bleed + shred 1 weak bullet)
+ * VON Shift w/ active BLADE needles -> Orbiting Blade-Mantle (VON-ONLY, 4.5s, bleed + shred 1 weak bullet)
  * VON Heavy Fist / Clap & Crush vs Bleed / Mantle -> Crimson Shatter burst!
  */
 export class InteractionSystem {
@@ -32,7 +33,7 @@ export class InteractionSystem {
       const s = slugs[i];
       if (s.isShrapnel || s.boosted) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
-      this.hyperBoostSlug(s, arcAngle, dmgMult);
+      this.hyperBoostSlug(s, arcAngle, dmgMult, true);
       boosted++;
     }
 
@@ -46,16 +47,28 @@ export class InteractionSystem {
 
     for (let i = 0; i < needles.length; i++) {
       const n = needles[i];
-      if (n.mode !== 'pin') continue;
+      if (n.mode !== 'pin' && n.mode !== 'prism') continue;
       if (!circleHitsArc(n.x, n.y, n.r + 4, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
-      this.launchNeedleLance(n, arcAngle, dmgMult);
+      this.launchNeedleLance(n, arcAngle, dmgMult, true);
       impaled++;
+    }
+
+    // Coalesce multi-bullet/needle feedback into one crisp hitstop, sound, and popup
+    if (boosted > 0) {
+      this.j.floatText(ox + Math.cos(arcAngle) * 20, oy + Math.sin(arcAngle) * 20 - 12, boosted > 1 ? `BOOST X${boosted}!` : 'BOOST!', '#ffcb47', 0.6);
+      this.j.bump(3.0, 0.03);
+      this.sfx.boost();
+    }
+    if (impaled > 0) {
+      this.j.floatText(ox + Math.cos(arcAngle) * 20, oy + Math.sin(arcAngle) * 20 - 20, impaled > 1 ? `IMPALE X${impaled}!` : 'IMPALE!', '#ff3d9a', 0.62);
+      if (boosted === 0) this.j.bump(3.2, 0.03);
+      this.sfx.slice();
     }
 
     return { boosted, triggered, impaled };
   }
 
-  launchNeedleLance(needle, dirAngle, dmgMult = 1) {
+  launchNeedleLance(needle, dirAngle, dmgMult = 1, silent = false) {
     needle.mode = 'lance';
     needle.vx = Math.cos(dirAngle) * LANCE_SPEED;
     needle.vy = Math.sin(dirAngle) * LANCE_SPEED;
@@ -67,12 +80,14 @@ export class InteractionSystem {
     needle.pierce = 2;
     needle.hitIds.clear();
 
-    this.j.spark(needle.x, needle.y, '#ff3d9a', 8, 86, 0.28);
-    this.j.spark(needle.x, needle.y, '#ffcb47', 6, 72, 0.24);
-    this.j.floatText(needle.x, needle.y - 10, 'IMPALE!', '#ff3d9a', 0.65);
-    this.j.bump(3.4, 0.05);
-    this.sfx.boost();
-    this.sfx.slice();
+    this.j.spark(needle.x, needle.y, '#ff3d9a', silent ? 4 : 8, 80, 0.25);
+    this.j.spark(needle.x, needle.y, '#ffcb47', silent ? 3 : 6, 68, 0.22);
+    if (!silent) {
+      this.j.floatText(needle.x, needle.y - 10, 'IMPALE!', '#ff3d9a', 0.65);
+      this.j.bump(3.4, 0.03);
+      this.sfx.boost();
+      this.sfx.slice();
+    }
   }
 
   tryBladeShatter(enemy, mantleCount) {
@@ -103,7 +118,7 @@ export class InteractionSystem {
     this.sfx.zip();
   }
 
-  hyperBoostSlug(slug, dirAngle, dmgMult = 1) {
+  hyperBoostSlug(slug, dirAngle, dmgMult = 1, silent = false) {
     slug.team = 'p';
     slug.hanging = false;
     slug.hangPhase = 'none';
@@ -119,11 +134,13 @@ export class InteractionSystem {
     slug.vy = Math.sin(dirAngle) * BOOST_SPEED;
     slug.baseAngle = dirAngle;
 
-    this.j.spark(slug.x, slug.y, '#dfa43a', 9, 86, 0.28);
-    this.j.spark(slug.x, slug.y, '#f2e5c6', 4, 65, 0.2);
-    this.j.floatText(slug.x, slug.y - 10, 'BOOST!', '#ffcb47', 0.62);
-    this.j.bump(3.2, 0.048);
-    this.sfx.boost();
+    this.j.spark(slug.x, slug.y, '#dfa43a', silent ? 4 : 8, 78, 0.24);
+    this.j.spark(slug.x, slug.y, '#f2e5c6', silent ? 2 : 4, 62, 0.18);
+    if (!silent) {
+      this.j.floatText(slug.x, slug.y - 10, 'BOOST!', '#ffcb47', 0.62);
+      this.j.bump(3.0, 0.03);
+      this.sfx.boost();
+    }
   }
 
   // BLADE arc (e.g., SNIP slash or Cross-Stitch) slicing SLUGs into bleed shrapnel fans!
@@ -247,24 +264,132 @@ export class InteractionSystem {
     }
   }
 
-  // On Persona Shift: convert pinned BLADE needles into an orbiting Blade-Mantle! (leave flying lances alone)
-  convertNeedlesToMantle(needles, player) {
-    let count = 0;
-    for (let i = 0; i < needles.length; i++) {
-      const n = needles[i];
-      if (n.mode === 'lance') continue;
-      n.mode = 'mantle';
-      n.life = 4.5;
-      n.maxLife = 4.5;
-      n.shieldCharges = 1;
-      n.orbitAngle = (count / Math.max(1, needles.length)) * Math.PI * 2;
-      n.orbitRadius = 21;
-      count++;
-    }
-    if (count > 0) {
+  // Persona shift needle handling:
+  // - VON  -> orbiting Blade-Mantle (VON-ONLY spinning knives!)
+  // - RIG  -> grounded Trick-Pin ricochet prisms for Bank-Shot combos!
+  // - SNIP -> stationary Pin-Needles (stops orbiting immediately when leaving VON)
+  handleNeedlesOnShift(needles, player, newPersonaId) {
+    const active = needles.filter((n) => n.mode !== 'lance');
+    if (active.length === 0) return 0;
+
+    if (newPersonaId === 'von') {
+      active.forEach((n, idx) => {
+        n.mode = 'mantle';
+        n.life = 4.5;
+        n.maxLife = 4.5;
+        n.shieldCharges = 1;
+        n.orbitAngle = (idx / active.length) * Math.PI * 2;
+        n.orbitRadius = 21;
+      });
       this.j.floatText(player.x, player.y - 18, 'MANTLE!', '#ff3d9a', 0.68);
-      this.j.spark(player.x, player.y, '#ff3d9a', 8, 55, 0.25);
+      this.j.spark(player.x, player.y, '#ff3d9a', 7, 52, 0.24);
+      return active.length;
     }
-    return count;
+
+    if (newPersonaId === 'rig') {
+      let dropped = 0;
+      active.forEach((n) => {
+        if (n.mode === 'mantle') {
+          const a = (dropped / active.length) * Math.PI * 2 + 0.35;
+          n.x = Math.max(24, Math.min(296, player.x + Math.cos(a) * 24));
+          n.y = Math.max(42, Math.min(170, player.y + Math.sin(a) * 20));
+          dropped++;
+        }
+        n.mode = 'prism';
+        n.life = Math.max(n.life, 5.5);
+        n.maxLife = 5.5;
+        n.ricochetCharges = 2;
+      });
+      this.j.floatText(player.x, player.y - 18, 'TRICK-PINS!', '#5ee0a8', 0.68);
+      this.j.spark(player.x, player.y, '#5ee0a8', 7, 52, 0.24);
+      return active.length;
+    }
+
+    // SNIP: restore any mantle/prism back into stationary pin needles
+    active.forEach((n) => {
+      n.mode = 'pin';
+      n.life = Math.max(n.life, 4.0);
+    });
+    return active.length;
+  }
+
+  // RIG Bank-Shot Ricochet: shooting a Trick-Pin prism chains across nearby prisms
+  // and snaps straight into a Chip-Mine (BANK-BOOM!) or enemy (BANK-SHOT!)
+  triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onAddEnergy) {
+    const visited = new Set([hitNeedle.id]);
+    const chain = [hitNeedle];
+    hitNeedle.ricochetCharges = Math.max(0, (hitNeedle.ricochetCharges ?? 2) - 1);
+    if (hitNeedle.ricochetCharges <= 0) hitNeedle.life = 0;
+
+    // Hop to up to 2 other prism needles within 165px
+    let cur = hitNeedle;
+    for (let hop = 0; hop < 2; hop++) {
+      let best = null;
+      let bestD = 165;
+      for (const n of allNeedles) {
+        if (n.mode !== 'prism' || visited.has(n.id) || (n.ricochetCharges ?? 1) <= 0 || n.life <= 0) continue;
+        const d = distBetween(cur.x, cur.y, n.x, n.y);
+        if (d < bestD) { bestD = d; best = n; }
+      }
+      if (!best) break;
+      visited.add(best.id);
+      best.ricochetCharges = Math.max(0, (best.ricochetCharges ?? 2) - 1);
+      if (best.ricochetCharges <= 0) best.life = 0;
+      chain.push(best);
+      cur = best;
+    }
+
+    // Draw incoming beam segment from slug entry + hop beams across prisms
+    this.j.addBeam(slug.x, slug.y, chain[0].x, chain[0].y, '#5ee0a8', 0.16);
+    for (let i = 0; i < chain.length - 1; i++) {
+      this.j.addBeam(chain[i].x, chain[i].y, chain[i + 1].x, chain[i + 1].y, '#5ee0a8', 0.24);
+      this.j.spark(chain[i + 1].x, chain[i + 1].y, '#a6ffe0', 4, 48, 0.2);
+    }
+
+    const extraHops = chain.length - 1;
+    const end = chain[chain.length - 1];
+    this.j.spark(hitNeedle.x, hitNeedle.y, '#5ee0a8', 6, 56, 0.22);
+    this.sfx.ricochet(extraHops);
+
+    // 1. Prioritize nearest armed Chip-Mine within 105px for a BANK-BOOM!
+    let bestTrap = null;
+    let bestTrapD = 105;
+    for (const tr of traps) {
+      if (tr.detonateTimer >= 0) continue;
+      const d = distBetween(end.x, end.y, tr.x, tr.y);
+      if (d < bestTrapD) { bestTrapD = d; bestTrap = tr; }
+    }
+    if (bestTrap) {
+      this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.26);
+      this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72);
+      this.queueTrapDetonation(bestTrap, true, 0);
+      this.j.bump(2.6, 0.024);
+      return;
+    }
+
+    // 2. Otherwise snap straight to nearest enemy within 190px!
+    let bestEnemy = null;
+    let bestEnemyD = 190;
+    for (const e of enemies) {
+      const d = distBetween(end.x, end.y, e.x, e.y);
+      if (d < bestEnemyD) { bestEnemyD = d; bestEnemy = e; }
+    }
+    if (bestEnemy) {
+      const dmg = 12 + extraHops * 4;
+      const a = angleBetween(end.x, end.y, bestEnemy.x, bestEnemy.y);
+      this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.24);
+      onDamageEnemy(bestEnemy, dmg, Math.cos(a) * 95, Math.sin(a) * 95, {
+        col: '#5ee0a8', crit: true, bleed: 1, noEnergy: true
+      });
+      onAddEnergy(10);
+      this.j.floatText(bestEnemy.x, bestEnemy.y - 19, extraHops > 0 ? `BANK X${chain.length}!` : 'BANK-SHOT!', '#5ee0a8', 0.68);
+      this.j.bump(2.4, 0.024);
+      return;
+    }
+
+    // 3. Fallback exit flash so ricochet always reads visually
+    const ex = end.x + Math.cos(slug.baseAngle) * 58;
+    const ey = end.y + Math.sin(slug.baseAngle) * 58;
+    this.j.addBeam(end.x, end.y, ex, ey, '#5ee0a8', 0.18);
   }
 }

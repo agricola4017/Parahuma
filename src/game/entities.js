@@ -139,7 +139,7 @@ export function makeNeedle(opts) {
     spin: opts.spin ?? 11,
     life: opts.life ?? 4.2,
     maxLife: opts.life ?? 4.2,
-    mode: opts.mode || 'pin', // pin | mantle | lance
+    mode: opts.mode || 'pin', // pin | mantle | lance | prism
     orbitAngle: opts.orbitAngle ?? 0,
     orbitRadius: opts.orbitRadius ?? 21,
     hitCooldown: new Map(),
@@ -147,6 +147,7 @@ export function makeNeedle(opts) {
     pierce: opts.pierce ?? 2,
     dmg: opts.dmg ?? 4,
     zipUsed: false,
+    ricochetCharges: opts.ricochetCharges ?? 2,
     shieldCharges: 1
   };
 }

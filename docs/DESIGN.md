@@ -44,8 +44,9 @@ Every persona must feel **cool, chaotic, and against the grain** — never a gen
 | `FORCE` → `SLUG` | **Hyper-Boost:** Redirects any bullet at `420 px/s` piercing `16!` rail-slug (detonates traps & explodes on walls). |
 | `FORCE` → `BLADE` (Pin) | **Impale Harpoon:** Launches hovering needle at `460 px/s` (`15!` pierce, **Wall-Pins** enemies for `1.35s` with crimson threads). |
 | `BLADE` → `SLUG` | **Multi-Slice Spray:** Splits bullet into a `3`-pellet bleed fan (`5` pellets on 2nd slice; depth capped at `2`). |
+| `SLUG` + `PRISM` (**RIG**) | **Trick-Pin Bank-Shot:** Shifting to **RIG** turns Pin-Needles into linked ricochet prisms (`2` charges each). Shooting a prism chains across up to 2 more prisms and snaps into the nearest **Chip-Mine** (`BANK-BOOM!`) or enemy (`12!/16!/20!` + `+10` Energy). |
 | `TRAP` + (`FORCE` / `Boosted SLUG` / `Lance` / `Flying Enemy`) | **Overcharged Detonation:** `18!` AoE (`r=36`), strong knockback, `0.06s` chain-detonates adjacent traps. |
-| Persona Shift w/ active `BLADE` needles | **Blade-Mantle:** Orbiting needles wrap the active persona (`4.5s`), blade-clamp **VON**'s fists (`+4px` arc, `+2` bleed), and shred `1` weak enemy bullet each. |
+| Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting spinning knives wrap **VON** (`4.5s`), blade-clamp his fists (`+4px` arc, `+2` bleed), and shred `1` weak enemy bullet each. |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Consumes bleed stacks + mantle resonance for up to `+18` burst damage. |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target. |
 | **Timing Counter** (`Shift` / `F`) | Tight `0.22s` active parry (`0.36s` whiff) vs melee or bullets; negates damage, staggers/reflects, **`+25` Energy (`+1 Pip`)**. |

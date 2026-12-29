@@ -108,9 +108,19 @@ export class GameSimulation {
   }
 
   countMantleNeedles() {
+    if (this.getActivePersona().id !== 'von') return 0;
     let n = 0;
     for (let i = 0; i < this.needles.length; i++) {
       if (this.needles[i].mode === 'mantle') n++;
+    }
+    return n;
+  }
+
+  countPrismNeedles() {
+    if (this.getActivePersona().id !== 'rig') return 0;
+    let n = 0;
+    for (let i = 0; i < this.needles.length; i++) {
+      if (this.needles[i].mode === 'prism') n++;
     }
     return n;
   }
@@ -154,10 +164,10 @@ export class GameSimulation {
     this.j.spark(e.x, e.y, col, opts.crit ? 8 : 4, opts.crit ? 70 : 45, opts.crit ? 0.28 : 0.2);
     this.j.floatText(e.x + (Math.random() - 0.5) * 6, e.y - 11, opts.crit ? `${dmg}!` : `${dmg}`, col, 0.68);
     if (opts.crit) {
-      this.j.bump(2.8, 0.04);
+      this.j.bump(2.2, opts.hitstop ? 0.022 : 0);
       this.sfx.boost();
     } else if (!opts.silent) {
-      this.j.bump(1.1, 0.014);
+      this.j.bump(1.0, 0);
       this.sfx.hit();
     }
 
@@ -221,8 +231,8 @@ export class GameSimulation {
     if (this.dead) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    // Blade-Mantle shreds 1 weak incoming enemy projectile automatically
-    if (projectile && !projectile.boosted) {
+    // Blade-Mantle (VON-only) shreds 1 weak incoming enemy projectile automatically
+    if (projectile && !projectile.boosted && this.getActivePersona().id === 'von') {
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
         if (n.mode === 'mantle' && n.shieldCharges > 0) {
@@ -287,7 +297,7 @@ export class GameSimulation {
 
     const per = this.getActivePersona();
     p.atkPortraitTimer = 0.28;
-    this.fx.convertNeedlesToMantle(this.needles, p);
+    this.fx.handleNeedlesOnShift(this.needles, p, per.id);
     this.j.addRing(p.x, p.y, 18, per.accent, 0.22);
     this.j.addBurst('shiftBurst', p.x, p.y, 0.28, 1);
     this.j.spark(p.x, p.y, per.accent, 7, 56, 0.24);
@@ -380,7 +390,7 @@ export class GameSimulation {
         const canCarve = e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15;
         if (canCarve) {
           this.damageEnemy(e, 14 + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
-            col: '#ff3d9a', crit: true, bleed: 2, noEnergy: true
+            col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, noEnergy: true
           });
           this.addEnergy(15);
           this.j.floatText(e.x, e.y - 19, 'CARVE! 14!', '#ffcb47', 0.72);
@@ -469,6 +479,7 @@ export class GameSimulation {
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           col: didShatter ? '#ff3d9a' : '#dfa43a',
           crit: step === 1 || didShatter,
+          hitstop: didShatter,
           thrown: step === 1,
           bleed: mantleCount > 0 ? 2 : 0
         });
@@ -864,9 +875,13 @@ export class GameSimulation {
 
       n.angle += n.spin * dt;
       if (n.mode === 'mantle') {
-        n.orbitAngle += 4.2 * dt;
-        n.x = p.x + Math.cos(n.orbitAngle) * n.orbitRadius;
-        n.y = p.y + Math.sin(n.orbitAngle) * (n.orbitRadius * 0.66);
+        if (activePer.id !== 'von') {
+          n.mode = activePer.id === 'rig' ? 'prism' : 'pin';
+        } else {
+          n.orbitAngle += 4.2 * dt;
+          n.x = p.x + Math.cos(n.orbitAngle) * n.orbitRadius;
+          n.y = p.y + Math.sin(n.orbitAngle) * (n.orbitRadius * 0.66);
+        }
       }
       // Tick hit cooldown map
       for (const [eid, cd] of n.hitCooldown.entries()) {
@@ -879,12 +894,27 @@ export class GameSimulation {
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
           n.hitCooldown.set(e.id, 0.45);
           this.damageEnemy(e, n.mode === 'mantle' ? 3 : 4, 0, 0, {
-            col: '#ff3d9a', bleed: 1, noEnergy: true, silent: true
+            col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, noEnergy: true, silent: true
           });
         }
       }
-      // Pin needles also slice incoming/hanging slugs that touch them!
-      if (n.mode === 'pin') {
+      // RIG Trick-Pin prism: incoming player bullets trigger Bank-Shot Ricochet chains!
+      if (n.mode === 'prism') {
+        for (let k = this.slugs.length - 1; k >= 0; k--) {
+          const s = this.slugs[k];
+          if (s.team !== 'p' || s.isShrapnel || s.boosted) continue;
+          if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r + 5) {
+            this.fx.triggerBankShot(
+              s, n, this.needles, this.enemies, this.traps,
+              (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+              (amt) => this.addEnergy(amt)
+            );
+            this.slugs.splice(k, 1);
+            if (n.life <= 0) break;
+          }
+        }
+      } else if (n.mode === 'pin') {
+        // Pin needles slice incoming/hanging slugs that touch them!
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
           if (s.isShrapnel) continue;

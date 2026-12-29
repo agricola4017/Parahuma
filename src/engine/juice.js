@@ -10,18 +10,24 @@ export class JuiceSystem {
     this.slashes = [];
     this.rings = [];
     this.bursts = [];
+    this.beams = [];
     this.splatMarks = [];
     this.hitstop = 0;
+    this.hitstopCd = 0;
     this.shake = 0;
   }
 
   bump(shakeAmount = 2, hitstopSec = 0) {
     this.shake = Math.max(this.shake, shakeAmount);
-    if (hitstopSec > 0) this.hitstop = Math.max(this.hitstop, hitstopSec);
+    if (hitstopSec > 0 && this.hitstopCd <= 0) {
+      this.hitstop = Math.max(this.hitstop, Math.min(0.032, hitstopSec));
+      this.hitstopCd = 0.16;
+    }
   }
 
   spark(x, y, col, count = 6, speed = 58, life = 0.28) {
     for (let i = 0; i < count; i++) {
+      if (this.particles.length >= 80) this.particles.shift();
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.35 + Math.random() * 0.85);
       this.particles.push({
@@ -37,6 +43,7 @@ export class JuiceSystem {
   }
 
   floatText(x, y, text, col = '#f2e5c6', life = 0.72) {
+    if (this.floats.length >= 12) this.floats.shift();
     this.floats.push({
       x, y,
       vy: -28,
@@ -56,11 +63,18 @@ export class JuiceSystem {
   }
 
   addBurst(kind, x, y, life = 0.3, scale = 1) {
+    if (this.bursts.length >= 8) this.bursts.shift();
     this.bursts.push({ kind, x, y, life, max: life, scale });
   }
 
   addRing(x, y, maxR, col, life = 0.26) {
+    if (this.rings.length >= 8) this.rings.shift();
     this.rings.push({ x, y, maxR, col, life, max: life });
+  }
+
+  addBeam(x0, y0, x1, y1, col = '#5ee0a8', life = 0.2) {
+    if (this.beams.length >= 12) this.beams.shift();
+    this.beams.push({ x0, y0, x1, y1, col, life, max: life });
   }
 
   addSplatMark(x, y, nx, ny) {
@@ -107,6 +121,11 @@ export class JuiceSystem {
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       this.bursts[i].life -= dt;
       if (this.bursts[i].life <= 0) this.bursts.splice(i, 1);
+    }
+
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      this.beams[i].life -= dt;
+      if (this.beams[i].life <= 0) this.beams.splice(i, 1);
     }
 
     for (let i = this.splatMarks.length - 1; i >= 0; i--) {
