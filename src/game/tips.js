@@ -1,0 +1,90 @@
+// Run-end coaching: how to beat whatever hurt you most, using only what you had unlocked.
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progression.js';
+
+// A tip is [text, ...needs]. Needs: persona ids, 'q' (the [Q] spells) or 'parry'.
+const FOES = {
+  usher: { name: 'BRASS USHER', why: 'The front rope shield blocks everything, and it turns to face you.', tips: [
+    ['Break the shield from any side: drop a mine ([2:RIG] [K:RMB]), then punch it ([3:VON] [K:LMB]).', 'rig', 'von'],
+    ['Go through the shield: drop Pins ([1:SNIP] [K:RMB]), then punch them into lances ([3:VON] [K:LMB]).', 'snip', 'von'],
+    ['Stand a few steps back so a Pin ([1:SNIP] [K:RMB]) lands on it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
+    ['Rip the guard away with [1:SNIP] [K:Q] Garrote, then hit while it is open.', 'snip', 'q'],
+    ['It turns slowly. [K:Space] dash past and hit its back.'],
+    ['When the red circle flashes white, press [K:Shift]: it stuns the Usher and drops the shield.', 'parry'],
+    ['Back out of the red circle before it fills.']
+  ] },
+  brute: { name: 'STAGEHAND BRUTE', why: 'A slow, wide slam that costs 2 hearts.', tips: [
+    ['Leave the red circle before it fills. [K:Space] dash gets you out in time.'],
+    ['[K:Shift] as the circle flashes white stops the slam.', 'parry'],
+    ['A stun cancels the windup: overcharged mine blasts and broken poise both work.']
+  ] },
+  ticketTaker: { name: 'TICKET-TAKER', why: 'A straight charge along the dashed line.', tips: [
+    ['Step sideways off the dashed line. The charge cannot turn.'],
+    ['[K:Shift] as the line flashes white.', 'parry'],
+    ['Punch them into each other with [3:VON] [K:LMB].', 'von']
+  ] },
+  heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
+    ['Slash the tickets back with [1:SNIP] [K:LMB].', 'snip'],
+    ['Punch a ticket with [3:VON] [K:LMB] to send it back as a rail shot.', 'von'],
+    ['[K:Shift] reflects every ticket near you.', 'parry'],
+    ['Close the distance: it backs away but gets stuck on walls.']
+  ] },
+  prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
+    ['Stand behind a pillar while it charges. Blocked long enough, it gives up and moves.'],
+    ['Interrupt it with an Impale: Pins ([1:SNIP] [K:RMB]), then punch ([3:VON] [K:LMB]).', 'snip', 'von']
+  ] },
+  choreographer: { name: 'FIGHT CHOREOGRAPHER', why: 'A three-hit flurry, and it sidesteps your first Boost or Impale.', tips: [
+    ['Walk out of the circle after the first hit. Do not trade.'],
+    ['Bait the sidestep, then use your real payoff while it is flat-footed.'],
+    ['[K:Shift] into the flurry to stun it.', 'parry']
+  ] },
+  curtainPuller: { name: 'CURTAIN PULLER', why: 'Sweeping bullet walls with two gaps.', tips: [
+    ['Find the two open lanes as the warning appears.'],
+    ['Kill the Puller first: it hugs the east wall.']
+  ] },
+  panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
+    ['An overcharged mine blast tears pages: [2:RIG] [K:RMB], then [3:VON] [K:LMB].', 'rig', 'von'],
+    ['Circle behind him with [K:Space] dash and hit where there is no paper.'],
+    ['In Phase 2, vary your combos. Repeating one does half poise damage.'],
+    ['[K:Shift] his attacks to tear a page and leave him open.', 'parry']
+  ] },
+  misscue: { name: 'MISS CUE', why: 'She spends Cue Cards to dodge your payoffs.', tips: [
+    ['Put a mine ([2:RIG] [K:RMB]) on the lit mark she slides to. It empties her cards.', 'rig'],
+    ['Parry the white orb during Curtain Call with [K:Shift] to end the spell.', 'parry'],
+    ['Once her cards are gone she is exposed: save your big combos for then.']
+  ] },
+  shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
+    ['[K:Shift] reflects every bullet around you.', 'parry'],
+    ['Slash bullets back with [1:SNIP] [K:LMB].', 'snip'],
+    ['Punch bullets with [3:VON] [K:LMB] to send them back.', 'von'],
+    ['Hold [K:Space] dashes for the walls, not for moving around.']
+  ] },
+  hazard: { name: 'STAGE HAZARD', why: 'The room itself is hitting you.', tips: [
+    ['Watch the floor warnings before you commit to a combo.']
+  ] }
+};
+
+export function foeName(key) {
+  return FOES[key] ? FOES[key].name : null;
+}
+
+export function getRunTips(run, prog) {
+  const taken = (run && run.damageBy) || {};
+  let worst = null;
+  for (const key of Object.keys(taken)) {
+    if (!FOES[key]) continue;
+    if (!worst || taken[key] > taken[worst] || (taken[key] === taken[worst] && key === run.killerKey)) worst = key;
+  }
+  if (!worst) return null;
+  const has = (need) => {
+    if (need === 'parry') return isCounterUnlocked(prog);
+    if (need === 'q') return isSlotUnlocked(prog, 'w');
+    return isPersonaUnlocked(prog, need);
+  };
+  const foe = FOES[worst];
+  return {
+    name: foe.name,
+    why: foe.why,
+    hearts: taken[worst],
+    tips: foe.tips.filter(([, ...needs]) => needs.every(has)).slice(0, 3).map(([text]) => text)
+  };
+}

@@ -250,19 +250,20 @@ export class GameRenderer {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
-      } else if (e.kind === 'brute') {
-        const prog = Math.max(0, Math.min(1, 1 - e.stateTimer / 0.58));
+      } else if (e.kind === 'brute' || e.kind === 'usher') {
+        const reach = e.kind === 'brute' ? 35 : 26;
+        const prog = Math.max(0, Math.min(1, 1 - e.stateTimer / (e.kind === 'brute' ? 0.58 : 0.55)));
         ctx.save();
         ctx.fillStyle = flashWhite ? 'rgba(255,255,255,0.42)' : 'rgba(232,67,46,0.22)';
         ctx.beginPath();
-        ctx.arc(e.x, e.y, 35, 0, Math.PI * 2);
+        ctx.arc(e.x, e.y, reach, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = flashWhite ? 'rgba(255,255,255,0.35)' : 'rgba(232,67,46,0.28)';
         ctx.beginPath();
-        ctx.arc(e.x, e.y, Math.max(2, 35 * prog), 0, Math.PI * 2);
+        ctx.arc(e.x, e.y, Math.max(2, reach * prog), 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
-        pxEllipseRing(ctx, e.x, e.y, 35, 35, flashWhite ? '#ffffff' : PAL.vermilion);
+        pxEllipseRing(ctx, e.x, e.y, reach, reach, flashWhite ? '#ffffff' : PAL.vermilion);
       } else {
         pxEllipseRing(ctx, e.x, e.y, e.r + 5, e.r + 3, flashWhite ? '#ffffff' : PAL.vermilion, 2, Math.floor(sim.time * 12));
       }

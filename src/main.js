@@ -17,6 +17,7 @@ import {
 } from './game/progression.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
+import { getRunTips } from './game/tips.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
@@ -1376,6 +1377,19 @@ function bootParahuma() {
 
       const summary = document.createElement('div');
       summary.className = 'run-summary';
+
+      const coach = modal.victory ? null : getRunTips(run, sim.prog);
+      if (coach && coach.tips.length > 0) {
+        const card = document.createElement('div');
+        card.className = 'sum-tips';
+        card.appendChild(makeRichEl('div', 'sum-tips-title', `HOW TO BEAT: ${coach.name}`));
+        card.appendChild(makeRichEl('div', 'sum-tips-why', `Cost you ${coach.hearts} ${coach.hearts === 1 ? 'heart' : 'hearts'}. ${coach.why}`));
+        const list = document.createElement('ul');
+        coach.tips.forEach((tip) => list.appendChild(makeRichEl('li', '', tip)));
+        card.appendChild(list);
+        summary.appendChild(card);
+      }
+
       const stats = document.createElement('div');
       stats.className = 'sum-stats';
 

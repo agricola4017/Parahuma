@@ -45,6 +45,8 @@ export function makeRunState() {
     counters: 0,
     wallKicks: 0,
     killedBy: null,
+    killerKey: null,
+    damageBy: Object.create(null),
     comboCounts: Object.create(null)
   };
 }

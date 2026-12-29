@@ -14,6 +14,7 @@ import {
   triggerBossPhase2,
   updateLordPanning
 } from './boss.js';
+import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, upgradeFirstLv1Relic } from './relics.js';
 import { getPostClearModal, getSceneConfig, makeIntermissionModal, makeRunState } from './run.js';
 import {
@@ -1057,14 +1058,15 @@ export class GameSimulation {
       this.sfx.whiff();
     }
     if (this.mode !== 'sandbox') {
+      const sourceKey = attackerEnemy ? (attackerEnemy.bossId || attackerEnemy.kind) : (projectile ? 'shot' : 'hazard');
+      this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + Math.min(dmg, p.hp);
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
+        this.run.killerKey = sourceKey;
         this.dyingTimer = 1.35;
         this.dyingMax = 1.35;
         this.slugs = this.slugs.filter((s) => s.team !== 'e');
-        this.run.killedBy = attackerEnemy
-          ? (attackerEnemy.name || String(attackerEnemy.kind || 'ENEMY').toUpperCase())
-          : (projectile ? 'ENEMY FIRE' : 'STAGE HAZARD');
+        this.run.killedBy = (attackerEnemy && attackerEnemy.name) || foeName(sourceKey) || String(sourceKey).toUpperCase();
         this.j.addRing(p.x, p.y, 68, '#e8432e', 0.56);
         this.j.spark(p.x, p.y, '#e8432e', 14, 96, 0.5);
         this.j.spark(p.x, p.y, '#ffcb47', 10, 84, 0.44);
