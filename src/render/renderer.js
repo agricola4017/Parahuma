@@ -93,12 +93,12 @@ export class GameRenderer {
     return this.debug;
   }
 
-  render(sim, juice) {
+  render(sim, juice, paused = false) {
     const ctx = this.ctx;
     ctx.imageSmoothingEnabled = false;
     ctx.save();
     ctx.scale(RND_SCALE, RND_SCALE);
-    if (juice.shake > 0.1) {
+    if (!paused && !sim.dead && !sim.bossVictory && !(sim.run && sim.run.pendingModal) && juice.shake > 0.1) {
       ctx.translate(
         Math.round((Math.random() - 0.5) * juice.shake * 2),
         Math.round((Math.random() - 0.5) * juice.shake * 2)

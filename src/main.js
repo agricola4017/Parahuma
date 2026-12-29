@@ -1039,7 +1039,7 @@ function bootParahuma() {
     btn.addEventListener('pointerleave', up);
   });
 
-  renderer.render(sim, juice);
+  renderer.render(sim, juice, modalOpen);
 
   let accumulator = 0;
   let lastTime = performance.now();
@@ -1077,7 +1077,7 @@ function bootParahuma() {
       syncLegendAndButtons();
     }
 
-    renderer.render(sim, juice);
+    renderer.render(sim, juice, modalOpen);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
