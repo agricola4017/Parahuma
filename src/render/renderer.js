@@ -2,7 +2,7 @@ import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
-  drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText
+  drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText, pxTextWidth
 } from './pixels.js';
 
 const SLASH_PIVOT_X = {
@@ -49,8 +49,9 @@ export class GameRenderer {
 
     this._drawArena(ctx, sim.time);
     this._drawProps(ctx, pillarsBack);
-    this._drawEffectsUnder(ctx, juice);
+    this._drawEffectsUnder(ctx, sim, juice);
     this._drawTraps(ctx, sim);
+    this._drawDice(ctx, sim);
     this._drawEnemies(ctx, sim);
     this._drawAfterimages(ctx, juice);
     this._drawNeedles(ctx, sim, false);
@@ -58,7 +59,7 @@ export class GameRenderer {
     this._drawNeedles(ctx, sim, true);
     this._drawProps(ctx, pillarsFront);
     this._drawSlugs(ctx, sim);
-    this._drawEffectsOver(ctx, juice);
+    this._drawEffectsOver(ctx, sim, juice);
 
     if (this.debug) this._drawDebugOverlay(ctx, sim);
     this._drawHud(ctx, sim);
@@ -99,7 +100,27 @@ export class GameRenderer {
     }
   }
 
-  _drawEffectsUnder(ctx, juice) {
+  _drawEffectsUnder(ctx, sim, juice) {
+    const frc = this.sprites.fracture;
+
+    if (sim.clickMarker) {
+      const cm = sim.clickMarker;
+      const pct = Math.max(0, Math.min(0.999, 1 - cm.timer / cm.max));
+      const f = frc.clickMarker[Math.floor(pct * frc.clickMarker.length)];
+      ctx.drawImage(f, Math.round(cm.x - f.width / 2), Math.round(cm.y - f.height / 2));
+    }
+
+    for (const c of sim.craters) {
+      const pct = Math.max(0, Math.min(0.999, 1 - c.life / c.max));
+      const f = frc.slamCrater[Math.floor(pct * frc.slamCrater.length)];
+      ctx.drawImage(f, Math.round(c.x - f.width / 2), Math.round(c.y - f.height / 2));
+    }
+
+    for (const r of sim.roulettes) {
+      const f = frc.rouletteRing[Math.floor(sim.time * 14) % frc.rouletteRing.length];
+      ctx.drawImage(f, Math.round(r.x - f.width / 2), Math.round(r.y - f.height / 2));
+    }
+
     for (const m of juice.splatMarks) {
       ctx.globalAlpha = m.life / m.max;
       pxEllipse(ctx, m.x, m.y, 6, 4, PAL.brass);
@@ -114,6 +135,17 @@ export class GameRenderer {
       pxEllipseRing(ctx, r.x, r.y, rad, Math.round(rad * 0.75), r.col);
     }
     ctx.globalAlpha = 1;
+  }
+
+  _drawDice(ctx, sim) {
+    const frc = this.sprites.fracture;
+    for (const die of sim.dice) {
+      pxEllipse(ctx, die.x, die.y + 6, 6, 2.5, 'rgba(6,3,12,0.52)');
+      const sprite = die.face === 6
+        ? frc.jackpotDie
+        : frc.loadedDie[Math.max(0, Math.min(5, die.face - 1))];
+      ctx.drawImage(sprite, Math.round(die.x - sprite.width / 2), Math.round(die.y - sprite.height / 2));
+    }
   }
 
   _drawTraps(ctx, sim) {
@@ -302,6 +334,35 @@ export class GameRenderer {
     }
 
     const blink = p.iframes > 0 && Math.floor(sim.time * 24) % 2 === 0;
+    const isShifting = p.shiftTransTimer > 0 && p.shiftTransMax > 0;
+    if (isShifting) {
+      const prog = Math.max(0, Math.min(0.999, 1 - p.shiftTransTimer / p.shiftTransMax));
+      const masks = this.sprites.fracture.psycheMasks[per.id] || this.sprites.fracture.psycheMasks.von;
+      const mask = masks[Math.min(2, Math.floor(prog * 3))];
+      ctx.drawImage(
+        mask,
+        Math.round(p.x - mask.width / 2),
+        Math.round(p.y - 16 - Math.round(prog * 6) - mask.height / 2)
+      );
+
+      // Split-soul outgoing phantom peeling backward along opposite shift direction
+      const prevId = p.prevPersonaId || per.id;
+      const prevSet = this.sprites.chars.personas[prevId] || this.sprites.chars.personas.von;
+      const phantom = prevSet.anims.idle[0];
+      const peel = 4 + prog * 18;
+      const jitX = Math.round(Math.sin(sim.time * 82) * 2);
+      const jitY = Math.round(Math.cos(sim.time * 67) * 1.5);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.05, 0.55 * (1 - prog));
+      ctx.translate(
+        Math.round(p.x - p.shiftDirX * peel + jitX),
+        Math.round(p.y + 8 - p.shiftDirY * peel + jitY)
+      );
+      if (p.flip) ctx.scale(-1, 1);
+      ctx.drawImage(phantom, -Math.round(phantom.width / 2), -30);
+      ctx.restore();
+    }
+
     if (!blink) {
       const baseFrame = this.sprites.getPlayerFrame(per.id, p.animState, p.animTime);
       const drawFrame = (p.flash > 0 || p.shiftFlash > 0.18)
@@ -310,7 +371,23 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(Math.round(p.x), Math.round(p.y + 8));
       if (p.flip) ctx.scale(-1, 1);
-      ctx.drawImage(drawFrame, -Math.round(drawFrame.width / 2), -30);
+      if (isShifting && (1 - p.shiftTransTimer / p.shiftTransMax) < 0.45) {
+        const prevId = p.prevPersonaId || per.id;
+        const prevSet = this.sprites.chars.personas[prevId] || this.sprites.chars.personas.von;
+        const prevFrame = prevSet.anims.idle[0];
+        const bands = [[0, 10], [10, 11], [21, 11]];
+        const phase = Math.floor(sim.time * 45);
+        for (let bi = 0; bi < bands.length; bi++) {
+          const [sy, sh] = bands[bi];
+          const src = (bi + phase) % 2 === 0 ? drawFrame : prevFrame;
+          const bh = Math.min(sh, src.height - sy);
+          if (bh <= 0) continue;
+          const jx = ((bi + phase) % 2 === 0 ? 1 : -1) * 2;
+          ctx.drawImage(src, 0, sy, src.width, bh, -Math.round(src.width / 2) + jx, -30 + sy, src.width, bh);
+        }
+      } else {
+        ctx.drawImage(drawFrame, -Math.round(drawFrame.width / 2), -30);
+      }
       ctx.restore();
     }
 
@@ -364,7 +441,27 @@ export class GameRenderer {
     }
   }
 
-  _drawEffectsOver(ctx, juice) {
+  _drawEffectsOver(ctx, sim, juice) {
+    const frc = this.sprites.fracture;
+    for (const t of sim.tethers) {
+      ctx.globalAlpha = Math.max(0.25, t.life / t.max);
+      pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.magenta, 2);
+      pxLine(ctx, t.x0, t.y0, t.x1, t.y1, PAL.parchmentHi, 1);
+      const hk = frc.garroteHook[Math.floor(sim.time * 16) % frc.garroteHook.length];
+      ctx.save();
+      ctx.translate(Math.round(t.x1), Math.round(t.y1));
+      ctx.rotate(t.angle);
+      ctx.drawImage(hk, -Math.round(hk.width / 2), -Math.round(hk.height / 2));
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const h of sim.hemlines) {
+      const idx = h.snapped ? (h.timer < h.max * 0.2 ? 2 : 1) : 0;
+      const sh = frc.hemlineShears[idx];
+      ctx.drawImage(sh, Math.round(h.x - 20), Math.round(h.y - 24));
+    }
+
     const slashSets = this.sprites.abilities.slashes;
     for (const sl of juice.slashes) {
       const frames = sl.style ? slashSets[sl.style] : null;
@@ -451,14 +548,12 @@ export class GameRenderer {
     for (const n of sim.needles) pxEllipseRing(ctx, n.x, n.y, n.r, n.r, '#ff3d9a');
     for (const tr of sim.traps) pxEllipseRing(ctx, tr.x, tr.y, tr.r, tr.r, '#dfa43a');
 
-    const entTotal = 1 + sim.enemies.length + sim.slugs.length + sim.needles.length + sim.traps.length;
+    const entTotal = 1 + sim.enemies.length + sim.slugs.length + sim.needles.length + sim.traps.length + sim.dice.length;
     const per = sim.getActivePersona();
-    pxRect(ctx, 4, WORLD_H - 13, 294, 10, 'rgba(11,7,16,0.9)');
-    pxText(
-      ctx,
-      `SIM:${sim.lastSimMs.toFixed(1)}MS ENT:${entTotal} SLG:${sim.slugs.length} BLD:${sim.needles.length} TRP:${sim.traps.length} | ${per.dash.name}`,
-      8, WORLD_H - 10, '#5ee0a8', null
-    );
+    const dbg = `SIM:${sim.lastSimMs.toFixed(1)}MS E:${entTotal} S:${sim.slugs.length} B:${sim.needles.length} T:${sim.traps.length} | ${per.dash.name}`;
+    const dw = pxTextWidth(dbg) + 8;
+    pxRect(ctx, WORLD_W - 4 - dw, 29, dw, 9, 'rgba(11,7,16,0.9)');
+    pxText(ctx, dbg, WORLD_W - 8, 31, '#5ee0a8', null, 'right');
   }
 
   _drawHud(ctx, sim) {
@@ -469,10 +564,39 @@ export class GameRenderer {
       ? pSet.hurt
       : (p.atkPortraitTimer > 0 ? pSet.attack : pSet.normal);
 
-    // Portrait frame (top-left)
+    // Pulsing corner fracture brackets inside arena when Fracture Heat >= 2
+    if (p.fractureHeat >= 2) {
+      const b = ARENA.bounds;
+      const pulse = Math.sin(sim.time * 16) > 0;
+      const bc = p.unhingedReady ? (pulse ? PAL.magenta : PAL.brassLight) : (pulse ? PAL.vermilion : PAL.brass);
+      const len = 10;
+      pxRect(ctx, b.x, b.y, len, 2, bc);
+      pxRect(ctx, b.x, b.y, 2, len, bc);
+      pxRect(ctx, b.x + b.w - len, b.y, len, 2, bc);
+      pxRect(ctx, b.x + b.w - 2, b.y, 2, len, bc);
+      pxRect(ctx, b.x, b.y + b.h - 2, len, 2, bc);
+      pxRect(ctx, b.x, b.y + b.h - len, 2, len, bc);
+      pxRect(ctx, b.x + b.w - len, b.y + b.h - 2, len, 2, bc);
+      pxRect(ctx, b.x + b.w - 2, b.y + b.h - len, 2, len, bc);
+    }
+
+    // Portrait frame (top-left) with slice-tear glitch during persona hijack
     pxRect(ctx, 3, 3, 26, 26, PAL.ink);
     pxRect(ctx, 4, 4, 24, 24, per.accent);
-    ctx.drawImage(portrait, 4, 4);
+    if (p.shiftTransTimer > 0.12) {
+      const prevSet = (this.sprites.chars.personas[p.prevPersonaId] || pSet).portraits;
+      const prevPortrait = prevSet.normal;
+      const tear = (Math.floor(sim.time * 40) % 2 === 0 ? 1 : -1) * 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(4, 4, 24, 24);
+      ctx.clip();
+      ctx.drawImage(prevPortrait, 0, 0, 24, 12, 4 + tear, 4, 24, 12);
+      ctx.drawImage(portrait, 0, 12, 24, 12, 4 - tear, 16, 24, 12);
+      ctx.restore();
+    } else {
+      ctx.drawImage(portrait, 4, 4);
+    }
 
     // Name, Hearts & 4 Shared Energy Pips
     pxRect(ctx, 30, 3, 62, 24, PAL.ink);
@@ -492,6 +616,21 @@ export class GameRenderer {
       }
     }
 
+    // Comic Quote Bark Banner right below portrait
+    const bark = sim.barks.current;
+    if (bark && bark.text) {
+      const jx = bark.glitch ? Math.round(Math.sin(sim.time * 60)) : 0;
+      const jy = bark.glitch ? Math.round(Math.cos(sim.time * 52) * 0.7) : 0;
+      const bw = pxTextWidth(bark.text) + 10;
+      const bx = 4 + jx;
+      const by = 31 + jy;
+      pxRect(ctx, bx + 9, by - 3, 4, 3, bark.accent);
+      pxRect(ctx, bx + 10, by - 2, 2, 3, PAL.hudBg);
+      pxRect(ctx, bx, by, bw, 11, PAL.hudBg);
+      pxStrokeRect(ctx, bx, by, bw, 11, bark.accent);
+      pxText(ctx, bark.text, bx + 5, by + 3, bark.glitch ? PAL.parchmentHi : bark.accent, null);
+    }
+
     // Top-center Persona Shift strip + Mode/Combo
     pxRect(ctx, 112, 3, 96, 19, PAL.ink);
     pxRect(ctx, 113, 4, 94, 17, PAL.hudBg);
@@ -508,6 +647,11 @@ export class GameRenderer {
       : (sim.mode === 'sandbox' ? 'SANDBOX' : `WAVE ${sim.wave}`);
     pxText(ctx, statusTxt, 160, 15, sim.combo > 1 ? PAL.brassLight : PAL.parchmentSh, null, 'center');
 
+    if (p.unhingedReady) {
+      const uc = Math.floor(sim.time * 12) % 2 === 0 ? PAL.magenta : PAL.brassLight;
+      pxText(ctx, 'FRACTURE +3', 160, 24, uc, PAL.ink, 'center');
+    }
+
     // Top-right Dash pips & Counter state
     pxRect(ctx, WORLD_W - 64, 3, 60, 15, PAL.ink);
     pxRect(ctx, WORLD_W - 63, 4, 58, 13, PAL.hudBg);
@@ -521,15 +665,41 @@ export class GameRenderer {
     const mantleCount = sim.countMantleNeedles();
     const prismCount = sim.countPrismNeedles();
     if (per.id === 'von' && mantleCount > 0) {
-      pxText(ctx, `MANTLE:${mantleCount}`, 34, 29, PAL.magenta, PAL.ink);
+      pxText(ctx, `MANTLE:${mantleCount}`, WORLD_W - 4, 20, PAL.magenta, PAL.ink, 'right');
     } else if (per.id === 'rig' && prismCount > 0) {
-      pxText(ctx, `PRISMS:${prismCount}`, 34, 29, PAL.mint, PAL.ink);
+      pxText(ctx, `PRISMS:${prismCount}`, WORLD_W - 4, 20, PAL.mint, PAL.ink, 'right');
+    }
+
+    // Bottom-center Q / W / E / R Spell Strip (4 slots x 44px = 176px, x=72..248)
+    const keys = ['q', 'w', 'e', 'r'];
+    const labels = ['Q', 'W', 'E', 'R'];
+    const unhingedPulse = p.unhingedReady && Math.floor(sim.time * 10) % 2 === 0;
+    for (let i = 0; i < keys.length; i++) {
+      const sp = per.spells[keys[i]];
+      const sx = 72 + i * 44;
+      const sy = WORLD_H - 14;
+      const ready = p.energy >= sp.cost;
+      pxRect(ctx, sx, sy, 43, 12, PAL.hudBg);
+      pxStrokeRect(
+        ctx, sx, sy, 43, 12,
+        ready ? (unhingedPulse ? PAL.magenta : per.accent) : PAL.wallTrim
+      );
+      pxText(
+        ctx, `${labels[i]}:${sp.short}`, sx + 21, sy + 2,
+        ready ? PAL.parchmentHi : PAL.parchmentSh, null, 'center'
+      );
+      const pips = Math.max(1, Math.round(sp.cost / 25));
+      const totalDotW = pips * 4 + (pips - 1) * 2;
+      const dotStartX = sx + Math.round((43 - totalDotW) / 2);
+      for (let d = 0; d < pips; d++) {
+        pxRect(ctx, dotStartX + d * 6, sy + 9, 4, 2, ready ? PAL.brassLight : '#4d3a22');
+      }
     }
 
     if (!sim.started && !sim.dead) {
-      pxRect(ctx, WORLD_W / 2 - 74, WORLD_H - 22, 148, 13, PAL.ink);
-      pxStrokeRect(ctx, WORLD_W / 2 - 74, WORLD_H - 22, 148, 13, PAL.brass);
-      pxText(ctx, 'CLICK OR MOVE TO TEST PHYSICS', WORLD_W / 2, WORLD_H - 18, PAL.brassLight, null, 'center');
+      pxRect(ctx, WORLD_W / 2 - 80, WORLD_H - 29, 160, 12, PAL.ink);
+      pxStrokeRect(ctx, WORLD_W / 2 - 80, WORLD_H - 29, 160, 12, PAL.brass);
+      pxText(ctx, 'RMB MOVE | LMB/A ATK | QWER SPELLS', WORLD_W / 2, WORLD_H - 25, PAL.brassLight, null, 'center');
     }
 
     if (sim.dead) {
@@ -537,7 +707,7 @@ export class GameRenderer {
       pxRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.hudBg);
       pxStrokeRect(ctx, WORLD_W / 2 - 58, WORLD_H / 2 - 18, 116, 36, PAL.vermilion);
       pxText(ctx, 'MIND FRACTURED', WORLD_W / 2, WORLD_H / 2 - 11, PAL.vermilion, null, 'center');
-      pxText(ctx, `WAVE ${sim.wave} - PRESS R`, WORLD_W / 2, WORLD_H / 2 + 2, PAL.brassLight, null, 'center');
+      pxText(ctx, `WAVE ${sim.wave} - BKSP`, WORLD_W / 2, WORLD_H / 2 + 2, PAL.brassLight, null, 'center');
     }
   }
 }

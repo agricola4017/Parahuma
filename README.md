@@ -35,15 +35,17 @@ src/
     audio.js         # Zero-dependency Web Audio synth cues
   game/
     world.js         # Handcrafted Velvet x Brimstone chamber geometry
-    personas.js      # Data-driven definitions for SNIP, RIG, VON
-    entities.js      # Entity factory helpers (enemies, dummies, slugs, needles, traps)
-    interactions.js  # 4-tag systemic physics rules (SLUG / BLADE / TRAP / FORCE)
-    simulation.js    # Fixed-timestep simulation loop, Sandbox & Combat modes, Counter system
+    personas.js      # Data-driven definitions for SNIP, RIG, VON (4 spells each)
+    entities.js      # Entity factory helpers (enemies, dummies, slugs, needles, traps, dice)
+    barks.js         # Multi-persona quotes, arguing interrupts, Fracture barks & voice cues
+    interactions.js  # Systemic physics rules (SLUG / BLADE / TRAP / FORCE / DICE)
+    simulation.js    # Fixed-timestep loop, Fracture Heat, Sandbox/Combat, Counter system
   render/
     palette.js       # Disgaea Velvet x Ink & Brimstone color sheet
     pixels.js        # Integer-snapped Bresenham lines, ellipses, 4x4 Bayer dither, 3x5 bitmap font
-    sprites.js       # Procedural ~24x30 pixel sprites + 1px ink outline pass + 24x24 HUD portraits
-    renderer.js      # Arena, lighting, entity draw pass, HUD, F3 physics debug overlay
+    assets/          # Programmatic pixel art banks (environment, characters, abilities, fracture)
+    sprites.js       # Sprite bank wiring + animation frame selection
+    renderer.js      # Arena, lighting, glitch transitions, bark banner, QWER strip, F3 debug
   main.js            # Bootstraps canvas, UI controls, fixed-timestep RAF loop
 ```
 
@@ -59,30 +61,31 @@ src/
 | Shift to **VON** w/ active `BLADE` needles | **Blade-Mantle (VON-only):** Orbiting needles wrap **VON** (`4.5s`), blade-clamp fists (`+4px` arc, `+2` bleed), & shred 1 weak bullet each |
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `14!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target |
-| **Timing Counter** (`Shift`/`F`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
+| `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`W`) tosses a bouncing brass die. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst |
+| Rapid Shifts → **Fracture Heat** | Shifting rapidly climbs Fracture Heat (`0–3`), firing split-soul glitch frames, corner brackets, arguing voice barks, and **`FRACTURE +3`** (`+3` dmg on the next spell) |
+| **Timing Counter** (`F` / `Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, `+1 Energy Pip` |
 
 ## Movement Tech
 
-* **Smooth Momentum + Dash-Strike:** Weighted acceleration/deceleration, `65%` dash momentum carry into a `0.14s` glide window where attacks get `+2` dmg.
-* **Chain-Dash:** Tapping `Space` cleanly inside the `0.14s` glide window triggers **1 free faster rhythmic Chain-Dash** (rising pitch).
+* **MOBA Click-to-Move + Momentum:** Right-click (`RMB`) sets a crisp floor click marker; Arrow keys also move and cancel the goal. Weighted accel/decel with `65%` dash momentum carry into a `0.14s` glide window (`+2` dmg Dash-Strike).
+* **Chain-Dash:** Tapping `D` / `Space` cleanly inside the `0.14s` glide window triggers **1 free faster rhythmic Chain-Dash** (rising pitch).
 * **Wall-Kick / Pillar-Bounce:** Dashing into outer walls or brass pillars reflects cleanly with 35% steering blend toward movement/aim and refunds dash recharge.
-* **Persona Shift-Step:** Shifting cancels recovery with a directional `+135 px/s` snap-step, outgoing ghost afterimage, and brief i-frames.
+* **Persona Shift-Step & Fracture Hijack:** Shifting cancels recovery with a directional `+135 px/s` snap-step, split-soul phantom peel, psyche mask burst, scanline tear, glitching HUD portrait, and comic quote bark.
 * **Signature Persona Dashes:**
   * **SNIP (*Silk Blink*):** Slices through enemies (`3` dmg + bleed); dashing through a Pin-Needle triggers **Thread-Zip** (`+1` dash charge).
   * **RIG (*Card-Slide*):** Fires Hanging Slugs mid-slide without stopping; crossing an armed trap triggers **Mine-Hop** (`+55 px/s` boost).
-  * **VON (*Brimstone Rush*):** Live front `FORCE` rush shoulder-boosts Slugs, Impales Needles, and rams enemies (`6` dmg + knockback).
+  * **VON (*Brimstone Rush*):** Live front `FORCE` rush shoulder-boosts Slugs, Impales Needles, force-cracks Dice, and rams enemies (`6` dmg + knockback).
 
 ## Controls
 
 | Action | Windows | Touch |
 | --- | --- | --- |
-| Move | `WASD` / Arrows | Left stick |
-| Primary Attack | `LMB` / `J` | `ATK` |
-| Spell 1 (`1 Pip`) | `RMB` / `K` | `SP1` |
-| Spell 2 (`2 Pips`) | `E` / `L` | `SP2` |
-| Timing Counter | `Shift` / `F` | `CTR` |
-| Dash | `Space` | `DSH` |
-| Shift Persona | `Q` / `Tab` / `1-3` / Wheel | `SHFT` |
+| Move | `RMB` click/hold (or Arrows) | Left stick |
+| Primary Attack | `LMB` / `A` | `ATK` |
+| Spells (`1 / 1 / 2 / 3 Pips`) | `Q` / `W` / `E` / `R` | `Q` / `W` / `E` / `R!` |
+| Shift Persona | `S` / `Tab` / `1-3` / Wheel | `SFT` |
+| Dash | `D` / `Space` | `DSH` |
+| Timing Counter | `F` / `Shift` | `CTR` |
 | Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
-| Reset | `R` or top button | Top button |
+| Reset | `Backspace` or top button | Top button |

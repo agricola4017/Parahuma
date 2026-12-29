@@ -155,12 +155,12 @@ kbd {
 }
 .tbtns {
   display: grid;
-  grid-template-columns: repeat(3, minmax(54px, 66px));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(44px, 56px));
+  gap: 5px;
   touch-action: none;
 }
 .tbtn {
-  padding: 11px 4px;
+  padding: 10px 2px;
   font-size: 10px;
   text-align: center;
   border-radius: 7px;
@@ -171,5 +171,7 @@ kbd {
 }
 .tbtn.pri { border-color: #ff3d9a; background: #4a1530; }
 .tbtn.brass { border-color: #dfa43a; background: #3b2a14; }
+.tbtn.ult { border-color: #e8432e; background: #5c1914; color: #fff3c4; }
 .tbtn.mint { border-color: #5ee0a8; background: #14362d; }
 .tbtn.plum { border-color: #9d5cff; background: #2d1b4a; }
+.tbtn.wide { grid-column: span 2; }

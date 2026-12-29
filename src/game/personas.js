@@ -21,8 +21,12 @@ export const PERSONAS = {
       knockback: [48, 52, 118],
       stepWindow: 0.56
     },
-    spell1: { name: 'Pin Cushion', cost: 25, count: 3 },
-    spell2: { name: 'Cross-Stitch', cost: 50, dashDist: 56, dmg: 10 }
+    spells: {
+      q: { name: 'Pin Cushion', short: 'PIN', cost: 25, count: 3 },
+      w: { name: 'Silk Garrote', short: 'YANK', cost: 25, range: 112, dmg: 5 },
+      e: { name: 'Cross-Stitch', short: 'STITCH', cost: 50, dashDist: 58, dmg: 10 },
+      r: { name: 'Grand Hemline', short: 'HEM!', cost: 75, radius: 52, dmg: 14 }
+    }
   },
   rig: {
     id: 'rig',
@@ -41,8 +45,12 @@ export const PERSONAS = {
       cardDmg: 4,
       cardRange: 25
     },
-    spell1: { name: 'House Chips', cost: 25, count: 2 },
-    spell2: { name: 'Full House', cost: 50, count: 4 }
+    spells: {
+      q: { name: 'House Chips', short: 'MINE', cost: 25, count: 2 },
+      w: { name: 'Loaded Dice', short: 'DICE', cost: 25, speed: 175 },
+      e: { name: 'Full House', short: 'DECK', cost: 50, count: 4 },
+      r: { name: 'All-In Roulette', short: 'SPIN!', cost: 75, slugCount: 6 }
+    }
   },
   von: {
     id: 'von',
@@ -64,7 +72,11 @@ export const PERSONAS = {
       knockback: [155, 225],
       stepWindow: 0.68
     },
-    spell1: { name: 'Clap & Crush', cost: 25, radius: 52, dmg: 7 },
-    spell2: { name: 'Bouncers Toss', cost: 50, grabRange: 48, throwSpeed: 280 }
+    spells: {
+      q: { name: 'Clap & Crush', short: 'CLAP', cost: 25, radius: 52, dmg: 7 },
+      w: { name: 'Royal Decree', short: 'SLAM', cost: 25, radius: 54, dmg: 9 },
+      e: { name: 'Bouncers Toss', short: 'YEET', cost: 50, grabRange: 50, throwSpeed: 280 },
+      r: { name: 'Sovereign Barrage', short: 'FURY!', cost: 75, ticks: 4, dmg: 7 }
+    }
   }
 };

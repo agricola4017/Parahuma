@@ -36,13 +36,12 @@ function bootParahuma() {
     btnSfx.classList.toggle('on', sfx.enabled);
 
     elLegend.innerHTML =
-      `<span><kbd>WASD</kbd> Move</span>` +
-      `<span><kbd>LMB/J</kbd> ${per.primary.name}</span>` +
-      `<span><kbd>RMB/K</kbd> ${per.spell1.name} (1E)</span>` +
-      `<span><kbd>E/L</kbd> ${per.spell2.name} (2E)</span>` +
-      `<span><kbd>Shift/F</kbd> Counter (+1E)</span>` +
-      `<span><kbd>Q/1-3</kbd> Shift Persona</span>` +
-      `<span><kbd>Space</kbd> Dash</span>`;
+      `<span><kbd>RMB</kbd> Move</span>` +
+      `<span><kbd>LMB/A</kbd> ${per.primary.name}</span>` +
+      `<span><kbd>Q/W/E/R</kbd> Spells</span>` +
+      `<span><kbd>S/1-3</kbd> Shift</span>` +
+      `<span><kbd>D/Spc</kbd> Dash</span>` +
+      `<span><kbd>F</kbd> Counter</span>`;
   }
 
   let lastPersonaIdx = sim.player.personaIndex;
@@ -120,7 +119,6 @@ function bootParahuma() {
     btn.addEventListener('pointerleave', up);
   });
 
-  // Render initial crisp hero frame immediately
   renderer.render(sim, juice);
 
   let accumulator = 0;

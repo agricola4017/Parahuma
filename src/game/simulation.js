@@ -1,8 +1,9 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { ARENA } from './world.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeEnemy, makeNeedle, makePlayer, makeSlug, makeTrap, resetEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeTrap, resetEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
+import { BarkDirector } from './barks.js';
 
 export const COUNTER_ACTIVE = 0.22;
 export const COUNTER_WHIFF = 0.36;
@@ -16,6 +17,7 @@ export class GameSimulation {
     this.sfx = sfx;
     this.input = input;
     this.fx = new InteractionSystem(juice, sfx);
+    this.barks = new BarkDirector();
     this.mode = 'sandbox'; // 'sandbox' | 'combat'
     this.time = 0;
     this.lastSimMs = 0;
@@ -30,6 +32,7 @@ export class GameSimulation {
     if (modeOverride) this.mode = modeOverride;
     resetEntityIds();
     this.j.reset();
+    this.barks.reset();
     this.input.clearTransient();
     this.started = false;
     this.dead = false;
@@ -37,25 +40,28 @@ export class GameSimulation {
     this.waveTimer = 0;
     this.combo = 0;
     this.comboTimer = 0;
-    this.lastCounterLabel = '';
+    this.clickMarker = null;
     this.player = makePlayer(82, 102);
     this.player.energy = this.mode === 'sandbox' ? 100 : 50;
     this.enemies = [];
     this.slugs = [];
     this.needles = [];
     this.traps = [];
+    this.dice = [];
+    this.hemlines = [];
+    this.tethers = [];
+    this.craters = [];
+    this.roulettes = [];
     this.setupModeEntities();
   }
 
   setupModeEntities() {
     this.enemies.length = 0;
     if (this.mode === 'sandbox') {
-      // 2 sturdy regenerating target dummies + 1 rhythmic turret dummy
       this.enemies.push(makeEnemy('dummy', 184, 102));
       this.enemies.push(makeEnemy('dummy', 262, 134));
       this.enemies.push(makeEnemy('turretDummy', 260, 68));
-      // Pre-place 1 armed Chip-Mine, 1 hovering Hanging Slug, and 1 Pin-Needle along the velvet lane!
-      this.traps.push(makeTrap({ x: 158, y: 116, armTimer: 0, life: 99 }));
+      this.traps.push(makeTrap({ x: 158, y: 120, armTimer: 0, life: 99 }));
       this.needles.push(makeNeedle({ x: 126, y: 84, angle: -0.35, mode: 'pin', life: 99 }));
       this.slugs.push(makeSlug({
         x: 122, y: 102, vx: 6, vy: 0, team: 'p', dmg: 6,
@@ -139,6 +145,13 @@ export class GameSimulation {
     return true;
   }
 
+  consumeUnhingedBonus() {
+    if (!this.player.unhingedReady) return 0;
+    this.player.unhingedReady = false;
+    this.j.floatText(this.player.x, this.player.y - 26, 'UNHINGED +3!', '#ff3d9a', 0.65);
+    return 3;
+  }
+
   damageEnemy(e, dmg, kx = 0, ky = 0, opts = {}) {
     if (e.hp <= 0 && !e.isDummy) return;
     e.hp = e.isDummy ? Math.max(100, e.hp - dmg) : e.hp - dmg;
@@ -173,7 +186,7 @@ export class GameSimulation {
 
     if (e.hp <= 0 && !e.isDummy) {
       this.j.spark(e.x, e.y, '#ff3d9a', 12, 74, 0.34);
-      this.j.bump(2.4, 0.025);
+      this.j.bump(2.4, 0.02);
       this.addEnergy(10);
     }
   }
@@ -182,9 +195,10 @@ export class GameSimulation {
     const p = this.player;
     if (p.ctrActive <= 0) return false;
 
+    const per = this.getActivePersona();
     p.ctrActive = 0;
     p.ctrWhiff = 0;
-    p.ctrCd = 0.1; // Instant chain-counter reward!
+    p.ctrCd = 0.1;
     p.ctrSuccessFlash = 0.35;
     p.iframes = Math.max(p.iframes, 0.32);
     this.addEnergy(ENERGY_PIP);
@@ -196,8 +210,9 @@ export class GameSimulation {
     this.j.spark(p.x, p.y, '#ffcb47', 12, 92, 0.3);
     this.j.spark(p.x, p.y, '#5ee0a8', 6, 70, 0.24);
     this.j.floatText(p.x, p.y - 20, 'COUNTER! +1E', '#ffcb47', 0.85);
-    this.j.bump(3.8, 0.075);
+    this.j.bump(3.4, 0.032);
     this.sfx.counter();
+    this.barks.trigger(per.id, 'event', 'counter', this.sfx, { intense: true });
 
     if (projectile) {
       const reflectA = angleBetween(p.x, p.y, sourceX, sourceY);
@@ -231,7 +246,6 @@ export class GameSimulation {
     if (this.dead) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    // Blade-Mantle (VON-only) shreds 1 weak incoming enemy projectile automatically
     if (projectile && !projectile.boosted && this.getActivePersona().id === 'von') {
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
@@ -241,7 +255,7 @@ export class GameSimulation {
           this.j.spark(p.x, p.y, '#ff3d9a', 8, 65, 0.25);
           this.j.floatText(p.x, p.y - 16, 'SHREDDED!', '#ff3d9a', 0.55);
           this.sfx.slice();
-          return true; // consume enemy projectile
+          return true;
         }
       }
     }
@@ -263,8 +277,9 @@ export class GameSimulation {
     p.vy += Math.sin(ka) * 90;
     this.j.spark(p.x, p.y, '#e8432e', 9, 64, 0.28);
     this.j.floatText(p.x, p.y - 16, this.mode === 'sandbox' ? 'HIT' : `-${dmg}`, '#e8432e', 0.65);
-    this.j.bump(3.8, 0.055);
+    this.j.bump(3.6, 0.028);
     this.sfx.hurt();
+    this.barks.trigger(this.getActivePersona().id, 'event', 'hurt', this.sfx);
     return true;
   }
 
@@ -275,34 +290,56 @@ export class GameSimulation {
 
     const oldPer = this.getActivePersona();
     if (sprites && sprites.getPlayerFrame) {
-      this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(oldPer.id, p.animState, p.animTime), p.flip, 0.22);
+      this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(oldPer.id, p.animState, p.animTime), p.flip, 0.28);
     }
 
+    // Escalate Fracture Heat on rapid back-to-back persona hijacks!
+    if (p.fractureTimer > 0) {
+      p.fractureHeat = Math.min(3, p.fractureHeat + 1);
+    } else {
+      p.fractureHeat = 1;
+    }
+    p.fractureTimer = 2.6;
+    if (p.fractureHeat >= 3) p.unhingedReady = true;
+
+    p.prevPersonaId = oldPer.id;
     p.personaIndex = next;
     p.shiftCd = 0.16;
-    p.shiftFlash = 0.25;
+    p.shiftFlash = 0.24;
+    p.shiftTransTimer = 0.34;
+    p.shiftTransMax = 0.34;
     p.atkCd = 0;
     p.comboStep = 0;
     p.comboStepTimer = 0;
     p.ctrWhiff = Math.min(p.ctrWhiff, 0.05);
 
-    // Directional Snap-Step preserving flow!
-    const mv = this.input.getMoveVector();
+    const mv = this.input.getMoveVector(p.x, p.y);
     const sx = mv.len > 0.1 ? mv.x : Math.cos(p.aim);
     const sy = mv.len > 0.1 ? mv.y : Math.sin(p.aim);
     const sl = Math.hypot(sx, sy) || 1;
-    p.vx += (sx / sl) * 135;
-    p.vy += (sy / sl) * 135;
-    p.iframes = Math.max(p.iframes, 0.13);
+    p.shiftDirX = sx / sl;
+    p.shiftDirY = sy / sl;
+    p.vx += p.shiftDirX * 135;
+    p.vy += p.shiftDirY * 135;
+    p.iframes = Math.max(p.iframes, 0.14);
 
     const per = this.getActivePersona();
-    p.atkPortraitTimer = 0.28;
+    p.atkPortraitTimer = 0.36;
     this.fx.handleNeedlesOnShift(this.needles, p, per.id);
-    this.j.addRing(p.x, p.y, 18, per.accent, 0.22);
-    this.j.addBurst('shiftBurst', p.x, p.y, 0.28, 1);
-    this.j.spark(p.x, p.y, per.accent, 7, 56, 0.24);
-    this.j.floatText(p.x, p.y - 20, per.name, per.accent, 0.52);
+    this.j.addRing(p.x, p.y, 20, per.accent, 0.24);
+    this.j.addBurst('shiftBurst', p.x, p.y, 0.3, 1.05);
+    this.j.spark(p.x, p.y, per.accent, 8, 62, 0.26);
+    this.j.bump(p.fractureHeat >= 2 ? 2.8 : 1.8, p.fractureHeat >= 2 ? 0.028 : 0);
     this.sfx.shift();
+
+    // Multi-persona voice soundbyte + losing-control arguing banter!
+    if (p.fractureHeat >= 2) {
+      this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
+    } else if (Math.random() < 0.52) {
+      this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
+    } else {
+      this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
+    }
   }
 
   doDash(moveVec) {
@@ -332,10 +369,9 @@ export class GameSimulation {
     p.dashDy = dy / len;
     p.lastDashDirX = p.dashDx;
     p.lastDashDirY = p.dashDy;
+    this.input.clearMoveGoal();
 
-    if (isFreeChain) {
-      this.j.floatText(p.x, p.y - 16, 'CHAIN!', per.accent, 0.45);
-    }
+    if (isFreeChain) this.j.floatText(p.x, p.y - 16, 'CHAIN!', per.accent, 0.45);
     this.j.spark(p.x, p.y + 4, per.accent, 5, 44, 0.2);
     this.sfx.dash(p.chainDashCount);
   }
@@ -348,6 +384,22 @@ export class GameSimulation {
     p.ctrCd = COUNTER_COOLDOWN;
     this.j.addRing(p.x, p.y, 16, '#f2e5c6', COUNTER_ACTIVE);
     this.sfx.whiff();
+  }
+
+  _checkForceCrackDice(ox, oy, angle, radius, spread) {
+    for (let i = this.dice.length - 1; i >= 0; i--) {
+      const die = this.dice[i];
+      if (die.cracked) continue;
+      if (circleHitsArc(die.x, die.y, die.r + 5, ox, oy, angle, radius + 6, spread)) {
+        const isJackpot = this.fx.crackLoadedDie(
+          die, true, this.enemies, this.slugs, this.traps,
+          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+          (amt) => this.addEnergy(amt)
+        );
+        if (isJackpot) this.barks.trigger(this.getActivePersona().id, 'event', 'jackpot', this.sfx, { intense: true });
+        this.dice.splice(i, 1);
+      }
+    }
   }
 
   doPrimary(aim) {
@@ -375,15 +427,9 @@ export class GameSimulation {
 
       p.vx += Math.cos(aim) * (step === 2 ? 78 : 42);
       p.vy += Math.sin(aim) * (step === 2 ? 78 : 42);
-      this.j.addSlash(
-        p.x, p.y, aim, rad, spread,
-        step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false,
-        step === 2 ? 'snipFinisher' : 'snipLight',
-        step === 1
-      );
+      this.j.addSlash(p.x, p.y, aim, rad, spread, step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false, step === 2 ? 'snipFinisher' : 'snipLight', step === 1);
       this.sfx.slash();
 
-      // Hit enemies (Carve payoff vs thrown/pinned/stunned enemies!)
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (!circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
@@ -394,9 +440,7 @@ export class GameSimulation {
           });
           this.addEnergy(15);
           this.j.floatText(e.x, e.y - 19, 'CARVE! 14!', '#ffcb47', 0.72);
-          this.j.bump(3.4, 0.045);
           this.sfx.slice();
-          // Spawn 1 spinning pin Needle behind the carved enemy!
           const nx = clampVal(e.x + Math.cos(aim) * 18, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
           const ny = clampVal(e.y + Math.sin(aim) * 18, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
           this.needles.push(makeNeedle({ x: nx, y: ny, angle: aim, mode: 'pin', life: 4.5 }));
@@ -407,8 +451,6 @@ export class GameSimulation {
           });
         }
       }
-
-      // Slice live SLUGs into bleed shrapnel sprays!
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
@@ -420,7 +462,6 @@ export class GameSimulation {
         p.vx -= Math.cos(aim) * 18;
         p.vy -= Math.sin(aim) * 18;
       }
-      // Close-range razor card flick
       p.cardFlip = !p.cardFlip;
       this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
       for (let i = 0; i < this.enemies.length; i++) {
@@ -431,7 +472,6 @@ export class GameSimulation {
           });
         }
       }
-      // Fire Hanging Slug (zips out -> hovers as combo ammo -> accelerates!)
       this.slugs.push(makeSlug({
         x: p.x + Math.cos(aim) * 9,
         y: p.y + Math.sin(aim) * 9,
@@ -445,7 +485,6 @@ export class GameSimulation {
       }));
       this.sfx.shot();
     } else {
-      // VON: Heavy floating haunted-gauntlet haymakers emitting FORCE!
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 2 : 0;
       p.comboStep = step;
       p.comboStepTimer = per.primary.stepWindow;
@@ -459,12 +498,7 @@ export class GameSimulation {
 
       p.vx += Math.cos(aim) * 52;
       p.vy += Math.sin(aim) * 52;
-      this.j.addSlash(
-        p.x, p.y, aim, rad, spread,
-        mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false,
-        mantleCount > 0 ? 'vonMantleFist' : 'vonFist',
-        step === 1
-      );
+      this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
       this.sfx.punch();
 
       for (let i = 0; i < this.enemies.length; i++) {
@@ -474,7 +508,10 @@ export class GameSimulation {
         let didShatter = false;
         if (step === 1) {
           const bonus = this.fx.tryBladeShatter(e, mantleCount);
-          if (bonus > 0) { total += bonus; didShatter = true; }
+          if (bonus > 0) {
+            total += bonus; didShatter = true;
+            this.barks.trigger('von', 'event', 'shatter', this.sfx);
+          }
         }
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           col: didShatter ? '#ff3d9a' : '#dfa43a',
@@ -484,34 +521,31 @@ export class GameSimulation {
           bleed: mantleCount > 0 ? 2 : 0
         });
       }
-
-      // FORCE interacts with SLUGs (Hyper-Boost!), TRAPs (Overcharged Detonation!), & BLADEs (Impale Harpoon!)
       this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, step === 1 ? 1.15 : 1);
+      this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
     }
   }
 
-  doSpell1(aim) {
+  // Q — Spell 1 (1 Energy Pip)
+  doSpellQ(aim) {
     const p = this.player;
     const per = this.getActivePersona();
-    if (!this.spendEnergy(per.spell1.cost)) return;
-    p.aim = aim;
-    p.flip = Math.cos(aim) < 0;
-    p.atkAnimTimer = 0.24;
-    p.atkPortraitTimer = 0.36;
+    if (!this.spendEnergy(per.spells.q.cost)) return;
+    const bonus = this.consumeUnhingedBonus();
+    p.aim = aim; p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.24; p.atkPortraitTimer = 0.36;
 
     if (per.id === 'snip') {
-      // Pin Cushion: 3 hovering spinning needle-blades
       for (let i = -1; i <= 1; i++) {
         const a = aim + i * 0.28;
         const nx = clampVal(p.x + Math.cos(a) * 44, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
         const ny = clampVal(p.y + Math.sin(a) * 44, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
-        this.needles.push(makeNeedle({ x: nx, y: ny, angle: a, mode: 'pin', life: 4.5 }));
+        this.needles.push(makeNeedle({ x: nx, y: ny, angle: a, mode: 'pin', life: 4.5, dmg: 4 + bonus }));
         this.j.spark(nx, ny, '#ff3d9a', 5, 40, 0.22);
       }
       this.j.floatText(p.x, p.y - 19, 'PIN CUSHION', '#ff3d9a', 0.62);
       this.sfx.slice();
     } else if (per.id === 'rig') {
-      // House Chips: toss 2 floor TRAP Chip-Mines
       for (const side of [-1, 1]) {
         const a = aim + side * 0.36;
         const mx = clampVal(p.x + Math.cos(a) * 42, ARENA.bounds.x + 14, ARENA.bounds.x + ARENA.bounds.w - 14);
@@ -522,51 +556,138 @@ export class GameSimulation {
       this.j.floatText(p.x, p.y - 19, 'HOUSE CHIPS', '#5ee0a8', 0.62);
       this.sfx.card();
     } else {
-      // Clap & Crush: pull enemies & mines inward, Hyper-Boost all SLUGs in front!
       const cx = p.x + Math.cos(aim) * 26;
       const cy = p.y + Math.sin(aim) * 26;
-      const rad = per.spell1.radius;
+      const rad = per.spells.q.radius;
       this.j.addRing(cx, cy, rad, '#dfa43a', 0.26);
-      this.j.bump(3.4, 0.045);
+      this.j.bump(3.0, 0.03);
       this.sfx.punch();
       const mantleCount = this.countMantleNeedles();
       for (const e of this.enemies) {
         if (distBetween(cx, cy, e.x, e.y) <= rad + e.r) {
           const pa = angleBetween(e.x, e.y, cx, cy);
           const shatterBonus = this.fx.tryBladeShatter(e, mantleCount);
-          this.damageEnemy(e, per.spell1.dmg + shatterBonus, Math.cos(pa) * 140, Math.sin(pa) * 140, {
-            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a',
-            crit: shatterBonus > 0,
-            stun: 0.35
+          this.damageEnemy(e, per.spells.q.dmg + bonus + shatterBonus, Math.cos(pa) * 140, Math.sin(pa) * 140, {
+            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a', crit: shatterBonus > 0, stun: 0.35
           });
         }
       }
       for (const tr of this.traps) {
         if (distBetween(cx, cy, tr.x, tr.y) <= rad + 8) {
           const pa = angleBetween(tr.x, tr.y, cx, cy);
-          tr.vx += Math.cos(pa) * 115;
-          tr.vy += Math.sin(pa) * 115;
+          tr.vx += Math.cos(pa) * 115; tr.vy += Math.sin(pa) * 115;
         }
       }
       this.fx.applyForceArc(p.x, p.y, aim, rad + 18, 1.4, this.slugs, this.traps, this.needles, 1.1);
+      this._checkForceCrackDice(p.x, p.y, aim, rad + 18, 1.4);
       this.j.floatText(p.x, p.y - 19, 'CLAP & CRUSH', '#dfa43a', 0.62);
     }
   }
 
-  doSpell2(aim) {
+  // W — Spell 2 (1 Energy Pip — NEW Signature Toys!)
+  doSpellW(aim) {
     const p = this.player;
     const per = this.getActivePersona();
-    if (!this.spendEnergy(per.spell2.cost)) return;
-    p.aim = aim;
-    p.flip = Math.cos(aim) < 0;
-    p.atkAnimTimer = 0.26;
-    p.atkPortraitTimer = 0.4;
+    if (!this.spendEnergy(per.spells.w.cost)) return;
+    const bonus = this.consumeUnhingedBonus();
+    p.aim = aim; p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.24; p.atkPortraitTimer = 0.36;
 
     if (per.id === 'snip') {
-      // Cross-Stitch: blink-slash through enemies leaving 2 needles + slicing bullets along the path!
+      // Silk Garrote: snags farthest/nearest enemy in cone & yanks them + nearby constructs into a pile!
+      const range = per.spells.w.range;
+      let target = null;
+      let bestScore = Infinity;
+      for (const e of this.enemies) {
+        const d = distBetween(p.x, p.y, e.x, e.y);
+        if (d <= range && d > 14 && circleHitsArc(e.x, e.y, e.r + 8, p.x, p.y, aim, range, 0.72)) {
+          if (d < bestScore) { bestScore = d; target = e; }
+        }
+      }
+      if (!target && this.enemies.length > 0) target = this.enemies[0];
+      const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
+      const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
+      this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: 0.28, max: 0.28 });
+      if (target) {
+        const pullA = angleBetween(target.x, target.y, p.x, p.y);
+        this.damageEnemy(target, per.spells.w.dmg + bonus, Math.cos(pullA) * 210, Math.sin(pullA) * 210, {
+          col: '#ff3d9a', bleed: 2, stun: 0.45
+        });
+      }
+      // Also yank traps & hanging slugs straight toward SNIP!
+      for (const tr of this.traps) {
+        if (distBetween(tr.x, tr.y, hx, hy) <= 50) {
+          const pa = angleBetween(tr.x, tr.y, p.x, p.y);
+          tr.vx += Math.cos(pa) * 140; tr.vy += Math.sin(pa) * 140;
+        }
+      }
+      for (const s of this.slugs) {
+        if (s.team === 'p' && !s.isShrapnel && distBetween(s.x, s.y, hx, hy) <= 46) {
+          const pa = angleBetween(s.x, s.y, p.x, p.y);
+          s.vx = Math.cos(pa) * 120; s.vy = Math.sin(pa) * 120;
+        }
+      }
+      this.j.floatText(p.x, p.y - 19, 'SILK GARROTE!', '#ff3d9a', 0.62);
+      this.sfx.garrote();
+      this.barks.trigger('snip', 'event', 'garrote', this.sfx);
+    } else if (per.id === 'rig') {
+      // Loaded Dice: toss bouncing brass die that cracks into Slugs/Mine/Jackpot!
+      const sp = per.spells.w.speed;
+      this.dice.push(makeDie({
+        x: p.x + Math.cos(aim) * 10,
+        y: p.y + Math.sin(aim) * 10,
+        vx: Math.cos(aim) * sp,
+        vy: Math.sin(aim) * sp,
+        life: 3.4
+      }));
+      this.j.floatText(p.x, p.y - 19, 'LOADED DICE!', '#5ee0a8', 0.6);
+      this.sfx.dice(0);
+    } else {
+      // Royal Decree: giant overhead crater slam launching all nearby Enemies, Slugs & Needles radially!
+      const rad = per.spells.w.radius;
+      this.craters.push({ x: p.x, y: p.y, life: 0.45, max: 0.45 });
+      this.j.addRing(p.x, p.y, rad, '#dfa43a', 0.28);
+      this.j.bump(3.8, 0.032);
+      this.sfx.slam();
+      const mantleCount = this.countMantleNeedles();
+      for (const e of this.enemies) {
+        if (distBetween(p.x, p.y, e.x, e.y) <= rad + e.r) {
+          const oa = angleBetween(p.x, p.y, e.x, e.y);
+          const shatterBonus = this.fx.tryBladeShatter(e, mantleCount);
+          this.damageEnemy(e, per.spells.w.dmg + bonus + shatterBonus, Math.cos(oa) * 210, Math.sin(oa) * 210, {
+            col: '#ffcb47', crit: true, thrown: true, stun: 0.35
+          });
+        }
+      }
+      // Radial launch on ALL nearby slugs & needles!
+      for (const s of this.slugs) {
+        if (!s.isShrapnel && !s.boosted && distBetween(p.x, p.y, s.x, s.y) <= rad + 8) {
+          this.fx.hyperBoostSlug(s, angleBetween(p.x, p.y, s.x, s.y), 1, true);
+        }
+      }
+      for (const n of this.needles) {
+        if ((n.mode === 'pin' || n.mode === 'prism') && distBetween(p.x, p.y, n.x, n.y) <= rad + 8) {
+          this.fx.launchNeedleLance(n, angleBetween(p.x, p.y, n.x, n.y), 1, true);
+        }
+      }
+      this._checkForceCrackDice(p.x, p.y, aim, rad + 12, Math.PI);
+      this.j.floatText(p.x, p.y - 19, 'ROYAL DECREE!', '#ffcb47', 0.65);
+    }
+  }
+
+  // E — Spell 3 (2 Energy Pips)
+  doSpellE(aim) {
+    const p = this.player;
+    const per = this.getActivePersona();
+    if (!this.spendEnergy(per.spells.e.cost)) return;
+    const bonus = this.consumeUnhingedBonus();
+    p.aim = aim; p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.26; p.atkPortraitTimer = 0.4;
+
+    if (per.id === 'snip') {
       const sx = p.x, sy = p.y;
-      const ex = clampVal(p.x + Math.cos(aim) * per.spell2.dashDist, ARENA.bounds.x + p.r, ARENA.bounds.x + ARENA.bounds.w - p.r);
-      const ey = clampVal(p.y + Math.sin(aim) * per.spell2.dashDist, ARENA.bounds.y + p.r, ARENA.bounds.y + ARENA.bounds.h - p.r);
+      const ex = clampVal(p.x + Math.cos(aim) * per.spells.e.dashDist, ARENA.bounds.x + p.r, ARENA.bounds.x + ARENA.bounds.w - p.r);
+      const ey = clampVal(p.y + Math.sin(aim) * per.spells.e.dashDist, ARENA.bounds.y + p.r, ARENA.bounds.y + ARENA.bounds.h - p.r);
       p.x = ex; p.y = ey;
       p.iframes = Math.max(p.iframes, 0.25);
       this.j.addSlash((sx + ex) * 0.5, (sy + ey) * 0.5, aim, 32, 1.5, '#ff3d9a', 0.24, true);
@@ -574,15 +695,13 @@ export class GameSimulation {
       for (let i = 0; i < 2; i++) {
         const u = i === 0 ? 0.35 : 0.72;
         this.needles.push(makeNeedle({
-          x: sx + (ex - sx) * u,
-          y: sy + (ey - sy) * u,
-          angle: aim + (i === 0 ? 0.6 : -0.6),
-          life: 4.5
+          x: sx + (ex - sx) * u, y: sy + (ey - sy) * u,
+          angle: aim + (i === 0 ? 0.6 : -0.6), life: 4.5
         }));
       }
       for (const e of this.enemies) {
         if (distBetween((sx + ex) * 0.5, (sy + ey) * 0.5, e.x, e.y) <= 36 + e.r) {
-          this.damageEnemy(e, per.spell2.dmg, Math.cos(aim) * 90, Math.sin(aim) * 90, {
+          this.damageEnemy(e, per.spells.e.dmg + bonus, Math.cos(aim) * 90, Math.sin(aim) * 90, {
             col: '#ff3d9a', crit: true, bleed: 2
           });
         }
@@ -594,27 +713,19 @@ export class GameSimulation {
       }
       this.j.floatText(p.x, p.y - 19, 'CROSS-STITCH', '#ff3d9a', 0.68);
     } else if (per.id === 'rig') {
-      // Full House: fan 4 Hanging Slugs as an instant combo rack!
       for (let i = 0; i < 4; i++) {
         const a = aim + (i - 1.5) * 0.26;
         this.slugs.push(makeSlug({
-          x: p.x + Math.cos(a) * 10,
-          y: p.y + Math.sin(a) * 10,
-          vx: Math.cos(a) * 175,
-          vy: Math.sin(a) * 175,
-          team: 'p',
-          dmg: 6,
-          col: '#5ee0a8',
-          hanging: true,
-          life: 3.6
+          x: p.x + Math.cos(a) * 10, y: p.y + Math.sin(a) * 10,
+          vx: Math.cos(a) * 175, vy: Math.sin(a) * 175,
+          team: 'p', dmg: 6 + bonus, col: '#5ee0a8', hanging: true, life: 3.6
         }));
       }
       this.j.floatText(p.x, p.y - 19, 'FULL HOUSE', '#5ee0a8', 0.68);
       this.sfx.card();
     } else {
-      // Bouncer's Toss: hurl nearest enemy or mine like a bowling ball!
       let target = null;
-      let bestD = per.spell2.grabRange;
+      let bestD = per.spells.e.grabRange;
       for (const e of this.enemies) {
         const d = distBetween(p.x, p.y, e.x, e.y);
         if (d < bestD) { bestD = d; target = { kind: 'enemy', ref: e }; }
@@ -626,9 +737,9 @@ export class GameSimulation {
         }
       }
       if (target) {
-        const sp = per.spell2.throwSpeed;
+        const sp = per.spells.e.throwSpeed;
         if (target.kind === 'enemy') {
-          this.damageEnemy(target.ref, 10, Math.cos(aim) * sp, Math.sin(aim) * sp, {
+          this.damageEnemy(target.ref, 10 + bonus, Math.cos(aim) * sp, Math.sin(aim) * sp, {
             col: '#ffcb47', crit: true, thrown: true, stun: 0.65
           });
         } else {
@@ -639,7 +750,6 @@ export class GameSimulation {
         this.j.floatText(p.x, p.y - 19, 'YEET!', '#ffcb47', 0.62);
         this.sfx.boost();
       } else {
-        // Fallback shockwave throw when nothing is in grab range
         this.j.addRing(p.x + Math.cos(aim) * 20, p.y + Math.sin(aim) * 20, 32, '#dfa43a', 0.22);
         this.fx.applyForceArc(p.x, p.y, aim, 44, 1.3, this.slugs, this.traps, this.needles, 1.25);
         this.j.floatText(p.x, p.y - 19, 'GUST!', '#dfa43a', 0.5);
@@ -648,21 +758,66 @@ export class GameSimulation {
     }
   }
 
+  // R — Spell 4 Overdrive (3 Energy Pips!)
+  doSpellR(aim) {
+    const p = this.player;
+    const per = this.getActivePersona();
+    if (!this.spendEnergy(per.spells.r.cost)) return;
+    const bonus = this.consumeUnhingedBonus();
+    p.aim = aim; p.flip = Math.cos(aim) < 0;
+    p.atkAnimTimer = 0.34; p.atkPortraitTimer = 0.55;
+    this.sfx.overdrive();
+    this.barks.trigger(per.id, 'event', 'overdrive', this.sfx, { force: true, intense: true });
+
+    if (per.id === 'snip') {
+      // Grand Hemline: giant shears snap shut after 0.24s at cursor!
+      const tx = clampVal(p.x + Math.cos(aim) * 44, ARENA.bounds.x + 24, ARENA.bounds.x + ARENA.bounds.w - 24);
+      const ty = clampVal(p.y + Math.sin(aim) * 44, ARENA.bounds.y + 24, ARENA.bounds.y + ARENA.bounds.h - 24);
+      this.hemlines.push({ x: tx, y: ty, timer: 0.28, max: 0.28, snapped: false, bonus });
+      this.j.floatText(tx, ty - 22, 'GRAND HEMLINE!', '#ff3d9a', 0.72);
+    } else if (per.id === 'rig') {
+      // All-In Roulette: spin wheel, spawn 6-slug star, fire Bank-Shot through ALL Prisms & Mines!
+      this.roulettes.push({ x: p.x, y: p.y, timer: 0.42, max: 0.42 });
+      for (let i = 0; i < 6; i++) {
+        const a = aim + (i / 6) * Math.PI * 2;
+        this.slugs.push(makeSlug({
+          x: p.x + Math.cos(a) * 14, y: p.y + Math.sin(a) * 14,
+          vx: Math.cos(a) * 170, vy: Math.sin(a) * 170,
+          team: 'p', dmg: 6 + bonus, col: '#5ee0a8', hanging: true, life: 3.8
+        }));
+      }
+      for (const n of this.needles) {
+        if (n.mode === 'prism') {
+          this.fx.triggerBankShot(
+            { x: p.x, y: p.y, baseAngle: aim }, n, this.needles, this.enemies, this.traps,
+            (e, d, kx, ky, o) => this.damageEnemy(e, d + bonus, kx, ky, o),
+            (amt) => this.addEnergy(amt)
+          );
+        }
+      }
+      for (const tr of this.traps) {
+        if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
+      }
+      this.j.floatText(p.x, p.y - 22, 'ALL-IN ROULETTE!', '#5ee0a8', 0.76);
+    } else {
+      // Sovereign Barrage: rapid 4-punch concussive flurry!
+      p.barrageTicks = per.spells.r.ticks;
+      p.barrageTimer = 0.02;
+      p.barrageAim = aim;
+      this.j.floatText(p.x, p.y - 22, 'SOVEREIGN BARRAGE!', '#ffcb47', 0.76);
+    }
+  }
+
   step(dt, sprites) {
     const t0 = performance.now();
     this.time += dt;
     this.input.tick(dt);
+    this.barks.update(dt);
 
-    if (!this.started && this.input.anyActivity && !this.dead) {
-      this.started = true;
-    }
-    if (this.dead) {
-      this.lastSimMs = performance.now() - t0;
-      return;
-    }
+    if (!this.started && this.input.anyActivity && !this.dead) this.started = true;
+    if (this.dead) { this.lastSimMs = performance.now() - t0; return; }
 
     const p = this.player;
-    const per = this.getActivePersona();
     this.physics.beginStep();
 
     // Timers
@@ -677,10 +832,15 @@ export class GameSimulation {
     p.ctrSuccessFlash = Math.max(0, p.ctrSuccessFlash - dt);
     p.shiftCd = Math.max(0, p.shiftCd - dt);
     p.shiftFlash = Math.max(0, p.shiftFlash - dt);
+    p.shiftTransTimer = Math.max(0, p.shiftTransTimer - dt);
     p.wallKickCd = Math.max(0, p.wallKickCd - dt);
     p.atkAnimTimer = Math.max(0, p.atkAnimTimer - dt);
     p.atkPortraitTimer = Math.max(0, p.atkPortraitTimer - dt);
     p.hurtPortraitTimer = Math.max(0, p.hurtPortraitTimer - dt);
+    if (p.fractureTimer > 0) {
+      p.fractureTimer -= dt;
+      if (p.fractureTimer <= 0) p.fractureHeat = Math.max(0, p.fractureHeat - 1);
+    }
     if (p.dashGrace > 0) {
       p.dashGrace = Math.max(0, p.dashGrace - dt);
       if (p.dashGrace <= 0) p.chainDashCount = 0;
@@ -694,13 +854,44 @@ export class GameSimulation {
       if (p.dashRecharge >= 1.3) { p.dashRecharge = 0; p.dashCharges++; }
     }
     if (this.mode === 'sandbox' && this.started) {
-      this.addEnergy(14 * dt);
+      this.addEnergy(16 * dt);
+    }
+    if (this.clickMarker) {
+      this.clickMarker.timer -= dt;
+      if (this.clickMarker.timer <= 0) this.clickMarker = null;
     }
 
-    const moveVec = this.input.getMoveVector();
+    // Active Sovereign Barrage ticks (VON R)
+    if (p.barrageTicks > 0) {
+      p.barrageTimer -= dt;
+      if (p.barrageTimer <= 0) {
+        p.barrageTicks--;
+        p.barrageTimer = 0.1;
+        p.punchAnim = 0.14;
+        p.punchSide = p.barrageTicks % 2;
+        const a = this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim);
+        this.j.addSlash(p.x, p.y, a, 32, 1.3, '#ffcb47', 0.14, false, this.countMantleNeedles() > 0 ? 'vonMantleFist' : 'vonFist', p.barrageTicks % 2 === 0);
+        this.sfx.punch();
+        for (const e of this.enemies) {
+          if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, a, 34, 1.35)) {
+            const sb = this.fx.tryBladeShatter(e, this.countMantleNeedles());
+            this.damageEnemy(e, 7 + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
+              col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0
+            });
+          }
+        }
+        this.fx.applyForceArc(p.x, p.y, a, 38, 1.35, this.slugs, this.traps, this.needles, 1.2);
+        this._checkForceCrackDice(p.x, p.y, a, 38, 1.35);
+      }
+    }
+
+    const moveVec = this.input.getMoveVector(p.x, p.y);
     const aim = this.input.getAimAngle(p.x, p.y, this.enemies, p.aim);
     if (this.started) {
       p.aim = aim;
+      if (this.input.consumeBuffered('moveClick') && this.input.moveGoal) {
+        this.clickMarker = { x: this.input.moveGoal.x, y: this.input.moveGoal.y, timer: 0.36, max: 0.36 };
+      }
       if (this.input.consumeBuffered('shift')) this.shiftPersona(p.personaIndex + 1, sprites);
       if (this.input.consumeBuffered('shiftPrev')) this.shiftPersona(p.personaIndex - 1, sprites);
       if (this.input.consumeBuffered('shift0')) this.shiftPersona(0, sprites);
@@ -708,15 +899,16 @@ export class GameSimulation {
       if (this.input.consumeBuffered('shift2')) this.shiftPersona(2, sprites);
       if (this.input.consumeBuffered('ctr')) this.doCounter();
       if (this.input.consumeBuffered('dash')) this.doDash(moveVec);
-      if (this.input.consumeBuffered('sp2')) this.doSpell2(aim);
-      if (this.input.consumeBuffered('sp1') || this.input.isSpell1Held()) this.doSpell1(aim);
+      if (this.input.consumeBuffered('spQ')) this.doSpellQ(aim);
+      if (this.input.consumeBuffered('spW')) this.doSpellW(aim);
+      if (this.input.consumeBuffered('spE')) this.doSpellE(aim);
+      if (this.input.consumeBuffered('spR')) this.doSpellR(aim);
       if (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld()) this.doPrimary(aim);
     }
 
-    // Fluid locomotion + Persona signature dashes!
+    // Fluid locomotion + signature dashes
     const activePer = this.getActivePersona();
     if (p.dashTimer > 0) {
-      const wasDashing = true;
       p.dashTimer -= dt;
       const chainMult = 1 + p.chainDashCount * 0.1;
       const dSpd = activePer.dash.speed * chainMult;
@@ -725,38 +917,31 @@ export class GameSimulation {
       if (sprites && sprites.getPlayerFrame && Math.random() < 0.72) {
         this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(activePer.id, 'dash', p.animTime), p.flip, 0.17);
       }
-
-      // Signature dash behaviors!
       if (activePer.id === 'snip') {
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 4) {
             p.rushHitIds.add(e.id);
-            this.damageEnemy(e, activePer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, {
-              col: '#ff3d9a', bleed: 1
-            });
+            this.damageEnemy(e, activePer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, { col: '#ff3d9a', bleed: 1 });
           }
         }
-        // Needle Thread-Zip: dashing through a pin Needle refunds +1 dash charge!
         for (const n of this.needles) {
           if (n.mode === 'pin' && !n.zipUsed && distBetween(p.x, p.y, n.x, n.y) <= 16) {
             this.fx.triggerNeedleZip(n, p);
           }
         }
       } else if (activePer.id === 'rig') {
-        // Mine-Hop: sliding across an armed trap gives a crisp forward boost!
         for (const tr of this.traps) {
           if (!p.rushHitIds.has(tr.id) && distBetween(p.x, p.y, tr.x, tr.y) <= p.r + tr.r + 3) {
             p.rushHitIds.add(tr.id);
-            p.vx += p.dashDx * 55;
-            p.vy += p.dashDy * 55;
+            p.vx += p.dashDx * 55; p.vy += p.dashDy * 55;
             this.j.floatText(p.x, p.y - 16, 'MINE-HOP!', '#5ee0a8', 0.48);
             this.sfx.wallKick();
           }
         }
       } else if (activePer.id === 'von') {
-        // Brimstone Rush: live front FORCE hitbox boosts Slugs & Impales Needles!
         const dAng = Math.atan2(p.dashDy, p.dashDx);
         this.fx.applyForceArc(p.x, p.y, dAng, 22, 1.05, this.slugs, this.traps, this.needles, 1.0);
+        this._checkForceCrackDice(p.x, p.y, dAng, 24, 1.05);
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 5) {
             p.rushHitIds.add(e.id);
@@ -766,9 +951,7 @@ export class GameSimulation {
           }
         }
       }
-
-      if (wasDashing && p.dashTimer <= 0) {
-        // Carry 65% momentum into a smooth low-friction glide / chain window!
+      if (p.dashTimer <= 0) {
         p.vx += p.dashDx * dSpd * 0.65;
         p.vy += p.dashDy * dSpd * 0.65;
         p.dashGrace = 0.14;
@@ -786,25 +969,21 @@ export class GameSimulation {
       if (Math.abs(moveVec.x) > 0.1) p.flip = moveVec.x < 0;
     }
 
-    // Update character animation state machine
+    // Character animation state machine (shift poses take top priority during hijacks!)
     let nextAnim = 'idle';
-    if (p.ctrActive > 0 || p.ctrWhiff > 0.1) nextAnim = 'counter';
+    if (p.shiftTransTimer > 0.08) nextAnim = 'shift';
+    else if (p.ctrActive > 0 || p.ctrWhiff > 0.1) nextAnim = 'counter';
     else if (p.dashTimer > 0) nextAnim = 'dash';
     else if (p.atkAnimTimer > 0) nextAnim = 'attack';
     else if (moveVec.len > 0.1 || Math.hypot(p.moveVx, p.moveVy) > 12) nextAnim = 'run';
-    if (nextAnim !== p.animState) {
-      p.animState = nextAnim;
-      p.animTime = 0;
-    } else {
-      p.animTime += dt;
-    }
+    if (nextAnim !== p.animState) { p.animState = nextAnim; p.animTime = 0; }
+    else { p.animTime += dt; }
 
     const canWallKick = (p.dashTimer > 0 || p.dashGrace > 0) && p.wallKickCd <= 0;
     this.physics.integrateBody(p, dt, p.dashGrace > 0 ? 0.08 : 0.01);
     this.physics.resolveBounds(p, ARENA.bounds, false, canWallKick);
     for (const box of ARENA.pillars) this.physics.resolveCircleAABB(p, box, false, canWallKick);
 
-    // Wall-Kick / Pillar-Bounce reflection!
     if (this.physics.playerWallHits.length > 0 && p.wallKickCd <= 0) {
       const hit = this.physics.playerWallHits[0];
       const dot = p.dashDx * hit.nx + p.dashDy * hit.ny;
@@ -815,13 +994,9 @@ export class GameSimulation {
       rx = rx * 0.65 + steerX * 0.35;
       ry = ry * 0.65 + steerY * 0.35;
       const rl = Math.hypot(rx, ry) || 1;
-      p.dashDx = rx / rl;
-      p.dashDy = ry / rl;
-      p.dashTimer = 0.13;
-      p.dashGrace = 0.14;
-      p.wallKickCd = 0.24;
-      p.vx = p.dashDx * 140;
-      p.vy = p.dashDy * 140;
+      p.dashDx = rx / rl; p.dashDy = ry / rl;
+      p.dashTimer = 0.13; p.dashGrace = 0.14; p.wallKickCd = 0.24;
+      p.vx = p.dashDx * 140; p.vy = p.dashDy * 140;
       if (p.dashCharges === 0) p.dashCharges = 1;
       else p.dashRecharge = Math.min(1.29, p.dashRecharge + 0.75);
       this.j.addRing(hit.x, hit.y, 14, '#f2e5c6', 0.18);
@@ -830,16 +1005,88 @@ export class GameSimulation {
       this.sfx.wallKick();
     }
 
-    // Update BLADE Needles (pin, orbiting mantle, AND high-speed impale lance!)
+    // Update bouncing Loaded Dice
+    for (let i = this.dice.length - 1; i >= 0; i--) {
+      const die = this.dice[i];
+      die.life -= dt;
+      die.spinTimer -= dt;
+      if (die.spinTimer <= 0) {
+        die.spinTimer = 0.08;
+        die.face = (die.face % 6) + 1;
+      }
+      die.x += die.vx * dt; die.y += die.vy * dt;
+      die.vx *= Math.pow(0.28, dt); die.vy *= Math.pow(0.28, dt);
+      let bounced = false;
+      if (die.x - die.r < ARENA.bounds.x || die.x + die.r > ARENA.bounds.x + ARENA.bounds.w) {
+        die.x = clampVal(die.x, ARENA.bounds.x + die.r, ARENA.bounds.x + ARENA.bounds.w - die.r);
+        die.vx *= -0.78; bounced = true;
+      }
+      if (die.y - die.r < ARENA.bounds.y || die.y + die.r > ARENA.bounds.y + ARENA.bounds.h) {
+        die.y = clampVal(die.y, ARENA.bounds.y + die.r, ARENA.bounds.y + ARENA.bounds.h - die.r);
+        die.vy *= -0.78; bounced = true;
+      }
+      if (bounced) { die.bounces++; this.sfx.dice(die.bounces); }
+      if (die.life <= 0 || die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18) {
+        const jp = this.fx.crackLoadedDie(
+          die, false, this.enemies, this.slugs, this.traps,
+          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+          (amt) => this.addEnergy(amt)
+        );
+        if (jp) this.barks.trigger('rig', 'event', 'jackpot', this.sfx);
+        this.dice.splice(i, 1);
+      }
+    }
+
+    // Update SNIP R Grand Hemline closing shear snaps
+    for (let i = this.hemlines.length - 1; i >= 0; i--) {
+      const h = this.hemlines[i];
+      h.timer -= dt;
+      if (!h.snapped && h.timer <= h.max * 0.42) {
+        h.snapped = true;
+        this.j.addBurst('shatterBurst', h.x, h.y, 0.34, 1.25);
+        this.j.bump(3.6, 0.03);
+        this.sfx.slice(); this.sfx.shatter();
+        for (const e of this.enemies) {
+          if (distBetween(h.x, h.y, e.x, e.y) <= 46 + e.r) {
+            this.damageEnemy(e, 14 + h.bonus, 0, 0, { col: '#ff3d9a', crit: true, bleed: 3 });
+          }
+        }
+        const res = this.fx.applyBladeArc(h.x, h.y, aim, 52, Math.PI, this.slugs);
+        if (res.slicedCount > 0) {
+          this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
+          for (const ns of res.newSlugs) this.slugs.push(ns);
+        }
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2;
+          this.needles.push(makeNeedle({
+            x: clampVal(h.x + Math.cos(a) * 20, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12),
+            y: clampVal(h.y + Math.sin(a) * 16, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12),
+            angle: a, mode: 'pin', life: 4.5
+          }));
+        }
+      }
+      if (h.timer <= 0) this.hemlines.splice(i, 1);
+    }
+
+    // Update short-lived tether / crater / roulette visuals
+    for (let i = this.tethers.length - 1; i >= 0; i--) {
+      this.tethers[i].life -= dt; if (this.tethers[i].life <= 0) this.tethers.splice(i, 1);
+    }
+    for (let i = this.craters.length - 1; i >= 0; i--) {
+      this.craters[i].life -= dt; if (this.craters[i].life <= 0) this.craters.splice(i, 1);
+    }
+    for (let i = this.roulettes.length - 1; i >= 0; i--) {
+      this.roulettes[i].timer -= dt; if (this.roulettes[i].timer <= 0) this.roulettes.splice(i, 1);
+    }
+
+    // Update Needles (pin, mantle [VON-only], lance, prism [RIG])
     const spawnedFromNeedles = [];
     for (let i = this.needles.length - 1; i >= 0; i--) {
       const n = this.needles[i];
       n.life -= dt;
       if (n.life <= 0) { this.needles.splice(i, 1); continue; }
-
       if (n.mode === 'lance') {
         const res = this.physics.stepProjectile(n, dt, ARENA.bounds, ARENA.pillars, (proj) => {
-          // Lances overcharge traps on contact
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {
               this.fx.queueTrapDetonation(tr, true, 0);
@@ -862,14 +1109,9 @@ export class GameSimulation {
         });
         if (res.hitWall) {
           this.j.spark(n.x, n.y, '#ff3d9a', 9, 70, 0.25);
-          this.sfx.pin();
-          this.needles.splice(i, 1);
-          continue;
+          this.sfx.pin(); this.needles.splice(i, 1); continue;
         }
-        if (res.hitEntity) {
-          this.needles.splice(i, 1);
-          continue;
-        }
+        if (res.hitEntity) { this.needles.splice(i, 1); continue; }
         continue;
       }
 
@@ -883,12 +1125,10 @@ export class GameSimulation {
           n.y = p.y + Math.sin(n.orbitAngle) * (n.orbitRadius * 0.66);
         }
       }
-      // Tick hit cooldown map
       for (const [eid, cd] of n.hitCooldown.entries()) {
         if (cd - dt <= 0) n.hitCooldown.delete(eid);
         else n.hitCooldown.set(eid, cd - dt);
       }
-      // Damage enemies touched by needle
       for (const e of this.enemies) {
         if (n.hitCooldown.has(e.id)) continue;
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
@@ -898,7 +1138,6 @@ export class GameSimulation {
           });
         }
       }
-      // RIG Trick-Pin prism: incoming player bullets trigger Bank-Shot Ricochet chains!
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
@@ -909,19 +1148,17 @@ export class GameSimulation {
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
               (amt) => this.addEnergy(amt)
             );
+            this.barks.trigger('rig', 'event', 'bankShot', this.sfx);
             this.slugs.splice(k, 1);
             if (n.life <= 0) break;
           }
         }
       } else if (n.mode === 'pin') {
-        // Pin needles slice incoming/hanging slugs that touch them!
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
           if (s.isShrapnel) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) {
-              this.slugs.splice(k, 1);
-            }
+            if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles)) this.slugs.splice(k, 1);
           }
         }
       }
@@ -936,7 +1173,6 @@ export class GameSimulation {
       this.physics.integrateBody(tr, dt, 0.02);
       this.physics.resolveBounds(tr, ARENA.bounds, false);
       for (const box of ARENA.pillars) this.physics.resolveCircleAABB(tr, box, false);
-
       if (tr.detonateTimer >= 0) {
         tr.detonateTimer -= dt;
         if (tr.detonateTimer <= 0) {
@@ -945,12 +1181,10 @@ export class GameSimulation {
           continue;
         }
       } else if (tr.armTimer <= 0) {
-        // Trigger on enemy contact (overcharged if flying fast!)
         for (const e of this.enemies) {
           if (e.isDummy && Math.hypot(e.vx, e.vy) < 40) continue;
           if (distBetween(tr.x, tr.y, e.x, e.y) <= tr.r + e.r) {
-            const fast = Math.hypot(e.vx, e.vy) >= 95;
-            this.fx.queueTrapDetonation(tr, fast || tr.overcharged, 0);
+            this.fx.queueTrapDetonation(tr, Math.hypot(e.vx, e.vy) >= 95 || tr.overcharged, 0);
             break;
           }
         }
@@ -958,26 +1192,21 @@ export class GameSimulation {
       if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
-    // Update SLUG projectiles with sub-stepped swept collision!
+    // Update SLUG projectiles
     for (let i = this.slugs.length - 1; i >= 0; i--) {
       const s = this.slugs[i];
       s.life -= dt;
       if (s.hanging && s.hangPhase !== 'none') {
         s.hangTimer -= dt;
         if (s.hangPhase === 'zip' && s.hangTimer <= 0) {
-          s.hangPhase = 'hover';
-          s.hangTimer = 1.65;
-          s.vx = Math.cos(s.baseAngle) * 16;
-          s.vy = Math.sin(s.baseAngle) * 16;
+          s.hangPhase = 'hover'; s.hangTimer = 1.65;
+          s.vx = Math.cos(s.baseAngle) * 16; s.vy = Math.sin(s.baseAngle) * 16;
         } else if (s.hangPhase === 'hover' && s.hangTimer <= 0) {
           s.hangPhase = 'accel';
-          s.vx = Math.cos(s.baseAngle) * 240;
-          s.vy = Math.sin(s.baseAngle) * 240;
+          s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
-
       const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, ARENA.pillars, (proj) => {
-        // Boosted slugs detonate TRAPs they tear through!
         if (proj.boosted) {
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {
@@ -993,29 +1222,22 @@ export class GameSimulation {
               const speed = Math.hypot(proj.vx, proj.vy) || 1;
               const kb = proj.boosted ? 185 : 35;
               this.damageEnemy(e, proj.dmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
-                col: proj.col,
-                crit: proj.boosted,
-                thrown: proj.boosted,
-                bleed: proj.bleedOnHit
+                col: proj.col, crit: proj.boosted, thrown: proj.boosted, bleed: proj.bleedOnHit
               });
               proj.pierce--;
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
             }
           }
-        } else {
-          if (distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + p.r) {
-            const consumed = this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj);
-            if (consumed) return { stop: true, hitEntity: true };
-          }
+        } else if (distBetween(proj.x, proj.y, p.x, p.y) <= proj.r + p.r) {
+          if (this.hurtPlayer(proj.dmg, proj.x, proj.y, null, proj)) return { stop: true, hitEntity: true };
         }
         return null;
       });
-
       if (stepRes.hitWall) {
         if (s.explosive) {
           this.j.addRing(s.x, s.y, 24, '#ffcb47', 0.22);
           this.j.spark(s.x, s.y, '#dfa43a', 10, 75, 0.26);
-          this.j.bump(2.6, 0.03);
+          this.j.bump(2.6, 0.025);
           this.sfx.mine();
           for (const e of this.enemies) {
             if (distBetween(s.x, s.y, e.x, e.y) <= 26 + e.r) {
@@ -1029,9 +1251,7 @@ export class GameSimulation {
         this.slugs.splice(i, 1);
         continue;
       }
-      if (stepRes.hitEntity || s.life <= 0) {
-        this.slugs.splice(i, 1);
-      }
+      if (stepRes.hitEntity || s.life <= 0) this.slugs.splice(i, 1);
     }
 
     // Update Enemies & Dummies
@@ -1042,36 +1262,27 @@ export class GameSimulation {
       e.splatCd = Math.max(0, e.splatCd - dt);
       if (e.pinTimer > 0) {
         e.pinTimer = Math.max(0, e.pinTimer - dt);
-        e.vx = 0; e.vy = 0;
-        e.x = e.pinX; e.y = e.pinY;
+        e.vx = 0; e.vy = 0; e.x = e.pinX; e.y = e.pinY;
       }
       if (e.isThrown) {
         e.thrownTimer -= dt;
-        if (e.thrownTimer <= 0 || Math.hypot(e.vx, e.vy) < 85) {
-          e.isThrown = false;
-          e.impaledByLance = false;
-        }
+        if (e.thrownTimer <= 0 || Math.hypot(e.vx, e.vy) < 85) { e.isThrown = false; e.impaledByLance = false; }
       }
-      // Bleed ticks
       if (e.bleedStacks > 0) {
-        e.bleedTimer -= dt;
-        e.bleedTick -= dt;
+        e.bleedTimer -= dt; e.bleedTick -= dt;
         if (e.bleedTick <= 0) {
           e.bleedTick = 0.65;
-          const bDmg = Math.min(6, e.bleedStacks * 2);
-          this.damageEnemy(e, bDmg, 0, 0, { col: '#ff3d9a', silent: true, noEnergy: true });
+          this.damageEnemy(e, Math.min(6, e.bleedStacks * 2), 0, 0, { col: '#ff3d9a', silent: true, noEnergy: true });
         }
         if (e.bleedTimer <= 0) { e.bleedStacks = 0; e.bleedTimer = 0; }
       }
-
       if (e.pinTimer > 0) {
-        // Pinned to wall — held stationary for SNIP CARVE / VON SHATTER!
+        // held stationary
       } else if (e.stunTimer > 0) {
         e.stunTimer -= dt;
       } else if (this.started) {
         this._updateEnemyAI(e, dt);
       }
-
       if (e.pinTimer <= 0) {
         this.physics.integrateBody(e, dt, 0.015);
         this.physics.resolveBounds(e, ARENA.bounds, true);
@@ -1079,10 +1290,8 @@ export class GameSimulation {
       }
     }
 
-    // Circle-vs-circle separation + Bowling collisions
     this.physics.resolveCirclePairs(this.enemies);
 
-    // Handle emitted Wall-Splats (and Lance WALL-PIN!)
     for (const ev of this.physics.wallSplats) {
       ev.body.splatCd = 0.45;
       this.j.addSplatMark(ev.body.x, ev.body.y, ev.nx, ev.ny);
@@ -1090,9 +1299,7 @@ export class GameSimulation {
       this.j.spark(ev.body.x, ev.body.y, ev.body.impaledByLance ? '#ff3d9a' : '#dfa43a', 10, 75, 0.28);
       if (ev.body.impaledByLance) {
         ev.body.impaledByLance = false;
-        ev.body.pinTimer = 1.35;
-        ev.body.pinX = ev.body.x;
-        ev.body.pinY = ev.body.y;
+        ev.body.pinTimer = 1.35; ev.body.pinX = ev.body.x; ev.body.pinY = ev.body.y;
         ev.body.vx = 0; ev.body.vy = 0;
         this.j.floatText(ev.body.x, ev.body.y - 15, 'WALL-PIN! +6', '#ff3d9a', 0.8);
         this.sfx.pin();
@@ -1102,25 +1309,18 @@ export class GameSimulation {
         this.sfx.splat();
         this.damageEnemy(ev.body, 6, ev.nx * 55, ev.ny * 55, { col: '#ffcb47', stun: 0.45, crit: true, silent: true });
       }
-      this.j.bump(3.4, 0.04);
+      this.j.bump(3.0, 0.03);
     }
 
-    // Handle emitted Bowling-Ball collisions!
     for (const bh of this.physics.bowlingHits) {
       bh.victim.hitByBowling.add(bh.thrower.id);
-      this.damageEnemy(bh.victim, 7, bh.nx * 145, bh.ny * 145, {
-        col: '#dfa43a', stun: 0.35, thrown: true, crit: true
-      });
+      this.damageEnemy(bh.victim, 7, bh.nx * 145, bh.ny * 145, { col: '#dfa43a', stun: 0.35, thrown: true, crit: true });
       this.j.floatText(bh.victim.x, bh.victim.y - 18, 'STRIKE!', '#ffcb47', 0.6);
     }
 
-    // Combat wave escalation
     if (this.mode === 'combat' && this.enemies.length === 0) {
       this.waveTimer += dt;
-      if (this.waveTimer >= 0.85) {
-        this.waveTimer = 0;
-        this.spawnWave(this.wave + 1);
-      }
+      if (this.waveTimer >= 0.85) { this.waveTimer = 0; this.spawnWave(this.wave + 1); }
     }
 
     this.lastSimMs = performance.now() - t0;
@@ -1136,17 +1336,11 @@ export class GameSimulation {
       e.cd -= dt;
       if (e.cd <= 0.4 && e.state !== 'wind') { e.state = 'wind'; e.stateTimer = 0.4; }
       if (e.cd <= 0) {
-        e.state = 'idle';
-        e.cd = 2.2;
+        e.state = 'idle'; e.cd = 2.2;
         this.slugs.push(makeSlug({
-          x: e.x + Math.cos(a) * 9,
-          y: e.y + Math.sin(a) * 9,
-          vx: Math.cos(a) * 66,
-          vy: Math.sin(a) * 66,
-          team: 'e',
-          dmg: 1,
-          col: '#e8432e',
-          life: 4.0
+          x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9,
+          vx: Math.cos(a) * 66, vy: Math.sin(a) * 66,
+          team: 'e', dmg: 1, col: '#e8432e', life: 4.0
         }));
       }
       return;
@@ -1156,15 +1350,12 @@ export class GameSimulation {
       e.cd -= dt;
       if (e.kind === 'turret') {
         const dir = d < 74 ? -0.6 : (d > 120 ? 0.8 : 0);
-        e.x += Math.cos(a) * e.speed * dir * dt;
-        e.y += Math.sin(a) * e.speed * dir * dt;
+        e.x += Math.cos(a) * e.speed * dir * dt; e.y += Math.sin(a) * e.speed * dir * dt;
       } else if (d > (e.kind === 'brute' ? 24 : 38)) {
-        e.x += Math.cos(a) * e.speed * dt;
-        e.y += Math.sin(a) * e.speed * dt;
+        e.x += Math.cos(a) * e.speed * dt; e.y += Math.sin(a) * e.speed * dt;
       }
       if (e.cd <= 0) {
-        e.state = 'wind';
-        e.tx = p.x; e.ty = p.y;
+        e.state = 'wind'; e.tx = p.x; e.ty = p.y;
         e.stateTimer = e.kind === 'brute' ? 0.58 : 0.45;
         e.attackHit = false;
       }
@@ -1172,37 +1363,29 @@ export class GameSimulation {
       e.stateTimer -= dt;
       if (e.stateTimer <= 0) {
         if (e.kind === 'imp') {
-          e.state = 'dash';
-          e.stateTimer = 0.24;
+          e.state = 'dash'; e.stateTimer = 0.24;
           const la = angleBetween(e.x, e.y, e.tx, e.ty);
-          e.vx = Math.cos(la) * 168;
-          e.vy = Math.sin(la) * 168;
+          e.vx = Math.cos(la) * 168; e.vy = Math.sin(la) * 168;
         } else if (e.kind === 'turret') {
           for (let k = -1; k <= 1; k++) {
             const sa = a + k * 0.22;
             this.slugs.push(makeSlug({
-              x: e.x, y: e.y,
-              vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86,
+              x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86,
               team: 'e', dmg: 1, col: '#ff3d9a', life: 3.1
             }));
           }
-          e.state = 'idle';
-          e.cd = 1.9;
+          e.state = 'idle'; e.cd = 1.9;
         } else {
           this.j.addRing(e.x, e.y, 28, '#e8432e', 0.24);
           this.j.bump(2.6, 0);
-          if (distBetween(e.x, e.y, p.x, p.y) <= 28 + p.r) {
-            this.hurtPlayer(2, e.x, e.y, e, null);
-          }
-          e.state = 'idle';
-          e.cd = 1.9;
+          if (distBetween(e.x, e.y, p.x, p.y) <= 28 + p.r) this.hurtPlayer(2, e.x, e.y, e, null);
+          e.state = 'idle'; e.cd = 1.9;
         }
       }
     } else if (e.state === 'dash') {
       e.stateTimer -= dt;
       if (!e.attackHit && distBetween(e.x, e.y, p.x, p.y) < e.r + p.r + 3) {
-        e.attackHit = true;
-        this.hurtPlayer(1, e.x, e.y, e, null);
+        e.attackHit = true; this.hurtPlayer(1, e.x, e.y, e, null);
       }
       if (e.stateTimer <= 0) { e.state = 'idle'; e.cd = 1.3; }
     }

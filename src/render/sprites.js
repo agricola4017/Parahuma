@@ -4,11 +4,13 @@ import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxRect, pxTri } fr
 import { createEnvironmentAssets } from './assets/environment.js';
 import { createCharacterAssets } from './assets/characters.js';
 import { createAbilityAssets } from './assets/abilities.js';
+import { createFractureAssets } from './assets/fracture.js';
 
 export function createSpriteBank() {
   const env = createEnvironmentAssets(ARENA);
   const chars = createCharacterAssets();
   const abilities = createAbilityAssets();
+  const fracture = createFractureAssets();
 
   // Intentionally keep enemies as simple low-quality placeholders while we design them
   const dummy = makeOutlinedSprite(18, 22, (s) => {
@@ -84,6 +86,10 @@ export function createSpriteBank() {
   };
 
   function getPlayerFrame(personaId, animState, animTime) {
+    if (animState === 'shift') {
+      const poses = fracture.shiftPoses[personaId] || fracture.shiftPoses.von;
+      return poses[animTime < 0.14 ? 0 : 1];
+    }
     const pData = chars.personas[personaId] || chars.personas.von;
     const frames = pData.anims[animState] || pData.anims.idle;
     if (animState === 'attack') {
@@ -94,5 +100,5 @@ export function createSpriteBank() {
     return frames[Math.floor(Math.max(0, animTime) * fps) % frames.length];
   }
 
-  return { env, chars, abilities, heroes, enemies, enemyFlash, getPlayerFrame };
+  return { env, chars, abilities, fracture, heroes, enemies, enemyFlash, getPlayerFrame };
 }

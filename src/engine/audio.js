@@ -46,6 +46,7 @@ export class SoundFX {
     else fire();
   }
 
+  // Core combat SFX (throttled to keep multi-hits crisp & lag-free)
   slash() { if (this._canPlay('slash', 45)) this.playTone(540, 190, 0.08, 'sawtooth', 0.042); }
   shot() { if (this._canPlay('shot', 45)) this.playTone(320, 105, 0.09, 'square', 0.04); }
   card() { this.playTone(680, 310, 0.06, 'triangle', 0.04); }
@@ -85,19 +86,67 @@ export class SoundFX {
     this.playTone(420, 920, 0.08, 'square', 0.045);
     this.playTone(620, 1080, 0.06, 'triangle', 0.03, 24);
   }
-  zip() {
-    this.playTone(660, 1380, 0.09, 'sawtooth', 0.042);
-  }
+  zip() { this.playTone(660, 1380, 0.09, 'sawtooth', 0.042); }
   shatter() {
     this.playTone(1240, 260, 0.14, 'sawtooth', 0.055);
     this.playTone(180, 52, 0.16, 'triangle', 0.065);
   }
-  pin() {
-    this.playTone(880, 240, 0.11, 'square', 0.05);
-  }
+  pin() { this.playTone(880, 240, 0.11, 'square', 0.05); }
   hurt() { this.playTone(145, 50, 0.16, 'sawtooth', 0.065); }
   wave() {
     this.playTone(440, 660, 0.11, 'square', 0.04);
     this.playTone(660, 880, 0.14, 'square', 0.035, 85);
+  }
+
+  // New spell SFX
+  garrote() {
+    this.playTone(880, 1460, 0.08, 'sawtooth', 0.045);
+    this.playTone(520, 240, 0.1, 'triangle', 0.04, 55);
+  }
+  dice(bounce = 0) {
+    if (!this._canPlay('dice', 40)) return;
+    this.playTone(460 + bounce * 95, 620 + bounce * 80, 0.05, 'triangle', 0.048);
+  }
+  jackpot() {
+    this.playTone(523, 659, 0.08, 'square', 0.05);
+    this.playTone(659, 784, 0.08, 'square', 0.05, 60);
+    this.playTone(1046, 1318, 0.16, 'triangle', 0.06, 120);
+  }
+  slam() {
+    this.playTone(165, 42, 0.24, 'sawtooth', 0.08);
+    this.playTone(300, 65, 0.18, 'triangle', 0.06, 20);
+  }
+  overdrive() {
+    this.playTone(260, 520, 0.12, 'sawtooth', 0.055);
+    this.playTone(520, 1040, 0.16, 'square', 0.05, 70);
+    this.playTone(780, 1560, 0.18, 'triangle', 0.045, 130);
+  }
+
+  // Procedural persona voice soundbytes (distinct multi-syllable formant chirps!)
+  voiceSnip(intense = false) {
+    if (!this._canPlay('voice', 220)) return;
+    const p = intense ? 1.15 : 1;
+    this.playTone(640 * p, 960 * p, 0.05, 'triangle', 0.036, 0);
+    this.playTone(880 * p, 620 * p, 0.05, 'sawtooth', 0.025, 55);
+    this.playTone(760 * p, 1140 * p, 0.07, 'triangle', 0.038, 105);
+  }
+  voiceRig(intense = false) {
+    if (!this._canPlay('voice', 220)) return;
+    const p = intense ? 1.1 : 1;
+    this.playTone(340 * p, 460 * p, 0.06, 'square', 0.03, 0);
+    this.playTone(390 * p, 520 * p, 0.06, 'triangle', 0.034, 65);
+    this.playTone(680 * p, 490 * p, 0.04, 'triangle', 0.026, 125);
+  }
+  voiceVon(intense = false) {
+    if (!this._canPlay('voice', 220)) return;
+    const p = intense ? 0.92 : 1;
+    this.playTone(215 * p, 175 * p, 0.075, 'sawtooth', 0.042, 0);
+    this.playTone(255 * p, 145 * p, 0.1, 'sawtooth', 0.04, 70);
+  }
+  voiceGlitch() {
+    if (!this._canPlay('voiceGlitch', 160)) return;
+    this.playTone(740, 210, 0.07, 'sawtooth', 0.042, 0);
+    this.playTone(230, 980, 0.08, 'square', 0.036, 25);
+    this.playTone(540, 1280, 0.06, 'sawtooth', 0.03, 65);
   }
 }

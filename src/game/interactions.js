@@ -392,4 +392,63 @@ export class InteractionSystem {
     const ey = end.y + Math.sin(slug.baseAngle) * 58;
     this.j.addBeam(end.x, end.y, ex, ey, '#5ee0a8', 0.18);
   }
+
+  // Cracking RIG's Loaded Die (natural stop OR VON FORCE punch for instant JACKPOT!)
+  crackLoadedDie(die, forcedJackpot, enemies, slugs, traps, onDamageEnemy, onAddEnergy) {
+    if (die.cracked) return false;
+    die.cracked = true;
+    const roll = forcedJackpot ? 6 : die.face;
+
+    if (roll >= 5 || forcedJackpot) {
+      // JACKPOT!
+      this.j.addBurst('mineExplosion', die.x, die.y, 0.36, 1.0);
+      this.j.addRing(die.x, die.y, 38, '#ffcb47', 0.3);
+      this.j.floatText(die.x, die.y - 16, forcedJackpot ? 'FORCE JACKPOT!' : 'JACKPOT! +15E', '#ffcb47', 0.85);
+      this.j.bump(3.6, 0.03);
+      this.sfx.jackpot();
+      onAddEnergy(15);
+      for (const e of enemies) {
+        if (distBetween(die.x, die.y, e.x, e.y) <= 42 + e.r) {
+          const a = angleBetween(die.x, die.y, e.x, e.y);
+          onDamageEnemy(e, 16, Math.cos(a) * 165, Math.sin(a) * 165, { col: '#ffcb47', crit: true, thrown: true });
+        }
+      }
+      // Bonus 2 Hanging Slugs + 1 Chip-Mine!
+      for (const side of [-1, 1]) {
+        const a = side * 0.65;
+        slugs.push(makeSlug({
+          x: die.x, y: die.y, vx: Math.cos(a) * 155, vy: Math.sin(a) * 155,
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4
+        }));
+      }
+      traps.push({
+        id: die.id + 50000, tag: 'TRAP', x: die.x, y: die.y, vx: 0, vy: 0,
+        r: 6.5, life: 8.5, armTimer: 0.25, detonateTimer: -1, overcharged: false
+      });
+      return true;
+    }
+
+    if (roll >= 3) {
+      // Mid roll: spawn 3 Hanging Slugs fan
+      for (let i = -1; i <= 1; i++) {
+        const a = i * 0.45;
+        slugs.push(makeSlug({
+          x: die.x, y: die.y, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.2
+        }));
+      }
+      this.j.floatText(die.x, die.y - 12, `ROLL ${roll}: +3 SLUGS`, '#5ee0a8', 0.68);
+      this.sfx.card();
+      return false;
+    }
+
+    // Low roll: drops an armed Chip-Mine!
+    traps.push({
+      id: die.id + 50000, tag: 'TRAP', x: die.x, y: die.y, vx: 0, vy: 0,
+      r: 6.5, life: 8.5, armTimer: 0.15, detonateTimer: -1, overcharged: false
+    });
+    this.j.floatText(die.x, die.y - 12, `ROLL ${roll}: MINE`, '#dfa43a', 0.62);
+    this.sfx.dice(2);
+    return false;
+  }
 }

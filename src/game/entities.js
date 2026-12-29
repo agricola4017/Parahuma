@@ -19,9 +19,10 @@ export function makePlayer(x, y) {
     flip: false,
     hp: 6,
     maxHp: 6,
-    energy: 75,
+    energy: 100,
     maxEnergy: 100,
-    personaIndex: 2, // Start on VON so giant brass gauntlets show immediately!
+    personaIndex: 2, // Start on VON so giant brass gauntlets show immediately
+    prevPersonaId: 'von',
     dashCharges: 2,
     dashRecharge: 0,
     dashTimer: 0,
@@ -40,15 +41,27 @@ export function makePlayer(x, y) {
     comboStepTimer: 0,
     punchAnim: 0,
     punchSide: 0,
+    cardFlip: false,
     // Timing Counter state
     ctrActive: 0,
     ctrWhiff: 0,
     ctrCd: 0,
     ctrSuccessFlash: 0,
-    // Shift brief snap-cancel
+    // Multi-persona "losing control" transition & Fracture Heat
     shiftCd: 0,
     shiftFlash: 0,
-    // Character animation & portrait expression timers
+    shiftTransTimer: 0,
+    shiftTransMax: 0.34,
+    shiftDirX: -1,
+    shiftDirY: 0,
+    fractureHeat: 0,
+    fractureTimer: 0,
+    unhingedReady: false,
+    // VON R Sovereign Barrage state
+    barrageTimer: 0,
+    barrageTicks: 0,
+    barrageAim: 0,
+    // Animation & reactive portrait timers
     animState: 'idle',
     animTime: 0,
     atkAnimTimer: 0,
@@ -112,11 +125,11 @@ export function makeSlug(opts) {
     life: opts.life ?? 2.8,
     maxLife: opts.life ?? 2.8,
     hanging: !!opts.hanging,
-    hangPhase: opts.hanging ? 'zip' : 'none', // zip -> hover -> accel
+    hangPhase: opts.hanging ? 'zip' : 'none',
     hangTimer: opts.hanging ? 0.16 : 0,
     baseAngle: Math.atan2(opts.vy, opts.vx),
     boosted: !!opts.boosted,
-    sliced: opts.sliced ?? 0, // capped at 2 to avoid exponential spawn
+    sliced: opts.sliced ?? 0,
     bleedOnHit: opts.bleedOnHit ?? 0,
     pierce: opts.pierce ?? 1,
     hitIds: new Set(),
@@ -163,7 +176,25 @@ export function makeTrap(opts) {
     r: 6.5,
     life: opts.life ?? 9.5,
     armTimer: opts.armTimer ?? 0.25,
-    detonateTimer: -1, // >=0 means queued chain detonation
+    detonateTimer: -1,
     overcharged: false
+  };
+}
+
+export function makeDie(opts) {
+  return {
+    id: nextId(),
+    tag: 'DICE',
+    x: opts.x,
+    y: opts.y,
+    vx: opts.vx ?? 0,
+    vy: opts.vy ?? 0,
+    r: 6.5,
+    bounces: 0,
+    maxBounces: 3,
+    face: 1 + Math.floor(Math.random() * 6),
+    spinTimer: 0.08,
+    life: opts.life ?? 4.2,
+    cracked: false
   };
 }
