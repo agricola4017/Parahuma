@@ -15,7 +15,7 @@ import {
   updateLordPanning
 } from './boss.js';
 import { foeName } from './tips.js';
-import { applyRelicChoice, getRelicLevel, upgradeFirstLv1Relic } from './relics.js';
+import { applyRelicChoice, getRelicLevel, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
 import { getPostClearModal, getSceneConfig, makeIntermissionModal, makeRunState } from './run.js';
 import {
   applyBonusUnlock,
@@ -105,6 +105,10 @@ const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
 const TAG_WINDOW = 1.5;
 const TAG_MULT = 1.5;
+// Tonight's script: one combo request per room. Done once, it pays Encore and trims cooldowns.
+const SCRIPT_KINDS = ['boost', 'boom', 'jackpot', 'impale', 'bank', 'carve', 'cash_out', 'slice', 'cut_fuse', 'mantle'];
+const SCRIPT_TWICE = ['boost', 'impale', 'slice'];
+const SCRIPT_ENCORE = 40;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -445,6 +449,9 @@ export class GameSimulation {
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = false;
     p.disarmed = false; this.disarm = null;
     p.tagT = 0; this.roses = []; this.refundAt = {};
+    this.roomStats = { kinds: new Set(), hits: 0 };
+    this.roomBestRank = 0;
+    this.script = this.mode === 'run' && !sceneCfg.isBossScene ? this._writeScript() : null;
     p.wallKickBoostTimer = 0; p.wallKickStacks = 0;
     p.iframes = Math.max(0.6, this.started ? 1.15 : 0.6); p.barrageTicks = 0;
     p.stakeState = null; p.stitchAnchor = null; p.boomerang = null; p.carryObj = null; p.oneHandTimer = 0;
@@ -660,7 +667,14 @@ export class GameSimulation {
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
     if (kind !== 'break' && this.onCombo) this.onCombo(kind);
-    if (!opts.comped && !this._inSceneSteal) this._comboRefund(kind);
+    if (!opts.comped && !this._inSceneSteal) {
+      this._comboRefund(kind);
+      this._comboRelics(kind);
+      if (this.roomStats && kind !== 'break') {
+        this.roomStats.kinds.add(kind);
+        this._followScript(kind);
+      }
+    }
     if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
     if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
@@ -672,6 +686,68 @@ export class GameSimulation {
         sc.w = Math.max(0, sc.w - 1.0);
         sc.e = Math.max(0, sc.e - 1.0);
       }
+    }
+  }
+
+  _writeScript() {
+    const open = SCRIPT_KINDS.filter((k) => COMBO_CODEX[k] && this.hasComboUnlocked(k)
+      && [...COMBO_CODEX[k].formula.matchAll(/\[(\d):/g)].every((m) => isPersonaUnlocked(this.prog, PERSONA_ORDER[m[1] - 1])));
+    if (!open.length) return null;
+    const kind = open[Math.floor(Math.random() * open.length)];
+    return { kind, need: SCRIPT_TWICE.includes(kind) ? 2 : 1, have: 0 };
+  }
+
+  _followScript(kind) {
+    const s = this.script;
+    if (!s || s.have >= s.need || (kind === 'shatter' ? 'mantle' : kind) !== s.kind) return;
+    if (++s.have < s.need) return;
+    const p = this.player;
+    if (isSlotUnlocked(this.prog, 'r')) p.encore = clampVal(p.encore + SCRIPT_ENCORE, 0, p.maxEncore);
+    this._shaveCooldowns(3);
+    this.j.floatText(p.x, p.y - 44, 'SCRIPT NAILED!', '#ffcb47', 1.2, { kind: 'word' });
+    this.sfx.jackpot();
+  }
+
+  gradeRoom() {
+    const st = this.roomStats;
+    if (!st) return 'C';
+    const s = this.script;
+    const score = st.kinds.size + (this.roomBestRank >= 3 ? 1 : 0) + (s && s.have >= s.need ? 1 : 0) - st.hits;
+    return score >= 4 ? 'S' : score >= 3 ? 'A' : score >= 1 ? 'B' : 'C';
+  }
+
+  // Effects that relics hang on one particular combo, at whoever was hit last.
+  _comboRelics(kind) {
+    const hit = this.lastHit;
+    if (!hit) return;
+    const relics = this.run.relics;
+    const fan = getRelicLevel(relics, 'knife_fan');
+    const spray = getRelicLevel(relics, 'scatter_charge');
+    const hook = getRelicLevel(relics, 'hooked_line');
+    if (kind === 'carve' && fan) {
+      const n = fan >= 2 ? 5 : 3;
+      const aim = angleBetween(this.player.x, this.player.y, hit.x, hit.y);
+      for (let i = 0; i < n; i++) {
+        const a = aim + (i - (n - 1) / 2) * 0.55;
+        const pt = pushPointOutOfBlocks(hit.x + Math.cos(a) * 30, hit.y + Math.sin(a) * 30, 6, ARENA.bounds, ARENA.pillars);
+        this._spawnPin(pt.x, pt.y, a, 3.5, false);
+      }
+    } else if (kind === 'boom' && spray) {
+      const n = spray >= 2 ? 8 : 4;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.4;
+        const s = makeSlug({ x: hit.x, y: hit.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, team: 'p', dmg: 6, col: '#5ee0a8', life: 0.55, comped: true });
+        s.hitIds.add(hit.id);
+        this.slugs.push(s);
+      }
+    } else if (kind === 'bank' && hook) {
+      for (const e of this.enemies) {
+        if (e.id === hit.id || e.isBoss || distBetween(e.x, e.y, hit.x, hit.y) > 80) continue;
+        const a = angleBetween(e.x, e.y, hit.x, hit.y);
+        e.vx += Math.cos(a) * 190; e.vy += Math.sin(a) * 190;
+      }
+      this.j.addRing(hit.x, hit.y, 40, '#ff6cb4', 0.25);
+      if (hook >= 2) this._spawnPin(hit.x, hit.y, 0, 4, false);
     }
   }
 
@@ -854,6 +930,7 @@ export class GameSimulation {
         this.j.bump(2.6, 0.03);
       }
       e.hitBy = who; e.hitAt = this.time;
+      this.lastHit = { x: e.x, y: e.y, id: e.id };
     }
 
     // PUNISH: SNIP / VON swings on a foe recovering from a missed attack hit hard and ignore its guard
@@ -1216,6 +1293,7 @@ export class GameSimulation {
     }
     if (this.mode !== 'sandbox') {
       const sourceKey = attackerEnemy ? (attackerEnemy.bossId || attackerEnemy.kind) : (projectile ? 'shot' : 'hazard');
+      if (this.roomStats) this.roomStats.hits++;
       this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + Math.min(dmg, p.hp);
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
@@ -3508,7 +3586,7 @@ export class GameSimulation {
           this.clearTimer = 1.1;
           this.slugs = this.slugs.filter((s) => s.team !== 'e');
           if (!this.fallenBoss && getPostClearModal(this.run, this.prog)) {
-            this.stageBanner = { text: 'ROOM CLEARED', timer: 1.1, max: 1.1 };
+            this.stageBanner = { text: 'ROOM CLEARED', sub: this.mode === 'run' ? `GRADE ${this.gradeRoom()}` : '', timer: 1.1, max: 1.1, col: this.gradeRoom() === 'S' ? '#ff3d9a' : undefined };
           }
         } else if ((this.clearTimer -= dt) <= 0) {
           this.clearTimer = -Infinity; // once per room
@@ -3519,6 +3597,14 @@ export class GameSimulation {
           } else {
             this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
             const post = getPostClearModal(this.run, this.prog);
+            // an S room earns a third card, or a full Encore bar where the reward is a hallway
+            if (post && this.mode === 'run' && this.gradeRoom() === 'S') {
+              if (post.kind === 'relic') {
+                const extra = rollRelicChoices(this.run.relics, true, { allowRecast: true, maxChoices: 3, prog: this.prog })
+                  .find((c) => c.id !== '__encore_heal' && !post.choices.some((o) => o.id === c.id));
+                if (extra) { post.choices = [...post.choices, extra]; post.title = `S GRADE! ${post.title}`; }
+              } else this.player.encore = this.player.maxEncore;
+            }
             if (post) this._setPendingModal(post);
           }
         }

@@ -2,7 +2,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
-import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
+import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
@@ -1945,6 +1945,25 @@ export class GameRenderer {
       for (let i = 1; i < sim.stageTotal; i++) pxRect(ctx, x + Math.round((w * i) / sim.stageTotal), 60, 1, 7, PAL.ink);
       rndHudText(ctx, left === 0 ? 'CLEAR' : `${left} LEFT`, x + w + 8, 58, '#f2e5c6', 10);
     }
+    // Tonight's script, with the keys for it
+    const sc = sim.script;
+    if (sc && !sim.dead && !(sim.exits || []).length && sim.foesLeft() > 0) {
+      const done = sc.have >= sc.need;
+      const entry = COMBO_CODEX[sc.kind];
+      const caps = [...entry.formula.matchAll(/\[(\d):\w+\] \[K:(\w+)\]/g)];
+      const text = done ? `SCRIPT: ${entry.name}  NAILED!` : `SCRIPT: ${entry.name} ${sc.have}/${sc.need}`;
+      const tw = rndHudTextWidth(ctx, text, 10);
+      const capsW = done ? 0 : caps.reduce((w, m) => w + rndKeyCapWidth(ctx, m[1], m[2]) + 6, 8);
+      let x = Math.round(320 - (tw + capsW) / 2);
+      pxRect(ctx, x - 6, 74, tw + capsW + 12, 21, PAL.ink);
+      rndHudText(ctx, text, x, 79, done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
+      x += tw + 8;
+      if (!done) for (const m of caps) {
+        const col = ['#ff3d9a', '#5ee0a8', '#dfa43a'][m[1] - 1];
+        x += rndKeyCap(ctx, x, 76, m[1], m[2], col) + 6;
+      }
+    }
+
     // Style rank: D to S, draining; the chain that earned it underneath.
     if (p.phraseTimer > 0) {
       const rank = p.phraseRank || 0;

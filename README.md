@@ -97,6 +97,8 @@ src/
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
+* **Why combo:** each combo hands something back (ammo, heat, dash or cooldowns); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
+* **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics Knife Fan, Scatter Charge and Hooked Line upgrade Carve, Boom and Bank-shot.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** and the Brute can't be parried: dodge them.

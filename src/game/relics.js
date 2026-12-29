@@ -17,6 +17,51 @@ export const PAIR_META = {
 };
 
 export const RELICS = {
+  knife_fan: {
+    sign: 'Carve throws Pins',
+    id: 'knife_fan',
+    pair: 'snip_von',
+    slot: 'snip_von',
+    name: 'Knife Fan',
+    icon: 'needle',
+    diagram: 'loose_thread',
+    triggerTag: 'CARVE UPGRADE',
+    unlocksCombo: 'carve',
+    requires: { personas: ['snip', 'von'] },
+    accent: '#ff3d9a',
+    desc1: 'Carve throws a fan of 3 Pins behind the target.',
+    desc2: 'The fan is 5 Pins wide.'
+  },
+  scatter_charge: {
+    sign: 'Booms spray chips',
+    id: 'scatter_charge',
+    pair: 'rig_von',
+    slot: 'rig_von',
+    name: 'Scatter Charge',
+    icon: 'dice',
+    diagram: 'chain_letter',
+    triggerTag: 'BOOM UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['rig', 'von'] },
+    accent: '#5ee0a8',
+    desc1: 'A Boom sprays 4 chips out of the foe it hits.',
+    desc2: 'A Boom sprays 8 chips.'
+  },
+  hooked_line: {
+    sign: 'Bank-shots drag foes in',
+    id: 'hooked_line',
+    pair: 'snip_rig',
+    slot: 'snip_rig',
+    name: 'Hooked Line',
+    icon: 'needle',
+    diagram: 'long_fuse',
+    triggerTag: 'BANK UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['snip', 'rig'] },
+    accent: '#ff6cb4',
+    desc1: 'A Bank-shot yanks nearby foes into the one it hit.',
+    desc2: 'It also leaves a Pin there.'
+  },
   loose_thread: {
     sign: 'Wall slams drop a Pin',
     id: 'loose_thread',
@@ -332,9 +377,9 @@ export const RELICS = {
 };
 
 const RLC_BY_PAIR = {
-  snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat'],
-  rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip'],
-  snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse']
+  snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat', 'knife_fan'],
+  rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip', 'scatter_charge'],
+  snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse', 'hooked_line']
 };
 
 const RLC_PAIR_PERSONAS = {
