@@ -88,7 +88,7 @@ src/
 | :--- | :--- | :--- |
 | **SNIP** (sword) | Slow and heavy: `0.16s` wind-up, `16 / 16 / 30`; third swing tears guards. Dash, shift or a hit cancels | Commit at the right moment |
 | **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites) | Aim |
-| **VON** (fist) | Fast jabs, `4 / 6`, speeding up while they land (**FRENZY**) | Stay on the target |
+| **VON** (fist) | Fast jab, jab, **HAYMAKER** (`4 / 4 / 9`), speeding up while they land (**FRENZY**). The haymaker launches and dazes; partners cash it in | Stay on the target, then hand off |
 
 * **Violet bullets** and the Brute can't be parried: dodge them.
 * **Punish:** melee into a recovering elite does `1.75x`.

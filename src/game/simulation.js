@@ -1492,10 +1492,11 @@ export class GameSimulation {
       this.slugs.push(rSlug);
       this.sfx.shot();
     } else {
-      const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 2 : 0;
+      const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
+      const haymaker = step === 2;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
-      p.atkCd = (step === 1 ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
-      p.punchAnim = 0.18; p.punchSide = step;
+      p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
+      p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
       let landed = false;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
@@ -1503,7 +1504,7 @@ export class GameSimulation {
       const kb = per.primary.knockback[step] * wk.mult;
 
       p.vx += Math.cos(aim) * 30; p.vy += Math.sin(aim) * 30;
-      this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (step === 1 ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
+      this.j.addSlash(p.x, p.y, aim, rad, spread, mantleCount > 0 ? '#ff3d9a' : (haymaker ? '#ffcb47' : '#dfa43a'), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
       this.sfx.punch();
 
       for (let i = 0; i < this.enemies.length; i++) {
@@ -1513,7 +1514,13 @@ export class GameSimulation {
         let total = dmg;
         let didShatter = false;
         let shatterBonus = 0;
-        if (step === 1) {
+        // The haymaker is VON's opener: it leaves ordinary foes dazed (once per 1.8s each).
+        const daze = haymaker && !e.isElite && !e.isBoss && this.time - (e.dazedAt ?? -9) > 1.8;
+        if (daze) {
+          e.dazedAt = this.time;
+          this.j.floatText(e.x, e.y - 18, 'DAZED!', '#ffcb47', 0.6, { kind: 'word' });
+        }
+        if (haymaker) {
           shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
           if (shatterBonus > 0) {
             total += shatterBonus; didShatter = true;
@@ -1524,11 +1531,11 @@ export class GameSimulation {
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           melee: true,
           col: didShatter ? '#ff3d9a' : '#dfa43a',
-          crit: step === 1 || didShatter, hitstop: didShatter, thrown: step === 1,
+          crit: haymaker || didShatter, hitstop: haymaker, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
           dmgClass: didShatter ? 'payoff' : 'basic',
           payoff: didShatter ? 'shatter' : null,
-          poise: didShatter && shatterBonus >= 14 ? 20 : 0,
+          poise: didShatter && shatterBonus >= 14 ? 20 : (haymaker ? 4 : 0),
           tearPage: didShatter && shatterBonus >= 14,
           srcX: p.x, srcY: p.y
         });
@@ -1537,7 +1544,7 @@ export class GameSimulation {
         p.frenzyTimer = 0.9;
         if ((p.frenzy || 0) < 6 && ++p.frenzy === 6) this.j.floatText(p.x, p.y - 22, 'FRENZY!', '#ffcb47', 0.6, { kind: 'word' });
       }
-      this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, (step === 1 ? 1.15 : 1) * wk.mult);
+      this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, (haymaker ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
     }
@@ -1636,7 +1643,7 @@ export class GameSimulation {
           const shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
           if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
           this.damageEnemy(e, Math.round((per.spells.q.dmg + bonus) * wk.mult) + shatterBonus, Math.cos(pa) * 140 * wk.mult, Math.sin(pa) * 140 * wk.mult, {
-            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a', crit: shatterBonus > 0, stun: 0.35,
+            col: shatterBonus > 0 ? '#ff3d9a' : '#dfa43a', crit: shatterBonus > 0, stun: e.isElite ? 0.45 : 0.9,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
             poise: shatterBonus >= 14 ? 20 : 0, tearPage: shatterBonus >= 14,

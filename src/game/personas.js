@@ -67,14 +67,14 @@ export const PERSONAS = {
     dash: { name: 'Brimstone Rush', speed: 218, duration: 0.16, forceDash: true, ramDmg: 6 },
     primary: {
       name: 'Haunted Fist',
-      style: 'Spam: very fast jabs that speed up while they keep landing.',
+      style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',
       cooldown: 0.14,
-      finisherCooldown: 0.2,
-      damages: [4, 6],
-      radii: [25, 29],
-      halfSpreads: [1.1, 1.28],
-      knockback: [40, 120],
-      stepWindow: 0.5
+      finisherCooldown: 0.26,
+      damages: [4, 4, 9],
+      radii: [25, 25, 31],
+      halfSpreads: [1.1, 1.1, 1.3],
+      knockback: [35, 40, 235],
+      stepWindow: 0.55
     },
     spells: {
       q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
