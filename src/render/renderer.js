@@ -44,6 +44,32 @@ function rndHudTextWidth(ctx, str, size = 10) {
   return Math.ceil(ctx.measureText(String(str)).width);
 }
 
+// The same "2Q" keycap as the menus, for the canvas HUD. Returns its width.
+function rndKeyCapWidth(ctx, num, key) {
+  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' ? 9 : rndHudTextWidth(ctx, key, 11)) + 9;
+}
+
+function rndKeyCap(ctx, x, y, num, key, col) {
+  const w = rndKeyCapWidth(ctx, num, key);
+  pxRect(ctx, x, y, w, 15, '#140d17');
+  pxStrokeRect(ctx, x, y, w, 15, col);
+  pxRect(ctx, x, y + 15, w, 2, col);
+  rndHudText(ctx, num, x + 4, y + 2, col, 11, 'left', null);
+  const kx = x + 5 + rndHudTextWidth(ctx, num, 11);
+  if (key === 'RMB') {
+    // a mouse with rounded shoulders and its right button filled
+    pxRect(ctx, kx + 2, y + 2, 5, 1, col); pxRect(ctx, kx + 2, y + 13, 5, 1, col);
+    pxRect(ctx, kx, y + 4, 1, 8, col); pxRect(ctx, kx + 8, y + 4, 1, 8, col);
+    pxRect(ctx, kx + 1, y + 3, 1, 1, col); pxRect(ctx, kx + 7, y + 3, 1, 1, col);
+    pxRect(ctx, kx + 1, y + 12, 1, 1, col); pxRect(ctx, kx + 7, y + 12, 1, 1, col);
+    pxRect(ctx, kx + 4, y + 3, 3, 5, col); pxRect(ctx, kx + 7, y + 4, 1, 4, col);
+    pxRect(ctx, kx + 1, y + 7, 7, 1, col);
+  } else {
+    rndHudText(ctx, key, kx, y + 2, col, 11, 'left', null);
+  }
+  return w;
+}
+
 function rndDrawHeart2x(ctx, x, y, filled, col = '#e8432e') {
   const rows = ['.r.r.', 'rrrrr', 'rrwrr', '.rrr.', '..r..'];
   for (let r = 0; r < rows.length; r++) {
@@ -1736,6 +1762,7 @@ export class GameRenderer {
     // Bottom-center RMB / Q / E / R Spell Strip (native 640x384, crisp & legible!)
     const slotKeys = ['q', 'w', 'e', 'r'];
     const labels = ['RMB', 'Q', 'E', 'R'];
+    const num = String(p.personaIndex + 1);
     const stealPulse = p.sceneStealReady && Math.floor(sim.time * 10) % 2 === 0;
     for (let i = 0; i < slotKeys.length; i++) {
       const sk = slotKeys[i];
@@ -1748,7 +1775,10 @@ export class GameRenderer {
       pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
       if (!unlocked) {
         pxStrokeRect(ctx, sx, sy, sw, sh, '#312333');
-        rndHudText(ctx, `[${labels[i]}] LOCKED`, sx + sw / 2, sy + 7, '#6b576d', 10, 'center', null);
+        const lw = rndKeyCapWidth(ctx, num, labels[i]) + 5 + rndHudTextWidth(ctx, 'LOCKED', 10);
+        const lx = Math.round(sx + (sw - lw) / 2);
+        const cw = rndKeyCap(ctx, lx, sy + 4, num, labels[i], '#6b576d');
+        rndHudText(ctx, 'LOCKED', lx + cw + 5, sy + 7, '#6b576d', 10, 'left', null);
         continue;
       }
       const isUlt = sk === 'r';
@@ -1764,8 +1794,11 @@ export class GameRenderer {
       }
 
       pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? `[${labels[i]}] ${cd.toFixed(1)}s` : `[${labels[i]}] ${sp.short}`;
-      rndHudText(ctx, txt, sx + sw / 2, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'center', null);
+      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : sp.short;
+      const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
+      const tx = Math.round(sx + (sw - tw) / 2);
+      const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');
+      rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
 
     // Double-bordered Stage Banner (native 640x384; hidden during curtain transitions & death sequence)

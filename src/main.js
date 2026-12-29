@@ -23,7 +23,45 @@ import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
 import { createSpriteBank } from './render/sprites.js';
 
-const RICH_TOKEN_RE = /\[(1:SNIP|2:RIG|3:VON|K:[^\]]+)\]/g;
+// Combo notation: a persona token followed by a key becomes one coloured keycap ("2Q": swap to 2, press Q).
+const RICH_TOKEN_RE = /\[([123]):(?:SNIP|RIG|VON)\]\s*\[K:([^\]]+)\]|\[(1:SNIP|2:RIG|3:VON|K:[^\]]+)\]/g;
+const PERSONA_BY_NUM = { 1: 'snip', 2: 'rig', 3: 'von' };
+
+function mouseIcon(button) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 14 19');
+  svg.setAttribute('class', 'mouse-icon');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', button === 'LMB' ? 'left click' : 'right click');
+  const path = (d, attrs) => {
+    const el = document.createElementNS(NS, 'path');
+    el.setAttribute('d', d);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    svg.appendChild(el);
+  };
+  const line = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6' };
+  path('M7 1C3.7 1 1 3.7 1 7v5c0 3.3 2.7 6 6 6s6-2.7 6-6V7c0-3.3-2.7-6-6-6z', line);
+  path('M7 1v7M1 8h12', line);
+  path(button === 'LMB' ? 'M7 1C3.7 1 1 3.7 1 8h6z' : 'M7 1c3.3 0 6 2.7 6 7H7z', { fill: 'currentColor' });
+  return svg;
+}
+
+function makeKeyCap(key, num) {
+  const cap = document.createElement('kbd');
+  cap.className = num ? `kcap swap ${PERSONA_BY_NUM[num]}` : 'kcap';
+  if (num) {
+    cap.title = `${PERSONA_BY_NUM[num].toUpperCase()}: press ${num}, then ${key}`;
+    cap.appendChild(document.createTextNode(num));
+  }
+  if (key === 'LMB' || key === 'RMB') {
+    cap.title = cap.title || (key === 'LMB' ? 'Left click' : 'Right click');
+    cap.appendChild(mouseIcon(key));
+  } else {
+    cap.appendChild(document.createTextNode(key));
+  }
+  return cap;
+}
 
 function renderRichText(container, text) {
   const s = String(text || '');
@@ -34,8 +72,12 @@ function renderRichText(container, text) {
     if (m.index > last) {
       container.appendChild(document.createTextNode(s.slice(last, m.index)));
     }
-    const tok = m[1];
-    if (tok === '1:SNIP' || tok === '2:RIG' || tok === '3:VON') {
+    const tok = m[3];
+    if (m[1]) {
+      container.appendChild(makeKeyCap(m[2], m[1]));
+    } else if (tok.startsWith('K:')) {
+      container.appendChild(makeKeyCap(tok.slice(2)));
+    } else {
       const [num, name] = tok.split(':');
       const chip = document.createElement('span');
       chip.className = `kchip ${name.toLowerCase()}`;
@@ -44,14 +86,6 @@ function renderRichText(container, text) {
       chip.appendChild(kb);
       chip.appendChild(document.createTextNode(` ${name}`));
       container.appendChild(chip);
-    } else if (tok.startsWith('K:')) {
-      const keyName = tok.slice(2);
-      const cap = document.createElement('kbd');
-      cap.className = 'kcap';
-      cap.textContent = keyName;
-      container.appendChild(cap);
-    } else {
-      container.appendChild(document.createTextNode(m[0]));
     }
     last = RICH_TOKEN_RE.lastIndex;
   }
@@ -567,7 +601,8 @@ function bootParahuma() {
           ['E', per.spells.e.name, isSlotUnlocked(prog, 'e')],
           ['R', per.spells.r.name, isSlotUnlocked(prog, 'r')]
         ].forEach(([key, name, has]) => {
-          const row = makeRichEl('div', 'loadout-move' + (has ? '' : ' locked'), `[K:${key}] ${has ? name : 'Locked'}`);
+          const num = PERSONA_ORDER.indexOf(pid) + 1;
+          const row = makeRichEl('div', 'loadout-move' + (has ? '' : ' locked'), `[${num}:${per.name}] [K:${key}] ${has ? name : 'Locked'}`);
           card.appendChild(row);
         });
         card.appendChild(makeRichEl('div', 'loadout-move', per.primary.style));
