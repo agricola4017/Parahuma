@@ -307,6 +307,59 @@ kbd {
   overflow: hidden;
   scrollbar-color: #dfa43a #140d16;
 }
+.modal-panel.loadout-panel {
+  max-width: 900px;
+}
+.modal-panel.loadout-panel .modal-cards {
+  grid-template-columns: minmax(0, 1fr);
+}
+.loadout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.loadout-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  background: #1c131d;
+  border: 1px solid #6b4c24;
+}
+.loadout-card.locked {
+  background: #140d16;
+  border: 1px dashed #3a2738;
+}
+.loadout-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.loadout-portrait {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.loadout-name {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff6e5;
+}
+.loadout-move,
+.loadout-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fff6e5;
+}
+.loadout-move.locked,
+.loadout-desc.locked {
+  color: #9f8a9c;
+}
+.relic-bar {
+  cursor: pointer;
+}
 .modal-panel.fork-panel {
   max-width: 880px;
 }

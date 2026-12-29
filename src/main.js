@@ -72,6 +72,7 @@ function bootParahuma() {
   const btnKit = document.getElementById('btn-kit');
   const btnCodex = document.getElementById('btn-codex');
   const btnPause = document.getElementById('btn-pause');
+  const btnLoadout = document.getElementById('btn-loadout');
   const btnDebug = document.getElementById('btn-debug');
   const btnSfx = document.getElementById('btn-sfx');
   const btnTouch = document.getElementById('btn-touch');
@@ -98,6 +99,7 @@ function bootParahuma() {
 
   let modalOpen = false;
   let codexOpen = false;
+  let loadoutOpen = false;
   let pauseOpen = false;
   let returnToPause = false;
   let activeModalKind = null;
@@ -174,13 +176,14 @@ function bootParahuma() {
     html += `<span><kbd>Space</kbd> Dash/Wall-Kick</span>`;
     if (hasCtr) html += `<span><kbd>Shift</kbd> Parry</span>`;
     html += `<span><kbd>C</kbd> Playbill</span>`;
+    html += `<span><kbd>I</kbd> Loadout</span>`;
     html += `<span><kbd>Esc</kbd> Pause</span>`;
     elLegend.innerHTML = html;
   }
 
   function resetPanelClasses() {
     if (!elModalPanel) return;
-    elModalPanel.classList.remove('compact', 'playbill-panel', 'fork-panel', 'intermission-panel');
+    elModalPanel.classList.remove('compact', 'playbill-panel', 'fork-panel', 'intermission-panel', 'loadout-panel');
   }
 
   function renderBonusUnlockRibbon(container, bonus) {
@@ -247,6 +250,7 @@ function bootParahuma() {
     modalOpen = false;
     codexOpen = false;
     pauseOpen = false;
+    loadoutOpen = false;
     activeModalKind = null;
     activePickHandlers = [];
     resetPanelClasses();
@@ -410,7 +414,8 @@ function bootParahuma() {
       ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
       ['[K:Space]', 'Dash & Wall-Kick (X1.3/X1.6)'],
       ['[K:Shift]', 'Timing Parry'],
-      ['[K:C] / [K:Esc]', 'Playbill / Pause']
+      ['[K:C] / [K:Esc]', 'Playbill / Pause'],
+      ['[K:I]', 'Loadout & Run Stats']
     ];
     controls.forEach(([keys, act]) => {
       const row = document.createElement('div');
@@ -475,8 +480,15 @@ function bootParahuma() {
       popToggleBtn.textContent = 'Combo Popups: ON';
     });
 
+    const loadoutBtn = document.createElement('button');
+    loadoutBtn.type = 'button';
+    loadoutBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
+    loadoutBtn.textContent = '[I] LOADOUT & STATS';
+    loadoutBtn.addEventListener('click', toggleLoadout);
+
     activePickHandlers.push(closeModal);
     elModalActions.appendChild(resumeBtn);
+    elModalActions.appendChild(loadoutBtn);
     elModalActions.appendChild(codexBtn);
     elModalActions.appendChild(restartBtn);
     elModalActions.appendChild(popToggleBtn);
@@ -486,7 +498,160 @@ function bootParahuma() {
     syncLegendAndButtons();
   }
 
+  // Loadout: current kit, relics and live run stats. Opening it pauses; closing returns where you were.
+  function showLoadoutModal() {
+    modalOpen = true;
+    loadoutOpen = true;
+    pauseOpen = false;
+    codexOpen = false;
+    activeModalKind = 'loadout';
+    activePickHandlers = [];
+    resetPanelClasses();
+    if (elModalPanel) elModalPanel.classList.add('loadout-panel');
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+
+    const run = sim.run;
+    const prog = sim.prog;
+    const p = sim.player;
+    elModalTitle.textContent = 'LOADOUT';
+    elModalSub.textContent = `${sim.getRoomLabel()} · game paused`;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'run-summary';
+    const section = (title) => wrap.appendChild(makeRichEl('div', 'sum-section-title', title));
+
+    section('RUN STATS');
+    const stats = document.createElement('div');
+    stats.className = 'sum-stats';
+    [
+      ['HEARTS', `${Math.max(0, p.hp)} / ${p.maxHp}`],
+      ['ENCORE', isSlotUnlocked(prog, 'r') ? `${Math.floor(p.encore)} / ${p.maxEncore}` : 'LOCKED'],
+      ['TIME', `${sim.time.toFixed(1)}s`],
+      ['FOES SLAIN', String(run.kills || 0)],
+      ['DAMAGE DEALT', String(run.dmgDealt || 0)],
+      ['MAX COMBO', String(run.maxCombo || 0)],
+      ['PARRIES / KICKS', `${run.counters || 0} / ${run.wallKicks || 0}`]
+    ].forEach(([label, val]) => {
+      const box = document.createElement('div');
+      box.className = 'sum-stat';
+      box.appendChild(makeRichEl('span', 'sum-label', label));
+      box.appendChild(makeRichEl('span', 'sum-val', val));
+      stats.appendChild(box);
+    });
+    wrap.appendChild(stats);
+
+    section('CAST');
+    const cast = document.createElement('div');
+    cast.className = 'loadout-grid';
+    PERSONA_ORDER.forEach((pid) => {
+      const per = PERSONAS[pid];
+      const open = isPersonaUnlocked(prog, pid);
+      const card = document.createElement('div');
+      card.className = 'loadout-card' + (open ? '' : ' locked');
+      if (open) card.style.borderColor = per.accent;
+      const head = document.createElement('div');
+      head.className = 'loadout-head';
+      if (open) head.appendChild(drawPersonaPortraitCanvas(pid, 'loadout-portrait', 'idle'));
+      const nm = makeRichEl('span', 'loadout-name', `[K:${PERSONA_ORDER.indexOf(pid) + 1}] ${open ? per.name : '???'}`);
+      if (open) nm.style.color = per.accent;
+      head.appendChild(nm);
+      card.appendChild(head);
+      if (open) {
+        [
+          ['LMB', per.primary.name, true],
+          ['RMB', per.spells.q.name, isSlotUnlocked(prog, 'q')],
+          ['Q', per.spells.w.name, isSlotUnlocked(prog, 'w')],
+          ['E', per.spells.e.name, isSlotUnlocked(prog, 'e')],
+          ['R', per.spells.r.name, isSlotUnlocked(prog, 'r')]
+        ].forEach(([key, name, has]) => {
+          const row = makeRichEl('div', 'loadout-move' + (has ? '' : ' locked'), `[K:${key}] ${has ? name : 'Locked'}`);
+          card.appendChild(row);
+        });
+      } else {
+        card.appendChild(makeRichEl('div', 'loadout-move locked', 'Empty seat. Someone will take it.'));
+      }
+      cast.appendChild(card);
+    });
+    wrap.appendChild(cast);
+    wrap.appendChild(makeRichEl('div', 'loadout-move' + (isCounterUnlocked(prog) ? '' : ' locked'),
+      isCounterUnlocked(prog) ? '[K:Shift] Timing Parry · [K:Space] Dash & Wall-Kick' : '[K:Space] Dash & Wall-Kick · Parry locked'));
+
+    section('RELICS');
+    const relics = document.createElement('div');
+    relics.className = 'loadout-grid';
+    for (const slotKey of ALL_SLOTS) {
+      const entry = run.relics.slots[slotKey];
+      const def = entry ? RELICS[entry.id] : null;
+      const card = document.createElement('div');
+      card.className = 'loadout-card' + (def ? '' : ' locked');
+      if (def) card.style.borderColor = def.accent;
+      const slotLabel = (PAIR_META[slotKey] && PAIR_META[slotKey].label) || slotKey.toUpperCase();
+      card.appendChild(makeRichEl('div', 'sum-label', def && def.desc2 ? `${slotLabel} · Lv.${entry.level}` : slotLabel));
+      if (def) {
+        const nm = makeRichEl('div', 'loadout-name', def.name);
+        nm.style.color = def.accent;
+        card.appendChild(nm);
+        card.appendChild(drawDiagramCanvas(def.diagram || entry.id, def.accent));
+        card.appendChild(makeRichEl('div', 'loadout-desc', def.desc1));
+        if (def.desc2) {
+          const active = entry.level >= 2;
+          card.appendChild(makeRichEl('div', 'loadout-desc' + (active ? '' : ' locked'), `${active ? 'Lv.2' : 'Next, Lv.2'}: ${def.desc2}`));
+        }
+      } else {
+        card.appendChild(makeRichEl('div', 'loadout-move locked', 'Empty'));
+      }
+      relics.appendChild(card);
+    }
+    wrap.appendChild(relics);
+    if (run.criticCurse) {
+      wrap.appendChild(makeRichEl('div', 'sum-relic critic-dare', "CRITIC'S DARE: +1 foe per Act 2 scene"));
+    }
+
+    section('COMBOS THIS RUN');
+    const combos = document.createElement('div');
+    combos.className = 'sum-combos';
+    const counts = run.comboCounts || {};
+    const used = Object.keys(counts).filter((k) => COMBO_CODEX[k] && counts[k] > 0).sort((a, b) => counts[b] - counts[a]);
+    used.forEach((id) => {
+      const pill = makeRichEl('span', 'sum-combo-pill', `${COMBO_CODEX[id].name} ×${counts[id]}`);
+      pill.style.borderColor = pill.style.color = COMBO_CODEX[id].accent || '#ffcb47';
+      combos.appendChild(pill);
+    });
+    if (used.length === 0) combos.appendChild(makeRichEl('span', 'sum-combo-pill', 'None yet'));
+    wrap.appendChild(combos);
+    elModalCards.appendChild(wrap);
+
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'accent';
+    back.style.cssText = 'padding:9px 18px;font-size:12px;';
+    back.textContent = '[I] / [Esc] BACK';
+    back.addEventListener('click', closeLoadout);
+    elModalActions.appendChild(back);
+
+    elModal.classList.add('show');
+    if (elModalPanel) elModalPanel.scrollTop = 0;
+    syncLegendAndButtons();
+  }
+
+  function closeLoadout() {
+    loadoutOpen = false;
+    if (returnToPause) showPauseModal();
+    else if (sim.run.pendingModal) showModal(sim.run.pendingModal);
+    else closeModal();
+  }
+
+  function toggleLoadout() {
+    if (loadoutOpen) { closeLoadout(); return; }
+    if (activeModalKind === 'discovery' || activeModalKind === 'end') return;
+    if (sim.dyingTimer > 0 || sim.dead || sim.bossVictory) return;
+    returnToPause = pauseOpen || (codexOpen && returnToPause);
+    showLoadoutModal();
+  }
+
   function togglePause() {
+    if (loadoutOpen) { closeLoadout(); return; }
     if (pauseOpen) {
       closeModal();
       return;
@@ -1363,6 +1528,15 @@ function bootParahuma() {
       elModalActions.appendChild(retry);
     }
 
+    if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock'].includes(modal.kind)) {
+      const peek = document.createElement('button');
+      peek.type = 'button';
+      peek.style.cssText = 'padding:8px 16px;font-size:12px;';
+      peek.textContent = '[I] VIEW LOADOUT';
+      peek.addEventListener('click', toggleLoadout);
+      elModalActions.appendChild(peek);
+    }
+
     elModal.classList.add('show');
     syncLegendAndButtons();
     syncRelicBar();
@@ -1375,6 +1549,14 @@ function bootParahuma() {
   // Intercept modal keys cleanly so gameplay actions never leak while paused!
   window.addEventListener('keydown', (e) => {
     if (!modalOpen) return;
+    if (loadoutOpen) {
+      if (['Escape', 'KeyI', 'KeyC', 'Space', 'Enter', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if ((e.code === 'Escape' || e.code === 'KeyI') && !e.repeat) closeLoadout();
+      }
+      return;
+    }
     if (codexOpen) {
       if (e.code === 'Escape' || e.code === 'KeyC') {
         e.preventDefault();
@@ -1436,6 +1618,9 @@ function bootParahuma() {
   input.on('debug', doToggleDebug);
   input.on('mode', doToggleMode);
   input.on('codex', toggleCodex);
+  input.on('loadout', toggleLoadout);
+  if (btnLoadout) btnLoadout.addEventListener('click', toggleLoadout);
+  elRelicBar.addEventListener('click', toggleLoadout);
   input.on('pause', togglePause);
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);

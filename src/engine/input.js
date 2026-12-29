@@ -144,6 +144,7 @@ export class InputManager {
       if (e.code === 'F3') { if (this.callbacks.debug) this.callbacks.debug(); return; }
       if (e.code === 'KeyM') { if (this.callbacks.mode) this.callbacks.mode(); return; }
       if (e.code === 'KeyC') { if (this.callbacks.codex) this.callbacks.codex(); return; }
+      if (e.code === 'KeyI') { if (this.callbacks.loadout) this.callbacks.loadout(); return; }
       if (e.code === 'Escape') { if (this.callbacks.pause) this.callbacks.pause(); return; }
       if (e.code === 'Backspace') { if (this.callbacks.reset) this.callbacks.reset(); return; }
 
