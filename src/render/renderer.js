@@ -1204,6 +1204,7 @@ export class GameRenderer {
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
+    if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
@@ -2040,6 +2041,10 @@ export class GameRenderer {
       if (act) pxRect(ctx, tx, 13, 62, 15, tab.accent);
       else pxStrokeRect(ctx, tx, 13, 62, 15, '#3b2b3d');
       rndHudText(ctx, `${idx + 1}:${tab.name}`, tx + 31, 16, act ? PAL.ink : tab.accent, 10, 'center', null);
+      if (p.swapLocked && !act) {
+        pxRect(ctx, tx, 13, 62, 15, 'rgba(10,6,14,0.7)');
+        pxLine(ctx, tx + 2, 26, tx + 59, 15, '#ff6cb4', 2);
+      }
       const sc = p.cds[key];
       const slotKeys = ['q', 'w', 'e'];
       for (let s = 0; s < 3; s++) {
@@ -2276,14 +2281,15 @@ export class GameRenderer {
       const ready = isUlt ? p.encore >= p.maxEncore : cd <= 0;
 
       if (!isUlt && cd > 0) {
-        pxRect(ctx, sx + 1, sy + 1, sw - 2, sh - 2, 'rgba(6,4,10,0.8)');
+        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, cd / sp.cd)));
+        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
       } else if (isUlt) {
         const fillW = Math.round((sw - 6) * encPct);
         if (fillW > 0) pxRect(ctx, sx + 3, sy + sh - 5, fillW, 3, ready ? PAL.brassLight : PAL.plumLight);
       }
 
       pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? 'SWAP' : sp.short;
+      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : sp.short;
       const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
       const tx = Math.round(sx + (sw - tw) / 2);
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');

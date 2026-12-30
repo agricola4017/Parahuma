@@ -1,6 +1,6 @@
 # Parahuma
 
-Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where **The Understudy** shifts between three hijacking theatre departments (**SNIP** Wardrobe, **RIG** Box Office, **VON** Royal Box), sharing one-spell-per-turn kits, combo-only **Encore**, and **Scene Steal** hijacks.
+Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where **The Understudy** shifts between three hijacking theatre departments (**SNIP** Wardrobe, **RIG** Box Office, **VON** Royal Box), sharing cooldown-driven kits, combo-only **Encore**, and **Scene Steal** hijacks.
 
 ## Play Online (GitHub Pages)
 
@@ -66,7 +66,7 @@ src/
 | **VON** Heavy / Clap vs Bleed or Mantle | **Crimson Shatter:** Detonates bleed stacks + mantle resonance for up to `+18` burst damage |
 | **SNIP** Slash vs Thrown / Pinned / Stunned | **Carve:** `24!` crit, `+15` Energy, drops a fresh spinning Pin-Needle behind the target. |
 | `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) throws a brass die to the cursor (same range as his shots); it sits there, then rolls, or cracks on a body it hits. His mines (`RMB`) deploy to the cursor the same way. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
-| **One Spell Per Turn + Encore** | `RMB/Q/E`: casting one spends all three until you swap away and back. Spells and combos hit `1.4x`. Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
+| **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (same rate on stage or off; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
 | **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards that teleport her out of your payoffs, mines on the lit mark (`WRONG MARK!`), `ON YOUR MARK` teleport slashes, `CUE LINES`, the `WHICH MARK?` shell game, and `CURTAIN CALL` rings from mark to mark with **Soloist Parry Orbs** |
 | **Onboarding Ramp & Hijack** | Default `Kit: Ramp` starts with a random two of `SNIP` / `RIG` / `VON` on `LMB` + `RMB`. Counter, `Q`, `E` and `R` unlock as bonus ribbons on room rewards, and the third persona hijacks at the Intermission. Toggle `Kit: Ramp / Full` anytime |
 | **2-Tier Relic-Unlocked Combos & Diagrams** | Relics **unlock** advanced combos (`Bank-Shot`, `Blade Mantle`, `Force Jackpot`, `Carve`, `Cut Fuse`) at Lv.1 and twist them at Lv.2, each drawn with a `64×28` pixel schematic and crisp micro-copy. First-time combos pop a non-blocking **Discovery Toast**, logged in the **`[C]` Combo Playbill** |
@@ -97,8 +97,8 @@ src/
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
-* **One spell per turn:** casting `RMB`, `Q` or `E` spends all three until you swap away and back. Left click and `R` are free of this.
-* **Why combo:** each combo hands something back (ammo, heat or dash); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
+* **Boss casting calls:** `TYPECAST` forces you into a persona for 4s; `NO UNDERSTUDIES` stops swapping for 5s. Breaking the boss lifts either.
+* **Why combo:** each combo hands something back (ammo, heat, dash or cooldowns); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
 * **Yank** reels light foes to SNIP (SNIP zips to bosses, elites and Brutes). **Loaded Dice** turn slowly once parked: press `Q` to set one on 1-2 (mine), 3-4 (three chips) or 5-6 (Jackpot). Only a set die can go off or be combo'd; press `Q` again to crack it yourself. An unset die fizzles.
 * **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics Knife Fan, Scatter Charge and Hooked Line upgrade Carve, Boom and Bank-shot.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
@@ -106,7 +106,7 @@ src/
 * **Violet bullets** can't be slashed or punched: dodge them, or parry with `Shift` at the price of a 3s cooldown. The Brute can't be parried.
 * **Punish:** melee into a recovering elite does `1.75x`.
 * **Input queue:** a press up to `0.3s` early fires as soon as it can.
-* **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster attacks. Getting hit drops it.
+* **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster cooldowns. Getting hit drops it.
 
 ## Movement Tech
 

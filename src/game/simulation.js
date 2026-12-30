@@ -93,6 +93,12 @@ const DRAW_CUT_GRACE = 0.25;
 // Boss DISARM: a warning, then no attacks while violet rings with one gap roll out. Survive it, the boss is winded.
 const DISARM_FIRST = 10;
 const DISARM_EVERY = 16;
+// Bosses also meddle with who is on stage
+const CURSE_FIRST = 6;
+const CURSE_EVERY = 14;
+const CURSE_WARN = 1.0;
+const TYPECAST_SECONDS = 4; // forced into one persona
+const NO_SWAP_SECONDS = 5; // stuck as whoever you are
 const DISARM_WARN = 1.1;
 const DISARM_WINDED = 2.5;
 export const DISARM_SECONDS = 4.5; // phase 2 runs longer
@@ -104,7 +110,7 @@ const COMBO_REFUND = {
   boom: 'ammo', jackpot: 'ammo', boost: 'ammo', cash_out: 'ammo',
   impale: 'heat', mantle: 'heat',
   carve: 'dash', counter: 'dash',
-  bank: 'dash', slice: 'dash', cut_fuse: 'dash'
+  bank: 'cds', slice: 'cds', cut_fuse: 'cds'
 };
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
@@ -126,8 +132,6 @@ const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
-const SPELL_SPENT = Infinity; // a cast spell stays spent until the persona swaps
-const SPELL_POWER = 1.4;
 const TIP_SECONDS = 7;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
@@ -352,13 +356,13 @@ export class GameSimulation {
     const p = this.player;
     const who = this.getActivePersona().id;
     const now = {
-      spent: p.cds[who].q > 0,
       charge: who === 'snip' && p.pendingSwing > 0,
       ammo: who === 'rig' && p.reload > 0,
       overheat: p.overheated,
       frenzy: p.frenzyTimer > 0,
       encore: isSlotUnlocked(this.prog, 'r') && p.encore >= p.maxEncore,
-      disarm: !!p.disarmed
+      disarm: !!p.disarmed,
+      locked: !!p.swapLocked
     };
     for (const id in now) {
       if (!now[id] || this._seenTips.has(id)) continue;
@@ -385,6 +389,7 @@ export class GameSimulation {
     this.fileRunRecord(); // a restart still counts what was played
     this.tip = null;
     this.tipQueue = [];
+    this.curse = null;
     if (modeOverride) this.mode = modeOverride;
     this.charTime = { snip: 0, rig: 0, von: 0 };
     this._filed = false;
@@ -521,6 +526,7 @@ export class GameSimulation {
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null;
     p.tagT = 0; this.roses = []; this.refundAt = {};
+    this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
     this.roomBestRank = 0;
     this.script = this.mode === 'run' && !sceneCfg.isBossScene ? this._writeScript() : null;
@@ -709,23 +715,12 @@ export class GameSimulation {
     return n;
   }
 
-  // One spell each time a persona takes the stage. Swapping away and back readies it again.
-  tryUseSpell(personaId) {
+  tryUseSpellCooldown(personaId, slotKey) {
     const p = this.player;
-    const sc = p.cds[personaId];
-    if (sc.q > 0) {
-      this.j.floatText(p.x, p.y - 19, 'SWAP TO CAST', '#9c8899', 0.6, { kind: 'word' });
-      this.sfx.whiff();
-      return false;
-    }
-    sc.q = sc.w = sc.e = SPELL_SPENT;
+    if (p.cds[personaId][slotKey] > 0) { this.sfx.whiff(); return false; }
+    p.cds[personaId][slotKey] = PERSONAS[personaId].spells[slotKey].cd;
     p.atkCd = Math.max(p.atkCd, 0.28);
     return true;
-  }
-
-  _readySpells(personaId) {
-    const sc = this.player.cds[personaId];
-    sc.q = sc.w = sc.e = 0;
   }
 
   tryUseEncore() {
@@ -766,6 +761,16 @@ export class GameSimulation {
     }
     if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
+    if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
+      if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
+      if ((p.refundCd[setupPersona] || 0) <= 0) {
+        p.refundCd[setupPersona] = 0.25;
+        const sc = p.cds[setupPersona];
+        sc.q = Math.max(0, sc.q - 1.0);
+        sc.w = Math.max(0, sc.w - 1.0);
+        sc.e = Math.max(0, sc.e - 1.0);
+      }
+    }
   }
 
   _writeScript() {
@@ -782,7 +787,7 @@ export class GameSimulation {
     if (++s.have < s.need) return;
     const p = this.player;
     if (isSlotUnlocked(this.prog, 'r')) p.encore = clampVal(p.encore + SCRIPT_ENCORE, 0, p.maxEncore);
-    this._readySpells(this.getActivePersona().id); // a fresh spell for hitting your mark
+    this._shaveCooldowns(3);
     this.j.floatText(p.x, p.y - 44, 'SCRIPT NAILED!', '#ffcb47', 1.2, { kind: 'word' });
     this.sfx.jackpot();
   }
@@ -840,10 +845,19 @@ export class GameSimulation {
     if (what === 'ammo' && (p.ammo < RIG_CLIP || p.reload > 0)) { p.ammo = RIG_CLIP; p.reload = 0; text = 'RELOADED'; }
     else if (what === 'heat' && (p.heat > 0.05 || p.overheated)) { p.heat = 0; p.overheated = false; text = 'COOLED'; }
     else if (what === 'dash' && p.dashCharges < 1) { p.dashCharges = 1; p.dashRecharge = 0; text = 'DASH BACK'; }
+    else if (what === 'cds') text = this._shaveCooldowns(1) ? 'COOLDOWNS -1s' : null;
     if (!text) return;
     at[kind] = this.time;
     this.j.floatText(p.x, p.y + 16, text, '#7df9ff', 0.8, { kind: 'word' });
     this.sfx.playTone(880, 1320, 0.07, 'triangle', 0.06);
+  }
+
+  _shaveCooldowns(sec) {
+    let any = false;
+    for (const cds of Object.values(this.player.cds)) {
+      for (const k of ['q', 'w', 'e']) if (cds[k] > 0) { cds[k] = Math.max(0, cds[k] - sec); any = true; }
+    }
+    return any;
   }
 
   consumeUnhingedBonus() {
@@ -1022,7 +1036,6 @@ export class GameSimulation {
 
     const dmgClass = opts.dmgClass || 'basic';
     if (dmgClass !== 'basic') dmg = Math.round(dmg * (1 + 0.1 * this.phraseRank()));
-    if ((opts.dmgClass === 'spell' || opts.dmgClass === 'payoff') && opts.payoff !== 'overdrive') dmg = Math.round(dmg * SPELL_POWER);
     let finalDmg = dmg;
     let torePage = false;
     let skipPoise = false;
@@ -1248,8 +1261,15 @@ export class GameSimulation {
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.ctrMissedCue = false;
     p.iframes = Math.max(p.iframes, 0.35);
-    // Reward: +1 Dash charge
+    // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
     p.dashCharges = 1;
+    for (let i = 0; i < PERSONA_ORDER.length; i++) {
+      const sc = p.cds[PERSONA_ORDER[i]];
+      if (!sc) continue;
+      sc.q = Math.max(0, sc.q - 1.5);
+      sc.w = Math.max(0, sc.w - 1.5);
+      sc.e = Math.max(0, sc.e - 1.5);
+    }
     this.combo++; this.comboTimer = 3.0;
     this.run.counters = (this.run.counters || 0) + 1;
     this.registerPayoff('counter', null);
@@ -1420,6 +1440,11 @@ export class GameSimulation {
       return;
     }
     if (next === p.personaIndex || p.shiftCd > 0) return;
+    if (p.swapLocked) {
+      this.j.floatText(p.x, p.y - 19, 'LOCKED IN', '#ff6cb4', 0.5, { kind: 'word' });
+      this.sfx.whiff();
+      return;
+    }
 
     const oldPer = this.getActivePersona();
     if (sprites && sprites.getPlayerFrame) {
@@ -1444,8 +1469,6 @@ export class GameSimulation {
     p.prevPersonaId = oldPer.id;
     p.frenzyTimer = 0; p.frenzy = 0; // frenzy belongs to whoever earned it
     p.personaIndex = next;
-    this._readySpells(oldPer.id);
-    this._readySpells(PERSONA_ORDER[next]);
     p.shiftCd = 0.16; p.shiftFlash = 0.24;
     p.shiftTransTimer = 0.34; p.shiftTransMax = 0.34;
     p.atkCd = 0; p.comboStep = 0; p.comboStepTimer = 0; p.pendingSwing = 0;
@@ -1642,12 +1665,56 @@ export class GameSimulation {
   }
 
   // Bosses (and Act 2 hecklers) mix trick shots into their pattern, one kind at a time.
+  // TYPECAST forces a persona on you; NO UNDERSTUDIES locks you into the one you have.
+  _castCurse(dt, sprites) {
+    const p = this.player;
+    const c = this.curse;
+    if (!c) {
+      p.swapLocked = false;
+      if (this.stageTransition || !this.started || this.disarm) return;
+      const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
+      if (!boss || boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return;
+      boss.curseCd = (boss.curseCd ?? CURSE_FIRST) - dt;
+      if (boss.curseCd > 0) return;
+      // Panning only locks; Miss Cue casts you, and in her second half does either
+      const turn = boss.curseTurn = (boss.curseTurn ?? -1) + 1;
+      const others = PERSONA_ORDER.filter((id, i) => i !== p.personaIndex && isPersonaUnlocked(this.prog, id));
+      const force = boss.bossId === 'misscue' && others.length > 0 && !(boss.phase === 2 && turn % 2);
+      const who = force ? others[Math.floor(Math.random() * others.length)] : null;
+      this.curse = { boss, kind: force ? 'typecast' : 'lock', who, t: 0, dur: force ? TYPECAST_SECONDS : NO_SWAP_SECONDS, on: false };
+      this.stageBanner = force
+        ? { text: `TYPECAST: ${PERSONAS[who].name}!`, sub: 'THE PART IS YOURS, LIKE IT OR NOT', timer: 1.6, max: 1.6, col: '#ff6cb4' }
+        : { text: 'NO UNDERSTUDIES!', sub: 'NO SWAPPING FOR A WHILE', timer: 1.6, max: 1.6, col: '#ff6cb4' };
+      this.j.addRing(boss.x, boss.y, 46, '#ff6cb4', CURSE_WARN);
+      this.sfx.curtainRise();
+      return;
+    }
+    if (!this.enemies.includes(c.boss) || c.boss.hp <= 0 || c.boss.stunTimer > 0) return this._liftCurse(); // break them to get free
+    c.t += dt;
+    if (!c.on && c.t >= CURSE_WARN) {
+      c.on = true;
+      if (c.kind === 'typecast') {
+        p.shiftCd = 0;
+        this.shiftPersona(PERSONA_ORDER.indexOf(c.who), sprites);
+      }
+      p.swapLocked = true;
+      this.j.addRing(p.x, p.y, 22, '#ff6cb4', 0.35);
+    }
+    if (c.t >= CURSE_WARN + c.dur) this._liftCurse();
+  }
+
+  _liftCurse() {
+    if (this.curse) this.curse.boss.curseCd = CURSE_EVERY;
+    this.curse = null;
+    this.player.swapLocked = false;
+  }
+
   _disarm(dt) {
     const p = this.player;
     const d = this.disarm;
     if (!d) {
       p.disarmed = false;
-      if (this.stageTransition || !this.started) return;
+      if (this.stageTransition || !this.started || this.curse) return; // one meddling at a time
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
       if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
@@ -2060,7 +2127,7 @@ export class GameSimulation {
   doSpellQ(aim) {
     const p = this.player;
     const per = this.getActivePersona();
-    if (!this.tryUseSpell(per.id)) return;
+    if (!this.tryUseSpellCooldown(per.id, 'q')) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2216,7 +2283,7 @@ export class GameSimulation {
     }
     const per = this.getActivePersona();
     if (per.id === 'rig' && this.stopDice()) return;
-    if (!this.tryUseSpell(per.id)) return;
+    if (!this.tryUseSpellCooldown(per.id, 'w')) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2365,7 +2432,7 @@ export class GameSimulation {
       return;
     }
 
-    if (!this.tryUseSpell(per.id)) return;
+    if (!this.tryUseSpellCooldown(per.id, 'e')) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2599,6 +2666,16 @@ export class GameSimulation {
     const activePer = this.getActivePersona();
     this.physics.beginStep();
 
+    if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
+    for (let i = 0; i < PERSONA_ORDER.length; i++) {
+      const pid = PERSONA_ORDER[i];
+      const rate = 1 + 0.12 * this.phraseRank(); // the same on stage or off
+      const sc = p.cds[pid];
+      sc.q = Math.max(0, sc.q - dt * rate);
+      sc.w = Math.max(0, sc.w - dt * rate);
+      sc.e = Math.max(0, sc.e - dt * rate);
+      p.refundCd[pid] = Math.max(0, (p.refundCd[pid] || 0) - dt);
+    }
     p.oneHandTimer = Math.max(0, (p.oneHandTimer || 0) - dt);
     p.wallKickBoostTimer = Math.max(0, (p.wallKickBoostTimer || 0) - dt);
     if (p.wallKickBoostTimer <= 0) p.wallKickStacks = 0;
@@ -3385,6 +3462,7 @@ export class GameSimulation {
     }
 
     this._disarm(dt);
+    this._castCurse(dt, sprites);
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)

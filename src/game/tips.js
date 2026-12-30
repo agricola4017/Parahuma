@@ -96,7 +96,7 @@ export function getRunTips(run, prog) {
 
 // Shown once ever, the first time each thing happens to you. The game keeps running.
 export const FIRST_TIPS = {
-  spent: { title: 'ONE SPELL PER TURN', accent: '#f2e5c6', text: 'Casting [K:RMB], [K:Q] or [K:E] spends all three. Swap out and back to cast again.' },
+  locked: { title: 'STUCK IN THE ROLE', accent: '#ff6cb4', text: 'The boss has taken your swaps. Get by on one persona until it lifts, or break the boss to get free.' },
   charge: { title: 'CHARGED SWING', accent: '#ff3d9a', text: 'Hold [K:LMB] to wind up. A full charge tears guards. [K:Space] mid-charge, then let go, for a Draw Cut.' },
   ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Six rounds to a clip. [K:X] reloads early, and a close-range hit pays one back.' },
   overheat: { title: 'OVERHEATED', accent: '#e8432e', text: 'The fists are locked until they cool. Ease off sooner, or swap out: heat drains on anyone.' },
