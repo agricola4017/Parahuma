@@ -2276,15 +2276,14 @@ export class GameRenderer {
       const ready = isUlt ? p.encore >= p.maxEncore : cd <= 0;
 
       if (!isUlt && cd > 0) {
-        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, cd / sp.cd)));
-        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
+        pxRect(ctx, sx + 1, sy + 1, sw - 2, sh - 2, 'rgba(6,4,10,0.8)');
       } else if (isUlt) {
         const fillW = Math.round((sw - 6) * encPct);
         if (fillW > 0) pxRect(ctx, sx + 3, sy + sh - 5, fillW, 3, ready ? PAL.brassLight : PAL.plumLight);
       }
 
       pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : sp.short;
+      const txt = (!isUlt && cd > 0) ? 'SWAP' : sp.short;
       const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
       const tx = Math.round(sx + (sw - tw) / 2);
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');

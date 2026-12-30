@@ -104,7 +104,7 @@ const COMBO_REFUND = {
   boom: 'ammo', jackpot: 'ammo', boost: 'ammo', cash_out: 'ammo',
   impale: 'heat', mantle: 'heat',
   carve: 'dash', counter: 'dash',
-  bank: 'cds', slice: 'cds', cut_fuse: 'cds'
+  bank: 'dash', slice: 'dash', cut_fuse: 'dash'
 };
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
@@ -126,6 +126,8 @@ const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
+const SPELL_SPENT = Infinity; // a cast spell stays spent until the persona swaps
+const SPELL_POWER = 1.4;
 const TIP_SECONDS = 7;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
@@ -350,6 +352,7 @@ export class GameSimulation {
     const p = this.player;
     const who = this.getActivePersona().id;
     const now = {
+      spent: p.cds[who].q > 0,
       charge: who === 'snip' && p.pendingSwing > 0,
       ammo: who === 'rig' && p.reload > 0,
       overheat: p.overheated,
@@ -706,12 +709,23 @@ export class GameSimulation {
     return n;
   }
 
-  tryUseSpellCooldown(personaId, slotKey) {
+  // One spell each time a persona takes the stage. Swapping away and back readies it again.
+  tryUseSpell(personaId) {
     const p = this.player;
-    if (p.cds[personaId][slotKey] > 0) { this.sfx.whiff(); return false; }
-    p.cds[personaId][slotKey] = PERSONAS[personaId].spells[slotKey].cd;
+    const sc = p.cds[personaId];
+    if (sc.q > 0) {
+      this.j.floatText(p.x, p.y - 19, 'SWAP TO CAST', '#9c8899', 0.6, { kind: 'word' });
+      this.sfx.whiff();
+      return false;
+    }
+    sc.q = sc.w = sc.e = SPELL_SPENT;
     p.atkCd = Math.max(p.atkCd, 0.28);
     return true;
+  }
+
+  _readySpells(personaId) {
+    const sc = this.player.cds[personaId];
+    sc.q = sc.w = sc.e = 0;
   }
 
   tryUseEncore() {
@@ -752,16 +766,6 @@ export class GameSimulation {
     }
     if (kind !== 'break' && !opts.comped && !this._inSceneSteal) this._phraseLink(kind);
 
-    if (setupPersona && !opts.comped && !this._inSceneSteal && p.cds[setupPersona]) {
-      if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
-      if ((p.refundCd[setupPersona] || 0) <= 0) {
-        p.refundCd[setupPersona] = 0.25;
-        const sc = p.cds[setupPersona];
-        sc.q = Math.max(0, sc.q - 1.0);
-        sc.w = Math.max(0, sc.w - 1.0);
-        sc.e = Math.max(0, sc.e - 1.0);
-      }
-    }
   }
 
   _writeScript() {
@@ -778,7 +782,7 @@ export class GameSimulation {
     if (++s.have < s.need) return;
     const p = this.player;
     if (isSlotUnlocked(this.prog, 'r')) p.encore = clampVal(p.encore + SCRIPT_ENCORE, 0, p.maxEncore);
-    this._shaveCooldowns(3);
+    this._readySpells(this.getActivePersona().id); // a fresh spell for hitting your mark
     this.j.floatText(p.x, p.y - 44, 'SCRIPT NAILED!', '#ffcb47', 1.2, { kind: 'word' });
     this.sfx.jackpot();
   }
@@ -836,19 +840,10 @@ export class GameSimulation {
     if (what === 'ammo' && (p.ammo < RIG_CLIP || p.reload > 0)) { p.ammo = RIG_CLIP; p.reload = 0; text = 'RELOADED'; }
     else if (what === 'heat' && (p.heat > 0.05 || p.overheated)) { p.heat = 0; p.overheated = false; text = 'COOLED'; }
     else if (what === 'dash' && p.dashCharges < 1) { p.dashCharges = 1; p.dashRecharge = 0; text = 'DASH BACK'; }
-    else if (what === 'cds') text = this._shaveCooldowns(1) ? 'COOLDOWNS -1s' : null;
     if (!text) return;
     at[kind] = this.time;
     this.j.floatText(p.x, p.y + 16, text, '#7df9ff', 0.8, { kind: 'word' });
     this.sfx.playTone(880, 1320, 0.07, 'triangle', 0.06);
-  }
-
-  _shaveCooldowns(sec) {
-    let any = false;
-    for (const cds of Object.values(this.player.cds)) {
-      for (const k of ['q', 'w', 'e']) if (cds[k] > 0) { cds[k] = Math.max(0, cds[k] - sec); any = true; }
-    }
-    return any;
   }
 
   consumeUnhingedBonus() {
@@ -1027,6 +1022,7 @@ export class GameSimulation {
 
     const dmgClass = opts.dmgClass || 'basic';
     if (dmgClass !== 'basic') dmg = Math.round(dmg * (1 + 0.1 * this.phraseRank()));
+    if ((opts.dmgClass === 'spell' || opts.dmgClass === 'payoff') && opts.payoff !== 'overdrive') dmg = Math.round(dmg * SPELL_POWER);
     let finalDmg = dmg;
     let torePage = false;
     let skipPoise = false;
@@ -1252,15 +1248,8 @@ export class GameSimulation {
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.ctrMissedCue = false;
     p.iframes = Math.max(p.iframes, 0.35);
-    // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
+    // Reward: +1 Dash charge
     p.dashCharges = 1;
-    for (let i = 0; i < PERSONA_ORDER.length; i++) {
-      const sc = p.cds[PERSONA_ORDER[i]];
-      if (!sc) continue;
-      sc.q = Math.max(0, sc.q - 1.5);
-      sc.w = Math.max(0, sc.w - 1.5);
-      sc.e = Math.max(0, sc.e - 1.5);
-    }
     this.combo++; this.comboTimer = 3.0;
     this.run.counters = (this.run.counters || 0) + 1;
     this.registerPayoff('counter', null);
@@ -1455,6 +1444,8 @@ export class GameSimulation {
     p.prevPersonaId = oldPer.id;
     p.frenzyTimer = 0; p.frenzy = 0; // frenzy belongs to whoever earned it
     p.personaIndex = next;
+    this._readySpells(oldPer.id);
+    this._readySpells(PERSONA_ORDER[next]);
     p.shiftCd = 0.16; p.shiftFlash = 0.24;
     p.shiftTransTimer = 0.34; p.shiftTransMax = 0.34;
     p.atkCd = 0; p.comboStep = 0; p.comboStepTimer = 0; p.pendingSwing = 0;
@@ -2069,7 +2060,7 @@ export class GameSimulation {
   doSpellQ(aim) {
     const p = this.player;
     const per = this.getActivePersona();
-    if (!this.tryUseSpellCooldown(per.id, 'q')) return;
+    if (!this.tryUseSpell(per.id)) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2225,7 +2216,7 @@ export class GameSimulation {
     }
     const per = this.getActivePersona();
     if (per.id === 'rig' && this.stopDice()) return;
-    if (!this.tryUseSpellCooldown(per.id, 'w')) return;
+    if (!this.tryUseSpell(per.id)) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2374,7 +2365,7 @@ export class GameSimulation {
       return;
     }
 
-    if (!this.tryUseSpellCooldown(per.id, 'e')) return;
+    if (!this.tryUseSpell(per.id)) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
     p.aim = aim; p.flip = Math.cos(aim) < 0;
@@ -2608,16 +2599,6 @@ export class GameSimulation {
     const activePer = this.getActivePersona();
     this.physics.beginStep();
 
-    if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
-    for (let i = 0; i < PERSONA_ORDER.length; i++) {
-      const pid = PERSONA_ORDER[i];
-      const rate = (pid === activePer.id ? 1.0 : 1.5) * (1 + 0.12 * this.phraseRank());
-      const sc = p.cds[pid];
-      sc.q = Math.max(0, sc.q - dt * rate);
-      sc.w = Math.max(0, sc.w - dt * rate);
-      sc.e = Math.max(0, sc.e - dt * rate);
-      p.refundCd[pid] = Math.max(0, (p.refundCd[pid] || 0) - dt);
-    }
     p.oneHandTimer = Math.max(0, (p.oneHandTimer || 0) - dt);
     p.wallKickBoostTimer = Math.max(0, (p.wallKickBoostTimer || 0) - dt);
     if (p.wallKickBoostTimer <= 0) p.wallKickStacks = 0;

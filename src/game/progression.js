@@ -105,8 +105,8 @@ export const COMBO_CODEX = {
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
     how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
-    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
-    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash.',
+    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -432,7 +432,7 @@ export function makeOpeningIntroModal(prog = null) {
       'You are the Understudy, an empty actor onstage. Tonight these have moved into your head.',
       locked ? `Seat ${locked.num} is still empty. Survive the Critic to fill it.` : 'All three seats are taken. Survive the Critic.'
     ],
-    tip: `Attack with [K:LMB], cast with [K:RMB]. Press [K:F] to shift, [K:Space] near walls to Wall-Kick, and [K:Esc] to pause.`,
+    tip: `Attack with [K:LMB]. Each turn on stage gets one spell, such as [K:RMB]: swap to cast again. Press [K:F] to shift, [K:Space] near walls to Wall-Kick, and [K:Esc] to pause.`,
     cta: '[Space / Enter] STEP ONTO STAGE'
   };
 }
@@ -452,7 +452,7 @@ export function unlockCounterMilestone(prog) {
         name: 'Timing Counter [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
+        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash.'
       }
     ],
     nextStep: 'scene_1_2'

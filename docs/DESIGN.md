@@ -14,10 +14,9 @@
   3. *Green Room* (channelers guarded by imps) — on-demand Impale interrupts.
   4. *Dress Rehearsal* (mixed traits) — situational combo choice.
 * **Combos win fights; basic spam doesn't:** Fodder imps die cleanly to basics (ammunition & relief). Elites and bosses enforce **3 damage classes** until Poise Break: basics deal **`1`**, uncombined spells deal **`50%`**, and cross-persona payoffs deal **`100%`** + poise damage. During a break, everything deals full damage.
-* **Per-Persona Cooldowns + Combo-Only Encore (`0–100`):** Replaces the old shared 4-pip Energy pool (which rewarded basic spam and taxed setup).
-  * `RMB / Q / E` run on per-persona cooldowns (`SNIP: 4.0 / 5.0 / 6.5s`, `RIG: 4.0 / 5.0 / 6.0s`, `VON: 3.5 / 5.0 / 6.0s`).
+* **One Spell Per Turn + Combo-Only Encore (`0-100`):** Replaces cooldowns.
+  * Casting `RMB`, `Q` or `E` spends all three until you swap away and back, so spells are spaced by swaps and combos cross personas. Spells and combos hit `1.4x`; left click and `R` are unchanged.
   * **Benched personas recharge `1.5×` faster.**
-  * **Each payoff shaves `-1.0s` off the setup persona's cooldowns.**
   * Casting adds `0.28s` recovery; **shifting cancels recovery immediately**.
   * **`R` Overdrive costs `100` Encore** (earned **only** from payoffs, counters, and poise breaks; repeats of the last 2 payoffs earn half; basics earn `0`).
 * **House Rules (planned relics):** Geometry/count/timing modifiers between stages (*Loose Thread*, *Double Booking*, *House Edge*, *Marked Deck*, *Overstayed Welcome*, *Chain Letter*) — never flat damage bloat; hits stay grounded in `1–40`.
@@ -56,7 +55,8 @@
 * **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
-* **Why combo:** each combo hands something back (ammo, heat, dash or cooldowns); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
+* **One spell per turn:** casting `RMB`, `Q` or `E` spends all three until you swap away and back. Left click and `R` are free of this.
+* **Why combo:** each combo hands something back (ammo, heat or dash); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
 * **Yank** reels light foes to SNIP (SNIP zips to bosses, elites and Brutes). **Loaded Dice** turn slowly once parked: press `Q` to set one on 1-2 (mine), 3-4 (three chips) or 5-6 (Jackpot). Only a set die can go off or be combo'd; press `Q` again to crack it yourself. An unset die fizzles.
 * **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics Knife Fan, Scatter Charge and Hooked Line upgrade Carve, Boom and Bank-shot.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
@@ -64,7 +64,7 @@
 * **Violet bullets** can't be slashed or punched: dodge them, or parry with `Shift` at the price of a 3s cooldown. The Brute can't be parried.
 * **Punish:** melee into a recovering elite does `1.75x`.
 * **Input queue:** a press up to `0.3s` early fires as soon as it can.
-* **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster cooldowns. Getting hit drops it.
+* **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster attacks. Getting hit drops it.
 
 ## First Prototype Boss: **LORD PANNING, THE CRITIC**
 *Intentionally crisp low-quality placeholder (`plum` circle `r=13`, brass monocle, curved parchment newspaper shield) in **Boss Mode** (default).*
