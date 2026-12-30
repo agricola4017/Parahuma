@@ -1935,12 +1935,14 @@ export class GameRenderer {
     pxRect(ctx, 62, 8, 138, 48, PAL.hudBg);
     pxRect(ctx, 62, 8, 138, 2, per.accent);
     rndHudText(ctx, `[${p.personaIndex + 1}] ${per.name}`, 68, 13, per.accent, 11, 'left', null);
-    for (let i = 0; i < 6; i++) {
-      rndDrawHeart2x(ctx, 126 + i * 12, 13, i < p.hp, PAL.vermilion);
+    const heartX = p.maxHp > 6 ? 122 : 126;
+    const heartStep = p.maxHp > 6 ? 11 : 12;
+    for (let i = 0; i < p.maxHp; i++) {
+      rndDrawHeart2x(ctx, heartX + i * heartStep, 13, i < p.hp, PAL.vermilion);
     }
     // Flash the hearts you just lost
     if (p.hitFx > 0 && Math.floor(p.hitFx * 14) % 2 === 0) {
-      for (let i = p.hp; i < Math.min(6, p.hp + (p.hitDmg || 1)); i++) rndDrawHeart2x(ctx, 126 + i * 12, 13, true, '#ffffff');
+      for (let i = p.hp; i < Math.min(p.maxHp, p.hp + (p.hitDmg || 1)); i++) rndDrawHeart2x(ctx, heartX + i * heartStep, 13, true, '#ffffff');
     }
 
     const rUnlocked = isSlotUnlocked(sim.prog, 'r');

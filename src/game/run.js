@@ -153,7 +153,7 @@ export function makeIntermissionModal(runState, prog = null) {
       diagram: b1.def.diagram,
       desc: b1.def.desc1,
       bridgeChoice: b1,
-      healAmount: 3,
+      healAmount: 0,
       upgradeEquipped: false,
       curse: false
     });
@@ -167,7 +167,7 @@ export function makeIntermissionModal(runState, prog = null) {
       diagram: b2.def.diagram,
       desc: b2.def.desc1,
       bridgeChoice: b2,
-      healAmount: 3,
+      healAmount: 0,
       upgradeEquipped: false,
       curse: false
     });
@@ -187,10 +187,10 @@ export function makeIntermissionModal(runState, prog = null) {
       tag: 'RISK / REWARD',
       accent: '#e8432e',
       diagram: 'critic_dare',
-      desc: `Take ${b1.def.name} + ${newRelic ? `a Lv.2 ${newRelic.def.name}` : 'upgrade 1 Lv.1 relic to Lv.2'} (+1 Heart). Act 2: +1 foe per room.`,
+      desc: `Take ${b1.def.name} + ${newRelic ? `a Lv.2 ${newRelic.def.name}` : 'upgrade 1 Lv.1 relic to Lv.2'}. Act 2: +1 foe per room.`,
       bridgeChoice: b1,
       newRelic,
-      healAmount: 1,
+      healAmount: 0,
       upgradeEquipped: true,
       curse: true
     });
@@ -199,8 +199,8 @@ export function makeIntermissionModal(runState, prog = null) {
     kind: 'intermission',
     title: 'INTERMISSION — ACT 1 CLEARED',
     sub: hijack
-      ? `${hijack.name} joins. Pick 1 deal.`
-      : 'Pick 1 deal.',
+      ? `${hijack.name} joins. Full heal and +1 max heart. Pick 1 deal.`
+      : 'Full heal and +1 max heart. Pick 1 deal.',
     nextStep: 'act2_start',
     hijack,
     deals

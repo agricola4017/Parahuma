@@ -246,8 +246,12 @@ export class GameSimulation {
       this.run.pendingForkBonus = null;
       this.actCleared = false;
       this.bossVictory = false;
+      // Act 2 opens on a fresh, bigger health bar
+      this.player.maxHp += 1;
+      this.player.hp = this.player.maxHp;
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
+      this.stageBanner.sub = 'FULLY HEALED: +1 MAX HEART';
     } else if (next === 'scene_2_2') {
       this.run.sceneIndex = 1;
       const cfg = getSceneConfig(this.run);

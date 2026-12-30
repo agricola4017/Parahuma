@@ -575,7 +575,7 @@ export function unlockHijackPersona(prog) {
     accent: L.accent,
     quote: L.quote,
     title: `HIJACK! ${L.name} TAKES THE STAGE`,
-    sub: `Lord Panning is down — ${L.dept} claims Seat ${L.num}! (+3 Hearts)`,
+    sub: `Lord Panning is down — ${L.dept} claims Seat ${L.num}!`,
     items: [
       { name: L.lmbName, diagram: L.lmbDiagram, accent: L.accent, desc: L.lmbDesc },
       { name: L.rmbQName, diagram: L.rmbQDiagram, accent: L.accent, desc: L.rmbQDesc }
