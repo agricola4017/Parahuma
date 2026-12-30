@@ -216,8 +216,10 @@ export const COMBO_CODEX = {
   }
 };
 
-const PRG_STORE_KEY = 'parahuma_prog_v1';
-const PRG_COMBO_MEM_KEY = 'parahuma_combo_mem_v1';
+const PRG_STORE_KEY = 'paraphrenia_prog_v1';
+const PRG_OLD_STORE_KEY = 'parahuma_prog_v1';
+const PRG_COMBO_MEM_KEY = 'paraphrenia_combo_mem_v1';
+const PRG_OLD_COMBO_MEM_KEY = 'parahuma_combo_mem_v1';
 const PRG_ALL_PERSONAS = ['snip', 'rig', 'von'];
 
 export function loadComboMemory() {
@@ -229,7 +231,7 @@ export function loadComboMemory() {
   };
   if (typeof localStorage === 'undefined') return mem;
   try {
-    const raw = localStorage.getItem(PRG_COMBO_MEM_KEY);
+    const raw = localStorage.getItem(PRG_COMBO_MEM_KEY) ?? localStorage.getItem(PRG_OLD_COMBO_MEM_KEY);
     if (raw) {
       const saved = JSON.parse(raw);
       if (saved && typeof saved === 'object') {
@@ -292,6 +294,7 @@ export function resetComboMemory(prog) {
   if (typeof localStorage !== 'undefined') {
     try {
       localStorage.removeItem(PRG_COMBO_MEM_KEY);
+      localStorage.removeItem(PRG_OLD_COMBO_MEM_KEY);
     } catch (_err) {}
   }
   if (prog) saveComboMemory(prog);
@@ -362,7 +365,7 @@ export function makeProgression(fullKit = false, lockedOverride = null) {
 
   if (PERSIST_UNLOCKS && !fullKit && typeof localStorage !== 'undefined') {
     try {
-      const raw = localStorage.getItem(PRG_STORE_KEY);
+      const raw = localStorage.getItem(PRG_STORE_KEY) ?? localStorage.getItem(PRG_OLD_STORE_KEY);
       if (raw) {
         const saved = JSON.parse(raw);
         if (saved && typeof saved === 'object') {
@@ -425,7 +428,7 @@ export function makeOpeningIntroModal(prog = null) {
   return {
     kind: 'intro',
     lockedPersona: locked ? locked.id : null,
-    title: 'PARAHUMA — OPENING NIGHT',
+    title: 'PARAPHRENIA — OPENING NIGHT',
     sub: 'ACT I · THE UNDERSTUDY',
     cast: prog && prog.fullKit ? PRG_ALL_PERSONAS.slice() : startIds.slice(0, 2),
     lines: [

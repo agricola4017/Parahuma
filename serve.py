@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lightweight no-cache static server for Parahuma (Windows & Android LAN)."""
+"""Lightweight no-cache static server for Paraphrenia (Windows & Android LAN)."""
 import functools
 import http.server
 import mimetypes
@@ -40,7 +40,7 @@ def main():
     handler = functools.partial(NoCacheHandler, directory=root)
     server = http.server.ThreadingHTTPServer(("0.0.0.0", port), handler)
     lan_ip = get_lan_ip()
-    print(f"Parahuma dev server running (no-cache):")
+    print(f"Paraphrenia dev server running (no-cache):")
     print(f"  Windows : http://localhost:{port}/")
     print(f"  Android : http://{lan_ip}:{port}/")
     print("Press Ctrl+C to stop.")

@@ -1,11 +1,11 @@
-# Parahuma — Design Plan
+# Paraphrenia — Design Plan
 
 ## Core Pillars & Lore (**The Understudy**)
 * **Protagonist — The Understudy:** Learned everyone's part and never had their own. On opening night, three theatre departments hijack the empty actor:
   * **SNIP (*Wardrobe*):** Eerily kind; treats the host body as an unfinished garment.
   * **RIG (*Box Office*):** Calm gambler; stakes things belonging to the host.
   * **VON (*Royal Box*):** Keeps his hands in his pockets because they shake.
-* **Theatre Aesthetic North Star:** *If a theatre wouldn't own it, it doesn't ship.* Oiled `8px` wooden stage floorboards, velvet box seats with watching silhouettes, crimson wing curtains with brass tie-backs. **One color, one promise:** Magenta = blade, Mint = yours/counter, Payoff Gold (`#ffcb47`) = payoff landed, Vermilion = danger/enemy bullets, Plum = VON only, Charcoal/Parchment/Dull Brass = theatre staff & bosses. Quiet floor, loud actors, one pixel size everywhere.
+* **Theatre Aesthetic North Star:** *If a theatre wouldn't own it, it doesn't ship.* Act 1 (*Front of House*): oiled `8px` wooden stage floorboards, velvet box seats with watching silhouettes, crimson wing curtains with brass tie-backs. Act 2 (*Backstage*): cool slate-indigo decking, iron cable-trench & hazard-chevron track, fly-tower rigging bays with counterweight sandbags, storm-teal backdrop flats, gas-blue sconces, corrugated steel fire-shutters, steel-blue crew variants of every minion, and **Madam Miss Cue** as a hovering Phantom Director. **One color, one promise:** Magenta = blade, Mint = yours/counter, Payoff Gold (`#ffcb47`) = payoff landed, Vermilion = danger/enemy bullets, Plum = VON only, Charcoal/Parchment/Dull Brass (Act 1) or Slate/Steel/Gas-Blue (Act 2) = theatre staff & bosses. Quiet floor, loud actors, one pixel size everywhere.
 * **Scene Steal (replaces `FRACTURE +3`):** Payoffs build Fracture Heat on shifts. At Heat `5`, the next shift triggers the *third* persona (neither leaving nor arriving) to barge in with one free primary strike along aim — zero cooldown refund, zero Heat.
 * **Top-down dark-cartoon pixel roguelike** — theatrical gothic comedy (*Disgaea Velvet × Ink & Brimstone*, witty and playful, zero grimdark edge).
 * **Act = 4 handcrafted stages (60–90s each) → Boss fight (~10–12 min):**

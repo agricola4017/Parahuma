@@ -1,4 +1,4 @@
-// Parahuma environment art: baked arena floor/wall plus prop sprites.
+// Paraphrenia environment art: baked arena floor/wall plus prop sprites.
 // Everything is integer pixels, palette-locked and deterministic (hash-seeded, never Math.random).
 import { PAL } from '../palette.js';
 import {
@@ -943,10 +943,762 @@ function envRecolorCanvas(canvas, recolorMap) {
   ctx.putImageData(img, 0, 0);
 }
 
+/* -------------------------------------------------- backstage (act 2) theme */
+
+const BK = {
+  floorRamp: ['#0b0d14', '#10151f', '#151b28', '#1a2232', '#202a3d', '#28344b', '#32415c'],
+  wallDeep: '#0a0e16',
+  wallDark: '#111824',
+  wallMid: '#1c2638',
+  wallLit: '#2b3a54',
+  wallTrim: '#42587a',
+  drapeDeep: '#0f1f29',
+  drapeOuter: '#17303f',
+  drapeMid: '#214559',
+  drapeMain: '#2b5970',
+  drapeHi: '#3d748f',
+  gasDark: '#1b4f66',
+  gasMid: '#2d7d99',
+  gasLit: '#54b7d6',
+  gasBright: '#9ee8ff',
+  gasCore: '#ebfbff',
+  ironDark: '#1a2230',
+  iron: '#283447',
+  ironLit: '#485d7a',
+  chalk: '#7f99b2',
+  chalkHi: '#c8def2',
+  rope: '#7a6345',
+  ropeLit: '#a88b62',
+  hazard: '#b88930',
+  hazardDark: '#232028'
+};
+
+const bkLegend = {
+  k: PAL.ink,
+  d: BK.wallDeep,
+  g: BK.wallMid,
+  m: BK.wallLit,
+  t: BK.wallTrim,
+  i: BK.ironDark,
+  I: BK.iron,
+  s: BK.ironLit,
+  S: BK.chalk,
+  W: BK.chalkHi,
+  r: BK.rope,
+  R: BK.ropeLit,
+  h: BK.hazard,
+  H: BK.hazardDark,
+  c: BK.gasDark,
+  C: BK.gasMid,
+  a: BK.gasLit,
+  l: '#7ddcf2',
+  f: BK.gasBright,
+  w: BK.gasCore,
+  D: BK.drapeDeep,
+  o: BK.drapeOuter,
+  p: BK.drapeMid,
+  P: BK.drapeMain,
+  T: BK.drapeHi
+};
+
+function bkFloor(i) {
+  return BK.floorRamp[Math.max(0, Math.min(BK.floorRamp.length - 1, i))];
+}
+
+function envDrawBackstagePlank(ctx, x0, y0, w, h, col, row, bx, bw) {
+  const seed = envHash(col, row, 201);
+  const base = seed < 0.28 ? 2 : seed < 0.72 ? 3 : 4;
+  const xStart = Math.max(bx, x0);
+  const xEnd = Math.min(bx + bw, x0 + w);
+  const grainOffset = envHash(col, row, 217) * 40;
+
+  for (let y = 0; y < h; y++) {
+    const wy = y0 + y;
+    const isSeamY = y === h - 1;
+    const isTopLip = y === 0;
+    const isBotLip = y === h - 2;
+    for (let wx = xStart; wx < xEnd; wx++) {
+      const lx = wx - x0;
+      if (isSeamY || lx === w - 1) {
+        envPx(ctx, wx, wy, BK.floorRamp[0]);
+        continue;
+      }
+      let i = base;
+      const grain = envNoise(wx + grainOffset, wy * 3.0, 16, 203);
+      if (grain > 0.67) i += 1;
+      else if (grain < 0.30) i -= 1;
+      const wear = envNoise(wx, wy * 1.5, 22, 209);
+      if (envDither(wx, wy, (wear - 0.68) * 2.1)) i += 1;
+      else if (envDither(wx, wy, (0.30 - wear) * 2.1)) i -= 1;
+
+      if (isTopLip && envHash(wx, wy, 208) > 0.35) i = Math.min(5, base + 1);
+      else if (isBotLip) i = base - 1;
+      if (lx === w - 2) i -= 1;
+      else if (lx === 0 && envHash(wx, wy, 207) > 0.45) i += 1;
+      envPx(ctx, wx, wy, bkFloor(Math.min(5, i)));
+    }
+  }
+
+  // Iron deck rivets near each plank butt joint.
+  for (const nx of [x0 + 1, x0 + w - 3]) {
+    if (nx < bx + 1 || nx >= bx + bw - 1) continue;
+    for (const ny of [y0 + 2, y0 + 5]) {
+      envPx(ctx, nx, ny, BK.ironDark);
+      if (envHash(nx, ny, 241) > 0.5) envPx(ctx, nx + 1, ny, BK.ironLit);
+    }
+  }
+}
+
+function envDrawBackstageFloor(ctx, arena) {
+  const { x: bx, y: by, w: bw, h: bh } = arena.bounds;
+  pxRect(ctx, 0, by, envW, envH - by, BK.floorRamp[0]);
+
+  const plankH = 8;
+  const lengths = [32, 40, 48, 56];
+  for (let row = 0; by + row * plankH < by + bh; row++) {
+    const y0 = by + row * plankH;
+    const h = Math.min(plankH, by + bh - y0);
+    let x0 = bx - Math.floor(envHash(row, 0, 212) * 28);
+    let col = 0;
+    while (x0 < bx + bw) {
+      const len = lengths[Math.floor(envHash(col, row, 202) * lengths.length)];
+      envDrawBackstagePlank(ctx, x0, y0, len, h, col, row, bx, bw);
+      x0 += len;
+      col++;
+    }
+  }
+
+  // Perimeter bolted iron catwalk strips framing the backstage deck.
+  const cw = 5;
+  for (let y = by; y < by + bh; y++) {
+    for (let x = bx; x < bx + bw; x++) {
+      const dTop = y - by;
+      const dBot = by + bh - 1 - y;
+      const dLeft = x - bx;
+      const dRight = bx + bw - 1 - x;
+      const onRail = dTop < cw || dBot < cw || dLeft < cw || dRight < cw;
+      if (!onRail) continue;
+      if (dTop === cw - 1 || dBot === cw - 1 || dLeft === cw - 1 || dRight === cw - 1) {
+        envPx(ctx, x, y, PAL.ink);
+      } else {
+        const tread = (x + y) % 4 === 0 ? BK.ironLit : ((x - y) % 4 === 0 ? BK.ironDark : BK.iron);
+        envPx(ctx, x, y, tread);
+      }
+    }
+  }
+  for (let x = bx + 12; x < bx + bw - 10; x += 24) {
+    envPx(ctx, x, by + 2, BK.chalk);
+    envPx(ctx, x, by + bh - 3, BK.chalk);
+  }
+  for (let y = by + 12; y < by + bh - 10; y += 18) {
+    if (y >= arena.carpet.y && y < arena.carpet.y + arena.carpet.h) continue;
+    envPx(ctx, bx + 2, y, BK.chalk);
+    envPx(ctx, bx + bw - 3, y, BK.chalk);
+  }
+
+  // Subtle recessed trapdoor seam hatches on north & south deck halves.
+  for (const [hx, hy, hw, hh] of [[70, 48, 34, 22], [216, 48, 34, 22], [70, 134, 34, 22], [216, 134, 34, 22]]) {
+    pxRect(ctx, hx, hy, hw, 1, BK.wallDeep);
+    pxRect(ctx, hx, hy + hh, hw, 1, BK.wallDeep);
+    pxRect(ctx, hx, hy, 1, hh, BK.wallDeep);
+    pxRect(ctx, hx + hw, hy, 1, hh + 1, BK.wallDeep);
+    pxRect(ctx, hx + 1, hy + 1, hw - 1, 1, BK.ironLit);
+    // Faint ring pull in hatch corner
+    pxRect(ctx, hx + hw - 6, hy + 4, 3, 2, BK.iron);
+    envPx(ctx, hx + hw - 5, hy + 4, BK.chalk);
+  }
+}
+
+function envDrawBackstageRunner(ctx, arena) {
+  const { x: bx, w: bw } = arena.bounds;
+  const { y: cy, h: ch } = arena.carpet;
+  const midY = cy + ch / 2;
+  const last = bx + bw - 1;
+
+  for (let y = cy; y < cy + ch; y++) {
+    const d = Math.min(y - cy, cy + ch - 1 - y);
+    const dyMid = Math.abs(y - midY + 0.5);
+    for (let x = bx; x <= last; x++) {
+      const e = Math.min(x - bx, last - x);
+      let col;
+      // Hazard-chevron steel end caps near both side wings.
+      if (e <= 6) {
+        if (d === 0 || e === 0 || e === 6) col = PAL.ink;
+        else col = envMod(x + y, 6) < 3 ? BK.hazard : BK.hazardDark;
+      } else if (d === 0) col = PAL.ink;
+      else if (d === 1) col = envMod(x, 12) < 2 ? BK.chalk : BK.ironLit;
+      else if (d === 2) col = BK.iron;
+      else if (d === 3) col = PAL.ink;
+      else if (d === 4 || d === 5) {
+        // Cable trench lip & recessed conduit stripes.
+        col = d === 4 ? BK.wallDark : (envMod(x, 10) < 4 ? BK.drapeMid : BK.wallDeep);
+      } else if (d === 6) col = BK.ironDark;
+      else {
+        // Steel-grate center track with iron cross-ribs and pale chalk center dashes.
+        const onRib = envMod(x - 160, 16) <= 1;
+        const onSubRib = envMod(x - 160, 8) === 0;
+        const onCenterDash = dyMid < 1.0 && envMod(x - 160, 12) < 6;
+        if (onCenterDash) col = BK.chalkHi;
+        else if (onRib) col = envMod(x - 160, 16) === 0 ? BK.ironLit : BK.iron;
+        else if (onSubRib) col = BK.ironDark;
+        else {
+          // Recessed pit grate pattern (subtle indigo slats)
+          col = (y % 3 === 0) ? BK.wallMid : ((x + y) % 4 === 0 ? BK.wallDark : BK.floorRamp[1]);
+        }
+        // Subtle chalk spike tick marks along the lane edges
+        if ((d === 8 || d === 9) && envMod(x - 160, 24) === 12) col = BK.chalk;
+        if (envHash(x, y, 260) < 0.025) col = BK.wallDeep;
+      }
+      envPx(ctx, x, y, col);
+    }
+  }
+
+  // Cast shadow along south edge of iron track.
+  for (let x = bx; x <= last; x++) {
+    envPx(ctx, x, cy + ch, BK.floorRamp[0]);
+    if (x & 1) envPx(ctx, x, cy + ch + 1, BK.floorRamp[0]);
+  }
+
+  // Riveted iron floor latches near all four runner corners.
+  for (const sx of [bx + 9, last - 12]) {
+    for (const sy of [cy + 2, cy + ch - 6]) {
+      drawPixelGrid(ctx, sx, sy, ['kSSk', 'sIis', 'ISiI', 'kiiK'.toLowerCase()], bkLegend);
+    }
+  }
+}
+
+function envDrawBackstageMedallion(ctx, cx, cy) {
+  // Eight protruding steel gear lugs around the revolving turntable rim.
+  for (const [dx, dy] of [[-26, 0], [26, 0], [0, -18], [0, 18], [-19, -13], [19, -13], [-19, 13], [19, 13]]) {
+    pxRect(ctx, cx + dx - 2, cy + dy - 2, 5, 4, PAL.ink);
+    pxRect(ctx, cx + dx - 1, cy + dy - 1, 3, 2, dy < 0 ? BK.ironLit : BK.iron);
+  }
+  const rings = [
+    [25, 17, () => PAL.ink],
+    [24, 16, (dx, dy) => (dx + dy * 1.4 < -10 ? BK.ironLit : dx + dy * 1.4 < 12 ? BK.iron : BK.ironDark)],
+    [22, 14, () => PAL.ink],
+    [21, 13, () => BK.wallDeep],
+    [16, 10, () => BK.drapeOuter],
+    [15, 9, (dx, dy) => (dx + dy < 4 ? BK.ironLit : BK.iron)],
+    [13, 8, () => BK.floorRamp[0]]
+  ];
+  for (const [rx, ry, shade] of rings) {
+    for (let dy = -ry; dy <= ry; dy++) {
+      for (let dx = -rx; dx <= rx; dx++) {
+        if (envInEllipse(dx, dy, rx, ry)) envPx(ctx, cx + dx, cy + dy, shade(dx, dy));
+      }
+    }
+  }
+  // 4 heavy cross-spokes radiating from the hydraulic hub.
+  for (let dy = -11; dy <= 11; dy++) {
+    for (let dx = -19; dx <= 19; dx++) {
+      if (!envInEllipse(dx, dy, 19, 11)) continue;
+      if (Math.abs(dy) <= 1 || Math.abs(dx) <= 1) {
+        envPx(ctx, cx + dx, cy + dy, (dx < 0 || dy < 0) ? BK.ironLit : BK.iron);
+      }
+    }
+  }
+  // Rim bolts around the outer turntable ring.
+  for (const [dx, dy] of [[19, -5], [12, -12], [-12, -12], [-19, -5], [-19, 5], [-12, 12], [12, 12], [19, 5]]) {
+    envPx(ctx, cx + dx, cy + dy, BK.chalk);
+  }
+  // Central cyan-glinting hydraulic spindle hub.
+  drawPixelGrid(ctx, cx - 4, cy - 3, [
+    '..kkkkk..',
+    '.kSSsSIk.',
+    'kSIafCSIk',
+    'kSCfwfCSk',
+    'kSIcaCSIk',
+    '.kIsIisk.',
+    '..kkkkk..'
+  ], bkLegend);
+}
+
+function envDrawCounterweightBay(ctx, cx, topY, botY) {
+  const half = 11;
+  for (let y = topY; y < botY; y++) {
+    for (let dx = -half; dx <= half; dx++) {
+      const x = cx + dx;
+      if (Math.abs(dx) === half) {
+        envPx(ctx, x, y, dx < 0 ? BK.ironLit : BK.ironDark);
+        continue;
+      }
+      envPx(ctx, x, y, (y < topY + 3 || Math.abs(dx) > half - 2) ? PAL.ink : BK.wallDeep);
+    }
+  }
+  // Steel guide tracks on left/right edges of bay
+  pxRect(ctx, cx - 9, topY + 1, 2, botY - topY - 2, BK.iron);
+  pxRect(ctx, cx + 8, topY + 1, 2, botY - topY - 2, BK.ironDark);
+  // Vertical hemp fly-ropes running down to a belaying rail
+  for (const rx of [-5, -1, 3, 6]) {
+    for (let y = topY + 1; y < botY - 2; y++) {
+      envPx(ctx, cx + rx, y, (y + rx) % 3 === 0 ? BK.ropeLit : BK.rope);
+    }
+  }
+  // Stacked iron counterweight plates / sandbags hanging at staggered heights
+  const hSeed = Math.floor(envHash(cx, 3, 301) * 4);
+  const stackY = topY + 7 + hSeed;
+  pxRect(ctx, cx - 7, stackY, 10, 6, PAL.ink);
+  pxRect(ctx, cx - 6, stackY + 1, 8, 1, BK.ironLit);
+  pxRect(ctx, cx - 6, stackY + 2, 8, 1, BK.iron);
+  pxRect(ctx, cx - 6, stackY + 3, 8, 1, BK.ironDark);
+  pxRect(ctx, cx - 6, stackY + 4, 8, 1, BK.iron);
+  // Belaying pin bar across bottom of bay
+  pxRect(ctx, cx - half + 1, botY - 5, half * 2 - 1, 1, PAL.ink);
+  pxRect(ctx, cx - half + 1, botY - 4, half * 2 - 1, 2, BK.iron);
+  pxRect(ctx, cx - half + 1, botY - 4, half * 2 - 1, 1, BK.ironLit);
+  // Gas-blue hooded work lamp at bay crown
+  pxRect(ctx, cx - 3, topY, 7, 1, PAL.ink);
+  pxRect(ctx, cx - 2, topY + 1, 5, 2, BK.ironLit);
+  pxRect(ctx, cx - 1, topY + 2, 3, 1, BK.gasLit);
+  envPx(ctx, cx, topY + 2, BK.gasCore);
+  pxRect(ctx, cx - half, botY - 1, half * 2 + 1, 1, BK.wallTrim);
+}
+
+const bkCrestSmall = [
+  '.S.S.',
+  'SsssS',
+  '.scs.',
+  '.cfc.',
+  '..s..'
+];
+const bkCrestGrand = [
+  '..sSSSs..',
+  '.sSWWWss.',
+  'sSWkckWSs',
+  'sScfwfcSs',
+  'sSWcwcWSs',
+  '.sSWWWss.',
+  '..ssISs..',
+  '...sIs...',
+  '....k....'
+];
+
+function envDrawBackdropFlat(ctx, cx, topY, half, crest) {
+  const w = half * 2 + 1;
+  const bodyH = 15;
+  // Steel batten pipe & iron pulley clamps.
+  pxRect(ctx, cx - half - 2, topY - 1, w + 4, 3, PAL.ink);
+  pxRect(ctx, cx - half - 2, topY, w + 4, 1, BK.ironLit);
+  pxRect(ctx, cx + 1, topY, half + 1, 1, BK.ironDark);
+  pxRect(ctx, cx - half, topY - 2, 2, 2, BK.chalk);
+  pxRect(ctx, cx + half - 1, topY - 2, 2, 2, BK.chalk);
+
+  // Painted storm-teal canvas flat stretched taut between wood battens.
+  for (let dx = -half - 1; dx <= half + 1; dx++) {
+    const ad = Math.abs(dx);
+    if (ad > half) {
+      pxRect(ctx, cx + dx, topY + 1, 1, bodyH, PAL.ink);
+      continue;
+    }
+    for (let y = topY + 1; y <= topY + bodyH; y++) {
+      const fy = y - topY;
+      let col;
+      if (ad === half || fy === bodyH) col = dx <= 0 ? BK.ironLit : BK.ironDark;
+      else if (ad === half - 1 || fy === bodyH - 1) col = BK.drapeDeep;
+      else if (fy === 1) col = BK.drapeDeep;
+      else if (envMod(dx + half, 6) === 0) col = BK.drapeHi;
+      else if (envMod(dx + half, 6) === 3) col = BK.drapeOuter;
+      else col = BK.drapeMain;
+      envPx(ctx, cx + dx, y, col);
+    }
+    // Lower batten edge shadow
+    envPx(ctx, cx + dx, topY + bodyH + 1, PAL.ink);
+    if (ad === half - 2 || ad === 0) {
+      envPx(ctx, cx + dx, topY + bodyH + 1, BK.chalk);
+      envPx(ctx, cx + dx, topY + bodyH + 2, BK.ironDark);
+    }
+  }
+  drawPixelGrid(ctx, cx - (crest[0].length >> 1), topY + 4, crest, bkLegend);
+}
+
+function envDrawBackstageNorthWall(ctx, wallH) {
+  pxRect(ctx, 0, 0, envW, wallH, BK.wallDeep);
+
+  // Cool industrial slate-blue running-bond brick / block courses.
+  for (let row = 0; row < 5; row++) {
+    const y0 = 4 + row * 5;
+    for (let n = -1; n < 30; n++) {
+      const x0 = n * 12 + (row & 1) * 6;
+      const tone = envHash(n, row, 280);
+      const face = tone < 0.45 ? BK.wallDark : BK.wallMid;
+      pxRect(ctx, x0, y0, 11, 4, face);
+      pxRect(ctx, x0, y0, tone > 0.7 ? 10 : 5, 1, tone < 0.45 ? BK.wallMid : BK.wallLit);
+      if (tone > 0.6) envPx(ctx, x0 + 3 + Math.floor(tone * 6), y0 + 2, BK.wallDeep);
+    }
+  }
+
+  // Nine bays: alternating rigging counterweight bays and painted canvas backdrop flats.
+  const bay = 36;
+  for (let n = -4; n <= 4; n++) {
+    const cx = 160 + n * bay;
+    if (Math.abs(n) % 2 === 1) {
+      envDrawCounterweightBay(ctx, cx, 6, 25);
+    } else {
+      for (let y = 5; y < 25; y++) {
+        pxRect(ctx, cx - 10, y, 21, 1, BK.wallDeep);
+      }
+      pxRect(ctx, cx - 11, 5, 1, 20, BK.ironLit);
+      pxRect(ctx, cx + 11, 5, 1, 20, BK.ironDark);
+    }
+  }
+
+  // Riveted steel vertical I-beam pilasters between bays.
+  for (let n = -5; n <= 4; n++) {
+    const px = 160 + n * bay + bay / 2;
+    drawPixelGrid(ctx, px - 3, 4, ['sSSsSSi', '.sIgIi.', '.kkkkk.'], bkLegend);
+    for (let y = 7; y < 23; y++) {
+      drawPixelGrid(ctx, px - 2, y, [y === 14 ? 'sSSsi' : y === 15 ? 'kkkkk' : 'sIgiI'], bkLegend);
+    }
+    drawPixelGrid(ctx, px - 3, 23, ['.sIgIi.', 'sSSsSSi'], bkLegend);
+  }
+
+  // Overhead steel gantry rail & skirting conduit.
+  pxRect(ctx, 0, 0, envW, 1, PAL.ink);
+  pxRect(ctx, 0, 1, envW, 1, BK.wallTrim);
+  pxRect(ctx, 0, 2, envW, 1, BK.wallMid);
+  pxRect(ctx, 0, 3, envW, 1, PAL.ink);
+  for (let x = 0; x < envW; x += 6) pxRect(ctx, x, 2, 2, 1, BK.chalk);
+  pxRect(ctx, 0, wallH - 5, envW, 1, BK.ironLit);
+  pxRect(ctx, 0, wallH - 4, envW, 1, BK.iron);
+  pxRect(ctx, 0, wallH - 3, envW, 2, BK.wallMid);
+  pxRect(ctx, 0, wallH - 1, envW, 1, PAL.ink);
+  for (let x = 8; x < envW; x += 20) {
+    pxRect(ctx, x, wallH - 4, 2, 2, BK.hazard);
+    envPx(ctx, x + 2, wallH - 4, BK.hazardDark);
+  }
+
+  for (let n = -4; n <= 4; n++) {
+    const cx = 160 + n * bay;
+    if (n === 0) envDrawBackdropFlat(ctx, cx, 6, 8, bkCrestGrand);
+    else if (n % 2 === 0) envDrawBackdropFlat(ctx, cx, 6, 6, bkCrestSmall);
+    // Steel pulley bracket centered over each bay.
+    drawPixelGrid(ctx, cx - 4, 0, [
+      'kSSkkSSk',
+      'kIskksIk',
+      '.kIaafIk',
+      '..kIik..'
+    ], bkLegend);
+  }
+}
+
+function envDrawBackstageBorder(ctx, arena) {
+  const { x: bx, y: by, w: bw, h: bh } = arena.bounds;
+  const right = bx + bw;
+  const bottom = by + bh;
+  const gateTop = arena.carpet.y - 1;
+  const gateBot = arena.carpet.y + arena.carpet.h;
+
+  // Riveted steel side walls.
+  for (let y = by; y < envH; y++) {
+    const block = Math.floor((y - by) / 14);
+    const local = (y - by) % 14;
+    for (let i = 0; i < bx; i++) {
+      for (const side of [0, 1]) {
+        const x = side ? envW - 1 - i : i;
+        const fromIn = bx - 1 - i;
+        const tone = envHash(block, side, 290);
+        let col;
+        if (y >= bottom && fromIn < 4) col = BK.wallDark;
+        else if (fromIn === 0) col = PAL.ink;
+        else if (fromIn === 1) col = side ? BK.ironLit : BK.wallLit;
+        else if (fromIn === 2) col = BK.gasDark;
+        else if (fromIn === 3) col = PAL.ink;
+        else if (i === 0 || local === 13) col = BK.wallDeep;
+        else if (local === 0) col = BK.wallTrim;
+        else if ((side ? fromIn === 4 : i === 1)) col = BK.wallLit;
+        else {
+          col = tone < 0.4 ? BK.wallDark : BK.wallMid;
+          if (envHash(x, y, 291) < 0.08) col = BK.wallDeep;
+        }
+        envPx(ctx, x, y, col);
+      }
+    }
+  }
+
+  // South parapet: steel cable conduit with cyan marker studs.
+  for (let y = bottom; y < envH; y++) {
+    const d = y - bottom;
+    for (let x = bx; x < right; x++) {
+      const local = envMod(x - 160, 20);
+      const tone = envHash(Math.floor((x - 160) / 20), 7, 292);
+      let col;
+      if (d === 0) col = PAL.ink;
+      else if (d === 1) col = BK.ironLit;
+      else if (d === 2) col = BK.gasDark;
+      else if (d === 3 || d === 9) col = PAL.ink;
+      else if (local === 19) col = BK.wallDeep;
+      else if (d === 4) col = BK.wallLit;
+      else {
+        col = local === 0 ? BK.wallLit : tone < 0.4 ? BK.wallDark : BK.wallMid;
+        if (envHash(x, y, 293) < 0.08) col = BK.wallDeep;
+      }
+      envPx(ctx, x, y, col);
+    }
+  }
+
+  // Cyan work-light studs running along the perimeter conduits.
+  for (let y = by + 21; y < bottom - 8; y += 14) {
+    envPx(ctx, bx - 3, y, BK.gasLit);
+    envPx(ctx, right + 2, y, BK.gasLit);
+  }
+  for (let x = bx + 18; x < right - 12; x += 20) envPx(ctx, x, bottom + 2, BK.gasLit);
+
+  // Corrugated steel fire-shutters & coiled rope racks at the side wing gates.
+  for (const side of [0, 1]) {
+    const at = (i) => (side ? envW - 1 - i : i);
+    const gateH = gateBot - gateTop;
+    for (let y = gateTop; y <= gateBot; y++) {
+      const dy = y - gateTop;
+      for (let i = 0; i < bx; i++) {
+        let col;
+        if (dy === 0 || dy === gateH || i === 0) col = PAL.ink;
+        else if (dy === 1 || dy === 2) {
+          col = dy === 1 ? (i === bx - 1 ? BK.chalkHi : BK.ironLit) : BK.ironDark;
+        } else if (dy >= gateH - 3) {
+          // Hazard-chevron kickplate
+          col = envMod(i + dy, 4) < 2 ? BK.hazard : BK.hazardDark;
+        } else if (i === bx - 1) {
+          col = dy % 4 === 0 ? BK.gasLit : BK.ironLit;
+        } else if (i >= bx - 3 && dy > 6 && dy < gateH - 6) {
+          // Coiled hemp rope hanging along the inner jamb
+          col = (dy % 2 === 0) ? BK.ropeLit : BK.rope;
+        } else {
+          // Corrugated steel horizontal shutter slats
+          const slat = envMod(dy, 4);
+          col = slat === 0 ? BK.ironLit : slat === 1 ? BK.iron : slat === 2 ? BK.ironDark : BK.wallDeep;
+        }
+        envPx(ctx, at(i), y, col);
+      }
+    }
+  }
+
+  // Riveted iron corner plates.
+  const plate = (cornerX, cornerY, sx, sy) => {
+    for (let a = 0; a < 15; a++) {
+      for (let b = 0; b < 6; b++) {
+        let col = b === 0 || b === 5 || a === 14 ? PAL.ink : b === 1 ? BK.ironLit : b === 4 ? BK.wallDeep : BK.iron;
+        if ((a === 4 || a === 11) && b === 2) col = BK.chalkHi;
+        if ((a === 4 || a === 11) && b === 3) col = PAL.ink;
+        envPx(ctx, cornerX + sx * b, cornerY - sy * a, col);
+        if (sy > 0) envPx(ctx, cornerX - sx * a, cornerY + b, col);
+      }
+    }
+  };
+  plate(bx - 1, by, -1, -1);
+  plate(right, by, 1, -1);
+  plate(bx - 1, bottom, -1, 1);
+  plate(right, bottom, 1, 1);
+  for (const [cx, sx] of [[bx - 1, -1], [right, 1]]) {
+    for (let a = 0; a < 6; a++) {
+      for (let b = 0; b < 6; b++) {
+        const m = Math.max(a, b);
+        const col = m === 5 || m === 0 ? PAL.ink : m === 1 ? BK.ironLit : m === 4 ? BK.wallDeep : BK.iron;
+        envPx(ctx, cx + sx * a, bottom + b, col);
+      }
+    }
+    envPx(ctx, cx + sx * 2, bottom + 2, BK.gasBright);
+    envPx(ctx, cx + sx * 3, bottom + 3, PAL.ink);
+  }
+}
+
+function envDrawBackstageFloorGrates(ctx, arena) {
+  for (const br of arena.braziers) {
+    const onPedestal = arena.pillars.some((p) => p.kind === 'pedestal'
+      && br.x >= p.x && br.x <= p.x + p.w && br.y >= p.y - 4 && br.y <= p.y + p.h);
+    if (onPedestal) continue;
+    drawPixelGrid(ctx, br.x - 9, br.y - 6, [
+      '......kkkkkkk......',
+      '...kkksSSSSSskkk...',
+      '..ksIikkkkkkkIisk..',
+      '.ksIkkccckccckkIsk.',
+      '.kIkccCckCCkcCckIk.',
+      'ksIkcCCkaawkaCckIsk',
+      'ksIkkckawawCckckIsk',
+      '.kIkccCkCCakcCckIk.',
+      '.ksIkkcckcccckkIsk.',
+      '..kIsIkkkkkkkIsik..',
+      '...kiIsSSSSSsiik...',
+      '....kkkkkkkkkkk....'
+    ], bkLegend);
+  }
+}
+
+const envBackstagePillarRows = [
+  '..................',
+  '..S............s..',
+  '.SWsSSsssssssSSsi.',
+  '.sIafafafafafaIik.',
+  '.sICfwwwwwwfCIIik.',
+  '..kkkkkkkkkkkkkk..',
+  '.sSSSSSSSSSSSSssi.',
+  '.sIikIikkkIikIIdk.',
+  '..sIskkIskkIsIDk..',
+  '...ksIkksIkksIk...',
+  '..sIkksIkkIsIksI..',
+  '..sIksIkkIskIksI..',
+  '..sIsIkkIsIkkIsI..',
+  '..kkkkkkkkkkkkkk..',
+  '..rRrRrRrRrRrRrk..',
+  '..RrRrRrRrRrRrRk..',
+  '..sIskkIskkIsIkk..',
+  '..sIkksIkkIsIksk..',
+  '..sIksIkkIskIksI..',
+  '..sIsIkkIsIkkIsI..',
+  '..sIskkIskkIsIkk..',
+  '..sIkksIkkIsIksk..',
+  '..sIikIIskIIkIik..',
+  '..hHhHhHhHhHhHhk..',
+  '..HhHhHhHhHhHhHk..',
+  '...kkkkkkkkkkkk...',
+  '..sSSSSSSSSSSssi..',
+  '..sIIggggggggIDk..',
+  '.sSSSSSSSSSSSSssi.',
+  '.sIigkggggggkggdk.',
+  '.sIIgkggggggkggdk.',
+  '..................'
+];
+
+const envBackstagePedestalRows = [
+  '................',
+  '.S............s.',
+  '.Ws..........si.',
+  '.sIksssssssskiI.',
+  '..skccCccCccks..',
+  '.sIkcCafaCacckI.',
+  '.sIkCafwfaCackI.',
+  '.sSkcCCaaCCckii.',
+  '.isssIIIIIIiiik.',
+  '..kIIiiiiiiiik..',
+  '...kiiiiiiikk...',
+  '..sSWSSSSSSssI..',
+  '...kkkkkkkkkk...',
+  '..sSSSSSSSSSSi..',
+  '..iiggkSSkggii..',
+  '..mggkSafikgdd..',
+  '..sgggkIIkggsi..',
+  '.sSSSSSSSSSSssi.',
+  '.sIigkggggkgddk.',
+  '................'
+];
+
+const envBackstageFlameRows = [
+  [
+    '..........a.....',
+    '................',
+    '.....c..........',
+    '.....Cc.........',
+    '......Cc....c...',
+    '..c...Cac...Cc..',
+    '..Cc.cCaac.cC...',
+    '..cC.Cafla.CaC..',
+    '..CacCafflCaaC..',
+    '.cCaaaflflaaaCc.',
+    '.cCaafllllfaaCc.',
+    '.cCafllwwllfaCc.',
+    '.cCaflwwwwlfaCc.',
+    '.cCaflwwwwlfaCc.',
+    '..cCaflwwlfaCc..',
+    '..ccCaflwlaCcc..',
+    '...ccCaaalaCcc..',
+    '.....cccccc.....'
+  ],
+  [
+    '.....a..........',
+    '...........C....',
+    '.........c......',
+    '.........Cc.....',
+    '........caC.....',
+    '...c....CaaC....',
+    '...Cc..cafla.c..',
+    '...aC..Cafla.Cc.',
+    '..CaaCCafflCCaC.',
+    '..CaaafllflaaCCc',
+    '.cCaaafllflaaCCc',
+    '.cCaflllwwllfaC.',
+    '.cCafllwwwwlfaC.',
+    '.cCaflwwwwwlfaCc',
+    '..cCaflwwwlfaCc.',
+    '..ccCaflllaCcc..',
+    '...ccCaaalaCcc..',
+    '.....cccccc.....'
+  ],
+  [
+    '................',
+    '.....C..........',
+    '............a...',
+    '....c.....c.....',
+    '....Cc....Cc....',
+    '...caC....caC...',
+    '...CaaC...CaaC..',
+    '.c.Cafla.cCfla..',
+    '.CcCafflCCafla.c',
+    '.CaCCafllaafllCc',
+    '.cCaafllllfflaCc',
+    '.cCaflwllwllfaCc',
+    '.cCaflwwwwllfaCc',
+    '.cCaflwwwwwlaC..',
+    '..cCaflwwwlfaCc.',
+    '..ccCaflllaCcc..',
+    '...ccCaaalaCcc..',
+    '.....cccccc.....'
+  ],
+  [
+    '...a............',
+    '................',
+    '.......c........',
+    '......Cc........',
+    '.....caC........',
+    '.c...CaaC...c...',
+    '.Cc..Cafla..Cc..',
+    '.cC.caffla.caC..',
+    '.CaCaaflflaaCaC.',
+    'cCaaafllflaaaCCc',
+    'cCaafllllllfaaCc',
+    '.CaflwwwllfaCCc.',
+    '.CaflwwwwlfaCCc.',
+    '.cCaflwwwwlfaCc.',
+    '.cCaflwwwlfaCc..',
+    '..cCaflllaCccc..',
+    '...ccCaaalaCcc..',
+    '.....cccccc.....'
+  ]
+];
+
+function envMakeGaslight(rx, ry, lift) {
+  const { canvas, ctx } = createPixelCanvas(72, 48);
+  pxDitherEllipse(ctx, 36, 24, rx, ry, 'rgba(64,175,214,0.18)', 0.85);
+  pxDitherEllipse(ctx, 36, 24 - lift, Math.round(rx * 0.58), Math.round(ry * 0.58), 'rgba(110,210,245,0.14)', 0.95);
+  pxDitherEllipse(ctx, 36, 24 - lift, Math.round(rx * 0.28), Math.round(ry * 0.28), 'rgba(220,248,255,0.08)', 1);
+  return canvas;
+}
+
+function envMakeBackstageSprite(w, h, rows, outline) {
+  const { canvas, ctx } = createPixelCanvas(w, h);
+  drawPixelGrid(ctx, 0, 0, rows, bkLegend);
+  return outline ? applyPixelOutline(canvas, PAL.ink) : canvas;
+}
+
 /* ------------------------------------------------------------------- export */
 
 export function createEnvironmentAssets(arena) {
   const { canvas: floorCanvas, ctx } = createPixelCanvas(envW, envH);
+  if (arena.theme === 'backstage') {
+    envDrawBackstageFloor(ctx, arena);
+    envDrawBackstageFloorGrates(ctx, arena);
+    envDrawBackstageRunner(ctx, arena);
+    envDrawBackstageMedallion(ctx, 160, arena.carpet.y + Math.floor(arena.carpet.h / 2));
+    envDrawAmbientOcclusion(ctx, arena);
+    envDrawBackstageBorder(ctx, arena);
+    envDrawBackstageNorthWall(ctx, arena.bounds.y);
+    return {
+      floorCanvas,
+      pillarSprite: envMakeBackstageSprite(18, 32, envBackstagePillarRows, true),
+      pedestalSprite: envMakeBackstageSprite(16, 20, envBackstagePedestalRows, true),
+      brazierFrames: envBackstageFlameRows.map((rows) => envMakeBackstageSprite(16, 18, rows, false)),
+      firelightFrames: [envMakeGaslight(34, 22, 0), envMakeGaslight(31, 20, 1)]
+    };
+  }
   envDrawFloor(ctx, arena);
   envDrawFloorGrates(ctx, arena);
   envDrawCarpet(ctx, arena);

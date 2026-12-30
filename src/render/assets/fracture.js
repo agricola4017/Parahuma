@@ -1,4 +1,4 @@
-// Parahuma — persona-fracture transitions, psyche masks and signature spell VFX.
+// Paraphrenia — persona-fracture transitions, psyche masks and signature spell VFX.
 // Baked once at load: opaque-or-transparent pixels only, fully deterministic.
 // Directional art faces RIGHT (angle 0). Radial art is centred on its canvas.
 import { PAL } from '../palette.js';

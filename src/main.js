@@ -104,7 +104,7 @@ function makeRichEl(tag, className, text) {
   return el;
 }
 
-function bootParahuma() {
+function bootParaphrenia() {
   const canvas = document.getElementById('game');
   const btnMode = document.getElementById('btn-mode');
   const btnKit = document.getElementById('btn-kit');
@@ -1154,7 +1154,7 @@ function bootParahuma() {
     elModalActions.innerHTML = '';
 
     if (modal.kind === 'intro') {
-      elModalTitle.textContent = modal.title || 'PARAHUMA — OPENING NIGHT';
+      elModalTitle.textContent = modal.title || 'PARAPHRENIA — OPENING NIGHT';
       const record = loadRecord();
       elModalSub.textContent = `${modal.sub || 'ACT I · THE UNDERSTUDY'}${record.runs ? ` · ${recordLine(record)} SO FAR` : ''}`;
 
@@ -1806,4 +1806,4 @@ function bootParahuma() {
   requestAnimationFrame(frame);
 }
 
-bootParahuma();
+bootParaphrenia();

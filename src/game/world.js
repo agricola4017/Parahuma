@@ -14,14 +14,6 @@ const BASE_BRAZIERS = [
   { x: WORLD_W - 24, y: 152 }
 ];
 
-const WLD_BACKSTAGE_RECOLOR = {
-  '#6b183c': '#422e26',
-  '#561331': '#34231d',
-  '#8a224d': '#594035',
-  '#3f1025': '#261915',
-  '#2b0a19': '#1a110e'
-};
-
 function makePillar(x, y) {
   return { x, y, w: 16, h: 22, kind: 'pillar', sprite: 'pillar', blocksLOS: true };
 }
@@ -30,6 +22,7 @@ export const ROOMS = {
   mainHall: {
     id: 'mainHall',
     name: 'MAIN HALL',
+    theme: 'theatre',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
@@ -49,6 +42,7 @@ export const ROOMS = {
   orchestraPit: {
     id: 'orchestraPit',
     name: 'ORCHESTRA PIT',
+    theme: 'theatre',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
@@ -70,6 +64,7 @@ export const ROOMS = {
   cloakroom: {
     id: 'cloakroom',
     name: 'CLOAKROOM',
+    theme: 'theatre',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     // 4 spaced 16x22 blocks with >= 36px navigable gaps so chasers never jam
@@ -92,6 +87,7 @@ export const ROOMS = {
   trapRoom: {
     id: 'trapRoom',
     name: 'TRAP ROOM',
+    theme: 'backstage',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
@@ -107,12 +103,12 @@ export const ROOMS = {
       [234, 134],
       [250, 74]
     ],
-    toys: [],
-    recolor: WLD_BACKSTAGE_RECOLOR
+    toys: []
   },
   propFoundry: {
     id: 'propFoundry',
     name: 'PROP FOUNDRY',
+    theme: 'backstage',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
@@ -130,12 +126,12 @@ export const ROOMS = {
     toys: [
       { kind: 'flashPot', x: 160, y: 56 },
       { kind: 'flashPot', x: 160, y: 148 }
-    ],
-    recolor: WLD_BACKSTAGE_RECOLOR
+    ]
   },
   flyGallery: {
     id: 'flyGallery',
     name: 'FLY GALLERY',
+    theme: 'backstage',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
@@ -155,12 +151,12 @@ export const ROOMS = {
       { kind: 'sandbag', x: 128, y: 110 },
       { kind: 'sandbag', x: 192, y: 110 },
       { kind: 'sandbag', x: 160, y: 62 }
-    ],
-    recolor: WLD_BACKSTAGE_RECOLOR
+    ]
   },
   promptCorner: {
     id: 'promptCorner',
     name: 'PROMPT CORNER',
+    theme: 'backstage',
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [...BASE_PEDESTALS],
@@ -172,8 +168,7 @@ export const ROOMS = {
       [236, 62],
       [236, 142],
       [84, 142]
-    ],
-    recolor: WLD_BACKSTAGE_RECOLOR
+    ]
   }
 };
 

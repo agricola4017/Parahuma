@@ -1,4 +1,4 @@
-# Parahuma — Art Direction
+# Paraphrenia — Art Direction
 
 ## Aesthetic Stamp: **Disgaea Velvet × Ink & Brimstone**
 A fusion of two visual studies from [aesthetic-demos.html](art-studies/aesthetic-demos.html):
@@ -40,6 +40,14 @@ A fusion of two visual studies from [aesthetic-demos.html](art-studies/aesthetic
   * **Magenta (`#ff3d9a`)** = `BLADE` / Bleed / Pin-Needle / Wall-Pin
   * **Ectoplasm Mint (`#5ee0a8`)** = `SLUG` / Hanging combo ammo / Dash & Counter ready
   * **Vermilion (`#e8432e`)** = Danger telegraphs / Enemy HP / Flames
+
+---
+
+## Act 2 Theme: **Backstage Rigging Loft** (`theme: 'backstage'`)
+Act 2 shifts from Act 1's warm crimson/walnut/brass *Front of House* to a cool, low-luminance steel-indigo/gas-blue *Backstage* world so the two acts read apart at a glance while keeping hero accents and red/violet bullets crisp:
+* **Floor & Track:** Weathered slate-indigo floorboards (`#10151f`–`#28344b`), perimeter iron catwalk strips, recessed trapdoor seams, bolted steel cable-trench runner with hazard-chevron end caps, and a sunken revolving turntable gear wheel.
+* **Architecture & Lighting:** Fly-tower north wall with counterweight sandbag bays, hemp fly-ropes, hanging storm-teal painted canvas backdrop flats, riveted corrugated steel fire-shutters, iron lighting-truss pillars, cast-iron gaslight sconces, and flickering cyan-blue gas flames (`#54b7d6` / `#9ee8ff` / `#ebfbff`).
+* **Backstage Crew & Boss:** Act 2 uses bespoke steel-blue/slate crew sprites (`enemiesAct2`) for every minion kind (plus steel-barrier Ushers) and renders **Madam Miss Cue** as a hovering Phantom Director with an indigo-teal coat, porcelain half-mask, cyan antenna headset, floating clapperboard, spotlight cone on the real copy during *Which Mark?*, and glitching cyan holographic doubles. Stage transition curtains swap from crimson velvet to corrugated steel fire-curtains.
 
 ---
 

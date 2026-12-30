@@ -8,7 +8,7 @@ import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
-  drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText, pxTextWidth
+  drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText, pxTextWidth, pxTri
 } from './pixels.js';
 
 const SLASH_PIVOT_X = {
@@ -194,7 +194,7 @@ export class GameRenderer {
         if (boss.y + boss.r < b.y + b.h &&
             boss.x + boss.r > b.x && boss.x - boss.r < b.x + b.w &&
             boss.y + boss.r > b.y - 12 && boss.y - boss.r < b.y + b.h) {
-          pxEllipseRing(ctx, boss.x, boss.y, boss.r, boss.r, PAL.brassLight, 2, Math.floor(sim.time * 10));
+          pxEllipseRing(ctx, boss.x, boss.y, boss.r, boss.r, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brassLight, 2, Math.floor(sim.time * 10));
           break;
         }
       }
@@ -273,10 +273,11 @@ export class GameRenderer {
       for (let i = 0; i < ARENA.marks.length; i++) {
         const [mx, my] = ARENA.marks[i];
         const isNext = bossUnder && bossUnder.bossId === 'misscue' && bossUnder.nextMarkIdx === i;
-        const c = isNext ? PAL.brassLight : '#6e5b4f';
+        const c = isNext ? PAL.brassLight : '#5a7c99';
         pxLine(ctx, mx - 5, my - 4, mx + 5, my + 4, c, 1);
         pxLine(ctx, mx + 5, my - 4, mx - 5, my + 4, c, 1);
         if (isNext) {
+          pxRect(ctx, mx - 1, my - 1, 3, 3, '#63d8f2');
           pxEllipseRing(ctx, mx, my, 9 + Math.round(Math.sin(sim.time * 10)), 7, PAL.brassLight, 2, Math.floor(sim.time * 12));
         }
       }
@@ -843,8 +844,11 @@ export class GameRenderer {
     const bob = e.isDummy ? 0 : Math.sin(sim.time * 4.5 + e.id) * 0.9;
     pxEllipse(ctx, e.x, e.y + 6, e.r + 2, 3, 'rgba(6,3,12,0.52)');
 
+    const isAct2 = (ARENA.theme === 'backstage') || (sim.run && sim.run.act === 2);
     const kindKey = this.sprites.enemies[e.kind] ? e.kind : 'imp';
-    const spr = e.flash > 0 ? this.sprites.enemyFlash[kindKey] : this.sprites.enemies[kindKey];
+    const act2Bank = isAct2 && this.sprites.enemiesAct2;
+    const sprMap = act2Bank ? (e.flash > 0 ? this.sprites.enemyFlashAct2 : this.sprites.enemiesAct2) : (e.flash > 0 ? this.sprites.enemyFlash : this.sprites.enemies);
+    const spr = sprMap[kindKey] || (e.flash > 0 ? this.sprites.enemyFlash[kindKey] : this.sprites.enemies[kindKey]);
     ctx.save();
     ctx.translate(Math.round(e.x), Math.round(e.y - 2 + bob));
     if (e.x > sim.player.x && !e.isDummy) ctx.scale(-1, 1);
@@ -878,7 +882,7 @@ export class GameRenderer {
     }
     // Brass Usher frontal velvet-rope shield arc
     if (e.hasShield && e.shieldUp && e.stunTimer <= 0 && e.exposedTimer <= 0 && !(e.recoverTimer > 0)) {
-      this._drawPaperArc(ctx, e.x, e.y, e.r + 4, e.facing, e.shieldArc, 2);
+      this._drawPaperArc(ctx, e.x, e.y, e.r + 4, e.facing, e.shieldArc, 2, isAct2);
     }
     if (e.bleedStacks > 0) {
       for (let b = 0; b < e.bleedStacks; b++) {
@@ -933,75 +937,149 @@ export class GameRenderer {
   }
 
   // Intentionally crisp low-quality geometric placeholders for Act bosses
-  // A fake Miss Cue: same silhouette and cards, flickering, and no spotlight on her
+  // A fake Miss Cue: holographic flickering cyan-indigo illusion with scanlines and no spotlight
   _drawCueDouble(ctx, sim, e) {
     ctx.save();
-    ctx.globalAlpha = Math.floor(sim.time * 14) % 3 === 0 ? 0.55 : 0.9;
+    ctx.globalAlpha = Math.floor(sim.time * 14) % 3 === 0 ? 0.38 : 0.72;
     this._drawBoss(ctx, sim, { ...e, bossId: 'misscue', isDouble: true, cards: sim.getBoss()?.cards ?? 0, maxCards: 3, invulnTimer: 0, stunTimer: 0, exposedTimer: 0 });
+    const bx = Math.round(e.x);
+    const by = Math.round(e.y);
+    const scanShift = Math.floor(sim.time * 18) % 6;
+    ctx.fillStyle = 'rgba(99,216,242,0.38)';
+    for (let dy = -16 + scanShift; dy <= 10; dy += 6) {
+      ctx.fillRect(bx - 12, by + dy, 24, 1);
+    }
     ctx.restore();
   }
 
   _drawBoss(ctx, sim, boss) {
     if (boss.bossId === 'misscue') {
       if (boss.hidden) return;
-      const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 5.2) * 1.1;
-      if (!boss.isDouble) {
-        if (boss.state === 'monte') {
-          pxEllipse(ctx, boss.x, boss.y + 9, 19, 8, 'rgba(255,224,150,0.34)');
-          pxEllipseRing(ctx, boss.x, boss.y + 9, 19, 8, '#ffe08a');
-        }
-        pxEllipse(ctx, boss.x, boss.y + 9, 12, 4, 'rgba(6,3,12,0.58)');
-      }
-      if (boss.invulnTimer > 0) {
-        pxEllipseRing(ctx, boss.x, boss.y + bob, 14, 14, Math.floor(sim.time * 18) % 2 === 0 ? '#ffffff' : PAL.mintHi);
-      }
+      const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 5.2) * 1.4;
       const bx = Math.round(boss.x);
       const by = Math.round(boss.y + bob);
-      // Charcoal Stage Manager circle + 1px ink edge
-      pxEllipse(ctx, bx, by, 11, 11, PAL.ink);
-      pxEllipse(ctx, bx, by, 10, 10, boss.flash > 0 ? '#fff0d2' : (boss.stunTimer > 0 || boss.exposedTimer > 0 ? PAL.charcoalLight : PAL.charcoal));
-      // Parchment clipboard on her side
-      pxRect(ctx, bx + 7, by - 3, 6, 8, PAL.ink);
-      pxRect(ctx, bx + 8, by - 2, 4, 6, PAL.parchmentHi);
-      pxRect(ctx, bx + 9, by - 4, 2, 2, PAL.brass);
-      // Mint headset arc & mic pip
-      pxRect(ctx, bx - 9, by - 4, 3, 3, PAL.mint);
-      pxLine(ctx, bx - 7, by - 2, bx - 1, by + 2, PAL.mintHi, 1);
-      // Eyes (X-eyes + spinning stars when broken/exposed)
-      if (boss.stunTimer > 0 || boss.exposedTimer > 0) {
-        pxRect(ctx, bx - 4, by - 3, 1, 1, '#ffffff');
-        pxRect(ctx, bx - 2, by - 1, 1, 1, '#ffffff');
-        pxRect(ctx, bx + 2, by - 3, 1, 1, '#ffffff');
-        pxRect(ctx, bx + 4, by - 1, 1, 1, '#ffffff');
-        const sa = sim.time * 7;
-        pxRect(ctx, bx + Math.cos(sa) * 9, by - 14 + Math.sin(sa) * 3, 2, 2, PAL.mintHi);
-        pxRect(ctx, bx - Math.cos(sa) * 9, by - 14 - Math.sin(sa) * 3, 2, 2, PAL.brassLight);
-      } else {
-        pxRect(ctx, bx - 4, by - 2, 2, 2, PAL.brassLight);
-        pxRect(ctx, bx + 2, by - 2, 2, 2, PAL.brassLight);
+      const broken = boss.stunTimer > 0 || boss.exposedTimer > 0;
+      const flash = boss.flash > 0;
+      if (!boss.isDouble) {
+        if (boss.state === 'monte') {
+          // Dramatic overhead golden spotlight cone distinguishing the real Miss Cue
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,224,150,0.16)';
+          ctx.beginPath();
+          ctx.moveTo(bx - 7, ARENA.bounds.y);
+          ctx.lineTo(bx + 7, ARENA.bounds.y);
+          ctx.lineTo(bx + 20, boss.y + 11);
+          ctx.lineTo(bx - 20, boss.y + 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+          pxEllipse(ctx, boss.x, boss.y + 11, 19, 8, 'rgba(255,224,150,0.34)');
+          pxEllipseRing(ctx, boss.x, boss.y + 11, 19, 8, '#ffe08a');
+        }
+        pxEllipse(ctx, boss.x, boss.y + 12, 12, 4, 'rgba(6,3,12,0.58)');
+        pxEllipseRing(ctx, boss.x, boss.y + 12, 10 + (Math.floor(sim.time * 6) % 2), 3, '#5fd6f2', 2, Math.floor(sim.time * 10));
       }
-      // 3 Cue Cards overhead
+      if (boss.invulnTimer > 0) {
+        pxEllipseRing(ctx, bx, by, 15, 15, Math.floor(sim.time * 18) % 2 === 0 ? '#ffffff' : '#63d8f2');
+      }
+      // Tall tapered indigo-teal Phantom Director coat & fluttering ghost hem
+      const coatDark = flash ? '#fff0d2' : (boss.isDouble ? '#1a364d' : '#161f36');
+      const coatMid = flash ? '#ffffff' : (broken ? '#3e5478' : (boss.isDouble ? '#285270' : '#2a3e66'));
+      const coatHi = flash ? '#ffffff' : (boss.isDouble ? '#63d8f2' : '#446296');
+      pxRect(ctx, bx - 10, by - 4, 20, 11, PAL.ink);
+      pxRect(ctx, bx - 9, by - 3, 18, 9, coatDark);
+      pxRect(ctx, bx - 8, by - 2, 16, 7, coatMid);
+      pxRect(ctx, bx - 8, by - 2, 5, 5, coatHi);
+      pxRect(ctx, bx + 3, by - 2, 5, 5, coatHi);
+      // 3 animated fluttering coat-tail tips hovering above the floor
+      const wag = Math.round(Math.sin(sim.time * 8 + boss.x * 0.1));
+      pxRect(ctx, bx - 9, by + 6, 5, 4 + wag, PAL.ink);
+      pxRect(ctx, bx - 8, by + 6, 3, 3 + wag, coatDark);
+      pxRect(ctx, bx - 2, by + 6, 5, 5 - wag, PAL.ink);
+      pxRect(ctx, bx - 1, by + 6, 3, 4 - wag, coatMid);
+      pxRect(ctx, bx + 4, by + 6, 5, 4 + wag, PAL.ink);
+      pxRect(ctx, bx + 5, by + 6, 3, 3 + wag, coatDark);
+      // Cyan piping stripe down coat front
+      pxRect(ctx, bx - 1, by - 1, 2, 7, '#63d8f2');
+      // High spiked Victorian Director collar framing her face
+      pxTri(ctx, bx - 10, by - 3, bx - 12, by - 11, bx - 5, by - 5, PAL.ink);
+      pxTri(ctx, bx - 9, by - 4, bx - 11, by - 10, bx - 6, by - 5, '#63d8f2');
+      pxTri(ctx, bx + 10, by - 3, bx + 12, by - 11, bx + 5, by - 5, PAL.ink);
+      pxTri(ctx, bx + 9, by - 4, bx + 11, by - 10, bx + 6, by - 5, '#9ab8d9');
+      // Stark porcelain theatrical half-mask
+      pxEllipse(ctx, bx, by - 6, 7, 6, PAL.ink);
+      pxEllipse(ctx, bx, by - 6, 6, 5, flash ? '#ffffff' : '#eef6ff');
+      pxRect(ctx, bx - 5, by - 4, 10, 2, flash ? '#ffffff' : '#b4c9de');
+      pxRect(ctx, bx - 1, by - 9, 2, 5, '#b4c9de');
+      // Sharp glowing cyan slit eyes (white X-eyes + stars when broken/exposed)
+      if (broken) {
+        pxRect(ctx, bx - 4, by - 8, 1, 1, '#ffffff');
+        pxRect(ctx, bx - 2, by - 6, 1, 1, '#ffffff');
+        pxRect(ctx, bx + 2, by - 8, 1, 1, '#ffffff');
+        pxRect(ctx, bx + 4, by - 6, 1, 1, '#ffffff');
+        const sa = sim.time * 7;
+        pxRect(ctx, bx + Math.cos(sa) * 10, by - 17 + Math.sin(sa) * 3, 2, 2, '#63d8f2');
+        pxRect(ctx, bx - Math.cos(sa) * 10, by - 17 - Math.sin(sa) * 3, 2, 2, PAL.brassLight);
+      } else {
+        pxRect(ctx, bx - 4, by - 7, 3, 1, PAL.ink);
+        pxRect(ctx, bx - 4, by - 6, 3, 1, '#74f2ff');
+        pxRect(ctx, bx + 1, by - 7, 3, 1, PAL.ink);
+        pxRect(ctx, bx + 1, by - 6, 3, 1, '#74f2ff');
+      }
+      // Cocked phantom stage-hat with silver hatband & cyan headset antenna spire
+      pxRect(ctx, bx - 10, by - 11, 20, 2, PAL.ink);
+      pxRect(ctx, bx - 9, by - 11, 18, 1, '#2c426b');
+      pxRect(ctx, bx - 6, by - 17, 11, 6, PAL.ink);
+      pxRect(ctx, bx - 5, by - 16, 9, 5, '#131b2e');
+      pxRect(ctx, bx - 4, by - 16, 3, 4, '#2c426b');
+      pxRect(ctx, bx - 5, by - 12, 9, 1, '#9ab8d9');
+      // Cyan earpiece & tall antenna spire
+      pxRect(ctx, bx - 8, by - 7, 3, 4, PAL.ink);
+      pxRect(ctx, bx - 7, by - 6, 2, 2, '#74f2ff');
+      pxLine(ctx, bx - 7, by - 7, bx - 9, by - 21, '#9ab8d9', 1);
+      pxRect(ctx, bx - 10, by - 22, 2, 2, Math.floor(sim.time * 10) % 2 === 0 ? '#ffffff' : '#63d8f2');
+      // Floating illuminated stage clapperboard / prompt slate beside her
+      const clY = by - 4 + Math.round(Math.sin(sim.time * 6.5) * 1);
+      pxRect(ctx, bx + 8, clY, 8, 9, PAL.ink);
+      pxRect(ctx, bx + 9, clY + 1, 6, 2, '#eef6ff');
+      pxRect(ctx, bx + 10, clY + 1, 1, 2, PAL.ink);
+      pxRect(ctx, bx + 12, clY + 1, 1, 2, PAL.ink);
+      pxRect(ctx, bx + 14, clY + 1, 1, 2, PAL.ink);
+      pxRect(ctx, bx + 9, clY + 3, 6, 5, '#131b2e');
+      pxRect(ctx, bx + 10, clY + 4, 4, 1, '#74f2ff');
+      pxRect(ctx, bx + 10, clY + 6, 3, 1, '#9ab8d9');
+      // Bobbing gold-cyan Cue Cards overhead
       for (let i = 0; i < boss.cards; i++) {
         const cx = bx - 8 + i * 6;
-        const cy = by - 17;
+        const cy = by - 23 + Math.round(Math.sin(sim.time * 6 + i * 1.4));
         pxRect(ctx, cx, cy, 4, 5, PAL.ink);
-        pxRect(ctx, cx + 1, cy + 1, 2, 3, PAL.brassLight);
+        pxRect(ctx, cx + 1, cy + 1, 2, 1, '#63d8f2');
+        pxRect(ctx, cx + 1, cy + 2, 2, 2, PAL.brassLight);
       }
       if (boss.bleedStacks > 0) {
-        for (let b = 0; b < boss.bleedStacks; b++) pxRect(ctx, bx - 7 + b * 3, by - 22, 2, 2, PAL.magenta);
+        for (let b = 0; b < boss.bleedStacks; b++) pxRect(ctx, bx - 7 + b * 3, by - 27, 2, 2, PAL.magenta);
+      }
+      // Phase 2 orbiting cyan/magenta shoulder sparks
+      if (boss.phase === 2 && !boss.isDouble) {
+        for (let k = 0; k < 3; k++) {
+          const a = sim.time * 4.5 + k * ((Math.PI * 2) / 3);
+          const ox = Math.round(bx + Math.cos(a) * 14);
+          const oy = Math.round(by - 4 + Math.sin(a) * 5);
+          pxRect(ctx, ox - 1, oy - 1, 2, 2, k % 2 === 0 ? '#74f2ff' : PAL.magenta);
+        }
       }
       if (boss.state === 'curtain') {
         const spin = Math.floor(sim.time * 16);
-        const colOuter = Math.floor(sim.time * 10) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
-        const colInner = Math.floor(sim.time * 10) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.magenta;
-        pxEllipseRing(ctx, bx, by, 17, 17, colOuter, 3, spin);
+        const colOuter = Math.floor(sim.time * 10) % 2 === 0 ? PAL.magenta : '#63d8f2';
+        const colInner = Math.floor(sim.time * 10) % 2 === 0 ? PAL.brassLight : PAL.magenta;
+        pxEllipseRing(ctx, bx, by, 18, 18, colOuter, 3, spin);
         pxEllipseRing(ctx, bx, by, 14, 14, colInner, 2, -spin);
         for (let k = 0; k < 4; k++) {
           const a = sim.time * 5 + k * (Math.PI / 2);
-          const ox = Math.round(bx + Math.cos(a) * 17);
-          const oy = Math.round(by + Math.sin(a) * 17);
+          const ox = Math.round(bx + Math.cos(a) * 18);
+          const oy = Math.round(by + Math.sin(a) * 18);
           pxRect(ctx, ox - 1, oy - 1, 3, 3, PAL.ink);
-          pxRect(ctx, ox, oy, 1, 1, k % 2 === 0 ? '#ffffff' : PAL.brassLight);
+          pxRect(ctx, ox, oy, 1, 1, k % 2 === 0 ? '#ffffff' : '#63d8f2');
         }
       }
       return;
@@ -1075,11 +1153,12 @@ export class GameRenderer {
   }
 
   // Stepped integer-pixel newspaper/shield arc (zero smooth canvas arcs!)
-  _drawPaperArc(ctx, cx, cy, rad, centerAng, halfArc, pages) {
+  _drawPaperArc(ctx, cx, cy, rad, centerAng, halfArc, pages, steel = false) {
     const start = centerAng - halfArc;
     const end = centerAng + halfArc;
     const steps = Math.max(8, Math.ceil((halfArc * 2 * rad) / 2.2));
-    const fillCol = pages >= 2 ? PAL.parchmentHi : PAL.parchmentSh;
+    const fillCol = steel ? (pages >= 2 ? '#dff0ff' : '#8bb0d1') : (pages >= 2 ? PAL.parchmentHi : PAL.parchmentSh);
+    const rivetCol = steel ? '#335980' : PAL.brassDark;
     for (let i = 0; i <= steps; i++) {
       const a = start + ((end - start) * i) / steps;
       const px = Math.round(cx + Math.cos(a) * rad);
@@ -1097,7 +1176,7 @@ export class GameRenderer {
     const hSteps = Math.max(4, Math.ceil(((hEnd - hStart) * rad) / 2.5));
     for (let i = 0; i <= hSteps; i++) {
       const a = hStart + ((hEnd - hStart) * i) / hSteps;
-      pxRect(ctx, Math.round(cx + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), 1, 1, PAL.brassDark);
+      pxRect(ctx, Math.round(cx + Math.cos(a) * rad), Math.round(cy + Math.sin(a) * rad), 1, 1, rivetCol);
     }
   }
 
@@ -2267,6 +2346,7 @@ export class GameRenderer {
     if (boss && !sim.bossVictory) {
       pxRect(ctx, 186, 54, 268, 24, PAL.ink);
       pxRect(ctx, 188, 56, 264, 20, PAL.hudBg);
+      pxStrokeRect(ctx, 187, 55, 266, 22, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brass);
       const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
       pxRect(ctx, 192, 59, 212, 8, '#2b161b');
       if (hpPct > 0) pxRect(ctx, 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
@@ -2627,40 +2707,46 @@ export class GameRenderer {
     const halfW = Math.ceil((RND_HUD_W * 0.5) * (1 - openT));
 
     if (halfW > 0) {
-      // Left crimson velvet curtain
-      pxRect(ctx, 0, 0, halfW, RND_HUD_H, '#57122f');
+      const isBack = ARENA.theme === 'backstage';
+      const base = isBack ? '#1c2536' : '#57122f';
+      const deep = isBack ? '#131a26' : '#3a0a1e';
+      const ridge = isBack ? '#2d3d59' : '#7d1d46';
+      const bar = isBack ? '#63d8f2' : '#ffcb47';
+      // Left curtain (crimson velvet in Act 1, corrugated steel fire-curtain in Act 2)
+      pxRect(ctx, 0, 0, halfW, RND_HUD_H, base);
       for (let x = 0; x < halfW; x += 28) {
-        pxRect(ctx, x, 0, Math.min(10, halfW - x), RND_HUD_H, '#3a0a1e');
-        if (x + 16 < halfW) pxRect(ctx, x + 16, 0, Math.min(4, halfW - (x + 16)), RND_HUD_H, '#7d1d46');
+        pxRect(ctx, x, 0, Math.min(10, halfW - x), RND_HUD_H, deep);
+        if (x + 16 < halfW) pxRect(ctx, x + 16, 0, Math.min(4, halfW - (x + 16)), RND_HUD_H, ridge);
       }
-      pxRect(ctx, Math.max(0, halfW - 6), 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+      pxRect(ctx, Math.max(0, halfW - 6), 0, Math.min(6, halfW), RND_HUD_H, bar);
       pxRect(ctx, Math.max(0, halfW - 8), 0, Math.min(2, halfW), RND_HUD_H, '#0b0710');
 
-      // Right crimson velvet curtain
+      // Right curtain
       const rx = RND_HUD_W - halfW;
-      pxRect(ctx, rx, 0, halfW, RND_HUD_H, '#57122f');
+      pxRect(ctx, rx, 0, halfW, RND_HUD_H, base);
       for (let x = rx; x < RND_HUD_W; x += 28) {
-        pxRect(ctx, x, 0, Math.min(10, RND_HUD_W - x), RND_HUD_H, '#3a0a1e');
-        if (x + 16 < RND_HUD_W) pxRect(ctx, x + 16, 0, Math.min(4, RND_HUD_W - (x + 16)), RND_HUD_H, '#7d1d46');
+        pxRect(ctx, x, 0, Math.min(10, RND_HUD_W - x), RND_HUD_H, deep);
+        if (x + 16 < RND_HUD_W) pxRect(ctx, x + 16, 0, Math.min(4, RND_HUD_W - (x + 16)), RND_HUD_H, ridge);
       }
-      pxRect(ctx, rx, 0, Math.min(6, halfW), RND_HUD_H, '#ffcb47');
+      pxRect(ctx, rx, 0, Math.min(6, halfW), RND_HUD_H, bar);
       if (rx + 6 < RND_HUD_W) pxRect(ctx, rx + 6, 0, Math.min(2, RND_HUD_W - (rx + 6)), RND_HUD_H, '#0b0710');
     }
 
     // Center theatrical placard fading cleanly as curtains part past 65%
     const cardAlpha = openT < 0.65 ? 1 : Math.max(0, 1 - (openT - 0.65) / 0.35);
     if (cardAlpha > 0.05) {
+      const isBack = ARENA.theme === 'backstage';
       ctx.save();
       ctx.globalAlpha = cardAlpha;
       const cw = 320;
       const ch = 88;
       const cx = Math.round(RND_HUD_W / 2 - cw / 2);
       const cy = Math.round(RND_HUD_H / 2 - ch / 2);
-      pxRect(ctx, cx, cy, cw, ch, 'rgba(18, 10, 18, 0.96)');
-      pxStrokeRect(ctx, cx, cy, cw, ch, '#ffcb47');
-      pxStrokeRect(ctx, cx + 4, cy + 4, cw - 8, ch - 8, '#8a224d');
-      rndHudText(ctx, tr.actLabel || 'CURTAIN UP', RND_HUD_W / 2, cy + 14, '#72f2bc', 10, 'center', null);
-      rndHudText(ctx, tr.title || 'NEXT SCENE', RND_HUD_W / 2, cy + 32, '#ffcb47', 20, 'center', '#0b0710');
+      pxRect(ctx, cx, cy, cw, ch, isBack ? 'rgba(12, 18, 28, 0.96)' : 'rgba(18, 10, 18, 0.96)');
+      pxStrokeRect(ctx, cx, cy, cw, ch, isBack ? '#63d8f2' : '#ffcb47');
+      pxStrokeRect(ctx, cx + 4, cy + 4, cw - 8, ch - 8, isBack ? '#385578' : '#8a224d');
+      rndHudText(ctx, tr.actLabel || 'CURTAIN UP', RND_HUD_W / 2, cy + 14, isBack ? '#9ee8ff' : '#72f2bc', 10, 'center', null);
+      rndHudText(ctx, tr.title || 'NEXT SCENE', RND_HUD_W / 2, cy + 32, isBack ? '#e0f2ff' : '#ffcb47', 20, 'center', '#0b0710');
       rndHudText(ctx, tr.sub || 'CURTAIN UP', RND_HUD_W / 2, cy + 60, '#fff6e5', 10, 'center', null);
       ctx.restore();
     }

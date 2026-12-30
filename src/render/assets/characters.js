@@ -1,4 +1,4 @@
-// Parahuma — hero sprites, portraits & haunted gauntlets.
+// Paraphrenia — hero sprites, portraits & haunted gauntlets.
 // One host body, three personas. Everything faces RIGHT; boots plant on y = h - 3.
 import { PAL } from '../palette.js';
 import {

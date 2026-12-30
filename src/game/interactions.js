@@ -15,7 +15,7 @@ function INT_bridgeReady(relics, id) {
 }
 
 /**
- * Implements Parahuma's 4-tag systemic physics rules:
+ * Implements Paraphrenia's 4-tag systemic physics rules:
  * SLUG + FORCE  -> Hyper-Boosted fiery rail-slug (420 px/s, piercing 16!)
  * BLADE + FORCE -> Impale Harpoon lance (460 px/s, piercing 15!, wall-pins enemies!)
  * SLUG + BLADE  -> Multi-Slice shrapnel bleed fan (3 -> 5 pellets, capped at 2)

@@ -1,6 +1,6 @@
-# Parahuma
+# Paraphrenia
 
-Barebones modular physics and game engine for **Parahuma** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where **The Understudy** shifts between three hijacking theatre departments (**SNIP** Wardrobe, **RIG** Box Office, **VON** Royal Box), sharing cooldown-driven kits, combo-only **Encore**, and **Scene Steal** hijacks.
+Barebones modular physics and game engine for **Paraphrenia** — a top-down dark-cartoon pixel roguelike (**Disgaea Velvet × Ink & Brimstone**) where **The Understudy** shifts between three hijacking theatre departments (**SNIP** Wardrobe, **RIG** Box Office, **VON** Royal Box), sharing cooldown-driven kits, combo-only **Encore**, and **Scene Steal** hijacks.
 
 ## Play Online (GitHub Pages)
 

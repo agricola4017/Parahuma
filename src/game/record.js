@@ -1,9 +1,14 @@
 // Lifetime record kept in the browser: runs, wins, and how each persona has fared.
-const KEY = 'parahuma_record';
+const KEY = 'paraphrenia_record';
+const OLD_KEY = 'parahuma_record';
+
+function getItem(key, oldKey) {
+  return localStorage.getItem(key) ?? localStorage.getItem(oldKey);
+}
 
 export function loadRecord() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
+    const saved = JSON.parse(getItem(KEY, OLD_KEY));
     return { runs: saved?.runs || 0, wins: saved?.wins || 0, cast: saved?.cast || {}, best: saved?.best || null };
   } catch (_err) {
     return { runs: 0, wins: 0, cast: {}, best: null };
@@ -24,11 +29,12 @@ function bump(field) {
   save(record);
 }
 
-const TIPS_KEY = 'parahuma_tips';
+const TIPS_KEY = 'paraphrenia_tips';
+const OLD_TIPS_KEY = 'parahuma_tips';
 
 export function loadSeenTips() {
   try {
-    return new Set(JSON.parse(localStorage.getItem(TIPS_KEY)) || []);
+    return new Set(JSON.parse(getItem(TIPS_KEY, OLD_TIPS_KEY)) || []);
   } catch (_err) {
     return new Set();
   }
@@ -42,11 +48,12 @@ export function saveSeenTips(seen) {
   }
 }
 
-const STORY_KEY = 'parahuma_story';
+const STORY_KEY = 'paraphrenia_story';
+const OLD_STORY_KEY = 'parahuma_story';
 
 export function storySeen() {
   try {
-    return !!localStorage.getItem(STORY_KEY);
+    return !!getItem(STORY_KEY, OLD_STORY_KEY);
   } catch (_err) {
     return false;
   }
