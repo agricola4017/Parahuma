@@ -32,8 +32,8 @@ export const RELICS = {
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Carve throws a fan of 3 Pins behind the target.',
-    desc2: 'The fan is 5 Pins wide.'
+    desc1: 'Carve also throws 3 Pins.',
+    desc2: 'Carve throws 5 Pins.'
   },
   scatter_charge: {
     sign: 'Booms spray chips',
@@ -43,12 +43,12 @@ export const RELICS = {
     name: 'Scatter Charge',
     icon: 'dice',
     diagram: 'chain_letter',
-    triggerTag: 'BOOM UPGRADE',
+    triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'A Boom sprays 4 chips out of the foe it hits.',
-    desc2: 'A Boom sprays 8 chips.'
+    desc1: 'Mine blasts spray 4 bullets.',
+    desc2: 'Mine blasts spray 8 bullets.'
   },
   hooked_line: {
     sign: 'Bank-shots drag foes in',
@@ -58,12 +58,12 @@ export const RELICS = {
     name: 'Hooked Line',
     icon: 'needle',
     diagram: 'long_fuse',
-    triggerTag: 'BANK UPGRADE',
+    triggerTag: 'PIN SHOTS',
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
     accent: '#ff6cb4',
-    desc1: 'A Bank-shot yanks nearby foes into the one it hit.',
-    desc2: 'It also leaves a Pin there.'
+    desc1: 'Shots bounced off a Pin pull foes together.',
+    desc2: 'Leaves a Pin there too.'
   },
   loose_thread: {
     sign: 'Wall slams drop a Pin',
@@ -77,8 +77,8 @@ export const RELICS = {
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Slamming enemies into walls drops a [1:SNIP] Pin.',
-    desc2: 'Dropped [1:SNIP] Pins last +2.5s longer and deal +3 damage.'
+    desc1: 'Foes slammed into walls drop a Pin.',
+    desc2: 'Those Pins last longer and hit harder.'
   },
   coat_check: {
     sign: 'Swapping off VON flings Pins',
@@ -92,8 +92,8 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Unlocks Mantle! Shifting off [3:VON] ([K:F]) flings worn Pins forward.',
-    desc2: 'Flung [1:SNIP] Pins apply bleed and pull nearby bullets inward.'
+    desc1: 'Swap off [3:VON] to fling your worn Pins.',
+    desc2: 'Flung Pins bleed foes and drag in bullets.'
   },
   return_stitch: {
     sign: 'Lances stick in walls as Pins',
@@ -107,8 +107,8 @@ export const RELICS = {
     unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
-    desc1: '[3:VON] lances that hit walls stick as fresh Pins.',
-    desc2: '[1:SNIP] [K:Q] Silk Garrote reels stuck Pins straight back to you.'
+    desc1: '[3:VON] Pin lances stick in walls.',
+    desc2: '[1:SNIP] [K:Q] reels them back to you.'
   },
   lined_coat: {
     sign: 'Blade blocks drop a Pin',
@@ -122,8 +122,8 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Unlocks Mantle! Blocking a bullet with worn blades drops a Pin.',
-    desc2: 'Dropped [1:SNIP] Pin lands 30px closer to the shooter.'
+    desc1: 'Worn Pins that block a bullet drop to the floor.',
+    desc2: 'They drop closer to the shooter.'
   },
   double_booking: {
     sign: 'Punched bullets bounce',
@@ -133,12 +133,12 @@ export const RELICS = {
     name: 'Double Booking',
     icon: 'ricochet',
     diagram: 'double_booking',
-    triggerTag: 'BOOST UPGRADE',
+    triggerTag: 'PUNCHED BULLETS',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'Boosted bullets ([2:RIG] [K:LMB] + [3:VON] [K:LMB]) bounce off walls once.',
-    desc2: 'Bounced shots pierce +1 extra enemy and detonate mines.'
+    desc1: '[2:RIG] bullets you punch bounce off walls once.',
+    desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
   chain_letter: {
     sign: 'Mine chains drop a bullet',
@@ -148,12 +148,12 @@ export const RELICS = {
     name: 'Chain Letter',
     icon: 'mine',
     diagram: 'chain_letter',
-    triggerTag: 'BOOM UPGRADE',
+    triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Chained [2:RIG] [K:RMB] mine blasts spawn a free hovering bullet.',
-    desc2: 'Mine blasts shove nearby Chip-Mines closer to enemies.'
+    desc1: 'Chained mine blasts leave a floating bullet.',
+    desc2: 'Blasts push other mines toward foes.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -163,12 +163,12 @@ export const RELICS = {
     name: 'High Roller',
     icon: 'dice',
     diagram: 'high_roller',
-    triggerTag: 'DIE UPGRADE',
+    triggerTag: 'DICE',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#dfa43a',
-    desc1: 'Punching [2:RIG] [K:Q] Loaded Die with [3:VON] [K:LMB] launches it far.',
-    desc2: 'Jackpot bonus bullets fly back toward [3:VON] for easy boosts.'
+    desc1: 'Punch a [2:RIG] die to launch it far.',
+    desc2: 'Jackpot bullets fly back to [3:VON].'
   },
   table_flip: {
     sign: 'Decree flings your mines',
@@ -182,8 +182,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'], slots: ['w'] },
     accent: '#5ee0a8',
-    desc1: '[3:VON] [K:Q] Royal Decree flings [2:RIG] [K:RMB] Chip-Mines 70px outward.',
-    desc2: 'Flung mines drag the first non-boss enemy along for the blast.'
+    desc1: '[3:VON] [K:Q] flings [2:RIG] mines outward.',
+    desc2: 'Flung mines carry a foe with them.'
   },
   house_edge: {
     sign: 'Pin prisms spawn a bullet',
@@ -193,12 +193,12 @@ export const RELICS = {
     name: 'House Edge',
     icon: 'prism',
     diagram: 'house_edge',
-    triggerTag: 'BANK-SHOT UPGRADE',
+    triggerTag: 'PIN SHOTS',
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: 'Shooting [1:SNIP] prisms with [2:RIG] [K:LMB] spawns a bullet.',
-    desc2: 'Bank-Shot ricochets jump +35px farther between prisms.'
+    desc1: 'Shooting a Pin with [2:RIG] makes an extra bullet.',
+    desc2: 'Bullets jump farther between Pins.'
   },
   split_pot: {
     sign: 'Slashed dice split in two',
@@ -208,12 +208,12 @@ export const RELICS = {
     name: 'Split the Pot',
     icon: 'dice',
     diagram: 'split_pot',
-    triggerTag: 'DIE UPGRADE',
+    triggerTag: 'DICE',
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'], slots: ['w'] },
     accent: '#ff3d9a',
-    desc1: 'Slashing [2:RIG] [K:Q] Loaded Die with [1:SNIP] [K:LMB] splits it in two.',
-    desc2: 'Split dice start rolling on face 4+ for faster Jackpots.'
+    desc1: 'Slash a [2:RIG] die to split it in two.',
+    desc2: 'Split dice start at 4 or higher.'
   },
   marked_deck: {
     sign: 'Card hits mark for homing',
@@ -223,12 +223,12 @@ export const RELICS = {
     name: 'Marked Deck',
     icon: 'prism',
     diagram: 'marked_deck',
-    triggerTag: 'BANK-SHOT UPGRADE',
+    triggerTag: 'PIN SHOTS',
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: '[2:RIG] [K:LMB] card hits mark enemies for homing shots.',
-    desc2: 'Bank-Shots hitting a marked enemy lock its facing for 0.5s.'
+    desc1: '[2:RIG] card swipes mark foes. Shots home on marks.',
+    desc2: 'A bounced shot stops a marked foe turning.'
   },
   long_fuse: {
     sign: 'Slash mines into snares',
@@ -242,8 +242,8 @@ export const RELICS = {
     unlocksCombo: 'cut_fuse',
     requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
-    desc1: 'Unlocks Cut Fuse! Slashing [2:RIG] [K:RMB] mines with [1:SNIP] [K:LMB] trails a snare.',
-    desc2: 'Slash the silk thread again with [1:SNIP] [K:LMB] to detonate.'
+    desc1: 'Slash a [2:RIG] mine to drag a tripwire.',
+    desc2: 'Slash the wire again to detonate.'
   },
   quick_change: {
     sign: 'Swap through bullets to steal',
@@ -257,8 +257,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#5ee0a8',
-    desc1: 'Shifting ([K:F]) through enemy bullets steals one as a hovering bullet.',
-    desc2: 'Dashing ([K:Space]) steals bullets too (max 2 live).'
+    desc1: 'Swap through a bullet to steal it.',
+    desc2: 'Dashing through a bullet steals it too.'
   },
   stage_left: {
     sign: 'Wall-kicks shove everything',
@@ -272,8 +272,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#f2e5c6',
-    desc1: 'Wall-Kicking ([K:Space] near walls) shoves nearby bullets, pins, and mines 50px.',
-    desc2: 'Shoved objects last +1.0s longer (once per object).'
+    desc1: 'Wall-kicks shove nearby bullets, Pins and mines.',
+    desc2: 'Shoved things last 1s longer.'
   },
   plus_one: {
     sign: 'Lances boost a bullet',
@@ -289,7 +289,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: '[3:VON] Impale lances also boost the first [2:RIG] bullet crossed (1.5s CD).',
+    desc1: '[3:VON] Pin lances power up [2:RIG] bullets they cross.',
     desc2: ''
   },
   trapdoor_clause: {
@@ -306,7 +306,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Pinning an enemy to a wall drops an armed [2:RIG] Chip-Mine (1.5s CD).',
+    desc1: 'Pinning a foe to a wall drops a mine.',
     desc2: ''
   },
   lost_property: {
@@ -323,7 +323,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Spent [2:RIG] prisms turn back into [1:SNIP] Pins for 2.5s (1.5s CD).',
+    desc1: 'After a shot bounces off a Pin, the Pin stays.',
     desc2: ''
   },
   coat_tails: {
@@ -340,7 +340,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: '[3:VON] Blade Shatter drops its needle behind the target (1.5s CD).',
+    desc1: '[3:VON] shattering a worn Pin drops it behind the foe.',
     desc2: ''
   },
   side_bet: {
@@ -357,7 +357,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: '[2:RIG] Bank-Shots can target [2:RIG] [K:Q] Loaded Dice for Jackpots (1.5s CD).',
+    desc1: '[2:RIG] shots bounced off a Pin can set off dice.',
     desc2: ''
   },
   refund_window: {
@@ -374,7 +374,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#ffcb47',
-    desc1: 'Overcharged [2:RIG] [K:RMB] blasts turn 3 enemy bullets into yours (1.5s CD).',
+    desc1: 'Big mine blasts turn 3 enemy bullets into yours.',
     desc2: ''
   },
   paper_cut: {
@@ -389,8 +389,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
-    desc1: 'Slicing a [2:RIG] bullet sends bleeding shrapnel that seeks foes.',
-    desc2: "Shred X5 pellets also apply [2:RIG]'s Card Mark for 3s."
+    desc1: 'Slashed [2:RIG] bullets break into seeking, bleeding bits.',
+    desc2: 'Bits from punched bullets also mark foes.'
   },
   all_in_punch: {
     sign: 'Punch staked shots to pay out',
@@ -404,8 +404,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'], slots: ['e'] },
     accent: '#ffcb47',
-    desc1: 'Boosting a staked [2:RIG] bullet pays Double or Nothing at once.',
-    desc2: "The doubled bullets launch straight along [3:VON]'s punch aim."
+    desc1: 'Punch a staked bullet to win the bet at once.',
+    desc2: 'Winnings fly where you punched.'
   },
   sixth_chamber: {
     sign: 'Last round pierces & breaks guards',
@@ -419,8 +419,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
-    desc1: "The last bullet in [2:RIG]'s clip pierces 2 foes and breaks shields.",
-    desc2: 'Landing a Bullseye on the last bullet reloads the clip at once.'
+    desc1: 'Your last bullet pierces and breaks shields.',
+    desc2: 'Land it dead center to reload at once.'
   },
   loaded_odds: {
     sign: 'Setting 5-6 refunds Dice CD',
@@ -434,8 +434,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'], slots: ['w'] },
     accent: '#5ee0a8',
-    desc1: 'Setting [2:RIG] [K:Q] Die on 5 or 6 cuts its cooldown by 2.5s.',
-    desc2: 'Cracking a set Die yourself with [K:Q] fires 2 aimed chips.'
+    desc1: 'Stop a die on 5 or 6 to get it back sooner.',
+    desc2: 'Press [K:Q] again to crack it: fires 2 shots.'
   },
   white_hot: {
     sign: 'Hot Haymakers shatter guards',
@@ -449,8 +449,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['von'] },
     accent: '#dfa43a',
-    desc1: '[3:VON] Haymakers above 70% Heat shatter shields & launch 2× far.',
-    desc2: 'Landing a White-Hot Haymaker halts Heat buildup for 1.0s.'
+    desc1: 'Above 70% heat, your 3rd punch breaks shields.',
+    desc2: 'Landing it also pauses heat.'
   },
   final_cut: {
     sign: 'Full Draw Cut drops 2 Pins & resets Dash',
@@ -464,8 +464,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: 'A full [1:SNIP] Draw Cut drops a Pin at both ends and resets Dash.',
-    desc2: 'Full Draw Cuts also slice every red bullet along your dash path.'
+    desc1: 'A full Draw Cut drops 2 Pins and refills Dash.',
+    desc2: 'It also cuts red bullets along the way.'
   },
   extra_pins: {
     sign: 'Pin Cushion drops +1 longer Pin',
@@ -479,8 +479,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: '[1:SNIP] [K:RMB] Pin Cushion drops +1 Pin and Pins last +1.5s.',
-    desc2: 'Pin Cushion Pins deal +2 damage on contact and Impale.'
+    desc1: '[1:SNIP] [K:RMB]: 1 more Pin, and Pins last longer.',
+    desc2: 'Those Pins hit harder.'
   },
   stacked_deck: {
     sign: 'House Chips arm fast & blast wider',
@@ -494,8 +494,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
-    desc1: '[2:RIG] [K:RMB] House Chips arm faster and blast +6px wider.',
-    desc2: 'Chip-Mines deal +2 damage and stay armed +3s longer.'
+    desc1: '[2:RIG] mines arm faster with a bigger blast.',
+    desc2: 'Mines hit harder and last longer.'
   },
   heavy_crown: {
     sign: 'Wider Clap & longer Decree crack',
@@ -509,8 +509,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['von'] },
     accent: '#dfa43a',
-    desc1: '[3:VON] [K:RMB] Clap pulls +14px wider; [K:Q] Decree crack +28px.',
-    desc2: 'Clap Clash and Decree crack deal +3 damage and +6 poise.'
+    desc1: '[3:VON] [K:RMB] and [K:Q] reach farther.',
+    desc2: 'Both hit harder.'
   },
   violet_encore: {
     sign: 'Violet parries break guards & give Encore',
@@ -524,8 +524,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { counter: true },
     accent: '#c77dff',
-    desc1: 'Parrying a violet orb breaks nearby guards and grants +25 Encore.',
-    desc2: 'Landing any combo on violet parry CD cuts parry CD by 1.0s.'
+    desc1: 'Parry a violet orb: break guards, gain Encore.',
+    desc2: 'Combos bring Parry back sooner.'
   },
   second_wind: {
     sign: 'Stay on 1 persona 4s to empower spells',
@@ -539,8 +539,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#7df9ff',
-    desc1: 'Staying on one persona for 4s empowers your next spell cast.',
-    desc2: 'While a boss locks or forces swaps, this charges in 1.5s.'
+    desc1: 'Stay 4s on one persona to boost your next spell.',
+    desc2: 'Only 1.5s while a boss stops your swaps.'
   }
 };
 
