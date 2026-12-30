@@ -1185,6 +1185,7 @@ export class GameSimulation {
       }
       if (e.hp <= 0) {
         e.hp = 0;
+        if (e.isBoss) this.enemies = this.enemies.filter((o) => o.kind !== 'cueDouble'); // fakes go with her
         this.run.kills = (this.run.kills || 0) + 1;
         this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
         if (this.enemies.some((o) => o !== e && !o.isBoss && !o.isDummy) || this.pendingSpawns.length) {
@@ -1651,7 +1652,7 @@ export class GameSimulation {
       p.disarmed = false;
       if (this.stageTransition || !this.started) return;
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge)/.test(boss.state)) return;
+      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
       if (boss.disarmCd > 0) return;
       const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
@@ -1703,7 +1704,7 @@ export class GameSimulation {
     for (const e of this.enemies) {
       const boss = e.isBoss;
       if (!boss && !(e.kind === 'heckler' && this.run.act === 2)) continue;
-      if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'spiral_fire' || e.state === 'spiral_wind') continue;
+      if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'curtain' || e.state === 'curtain_wind') continue;
       e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
       if (e.trickTimer > 0) continue;
       e.trickTimer = boss ? (e.phase === 2 ? 2.6 : 3.6) : 5;
@@ -3862,7 +3863,7 @@ export class GameSimulation {
     const a = angleBetween(e.x, e.y, p.x, p.y);
     e.telegraph = null;
 
-    if (e.kind === 'dummy') return;
+    if (e.kind === 'dummy' || e.kind === 'cueDouble') return;
     if (e.kind === 'turretDummy') {
       e.cd -= dt;
       if (e.cd <= 0.4 && e.state !== 'wind') { e.state = 'wind'; e.stateTimer = 0.4; }

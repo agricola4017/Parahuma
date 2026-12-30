@@ -615,6 +615,28 @@ export class GameRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       pxEllipseRing(ctx, tg.x2, tg.y2, 8, 6, tg.flash ? '#ffffff' : PAL.brassLight);
+    } else if (tg.kind === 'strike') {
+      const col = tg.flash ? '#ffffff' : '#ff3d9a';
+      ctx.save();
+      ctx.globalAlpha = 0.18 + 0.2 * tg.progress;
+      pxEllipse(ctx, tg.x, tg.y, Math.round(tg.r * tg.progress), Math.round(tg.r * tg.progress), col);
+      ctx.restore();
+      pxEllipseRing(ctx, tg.x, tg.y, tg.r, tg.r, col);
+      pxLine(ctx, tg.x - 6, tg.y - 5, tg.x + 6, tg.y + 5, col, 2);
+      pxLine(ctx, tg.x + 6, tg.y - 5, tg.x - 6, tg.y + 5, col, 2);
+    } else if (tg.kind === 'cuelines') {
+      const next = tg.lines.findIndex((l) => !l.done);
+      tg.lines.forEach((l, i) => {
+        if (l.lit > 0) {
+          pxLine(ctx, l.x0, l.y0, l.x1, l.y1, '#ff3d9a', 7);
+          pxLine(ctx, l.x0, l.y0, l.x1, l.y1, '#ffffff', 3);
+        } else if (!l.done) {
+          ctx.save();
+          ctx.globalAlpha = i === next ? 0.95 : 0.45;
+          pxLine(ctx, l.x0, l.y0, l.x1, l.y1, i === next ? '#ffcb47' : '#ff6cb4', 1);
+          ctx.restore();
+        }
+      });
     } else if (tg.kind === 'suction') {
       const rr = Math.max(12, Math.round(tg.r * (1 - tg.progress)));
       pxEllipseRing(ctx, tg.x, tg.y, rr, Math.round(rr * 0.78), PAL.magenta, 2, Math.floor(t * 16));
@@ -774,6 +796,10 @@ export class GameRenderer {
   }
 
   _drawSingleEnemy(ctx, sim, e) {
+    if (e.kind === 'cueDouble') {
+      this._drawCueDouble(ctx, sim, e);
+      return;
+    }
     if (e.isBoss) {
       this._drawBoss(ctx, sim, e);
       return;
@@ -872,10 +898,25 @@ export class GameRenderer {
   }
 
   // Intentionally crisp low-quality geometric placeholders for Act bosses
+  // A fake Miss Cue: same silhouette and cards, flickering, and no spotlight on her
+  _drawCueDouble(ctx, sim, e) {
+    ctx.save();
+    ctx.globalAlpha = Math.floor(sim.time * 14) % 3 === 0 ? 0.55 : 0.9;
+    this._drawBoss(ctx, sim, { ...e, bossId: 'misscue', isDouble: true, cards: sim.getBoss()?.cards ?? 0, maxCards: 3, invulnTimer: 0, stunTimer: 0, exposedTimer: 0 });
+    ctx.restore();
+  }
+
   _drawBoss(ctx, sim, boss) {
     if (boss.bossId === 'misscue') {
+      if (boss.hidden) return;
       const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 5.2) * 1.1;
-      pxEllipse(ctx, boss.x, boss.y + 9, 12, 4, 'rgba(6,3,12,0.58)');
+      if (!boss.isDouble) {
+        if (boss.state === 'monte') {
+          pxEllipse(ctx, boss.x, boss.y + 9, 19, 8, 'rgba(255,224,150,0.34)');
+          pxEllipseRing(ctx, boss.x, boss.y + 9, 19, 8, '#ffe08a');
+        }
+        pxEllipse(ctx, boss.x, boss.y + 9, 12, 4, 'rgba(6,3,12,0.58)');
+      }
       if (boss.invulnTimer > 0) {
         pxEllipseRing(ctx, boss.x, boss.y + bob, 14, 14, Math.floor(sim.time * 18) % 2 === 0 ? '#ffffff' : PAL.mintHi);
       }
@@ -914,7 +955,7 @@ export class GameRenderer {
       if (boss.bleedStacks > 0) {
         for (let b = 0; b < boss.bleedStacks; b++) pxRect(ctx, bx - 7 + b * 3, by - 22, 2, 2, PAL.magenta);
       }
-      if (boss.state === 'spiral_fire' && boss.danmakuActive) {
+      if (boss.state === 'curtain') {
         const spin = Math.floor(sim.time * 16);
         const colOuter = Math.floor(sim.time * 10) % 2 === 0 ? PAL.magenta : (PAL.payoffGold || PAL.brassLight);
         const colInner = Math.floor(sim.time * 10) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.magenta;

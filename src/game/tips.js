@@ -50,10 +50,11 @@ const FOES = {
     ['In Phase 2, vary your combos. Repeating one does half poise damage.'],
     ['[K:Shift] his attacks to tear a page and leave him open.', 'parry']
   ] },
-  misscue: { name: 'MISS CUE', why: 'She spends Cue Cards to dodge your payoffs.', tips: [
-    ['Put a mine ([2:RIG] [K:RMB]) on the lit mark she slides to. It empties her cards.', 'rig'],
-    ['Parry the white orb during Curtain Call with [K:Shift] to end the spell.', 'parry'],
-    ['Once her cards are gone she is exposed: save your big combos for then.']
+  misscue: { name: 'MISS CUE', why: 'She teleports: the lit X is where she goes next.', tips: [
+    ['Put a [2:RIG] mine on the lit X. Arriving on it knocks her off book.', 'rig'],
+    ['In WHICH MARK?, only the real one stands in a spotlight. Hit that one.'],
+    ['CUE LINES fire in the order drawn: step aside after the first ones.'],
+    ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
     ['Violet spiked orbs cannot be slashed or punched: move or [K:Space] dash.'],

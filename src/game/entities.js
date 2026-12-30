@@ -106,6 +106,7 @@ export function makeEnemy(kind, x, y) {
     imp: { hp: 20, r: 6.5, speed: 34, cd: 1.05 + Math.random() * 0.5 },
     understudy: { hp: 12, r: 6.5, speed: 36, cd: 1.15 + Math.random() * 0.4 },
     ticketTaker: { hp: 12, r: 6.5, speed: 38, cd: 1.0 + Math.random() * 0.4 },
+    cueDouble: { hp: 1, r: 10, speed: 0, cd: 999 },
     heckler: { hp: 22, r: 7, speed: 20, cd: 1.15 + Math.random() * 0.45 },
     turret: { hp: 18, r: 6.5, speed: 18, cd: 1.2 + Math.random() * 0.5 },
     usher: {

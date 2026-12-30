@@ -15,57 +15,77 @@ function mcAdvanceMark(boss) {
   boss.nextMarkIdx = ((boss.markIdx + boss.markDir) % n + n) % n;
 }
 
-function mcPickOpenSlots(slotCount, gapCount) {
-  const open = new Set();
-  const base = Math.floor(Math.random() * Math.max(1, slotCount - gapCount));
-  for (let g = 0; g < gapCount; g++) open.add((base + g) % slotCount);
-  return open;
+const MC_STRIKE_R = 30;   // reach of the slash when she lands
+const MC_LINE_LEN = 340;
+const MC_MINE_LOCKOUT = 6; // seconds before another mine on her mark can catch her
+
+function mcPuff(sim, x, y) {
+  sim.j.spark(x, y, '#5ee0a8', 10, 80, 0.26);
+  sim.j.addRing(x, y, 18, '#5ee0a8', 0.2);
 }
 
-function mcSpawnEastWall(sim, openSet, speed) {
-  const b = ARENA.bounds;
-  const slots = 9;
-  const stepY = b.h / (slots + 1);
-  for (let i = 0; i < slots; i++) {
-    if (openSet.has(i)) continue;
-    const y = b.y + stepY * (i + 1);
+function mcRing(sim, x, y, count, offset, speed, heavyEvery = 0) {
+  for (let i = 0; i < count; i++) {
+    const a = offset + (i / count) * Math.PI * 2;
     sim.slugs.push(makeSlug({
-      x: b.x + b.w - 8,
-      y,
-      vx: -speed,
-      vy: 0,
-      team: 'e',
-      dmg: 1,
-      col: '#e8432e',
-      life: 4.5,
-      isCurtain: true,
-      heavy: i % 2 === 0
+      x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 12, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true, heavy: heavyEvery > 0 && i % heavyEvery === 0
     }));
   }
   sim.sfx.shot();
 }
 
-function mcSpawnNorthWall(sim, openSet, speed) {
+function mcVanish(boss, sim) {
+  if (!boss.hidden) mcPuff(sim, boss.x, boss.y);
+  boss.hidden = true;
+  boss.invulnTimer = Math.max(boss.invulnTimer, 0.1);
+  boss.vx = 0; boss.vy = 0;
+}
+
+function mcAppear(boss, sim, x, y) {
+  boss.x = x; boss.y = y; boss.vx = 0; boss.vy = 0;
+  boss.hidden = false;
+  boss.invulnTimer = 0;
+  mcPuff(sim, x, y);
+  sim.sfx.dash(1);
+}
+
+// Teleport to the lit mark. A mine waiting there catches her: returns false.
+function mcBlinkToMark(boss, sim) {
+  const [x, y] = boss.marks[boss.nextMarkIdx];
+  mcAppear(boss, sim, x, y);
+  mcAdvanceMark(boss);
+  if (boss.offBookCd > 0) return true;
+  const mine = sim.traps.find((t) => t.detonateTimer < 0 && distBetween(x, y, t.x, t.y) <= 22);
+  if (!mine) return true;
+  sim.fx.queueTrapDetonation(mine, true, 0);
+  mcPutOffBook(boss, sim, 'WRONG MARK!');
+  boss.offBookCd = MC_MINE_LOCKOUT;
+  return false;
+}
+
+// Drop whatever trick is mid-way: lines, doubles, and being unseen.
+export function mcClearTricks(boss, sim) {
+  boss.lines = [];
+  boss.doubles = [];
+  if (boss.hidden) { boss.hidden = false; boss.invulnTimer = 0; mcPuff(sim, boss.x, boss.y); }
+  sim.enemies = sim.enemies.filter((e) => e.kind !== 'cueDouble');
+}
+
+function mcRest(boss, seconds) {
+  boss.state = 'mark_idle';
+  boss.stateTimer = seconds;
+  boss.spellTitle = null;
+  boss.danmakuActive = false;
+}
+
+function mcNextStrike(boss, p) {
   const b = ARENA.bounds;
-  const slots = 19;
-  const stepX = b.w / (slots + 1);
-  for (let i = 0; i < slots; i++) {
-    if (openSet.has(i)) continue;
-    const x = b.x + stepX * (i + 1);
-    sim.slugs.push(makeSlug({
-      x,
-      y: b.y + 8,
-      vx: 0,
-      vy: speed,
-      team: 'e',
-      dmg: 1,
-      col: '#e8432e',
-      life: 3.6,
-      isCurtain: true,
-      heavy: i % 2 === 0
-    }));
-  }
-  sim.sfx.shot();
+  // aim where the player is heading, so running in a straight line is punished
+  boss.strikeX = Math.max(b.x + 12, Math.min(b.x + b.w - 12, p.x + p.moveVx * 0.28));
+  boss.strikeY = Math.max(b.y + 12, Math.min(b.y + b.h - 12, p.y + p.moveVy * 0.28));
+  boss.state = 'strike_wind';
+  boss.stateTimer = boss.phase === 1 ? 0.65 : 0.5;
 }
 
 function mcEnsureStuntDouble(sim) {
@@ -79,6 +99,7 @@ function mcEnsureStuntDouble(sim) {
 }
 
 function mcPutOffBook(boss, sim, label = 'OFF BOOK!') {
+  mcClearTricks(boss, sim);
   boss.cards = 0;
   boss.offBookCd = 0.85;
   boss.isSliding = false;
@@ -145,13 +166,13 @@ export function makeMissCue() {
     cycleStep: 0,
     subCount: 0,
     subTimer: 0,
-    openSlots: new Set(),
-    openSlotsNorth: new Set(),
-    dashChainLeft: 0,
-    dashLeg: 0,
-    dashMidX: 160,
-    dashMidY: 102,
-    suctionEaten: 0,
+    hidden: false,
+    lines: [],
+    doubles: [],
+    strikesLeft: 0,
+    strikeX: 160,
+    strikeY: 102,
+    monteHp: 0,
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
@@ -181,18 +202,15 @@ export function makeMissCue() {
 export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
   if (boss.bossId !== 'misscue') return 'hit';
 
-  // Mine her slide route! Overcharged BOOM mid-slide empties all Cue Cards -> OFF BOOK!
-  if (boss.isSliding && payoffKind === 'boom' && (boss.offBookCd || 0) <= 0) {
-    mcPutOffBook(boss, sim, 'OFF BOOK!');
-    return 'hit';
-  }
-
   // Cannot be dodged or off-booked during CURTAIN CALL except by Soloist Parry!
-  if (boss.state === 'spiral_fire' && boss.danmakuActive) {
+  if (boss.state === 'curtain') {
     return 'spell_armor';
   }
 
-  if (boss.cards > 0 && boss.stunTimer <= 0 && boss.exposedTimer <= 0 && !boss.isSliding) {
+  // caught mid shell game: no card can save her
+  if (boss.state === 'monte') return 'hit';
+
+  if (boss.cards > 0 && boss.stunTimer <= 0 && boss.exposedTimer <= 0) {
     const canDodge = opts.spendsCueCard ||
       payoffKind === 'boost' ||
       payoffKind === 'impale' ||
@@ -204,16 +222,16 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
         boss.cards--;
         boss.cardCd = 0.6;
         if (boss.phase === 2) boss.markDir = -boss.markDir;
-        const target = boss.marks[boss.nextMarkIdx];
-        boss.slideTx = target[0];
-        boss.slideTy = target[1];
-        boss.isSliding = true;
-        boss.danmakuActive = false;
-        boss.spellTitle = null;
-        boss.state = 'card_slide';
-        boss.stateTimer = 1.0;
-        boss.telegraph = null;
-        sim.j.spark(boss.x, boss.y, '#5ee0a8', 7, 56, 0.22);
+        mcClearTricks(boss, sim);
+        mcRest(boss, 0.6);
+        mcPuff(sim, boss.x, boss.y);
+        if (mcBlinkToMark(boss, sim) && boss.cards <= 0) {
+          boss.exposedTimer = 3.0;
+          boss.cardsRegenTimer = 3.0;
+          boss.state = 'exposed';
+          boss.stateTimer = 3.0;
+          sim.j.floatText(boss.x, boss.y - 20, 'OFF BOOK!', '#ffcb47', 0.85, { kind: 'word' });
+        }
         sim.j.floatText(boss.x, boss.y - 18, opts.spendsCueCard ? 'CARD SNATCHED!' : 'DODGED!', '#5ee0a8', 0.56, { kind: 'word' });
         sim.sfx.dash(1);
       }
@@ -237,6 +255,7 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
 }
 
 export function triggerMissCuePhase2(boss, sim) {
+  mcClearTricks(boss, sim);
   boss.hp = boss.phase2Hp;
   boss.phase = 2;
   boss.phase2Triggered = true;
@@ -276,18 +295,17 @@ export function onMissCueCounter(boss, sim, projectile) {
     return true;
   }
 
-  // Melee counter during PLACES! dashes (3rd Phase-2 dash -> instant OFF BOOK!)
-  if (boss.state === 'places_dash') {
-    if (boss.phase === 2 && boss.dashChainLeft <= 0) {
+  // Parrying her as she lands staggers her; parry the last one in Act 2's chain and she is off book
+  if (boss.state === 'strike_wind') {
+    if (boss.phase === 2 && boss.strikesLeft <= 0) {
       mcPutOffBook(boss, sim, 'OFF BOOK!');
-      sim.applyPoise(boss, 25, 'counter');
     } else {
-      boss.state = 'mark_idle';
-      boss.stateTimer = 0.8;
-      boss.vx = 0;
-      boss.vy = 0;
-      sim.applyPoise(boss, 20, 'counter');
+      boss.state = 'exposed';
+      boss.stateTimer = 1.4;
+      boss.exposedTimer = 1.4;
+      boss.spellTitle = null;
     }
+    sim.applyPoise(boss, 25, 'counter');
     return true;
   }
   return false;
@@ -300,6 +318,7 @@ export function updateMissCue(boss, sim, dt) {
   boss.cardCd = Math.max(0, boss.cardCd - dt);
   boss.offBookCd = Math.max(0, (boss.offBookCd || 0) - dt);
   boss.telegraph = null;
+  for (const l of boss.lines) l.lit = Math.max(0, (l.lit || 0) - dt);
 
   if (boss.cards <= 0 && boss.stunTimer <= 0) {
     boss.cardsRegenTimer -= dt;
@@ -315,6 +334,7 @@ export function updateMissCue(boss, sim, dt) {
   }
 
   if (boss.stunTimer > 0) {
+    if (boss.state !== 'broken') mcClearTricks(boss, sim);
     boss.state = 'broken';
     boss.danmakuActive = false;
     boss.spellTitle = null;
@@ -334,12 +354,8 @@ export function updateMissCue(boss, sim, dt) {
     boss.stateTimer -= dt;
     boss.vx = 0; boss.vy = 0;
     if (boss.stateTimer <= 0) {
-      boss.state = 'spiral_wind';
+      boss.state = 'curtain_wind';
       boss.stateTimer = 0.55;
-      boss.spiralAngle = 0;
-      boss.spiralTimer = 0;
-      boss.soloistFired = false;
-      boss.soloistCount = 0;
       boss.danmakuActive = true;
       boss.spellTitle = 'CURTAIN CALL';
       boss.cycleStep = 2;
@@ -359,174 +375,194 @@ export function updateMissCue(boss, sim, dt) {
     return;
   }
 
-  // Cue-Card dodge slide at 400 px/s (sets vx/vy so mines in path auto-overcharge!)
-  if (boss.state === 'card_slide') {
-    const d = distBetween(boss.x, boss.y, boss.slideTx, boss.slideTy);
-    const ang = angleBetween(boss.x, boss.y, boss.slideTx, boss.slideTy);
-    boss.vx = Math.cos(ang) * 400;
-    boss.vy = Math.sin(ang) * 400;
-    boss.stateTimer -= dt;
-    if (d <= 12 || boss.stateTimer <= 0) {
-      boss.x = boss.slideTx;
-      boss.y = boss.slideTy;
-      boss.vx = 0; boss.vy = 0;
-      boss.isSliding = false;
-      mcAdvanceMark(boss);
-      if (boss.cards <= 0) {
-        boss.exposedTimer = 3.0;
-        boss.cardsRegenTimer = 3.0;
-        boss.state = 'exposed';
-        boss.stateTimer = 3.0;
-        sim.j.floatText(boss.x, boss.y - 20, 'OFF BOOK!', '#ffcb47', 0.85, { kind: 'word' });
-      } else {
-        boss.state = 'mark_idle';
-        boss.stateTimer = 0.9;
-      }
-    }
-    return;
-  }
-
   boss.facing = angleBetween(boss.x, boss.y, p.x, p.y);
 
   if (boss.state === 'mark_idle') {
     boss.danmakuActive = false;
     boss.spellTitle = null;
     boss.stateTimer -= dt;
-    if (boss.stateTimer <= 0) {
-      const steps = boss.phase === 1 ? 3 : 4;
-      if (boss.cycleStep === 0) {
-        boss.state = 'lights_wind';
-        boss.stateTimer = 0.7;
-        boss.subCount = boss.phase === 1 ? 2 : 2;
-        boss.subTimer = 0;
-        boss.openSlots = mcPickOpenSlots(9, 2);
-        boss.openSlotsNorth = mcPickOpenSlots(19, 3);
-        boss.danmakuActive = true;
-        boss.spellTitle = boss.phase === 1 ? 'LIGHTS!' : 'LIGHTS! GRID';
-      } else if (boss.phase === 2 && boss.cycleStep === 1) {
-        boss.state = 'spiral_wind';
-        boss.stateTimer = 0.55;
-        boss.spiralAngle = 0;
-        boss.spiralTimer = 0;
-        boss.soloistFired = false;
-        boss.soloistCount = 0;
-        boss.danmakuActive = true;
-        boss.spellTitle = 'CURTAIN CALL';
-      } else if ((boss.phase === 1 && boss.cycleStep === 1) || (boss.phase === 2 && boss.cycleStep === 2)) {
-        boss.state = 'places_wind';
-        boss.stateTimer = boss.phase === 1 ? 0.5 : 0.4;
-        boss.dashChainLeft = boss.phase === 1 ? 0 : 2;
-        boss.dashMidX = p.x;
-        boss.dashMidY = p.y;
-        boss.dashLeg = 0;
-        boss.attackHit = false;
-      } else {
-        boss.state = 'suction';
-        boss.stateTimer = 1.2;
-        boss.suctionEaten = 0;
-        if (boss.phase === 2) mcEnsureStuntDouble(sim);
-      }
-      boss.cycleStep = (boss.cycleStep + 1) % steps;
+    if (boss.stateTimer > 0) return;
+    const cycle = boss.phase === 1 ? ['strike', 'lines', 'monte'] : ['strike', 'curtain', 'lines', 'monte'];
+    const move = cycle[boss.cycleStep % cycle.length];
+    boss.cycleStep++;
+    if (move === 'strike') {
+      boss.spellTitle = 'ON YOUR MARK';
+      boss.strikesLeft = boss.phase === 1 ? 1 : 2;
+      mcVanish(boss, sim);
+      mcNextStrike(boss, p);
+    } else if (move === 'lines') {
+      boss.spellTitle = 'CUE LINES';
+      boss.lines = [];
+      boss.subCount = boss.phase === 1 ? 3 : 5;
+      boss.subTimer = 0;
+      boss.state = 'lines_set';
+    } else if (move === 'monte') {
+      boss.spellTitle = 'WHICH MARK?';
+      mcVanish(boss, sim);
+      boss.state = 'monte_wind';
+      boss.stateTimer = 0.45;
+    } else {
+      boss.spellTitle = 'CURTAIN CALL';
+      boss.danmakuActive = true;
+      boss.state = 'curtain_wind';
+      boss.stateTimer = 0.55;
     }
     return;
   }
 
-  // LIGHTS! (Touhou curtain walls)
-  if (boss.state === 'lights_wind') {
+  // ON YOUR MARK: gone, then down on top of you with a slash
+  if (boss.state === 'strike_wind') {
+    mcVanish(boss, sim);
     boss.stateTimer -= dt;
-    boss.telegraph = {
-      kind: 'wall',
-      axis: 'east',
-      openSlots: boss.openSlots,
-      slots: 9,
-      progress: 1 - Math.max(0, boss.stateTimer) / 0.7,
-      flash: boss.stateTimer <= 0.14
-    };
+    const maxT = boss.phase === 1 ? 0.65 : 0.5;
+    boss.telegraph = { kind: 'strike', x: boss.strikeX, y: boss.strikeY, r: MC_STRIKE_R, progress: 1 - Math.max(0, boss.stateTimer) / maxT, flash: boss.stateTimer <= 0.14 };
+    if (boss.stateTimer > 0) return;
+    mcAppear(boss, sim, boss.strikeX, boss.strikeY);
+    sim.j.addRing(boss.x, boss.y, MC_STRIKE_R, '#ff3d9a', 0.22);
+    sim.j.bump(3.0, 0);
+    if (distBetween(boss.x, boss.y, p.x, p.y) <= MC_STRIKE_R + p.r - 4) sim.hurtPlayer(1, boss.x, boss.y, boss, null);
+    if (boss.state !== 'strike_wind') return; // parried
+    boss.state = 'strike_hold';
+    boss.stateTimer = 0.28;
+    return;
+  }
+
+  if (boss.state === 'strike_hold') {
+    boss.stateTimer -= dt;
+    if (boss.stateTimer > 0) return;
+    if (boss.strikesLeft > 0) {
+      boss.strikesLeft--;
+      mcVanish(boss, sim);
+      mcNextStrike(boss, p);
+    } else {
+      // out of breath: the opening for your combo
+      boss.state = 'exposed';
+      boss.stateTimer = 1.1;
+      boss.exposedTimer = 1.1;
+      boss.spellTitle = null;
+    }
+    return;
+  }
+
+  // CUE LINES: she blinks mark to mark drawing a line at you each time; they fire in the order drawn
+  if (boss.state === 'lines_set') {
+    boss.subTimer -= dt;
+    if (boss.subTimer <= 0) {
+      if (boss.subCount > 0) {
+        boss.subCount--;
+        mcPuff(sim, boss.x, boss.y);
+        if (!mcBlinkToMark(boss, sim)) return;
+        const a = angleBetween(boss.x, boss.y, p.x, p.y);
+        boss.lines.push({ x0: boss.x, y0: boss.y, x1: boss.x + Math.cos(a) * MC_LINE_LEN, y1: boss.y + Math.sin(a) * MC_LINE_LEN, lit: 0, done: false });
+        boss.subTimer = boss.phase === 1 ? 0.42 : 0.32;
+      } else {
+        boss.state = 'lines_fire';
+        boss.subTimer = 0.35;
+      }
+    }
+    boss.telegraph = { kind: 'cuelines', lines: boss.lines };
+    return;
+  }
+
+  if (boss.state === 'lines_fire') {
+    boss.telegraph = { kind: 'cuelines', lines: boss.lines };
+    boss.subTimer -= dt;
+    if (boss.subTimer > 0) return;
+    const line = boss.lines.find((l) => !l.done);
+    if (!line) {
+      boss.lines = [];
+      mcRest(boss, 0.9);
+      return;
+    }
+    line.done = true;
+    line.lit = 0.16;
+    boss.subTimer = boss.phase === 1 ? 0.3 : 0.22;
+    sim.sfx.ricochet(2);
+    const dx = line.x1 - line.x0;
+    const dy = line.y1 - line.y0;
+    const k = Math.max(0, Math.min(1, ((p.x - line.x0) * dx + (p.y - line.y0) * dy) / (dx * dx + dy * dy)));
+    if (distBetween(p.x, p.y, line.x0 + dx * k, line.y0 + dy * k) <= p.r + 3) sim.hurtPlayer(1, line.x0, line.y0, boss, null);
+    return;
+  }
+
+  // WHICH MARK?: three of her, one real. Only the real one is in the light.
+  if (boss.state === 'monte_wind') {
+    mcVanish(boss, sim);
+    boss.stateTimer -= dt;
+    if (boss.stateTimer > 0) return;
+    const spots = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 3).map((i) => boss.marks[i]);
+    mcAppear(boss, sim, spots[0][0], spots[0][1]);
+    boss.doubles = spots.slice(1).map(([x, y]) => {
+      const d = makeEnemy('cueDouble', x, y);
+      sim.enemies.push(d);
+      mcPuff(sim, x, y);
+      return d;
+    });
+    boss.monteHp = boss.hp;
+    boss.state = 'monte';
+    boss.stateTimer = boss.phase === 1 ? 1.5 : 1.15;
+    return;
+  }
+
+  if (boss.state === 'monte') {
+    boss.stateTimer -= dt;
+    if (boss.hp < boss.monteHp) {
+      mcClearTricks(boss, sim);
+      boss.state = 'exposed';
+      boss.stateTimer = 2.2;
+      boss.exposedTimer = 2.2;
+      boss.spellTitle = null;
+      sim.j.floatText(boss.x, boss.y - 22, 'CAUGHT!', '#ffcb47', 0.9, { kind: 'word' });
+      sim.sfx.bossBreak();
+      return;
+    }
+    // hit a fake and it bursts
+    boss.doubles = boss.doubles.filter((d) => {
+      if (d.hp > 0) return true;
+      mcRing(sim, d.x, d.y, 10, Math.random(), 70);
+      return false;
+    });
+    if (boss.stateTimer > 0) return;
+    for (const from of [boss, ...boss.doubles]) {
+      const aim = angleBetween(from.x, from.y, p.x, p.y);
+      for (let i = -1; i <= 1; i++) {
+        sim.slugs.push(makeSlug({
+          x: from.x + Math.cos(aim) * 12, y: from.y + Math.sin(aim) * 12,
+          vx: Math.cos(aim + i * 0.3) * 105, vy: Math.sin(aim + i * 0.3) * 105,
+          team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: boss.phase === 2 && i === 0
+        }));
+      }
+    }
+    sim.sfx.shot();
+    mcClearTricks(boss, sim);
+    mcRest(boss, 0.9);
+    return;
+  }
+
+  // CURTAIN CALL: a ring of shot from every mark she blinks to, with two parry orbs
+  if (boss.state === 'curtain_wind') {
+    boss.stateTimer -= dt;
+    boss.telegraph = { kind: 'ring', x: boss.x, y: boss.y, r: 26, progress: 1 - Math.max(0, boss.stateTimer) / 0.55, flash: boss.stateTimer <= 0.14 };
     if (boss.stateTimer <= 0) {
-      boss.state = 'lights_fire';
+      boss.state = 'curtain';
+      boss.subCount = 6;
       boss.subTimer = 0;
     }
     return;
   }
 
-  if (boss.state === 'lights_fire') {
+  if (boss.state === 'curtain') {
     boss.subTimer -= dt;
-    if (boss.subTimer <= 0 && boss.subCount > 0) {
-      boss.subCount--;
-      if (boss.phase === 1) {
-        mcSpawnEastWall(sim, boss.subCount === 1 ? boss.openSlots : mcPickOpenSlots(9, 2), 118);
-        boss.subTimer = 0.9;
-      } else {
-        if (boss.subCount === 1) {
-          mcSpawnEastWall(sim, boss.openSlots, 118);
-          boss.subTimer = 1.0;
-        } else {
-          mcSpawnNorthWall(sim, boss.openSlotsNorth, 126);
-          boss.subTimer = 0.8;
-        }
-      }
-      if (boss.subCount <= 0) {
-        boss.state = 'mark_idle';
-        boss.stateTimer = 0.9;
-      }
+    if (boss.subTimer > 0) return;
+    if (boss.subCount <= 0) {
+      mcRest(boss, 1.1);
+      return;
     }
-    return;
-  }
-
-  // CURTAIN CALL (Phase 2 Touhou Movement Spell Card + Soloist Parry Orb!)
-  if (boss.state === 'spiral_wind') {
-    const cx = 160;
-    const cy = 102;
-    const d = distBetween(boss.x, boss.y, cx, cy);
-    if (d > 4) {
-      const a = angleBetween(boss.x, boss.y, cx, cy);
-      boss.vx = Math.cos(a) * Math.min(260, d * 5);
-      boss.vy = Math.sin(a) * Math.min(260, d * 5);
-    } else {
-      boss.vx = 0; boss.vy = 0;
-    }
-    boss.stateTimer -= dt;
-    boss.telegraph = { kind: 'ring', x: cx, y: cy, r: 42, progress: 1 - Math.max(0, boss.stateTimer) / 0.55, flash: boss.stateTimer <= 0.14 };
-    if (boss.stateTimer <= 0) {
-      boss.x = cx; boss.y = cy; boss.vx = 0; boss.vy = 0;
-      boss.state = 'spiral_fire';
-      boss.stateTimer = 3.2;
-      boss.spiralTimer = 0;
-      boss.soloistFired = false;
-      boss.soloistCount = 0;
-    }
-    return;
-  }
-
-  if (boss.state === 'spiral_fire') {
-    boss.stateTimer -= dt;
-    boss.spiralAngle += 2.1 * dt;
-    boss.spiralTimer -= dt;
-    if (boss.spiralTimer <= 0) {
-      boss.spiralTimer = 0.17;
-      for (let arm = 0; arm < 2; arm++) {
-        const a1 = boss.spiralAngle + arm * Math.PI;
-        const a2 = -boss.spiralAngle * 0.85 + arm * Math.PI + 0.6;
-        sim.slugs.push(makeSlug({
-          x: boss.x + Math.cos(a1) * 12, y: boss.y + Math.sin(a1) * 12,
-          vx: Math.cos(a1) * 62, vy: Math.sin(a1) * 62,
-          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true, heavy: arm === 1
-        }));
-        sim.slugs.push(makeSlug({
-          x: boss.x + Math.cos(a2) * 12, y: boss.y + Math.sin(a2) * 12,
-          vx: Math.cos(a2) * 62, vy: Math.sin(a2) * 62,
-          r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.5, isCurtain: true, heavy: true
-        }));
-      }
-      sim.sfx.shot();
-    }
-    // Fire 2 gleaming brass-white Soloist Parry Orbs during Curtain Call!
-    if (
-      ((boss.soloistCount || 0) === 0 && boss.stateTimer <= 2.2) ||
-      (boss.soloistCount === 1 && boss.stateTimer <= 1.1)
-    ) {
-      boss.soloistCount = (boss.soloistCount || 0) + 1;
-      boss.soloistFired = true;
+    boss.subCount--;
+    mcPuff(sim, boss.x, boss.y);
+    if (!mcBlinkToMark(boss, sim)) return;
+    mcRing(sim, boss.x, boss.y, 14, boss.subCount * 0.22, 64, 3);
+    if (boss.subCount === 3 || boss.subCount === 1) {
       const aim = angleBetween(boss.x, boss.y, p.x, p.y);
       sim.slugs.push(makeSlug({
         x: boss.x + Math.cos(aim) * 12, y: boss.y + Math.sin(aim) * 12,
@@ -534,147 +570,7 @@ export function updateMissCue(boss, sim, dt) {
         r: 4.5, team: 'e', dmg: 1, col: '#ffcb47', life: 4.0, isSoloist: true
       }));
       sim.j.floatText(boss.x, boss.y - 20, 'PARRY ORB!', '#ffcb47', 0.72, { kind: 'word' });
-      sim.sfx.ricochet(2);
     }
-    if (boss.stateTimer <= 0) {
-      boss.danmakuActive = false;
-      boss.spellTitle = null;
-      boss.state = 'mark_idle';
-      boss.stateTimer = 1.1;
-    }
-    return;
-  }
-
-  // PLACES! (V-shaped dash through player's spot to lit mark!)
-  if (boss.state === 'places_wind') {
-    boss.stateTimer -= dt;
-    const maxT = boss.phase === 1 ? 0.5 : 0.4;
-    const dest = boss.marks[boss.nextMarkIdx];
-    boss.telegraph = {
-      kind: 'v_dash',
-      x0: boss.x, y0: boss.y,
-      x1: boss.dashMidX, y1: boss.dashMidY,
-      x2: dest[0], y2: dest[1],
-      progress: 1 - Math.max(0, boss.stateTimer) / maxT,
-      flash: boss.stateTimer <= 0.12
-    };
-    if (boss.stateTimer <= 0) {
-      boss.state = 'places_dash';
-      boss.dashLeg = 0;
-      boss.stateTimer = 0.75;
-      boss.attackHit = false;
-      sim.sfx.dash(1);
-    }
-    return;
-  }
-
-  if (boss.state === 'places_dash') {
-    const dest = boss.marks[boss.nextMarkIdx];
-    const tx = boss.dashLeg === 0 ? boss.dashMidX : dest[0];
-    const ty = boss.dashLeg === 0 ? boss.dashMidY : dest[1];
-    const ang = angleBetween(boss.x, boss.y, tx, ty);
-    boss.vx = Math.cos(ang) * 300;
-    boss.vy = Math.sin(ang) * 300;
-    boss.stateTimer -= dt;
-
-    if (!boss.attackHit && distBetween(boss.x, boss.y, p.x, p.y) <= boss.r + p.r + 2) {
-      boss.attackHit = true;
-      sim.hurtPlayer(1, boss.x, boss.y, boss, null);
-    }
-    if (distBetween(boss.x, boss.y, tx, ty) <= 12) {
-      if (boss.dashLeg === 0) {
-        boss.dashLeg = 1;
-        boss.stateTimer = 0.75;
-      } else {
-        boss.x = dest[0]; boss.y = dest[1];
-        boss.vx = 0; boss.vy = 0;
-        mcAdvanceMark(boss);
-        if (boss.dashChainLeft > 0) {
-          boss.dashChainLeft--;
-          boss.state = 'places_wind';
-          boss.stateTimer = 0.4;
-          boss.dashMidX = p.x;
-          boss.dashMidY = p.y;
-          boss.attackHit = false;
-        } else {
-          boss.state = 'mark_idle';
-          boss.stateTimer = 1.05;
-        }
-      }
-    } else if (boss.stateTimer <= 0) {
-      boss.vx = 0; boss.vy = 0;
-      boss.state = 'mark_idle';
-      boss.stateTimer = 1.0;
-    }
-    return;
-  }
-
-  // STRIKE THE SET! (pulls idle objects >1.0s; pulling a Chip-Mine wrecks the move!)
-  if (boss.state === 'suction') {
-    boss.stateTimer -= dt;
-    boss.telegraph = { kind: 'suction', x: boss.x, y: boss.y, r: 90, progress: 1 - Math.max(0, boss.stateTimer) / 1.2 };
-
-    // Mines pulled into her wreck the move & put her OFF BOOK!
-    for (let i = 0; i < sim.traps.length; i++) {
-      const tr = sim.traps[i];
-      if (tr.detonateTimer >= 0) continue;
-      const d = distBetween(boss.x, boss.y, tr.x, tr.y);
-      if (d <= 95) {
-        const a = angleBetween(tr.x, tr.y, boss.x, boss.y);
-        tr.x += Math.cos(a) * 70 * dt;
-        tr.y += Math.sin(a) * 70 * dt;
-        if (d <= 18) {
-          sim.fx.queueTrapDetonation(tr, true, 0);
-          mcPutOffBook(boss, sim, 'SET WRECKED!');
-          return;
-        }
-      }
-    }
-
-    if (boss.suctionEaten < 3) {
-      for (let i = sim.needles.length - 1; i >= 0; i--) {
-        const n = sim.needles[i];
-        if (n.mode === 'lance' || n.mode === 'mantle' || (n.maxLife - n.life) < 1.0) continue;
-        const d = distBetween(boss.x, boss.y, n.x, n.y);
-        if (d <= 110) {
-          const a = angleBetween(n.x, n.y, boss.x, boss.y);
-          n.x += Math.cos(a) * 70 * dt;
-          n.y += Math.sin(a) * 70 * dt;
-          if (d <= 14 && boss.suctionEaten < 3) {
-            boss.suctionEaten++;
-            sim.needles.splice(i, 1);
-            const ret = angleBetween(boss.x, boss.y, p.x, p.y);
-            sim.slugs.push(makeSlug({
-              x: boss.x, y: boss.y, vx: Math.cos(ret) * 110, vy: Math.sin(ret) * 110,
-              team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: true
-            }));
-          }
-        }
-      }
-      for (let i = sim.slugs.length - 1; i >= 0; i--) {
-        const s = sim.slugs[i];
-        if (s.team !== 'p' || s.boosted || s.isShrapnel || (s.maxLife - s.life) < 1.0) continue;
-        const d = distBetween(boss.x, boss.y, s.x, s.y);
-        if (d <= 110) {
-          const a = angleBetween(s.x, s.y, boss.x, boss.y);
-          s.x += Math.cos(a) * 70 * dt;
-          s.y += Math.sin(a) * 70 * dt;
-          if (d <= 14 && boss.suctionEaten < 3) {
-            boss.suctionEaten++;
-            sim.slugs.splice(i, 1);
-            const ret = angleBetween(boss.x, boss.y, p.x, p.y);
-            sim.slugs.push(makeSlug({
-              x: boss.x, y: boss.y, vx: Math.cos(ret) * 110, vy: Math.sin(ret) * 110,
-              team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: true
-            }));
-          }
-        }
-      }
-    }
-
-    if (boss.stateTimer <= 0) {
-      boss.state = 'mark_idle';
-      boss.stateTimer = 1.05;
-    }
+    boss.subTimer = 0.72;
   }
 }
