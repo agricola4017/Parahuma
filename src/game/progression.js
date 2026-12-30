@@ -37,7 +37,7 @@ export const PERSONA_LORE = {
     introRole: 'Box Office ([2:RIG])',
     qName: '[2:RIG] [K:Q] Loaded Dice',
     qDiagram: 'jackpot',
-    qDesc: 'Lands a die at your cursor. Press [K:Q] again to stop the roll.',
+    qDesc: 'Lands a die at your cursor. [K:Q] sets the roll; only a set die goes off.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
     lmbDesc: 'Shoot, then punch or slice the bullet.',

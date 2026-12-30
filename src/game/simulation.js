@@ -119,7 +119,8 @@ export const WEB_SHOOT = 0.07;
 const WEB_REEL = 0.16;
 // A parked Loaded Die turns slowly enough to read. Press Q again to stop it where you want.
 const DIE_FACE_SECONDS = 0.22;
-const DIE_PARK_SECONDS = 2.6;
+const DIE_PARK_SECONDS = 4;
+const DIE_SET_SECONDS = 3; // how long a set die waits for a partner before cracking itself
 // VON's extending gauntlet
 const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
@@ -1605,7 +1606,7 @@ export class GameSimulation {
         sl.hangPhase = 'hover'; sl.hangTimer = 1.8;
         this.slugs.push(sl);
       } else if (item.kind === 'die') {
-        this.dice.push(makeDie({ x: pt.x, y: pt.y, vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, life: 3.2 }));
+        this.dice.push({ ...makeDie({ x: pt.x, y: pt.y, vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, life: 3.2 }), set: true });
       }
     }
     e.carriedItems.length = 0;
@@ -1616,7 +1617,7 @@ export class GameSimulation {
     const hrLv = getRelicLevel(this.run.relics, 'high_roller');
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      if (die.cracked) continue;
+      if (die.cracked || !die.set) continue;
       if (circleHitsArc(die.x, die.y, die.r + 5, ox, oy, angle, radius + 6, spread)) {
         if (hrLv >= 1 && !die.highRoller) {
           die.highRoller = true;
@@ -2203,7 +2204,14 @@ export class GameSimulation {
   stopDice() {
     const parked = this.dice.filter((d) => d.parked && !d.cracked);
     if (!parked.length) return false;
-    for (const die of parked) die.life = 0; // cracks this step, on its current face
+    for (const die of parked) {
+      if (die.set) { die.life = 0; continue; } // cracks this step, on the face it was set to
+      die.set = true;
+      die.locked = true;
+      die.life = DIE_SET_SECONDS;
+      this.j.addRing(die.x, die.y, 16, '#ffcb47', 0.25);
+      this.j.floatText(die.x, die.y - 16, 'SET!', '#ffcb47', 0.6, { kind: 'word' });
+    }
     this.sfx.card();
     return true;
   }
@@ -3119,13 +3127,17 @@ export class GameSimulation {
           if (distBetween(die.x, die.y, e.x, e.y) <= die.r + e.r + 2) {
             hitBody = true;
             // a die thrown into someone hits like a chip
-            if (!die.highRoller) this.damageEnemy(e, this.getActivePersona().primary.slugDmg || 13, die.vx * 0.15, die.vy * 0.15, { col: '#5ee0a8' });
+            if (!die.highRoller && die.set) this.damageEnemy(e, this.getActivePersona().primary.slugDmg || 13, die.vx * 0.15, die.vy * 0.15, { col: '#5ee0a8' });
             break;
           }
         }
       }
       if (bounced) { die.bounces++; this.sfx.dice(die.bounces); }
-      if (hitBody || die.sideBetTrigger || (die.highRoller && bounced) || die.life <= 0 || die.bounces >= die.maxBounces || (!die.parked && Math.hypot(die.vx, die.vy) < 18)) {
+      if (!die.set) {
+        if (die.life <= 0) { this.j.spark(die.x, die.y, '#8a7a8a', 6, 40, 0.25); this.dice.splice(i, 1); } // never set: it just fizzles
+        continue;
+      }
+      if (die.sideBetTrigger || (die.highRoller && (hitBody || bounced)) || die.life <= 0 || (!die.parked && (die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18))) {
         const jp = this.fx.crackLoadedDie(
           die, !!(die.highRoller || die.sideBetTrigger), this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),

@@ -739,11 +739,12 @@ export class GameRenderer {
     for (const die of sim.dice) {
       if (!die.parked) continue;
       const [word, col] = die.face >= 5 ? ['JACKPOT', '#ffcb47'] : die.face >= 3 ? ['3 CHIPS', rig] : ['MINE', '#dfa43a'];
+      if (die.set) pxEllipseRing(ctx, die.x * RND_SCALE, die.y * RND_SCALE, 17, 17, '#ffcb47');
       const x = die.x * RND_SCALE; const y = die.y * RND_SCALE + 24;
       pxRect(ctx, x - 34, y, 68, 24, PAL.ink);
       pxStrokeRect(ctx, x - 34, y, 68, 24, col);
       rndHudText(ctx, word, x, y + 3, col, 10, 'center', null);
-      rndHudText(ctx, 'Q: STOP', x, y + 14, '#c9b6c6', 8, 'center', null);
+      rndHudText(ctx, die.set ? 'Q: CRACK' : 'Q: SET', x, y + 14, '#c9b6c6', 8, 'center', null);
     }
     for (const e of sim.enemies) {
       if (e.isDummy) continue;

@@ -615,6 +615,7 @@ export class InteractionSystem {
       let bestDieD = Infinity;
       for (let i = 0; i < dice.length; i++) {
         const die = dice[i];
+        if (!die.set) continue;
         if (die.cracked) continue;
         const d = distBetween(end.x, end.y, die.x, die.y);
         if (d <= 175 && d < bestDieD) { bestDieD = d; bestDie = die; }
@@ -682,18 +683,18 @@ export class InteractionSystem {
     const added = [];
     for (let i = dice.length - 1; i >= 0; i--) {
       const die = dice[i];
-      if (die.cracked || die.isSplit) continue;
+      if (die.cracked || die.isSplit || !die.set) continue;
       if (!circleHitsArc(die.x, die.y, die.r + 4, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       const key = `split_${die.id}`;
       const minFace = spLv >= 2 ? 4 : 1;
       for (let k = 0; k < 2; k++) {
         const a = arcAngle + (k === 0 ? -0.42 : 0.42);
         const f = minFace + Math.floor(Math.random() * (7 - minFace));
-        added.push(makeDie({
+        added.push({ set: true, ...makeDie({
           x: die.x, y: die.y,
           vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
           life: 3.2, face: f, isSplit: true, sharedPayoffKey: key, noMine: k === 1, comped: k === 1 || !!die.comped
-        }));
+        }) });
       }
       dice.splice(i, 1);
       splits++;
