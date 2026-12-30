@@ -34,6 +34,7 @@ import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodg
 export const COUNTER_ACTIVE = 0.22;
 export const COUNTER_WHIFF = 0.36;
 export const COUNTER_COOLDOWN = 0.48;
+export const VIOLET_COUNTER_COOLDOWN = 3.0; // turning a violet orb costs you the parry for a while
 
 const ENCORE_REWARDS = {
   slice: 4,
@@ -123,6 +124,7 @@ const DIE_PARK_SECONDS = 2.6;
 const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
+const BOSS_HEAL = 2;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -499,6 +501,12 @@ export class GameSimulation {
       }
     }
     this.stageBanner = { text: sceneCfg.shortLabel, timer: 1.6, max: 1.6 };
+    // a breather before the main event
+    if (this.mode === 'run' && sceneCfg.isBossScene && p.hp < p.maxHp) {
+      const healed = Math.min(BOSS_HEAL, p.maxHp - p.hp);
+      p.hp += healed;
+      this.stageBanner.sub = `CATCH YOUR BREATH: +${healed} ${healed === 1 ? 'HEART' : 'HEARTS'}`;
+    }
     if (this.started) {
       const cleanTitle = String(sceneCfg.title || sceneCfg.shortLabel || '')
         .replace(/^Scene\s+[^—]+—\s*/i, '')
@@ -1196,7 +1204,7 @@ export class GameSimulation {
   tryTriggerCounter(sourceX, sourceY, attackerEnemy = null, projectile = null) {
     const p = this.player;
     if (p.ctrActive <= 0) return false;
-    if ((projectile && projectile.heavy) || (attackerEnemy && attackerEnemy.kind === 'brute')) {
+    if (attackerEnemy && attackerEnemy.kind === 'brute') {
       p.ctrActive = 0;
       this.j.floatText(p.x, p.y - 26, "CAN'T PARRY!", '#c77dff', 0.7, { kind: 'word' });
       return false;
@@ -1222,8 +1230,9 @@ export class GameSimulation {
     // 360° 52px Counter-Nova: reflect EVERY enemy bullet nearby for 14 damage!
     const reflectedIds = new Set();
     let reflectedCount = 0;
+    let turnedViolet = false;
     const reflectSlug = (s, aimX, aimY) => {
-      if (!s || s.heavy || reflectedIds.has(s.id)) return;
+      if (!s || reflectedIds.has(s.id)) return;
       reflectedIds.add(s.id);
       const ang = (aimX != null && aimY != null)
         ? angleBetween(p.x, p.y, aimX, aimY)
@@ -1234,6 +1243,8 @@ export class GameSimulation {
       s.vy = Math.sin(ang) * speed;
       s.dmg = 14; s.col = '#5ee0a8'; s.life = 2.0;
       s.hanging = false; s.hangPhase = 'none'; s.countered = true; s.isCurtain = false;
+      if (s.heavy) turnedViolet = true;
+      s.heavy = false; // it is yours now, and looks it
       s.hitIds.clear();
       reflectedCount++;
     };
@@ -1246,7 +1257,10 @@ export class GameSimulation {
       }
     }
 
+    if (turnedViolet) p.ctrCd = VIOLET_COUNTER_COOLDOWN;
+
     this.j.addRing(p.x, p.y, 52, '#5ee0a8', 0.28);
+    if (turnedViolet) this.j.addRing(p.x, p.y, 40, '#c77dff', 0.34);
     this.j.addRing(p.x, p.y, 28, '#ffcb47', 0.26);
     this.j.addBurst('counterFlash', p.x, p.y, 0.28, 1);
     this.j.spark(p.x, p.y, '#ffcb47', 14, 102, 0.32);
@@ -2540,7 +2554,7 @@ export class GameSimulation {
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;
-      this.stageBanner = { text: 'VIOLET = DODGE!', sub: 'NO PARRY, SLASH OR PUNCH', timer: 2.2, max: 2.2 };
+      this.stageBanner = { text: 'VIOLET ORB!', sub: isCounterUnlocked(this.prog) ? 'NO SLASH OR PUNCH: DODGE OR PARRY' : 'NO SLASH OR PUNCH: DODGE IT', timer: 2.2, max: 2.2 };
     }
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
 

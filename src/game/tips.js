@@ -25,7 +25,7 @@ const FOES = {
     ['Punch them into each other with [3:VON] [K:LMB].', 'von']
   ] },
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
-    ['Violet orbs cannot be slashed, punched or parried: step around them.'],
+    ['Violet orbs cannot be slashed or punched: step around them or [K:Shift] parry.'],
     ['Slash the red tickets back with [1:SNIP] [K:LMB].', 'snip'],
     ['Punch a ticket with [3:VON] [K:LMB] to send it back as a rail shot.', 'von'],
     ['[K:Shift] reflects red tickets near you.', 'parry'],
@@ -41,7 +41,7 @@ const FOES = {
     ['[K:Shift] into the flurry to stun it.', 'parry']
   ] },
   curtainPuller: { name: 'CURTAIN PULLER', why: 'Sweeping bullet walls with two gaps.', tips: [
-    ['Find the two open lanes as the warning appears. Violet slots cannot be parried.'],
+    ['Find the two open lanes as the warning appears.'],
     ['Kill the Puller first: it hugs the east wall.']
   ] },
   panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
@@ -56,8 +56,8 @@ const FOES = {
     ['Once her cards are gone she is exposed: save your big combos for then.']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
-    ['Violet spiked orbs are dodge-only: move or [K:Space] dash.'],
-    ['[K:Shift] reflects red bullets around you.', 'parry'],
+    ['Violet spiked orbs cannot be slashed or punched: move or [K:Space] dash.'],
+    ['[K:Shift] reflects bullets around you. A violet one leaves it cooling for longer.', 'parry'],
     ['Slash bullets back with [1:SNIP] [K:LMB].', 'snip'],
     ['Punch bullets with [3:VON] [K:LMB] to send them back.', 'von'],
     ['Hold [K:Space] dashes for the walls, not for moving around.']

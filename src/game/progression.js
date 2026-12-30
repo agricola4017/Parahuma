@@ -120,8 +120,8 @@ export const COMBO_CODEX = {
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
     how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
-    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby red bullets (14!), never violet ones, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
-    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby red bullets (14!), never violet ones, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -467,7 +467,7 @@ export function unlockCounterMilestone(prog) {
         name: 'Timing Counter [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby red bullets (14!), never violet ones, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
+        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
       }
     ],
     nextStep: 'scene_1_2'
@@ -514,7 +514,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'counter',
       badge: 'BONUS UNLOCK',
       name: 'Timing Counter [K:Shift]',
-      desc: 'Tap just before a hit. Violet bullets can\'t be parried.',
+      desc: 'Tap just before a hit. Violet orbs work too, at a long cooldown.',
       diagram: 'counter',
       accent: '#5ee0a8'
     };

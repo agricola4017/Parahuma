@@ -61,7 +61,7 @@
 * **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics Knife Fan, Scatter Charge and Hooked Line upgrade Carve, Boom and Bank-shot.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
-* **Violet bullets** and the Brute can't be parried: dodge them.
+* **Violet bullets** can't be slashed or punched: dodge them, or parry with `Shift` at the price of a 3s cooldown. The Brute can't be parried.
 * **Punish:** melee into a recovering elite does `1.75x`.
 * **Input queue:** a press up to `0.3s` early fires as soon as it can.
 * **Phrases:** chain payoffs across characters without repeating the last two moves (`2.5s` window, rank `4` max) for more spell damage and faster cooldowns. Getting hit drops it.

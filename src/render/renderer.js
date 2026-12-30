@@ -1650,7 +1650,7 @@ export class GameRenderer {
         }
       }
       if (s.heavy) {
-        // Violet spiked diamond: DODGE ONLY. Different shape as well as colour.
+        // Violet spiked diamond: no slash or punch. Different shape as well as colour.
         const spin = Math.floor(sim.time * 10 + s.id) % 2;
         for (let row = -5; row <= 5; row++) pxRect(ctx, sx - (5 - Math.abs(row)) - 1, sy + row, (5 - Math.abs(row)) * 2 + 3, 1, PAL.ink);
         for (let row = -4; row <= 4; row++) pxRect(ctx, sx - (4 - Math.abs(row)), sy + row, (4 - Math.abs(row)) * 2 + 1, 1, '#a855f7');

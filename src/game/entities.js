@@ -229,7 +229,7 @@ export function makeSlug(opts) {
     vx: opts.vx,
     vy: opts.vy,
     r: opts.r ?? (opts.heavy ? 4.5 : 3.5),
-    heavy: !!opts.heavy, // violet: dodge only (no parry, slash, punch or steal)
+    heavy: !!opts.heavy, // violet: no slash, punch or steal; dodge it or Shift-parry it
     team: opts.team || 'p',
     dmg: opts.dmg ?? 6,
     col: opts.col || '#5ee0a8',
