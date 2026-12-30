@@ -146,7 +146,7 @@ const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
 const TIP_SECONDS = 7;
-const ULT_HOLD = 2; // covers the last cards and blows still landing
+export const ULT_COOLDOWN = 20; // seconds after an ultimate ends before R works again
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
@@ -770,6 +770,11 @@ export class GameSimulation {
 
   tryUseEncore() {
     const p = this.player;
+    if (p.ultHold > 0) {
+      this.j.floatText(p.x, p.y - 19, `R IN ${Math.ceil(p.ultHold)}s`, '#e8432e', 0.6, { kind: 'word' });
+      this.sfx.whiff();
+      return false;
+    }
     if (p.encore < p.maxEncore) {
       this.j.floatText(p.x, p.y - 19, 'NEED ENCORE', '#e8432e', 0.45, { kind: 'word' });
       this.sfx.whiff();
@@ -4095,10 +4100,10 @@ export class GameSimulation {
     updateHouseRule(this, dt);
     updateDeck(this, dt);
     updatePattern(this, dt);
-    // An ultimate can't charge the next one: no Encore while it runs, or for a moment after.
+    // An ultimate can't charge the next one, and R then cools down.
     const pl = this.player;
-    if (pl.deck > 0 || pl.pattern > 0 || pl.barrageTicks > 0) pl.ultHold = ULT_HOLD;
-    if (pl.ultHold > 0) { pl.ultHold -= dt; pl.encore = 0; }
+    if (pl.deck > 0 || pl.pattern > 0 || pl.barrageTicks > 0) { pl.ultHold = ULT_COOLDOWN; pl.encore = 0; }
+    else if (pl.ultHold > 0) pl.ultHold -= dt;
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)

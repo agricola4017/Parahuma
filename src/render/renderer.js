@@ -2376,7 +2376,7 @@ export class GameRenderer {
 
     const rUnlocked = isSlotUnlocked(sim.prog, 'r');
     const encPct = Math.max(0, Math.min(1, p.encore / p.maxEncore));
-    const encReady = encPct >= 1;
+    const encReady = encPct >= 1 && !(p.ultHold > 0);
     if (!rUnlocked) {
       pxRect(ctx, 68, 33, 124, 15, '#1d1520');
       pxStrokeRect(ctx, 68, 33, 124, 15, '#3b2b3d');
@@ -2389,7 +2389,7 @@ export class GameRenderer {
         pxRect(ctx, 70, 35, fw, 11, encReady ? (Math.floor(sim.time * 12) % 2 === 0 ? PAL.brassLight : PAL.magenta) : PAL.plumLight);
         if (fw > 6) pxRect(ctx, 70, 35, fw, 2, encReady ? '#ffffff' : PAL.brassLight);
       }
-      rndHudText(ctx, `${Math.round(p.encore)}`, 119, 36, '#fff6e5', 9, 'center', PAL.ink);
+      rndHudText(ctx, p.ultHold > 0 ? `${Math.round(p.encore)}  R IN ${Math.ceil(p.ultHold)}s` : `${Math.round(p.encore)}`, 119, 36, '#fff6e5', 9, 'center', PAL.ink);
       rndHudText(ctx, encReady ? 'R!' : 'R', 184, 35, encReady ? PAL.brassLight : '#7a687c', 11, 'center', null);
     }
 
@@ -2667,7 +2667,7 @@ export class GameRenderer {
       }
       const isUlt = sk === 'r';
       const cd = isUlt ? 0 : p.cds[per.id][sk];
-      const ready = isUlt ? p.encore >= p.maxEncore : cd <= 0;
+      const ready = isUlt ? p.encore >= p.maxEncore && !(p.ultHold > 0) : cd <= 0;
 
       if (!isUlt && cd > 0) {
         const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, cd / sp.cd)));
