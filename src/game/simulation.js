@@ -1425,6 +1425,8 @@ export class GameSimulation {
     if (!(e.ghostHp > e.hp) || this.comboTimer <= 0) e.ghostHp = e.hp;
     const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
     if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
+    if (this.comboTimer <= 0) { e.comboDmg = 0; e.comboHits = 0; }
+    if (landed > 0) { e.comboDmg = (e.comboDmg || 0) + landed; e.comboHits = (e.comboHits || 0) + 1; e.comboAt = this.time; }
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
     if (!e.isDummy && finalDmg > 0) {
       this.run.dmgDealt = (this.run.dmgDealt || 0) + finalDmg;
@@ -1510,6 +1512,8 @@ export class GameSimulation {
       }
     } else if (e.hp <= 0 && !e.isDummy) {
       this.run.kills = (this.run.kills || 0) + 1;
+      // the tally would vanish with them, so leave it behind
+      if (e.comboHits > 1) this.j.floatText(e.x, e.y - e.r - 14, `${Math.round(e.comboDmg)} DMG`, '#ffcb47', 0.8, { kind: 'word' });
       this.j.spark(e.x, e.y, '#ff3d9a', 12, 74, 0.34);
       this.j.bump(2.4, 0.02);
     }
@@ -1780,6 +1784,7 @@ export class GameSimulation {
       }
     }
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
+    for (const e of this.enemies) { e.comboDmg = 0; e.comboHits = 0; }
     p.hitFx = 0.45; p.hitDmg = dmg;
     p.phraseTimer = 0; // getting hit drops the phrase
     this.j.addRing(p.x, p.y, 30, '#ffffff', 0.22);
@@ -3099,7 +3104,7 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       startPattern(this, bonus);
-      this.j.floatText(p.x, p.y - 24, 'DASH TO DRAW, R TO CUT!', '#ff3d9a', 1.2, { kind: 'word' });
+      this.j.floatText(p.x, p.y - 24, 'RUN A LOOP AROUND THEM!', '#ff3d9a', 1.2, { kind: 'word' });
     } else if (per.id === 'rig') {
       startDeck(this, bonus);
       for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
@@ -3385,7 +3390,6 @@ export class GameSimulation {
         furyBeat(this, this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim));
         p.punchAnim = 0.14; p.punchSide = p.barrageTicks % 2;
         const a = this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim);
-        this.j.addSlash(p.x, p.y, a, 36, 1.38, '#ffcb47', 0.14, false, this.countMantleNeedles() > 0 ? 'vonMantleFist' : 'vonFist', p.barrageTicks % 2 === 0);
         this.sfx.punch();
         for (const e of this.enemies) {
           if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, a, 38, 1.4)) {
@@ -4001,16 +4005,10 @@ export class GameSimulation {
           const s = this.slugs[k];
           if (!s || s.isShrapnel || s.isSoloist) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            const violet = s.heavy && s.team === 'e';
+            if (s.heavy && s.team === 'e') continue; // violet passes straight through a pin
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
               const rmIdx = this.slugs.indexOf(s);
               if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
-              // a pin can still turn a violet orb, but it breaks doing it
-              if (violet) {
-                this.needles.splice(i, 1);
-                this.j.floatText(n.x, n.y - 12, 'PIN SNAPPED!', '#c77dff', 0.6, { kind: 'word' });
-                break;
-              }
             }
           }
         }

@@ -1,5 +1,8 @@
 // Drawing for Sovereign Barrage: the violet twin and the storm of fists from both sides.
-import { pxEllipse, pxEllipseRing, pxLine } from './pixels.js';
+import { PUNCH_SECONDS } from '../game/fury.js';
+import { ARENA } from '../game/world.js';
+import { PAL } from './palette.js';
+import { pxEllipse, pxEllipseRing, pxLine, pxRect } from './pixels.js';
 
 const tinted = new WeakMap();
 
@@ -32,23 +35,45 @@ export function drawFuryClone(renderer, ctx, sim, scale) {
   ctx.scale(Math.cos(c.angle) < 0 ? -scale : scale, scale);
   ctx.drawImage(frame, -Math.round(frame.width / 2), -30);
   ctx.restore();
-  const beat = p.punchSide ? 1 : -1;
-  for (const side of [-1, 1]) {
-    const reach = side === beat ? 24 : 12;
-    renderer._drawGauntlet(ctx, gloves[0], x + Math.cos(c.angle) * reach - Math.sin(c.angle) * side * 7, y - 2 + Math.sin(c.angle) * reach + Math.cos(c.angle) * side * 7, c.angle);
-  }
+}
+
+// Under the fighters: the room dims, and coloured floor marks say who is where and who is caught.
+export function drawFuryStage(ctx, sim) {
+  const p = sim.player;
+  if (!(p.barrageTicks > 0)) return;
+  const b = ARENA.bounds;
+  pxRect(ctx, b.x, b.y, b.w, b.h, 'rgba(8,4,16,0.55)');
+  pxEllipse(ctx, p.x, p.y + 8, 15, 7, 'rgba(255,203,71,0.55)');
+  const c = sim.furyClone;
+  if (!c) return;
+  pxEllipse(ctx, c.x, c.y + 8, 15, 7, 'rgba(157,92,255,0.7)');
+  const t = sim.furyTarget;
+  if (!t) return;
+  pxLine(ctx, p.x, p.y + 8, t.x, t.y + 8, '#ffcb47', 2);
+  pxLine(ctx, t.x, t.y + 8, c.x, c.y + 8, '#9d5cff', 2);
+  pxEllipseRing(ctx, t.x, t.y + 6, t.r + 9, Math.round((t.r + 9) * 0.6), '#ffffff', 3, Math.floor(sim.time * 24));
 }
 
 export function drawFuryFists(renderer, ctx, sim) {
-  if (!sim.furyFists || !sim.furyFists.length) return;
   const gloves = renderer.sprites.chars.gauntlets.punch;
-  ctx.save();
-  for (const f of sim.furyFists) {
-    ctx.globalAlpha = Math.min(0.9, f.life / 0.09);
-    const bx = f.x - Math.cos(f.angle) * 16;
-    const by = f.y - Math.sin(f.angle) * 16;
-    pxLine(ctx, bx, by, f.x, f.y, '#ffcb47', 3);
-    renderer._drawGauntlet(ctx, gloves[0], f.x, f.y, f.angle);
+  for (const f of sim.furyPunches || []) {
+    const k = f.t / PUNCH_SECONDS;
+    const go = Math.min(1, k * 1.8); // out fast, then it sits on the hit for a moment
+    const x = f.x + (f.tx - f.x) * go;
+    const y = f.y - 2 + (f.ty - f.y) * go;
+    const col = f.twin ? '#9d5cff' : '#ffcb47';
+    pxLine(ctx, f.x, f.y - 2, x, y, col, 5);
+    pxLine(ctx, f.x, f.y - 2, x, y, '#ffffff', 1);
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(1.25, 1.25);
+    renderer._drawGauntlet(ctx, gloves[0], 0, 0, f.angle);
+    ctx.restore();
+    if (go >= 1) {
+      for (let i = 0; i < 6; i++) {
+        const a = f.angle + (i - 2.5) * 0.55;
+        pxLine(ctx, x + Math.cos(a) * 9, y + Math.sin(a) * 9, x + Math.cos(a) * 17, y + Math.sin(a) * 17, i % 2 ? col : PAL.parchmentHi, 2);
+      }
+    }
   }
-  ctx.restore();
 }

@@ -1,13 +1,13 @@
-// SNIP's CUT TO PATTERN: dash freely, leaving thread behind, then pull it all tight at once.
-// Threads that cross cut harder; whatever the shape encloses gets cut out.
-import { angleBetween, clampVal, distBetween } from '../engine/math.js';
-import { ARENA } from './world.js';
+// SNIP's CUT TO PATTERN: a thread trails him wherever he goes. Run a loop round something and it
+// gets cut out on the spot; R pulls the thread tight early.
+import { angleBetween, distBetween } from '../engine/math.js';
 
 export const PATTERN_SECONDS = 5;
 export const PATTERN_DASH = 1.7; // dashes reach further while drawing
-const LINE_DMG = 16;
-const CROSS_DMG = 9;
-const CUT_OUT_DMG = 26;
+const LINE_DMG = 18;
+const CUT_OUT_DMG = 34;
+const STITCH = 12; // a new point every this many pixels
+const CLOSE = 14; // how near the old thread counts as closing the loop
 const REACH = 7;
 
 const segDist = (x, y, a, b) => {
@@ -36,30 +36,50 @@ export function inPattern(x, y, points) {
   return inside;
 }
 
+const crosses = (a, b, c, d) => {
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+};
+
+// Lay more thread; returns the loop if this stitch just closed one.
 function addPoint(sim, x, y) {
   const pts = sim.threadPoints;
   const last = pts[pts.length - 1];
-  if (last && distBetween(last.x, last.y, x, y) < 12) return;
-  pts.push({ x, y });
-  if (pts.length > 10) pts.shift();
-  sim.j.spark(x, y, '#ff3d9a', 4, 40, 0.2);
+  if (last && distBetween(last.x, last.y, x, y) < STITCH) return null;
+  const q = { x, y };
+  let loop = null;
+  for (let j = 0; j < pts.length - 6 && !loop; j++) {
+    if (distBetween(pts[j].x, pts[j].y, x, y) <= CLOSE || crosses(last, q, pts[j], pts[j + 1])) loop = pts.slice(j);
+  }
+  pts.push(q);
+  if (pts.length > 80) pts.shift();
+  if (loop) loop.push(q);
+  return loop;
+}
+
+// Who the thread would catch if it were pulled right now.
+export function patternCatches(sim) {
+  const p = sim.player;
+  const pts = [...(sim.threadPoints || []), { x: p.x, y: p.y }];
+  const lines = patternLines(pts);
+  return sim.enemies.filter((e) => e.hp > 0 && !e.hidden &&
+    (inPattern(e.x, e.y, pts) || lines.slice(0, pts.length - 1).some(([a, c]) => segDist(e.x, e.y, a, c) <= e.r + REACH)));
 }
 
 export function startPattern(sim, bonus) {
   const p = sim.player;
-  const b = ARENA.bounds;
   p.pattern = PATTERN_SECONDS;
   p.patternBonus = bonus;
-  p.patternDashing = false;
   sim.threadPoints = [];
-  // the first stitch is thrown for you, straight down the aim
   addPoint(sim, p.x, p.y);
-  addPoint(sim, clampVal(p.x + Math.cos(p.aim) * 80, b.x + 4, b.x + b.w - 4), clampVal(p.y + Math.sin(p.aim) * 80, b.y + 4, b.y + b.h - 4));
 }
 
-export function snapPattern(sim) {
+export function snapPattern(sim, loop = null) {
   const p = sim.player;
-  const pts = sim.threadPoints || [];
+  const pts = (sim.threadPoints || []).slice();
+  const last = pts[pts.length - 1];
+  if (last && distBetween(last.x, last.y, p.x, p.y) > 2) pts.push({ x: p.x, y: p.y });
+  const shape = loop || pts;
   p.pattern = 0;
   sim.threadPoints = [];
   const lines = patternLines(pts);
@@ -76,11 +96,10 @@ export function snapPattern(sim) {
   for (const e of sim.enemies.slice()) {
     if (e.hp <= 0 || e.hidden) continue;
     const hits = lines.filter(([a, c]) => segDist(e.x, e.y, a, c) <= e.r + REACH).length;
-    const cutOut = inPattern(e.x, e.y, pts);
+    const cutOut = inPattern(e.x, e.y, shape);
     if (!hits && !cutOut) continue;
-    const dmg = (hits ? LINE_DMG + CROSS_DMG * (hits - 1) : 0) + (cutOut ? CUT_OUT_DMG : 0) + (p.patternBonus || 0);
+    const dmg = (hits ? LINE_DMG : 0) + (cutOut ? CUT_OUT_DMG : 0) + (p.patternBonus || 0);
     if (cutOut) sim.j.floatText(e.x, e.y - 26, 'CUT OUT!', '#ffcb47', 0.9, { kind: 'word' });
-    else if (hits > 1) sim.j.floatText(e.x, e.y - 26, 'CROSS STITCH!', '#ffcb47', 0.8, { kind: 'word' });
     sim.damageEnemy(e, dmg, 0, 0, {
       col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: cutOut ? 30 : 15, ignorePaper: true, tearPage: true, direct: true
     });
@@ -101,10 +120,9 @@ export function updatePattern(sim, dt) {
   const p = sim.player;
   if (!(p.pattern > 0)) return;
   if (sim.getActivePersona().id !== 'snip') { snapPattern(sim); return; }
-  // a knot where each dash starts and where it lands
-  const dashing = p.dashTimer > 0;
-  if (dashing !== p.patternDashing) addPoint(sim, p.x, p.y);
-  p.patternDashing = dashing;
+  const loop = addPoint(sim, p.x, p.y);
+  // closing a loop round someone cuts them out there and then
+  if (loop && sim.enemies.some((e) => e.hp > 0 && !e.hidden && inPattern(e.x, e.y, loop))) return snapPattern(sim, loop);
   p.pattern -= dt;
   if (p.pattern <= 0) snapPattern(sim);
 }

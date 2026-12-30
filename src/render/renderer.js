@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -8,7 +8,7 @@ import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import { drawHouseRule } from './houserules.js';
-import { drawFuryClone, drawFuryFists } from './fury.js';
+import { drawFuryClone, drawFuryFists, drawFuryStage } from './fury.js';
 import { drawDeck } from './deck.js';
 import { drawPattern } from './pattern.js';
 import {
@@ -190,6 +190,7 @@ export class GameRenderer {
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
+    drawFuryStage(ctx, sim);
     drawQueue.sort((a, b) => a.y - b.y);
     for (let i = 0; i < drawQueue.length; i++) drawQueue[i].draw();
     this._drawAimAids(ctx, sim);
@@ -226,6 +227,7 @@ export class GameRenderer {
     // Unshaken native 640x384 floats & HUD drawn AFTER ctx.restore()!
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
+    this._drawComboDamage(ctx, sim);
     this._drawFloatsHiRes(ctx, juice);
     this._drawHitFlash(ctx, sim);
     if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
@@ -1829,7 +1831,7 @@ export class GameRenderer {
     ctx.scale(PLAYER_SCALE, PLAYER_SCALE);
     ctx.translate(-footX, -footY);
 
-    if (per.id === 'von') {
+    if (per.id === 'von' && !(p.barrageTicks > 0)) {
       const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
       const lReach = p.punchSide === 0 && p.punchAnim > 0 ? 14 + punch : -16;
       const lx = p.x + aimX * lReach - perpX * 6;
@@ -1893,7 +1895,7 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    if (per.id === 'von' && !(p.oneHandTimer > 0)) {
+    if (per.id === 'von' && !(p.oneHandTimer > 0) && !(p.barrageTicks > 0)) {
       const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
       const rReach = p.punchSide === 1 && p.punchAnim > 0 ? 15 + punch : 16;
       const rx = p.x + aimX * rReach + perpX * 6;
@@ -2271,6 +2273,21 @@ export class GameRenderer {
     for (const pt of juice.particles) {
       ctx.globalAlpha = Math.max(0, pt.life / pt.max);
       pxRect(ctx, pt.x, pt.y, pt.size, pt.size, pt.col);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // What this combo has done to each foe, over its head: bigger and hotter as it grows.
+  _drawComboDamage(ctx, sim) {
+    if (sim.comboTimer <= 0) return;
+    for (const e of sim.enemies) {
+      if (e.hidden || e.hp <= 0 || !(e.comboHits > 1)) continue;
+      const n = Math.round(e.comboDmg);
+      const pop = Math.max(0, 1 - (sim.time - e.comboAt) / 0.18);
+      const size = Math.round(13 + Math.min(9, n / 14) + pop * 6);
+      const col = pop > 0.6 ? '#ffffff' : (n >= 120 ? '#ff3d9a' : (n >= 60 ? '#ff8a3d' : '#ffcb47'));
+      ctx.globalAlpha = Math.min(1, sim.comboTimer / 0.6);
+      rndHudText(ctx, `${n}`, e.x * RND_SCALE, (e.y - e.r - 17) * RND_SCALE - size * 0.5, col, size, 'center', PAL.ink);
     }
     ctx.globalAlpha = 1;
   }
@@ -2672,13 +2689,16 @@ export class GameRenderer {
       if (!isUlt && cd > 0) {
         const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, cd / sp.cd)));
         pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
+      } else if (isUlt && p.ultHold > 0) {
+        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, p.ultHold / ULT_COOLDOWN)));
+        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
       } else if (isUlt) {
         const fillW = Math.round((sw - 6) * encPct);
         if (fillW > 0) pxRect(ctx, sx + 3, sy + sh - 5, fillW, 3, ready ? PAL.brassLight : PAL.plumLight);
       }
 
       pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : sp.short;
+      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : (isUlt && p.ultHold > 0 ? `${Math.ceil(p.ultHold)}s` : sp.short);
       const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
       const tx = Math.round(sx + (sw - tw) / 2);
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');
