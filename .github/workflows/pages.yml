@@ -33,6 +33,7 @@ jobs:
           mkdir -p _site
           cp index.html styles.css .nojekyll _site/
           cp -r src _site/
+          python3 .github/stamp.py _site "$GITHUB_SHA"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
