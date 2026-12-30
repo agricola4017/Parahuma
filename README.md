@@ -38,7 +38,7 @@ src/
     personas.js      # Data-driven definitions for SNIP, RIG, VON (per-persona CDs + Encore R)
     entities.js      # Entity factories (Ticket-Taker, Heckler, Usher, Prompter, Brute, etc.)
     barks.js         # Multi-persona quotes, Fracture barks, boss break/phase2 cues
-    relics.js        # 3-Persona-Pair levelled relics (12 total) + 4th Footwork slot (2 total), max Lv.2
+    relics.js        # 7-slot levelled relics (Pair, Soloist, Spotlight, Footwork, Bridge), max Lv.2
     run.js           # Act 1 "Opening Night" Playbill Fork, Footwork reward & scene director
     interactions.js  # Systemic combo physics + all 6 relic hooks + Volley Falloff
     boss.js          # Lord Panning, The Critic + generalized elite guard checks
@@ -75,11 +75,11 @@ src/
 | **Loadout & Run Stats** (`I`) | Your cast and unlocked moves, equipped relics with their Lv.2 previews, live run stats and combo counts. Pauses the game; also reachable from reward screens, the pause menu and the relic bar |
 | **Act 2 Enemies & Stage Toys** | **Lost-&-Found Clerk** (steals idle setups, flees east gate, hits armed mines), **Curtain Puller** (`112 px/s` sweeping walls), **Fight Choreographer** (sidesteps 1st `Boost`/`Impale`, 3-hit Mantle-stripping flurry), **Flash Pots** & **Sandbags** (interactive for both sides, zero Encore) |
 | **RIG Prism Snipe Assist** | Firing `LMB` within `±14°` of a Trick-Pin prism extends `zip` straight into the prism (`245 px/s`) for instant Bank-Shots |
-| **3-Pair Relics + Footwork Slot** | Hard cap of **1 relic per Persona Pair** (`SNIP×VON`, `RIG×VON`, `SNIP×RIG` — `12` relics) + 4th **`FOOTWORK`** movement slot (`Quick Change`, `Stage Left`), max **`Lv.2`** |
+| **7-Slot Relics** | Hard cap of **1 relic per slot**, max **`Lv.2`**: 3 Persona Pairs (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`, including *Knife Fan*, *Scatter Charge*, *Hooked Line*, *Paper Cut*, *All-In Punch*), **`SOLOIST`** (*Sixth Chamber*, *Loaded Odds*, *White Hot*, *Final Cut*, *Extra Pins*, *Stacked Deck*, *Heavy Crown*), **`SPOTLIGHT`** (*Violet Encore*, *Second Wind*), **`FOOTWORK`** (*Quick Change*, *Stage Left*), and **`BRIDGE`** |
 | **Lord Panning, The Critic** (`Boss` Mode) | Charcoal/parchment/brass staff critic with stepped-pixel Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
 | **Scene Steal** (Fracture Heat 5) | Replaces `FRACTURE +3`: at Heat `5`, the next shift makes the *third* persona barge in with one free primary strike along your aim (no cooldown refund, no Heat) |
 | **Finishers** | **Carve:** SNIP `LMB` lunges onto a stunned, pinned, thrown or 2+ Bleed foe. **Cash Out:** RIG `RMB` near a bleeding or marked foe detonates it and nearby mines |
-| **Persona Kit Upgrades** | **RIG `E` (*Double or Nothing*):** stake up to `3` hovering slugs (`1.5s`; dodge = double up to `6`, hit = lose). **RIG *Card-Slide*:** carries first mine/slug `14px` ahead. **VON `E` (*Dismissed*):** boomerang gauntlet (`90px` out/back) when empty-handed. **VON `Q` (*Royal Decree*):** trimmed to bodies/dice/mines. **SNIP `Q` (*Silk Garrote*):** `1.0s` taut slice wire. **SNIP `E` (*Cross-Stitch*):** `1.0s` free snap-back anchor |
+| **Persona Kit Upgrades** | **RIG `E` (*Double or Nothing*):** stake up to `3` hovering slugs (`1.5s`; dodge = double up to `6`, hit = lose). **RIG *Card-Slide*:** carries first mine/slug `14px` ahead. **VON `RMB` (*Clap & Crush*):** `0.14s` flank-sweep clasp pulls foes/props, triggers `CLASH!` (`+25%` vent on 2+ foes), and crushes red bullets into a hovering slug. **VON `Q` (*Royal Decree*):** `0.16s` leap to cursor + `88px` seismic crack launching props & tearing shields (**Scorched Decree** at `≥50%` heat vents `50%`). **VON `E` (*Dismissed*):** boomerang gauntlet (`90px` out/back). **VON `R` (*Sovereign Barrage*):** ~`2.0s` (`14` ticks × `0.14s`), zero heat gain, `+25%` speed, `ROYAL FINALE!` on finish or swap. **SNIP `Q` (*Silk Garrote*):** `1.0s` taut slice wire. **SNIP `E` (*Cross-Stitch*):** `1.0s` free snap-back anchor |
 | **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
 
 ## Combat Identities & Intent

@@ -153,6 +153,8 @@ function bootParahuma() {
       const div = document.createElement('div');
       div.className = 'rslot' +
         (slot ? ' filled' : '') +
+        (slotKey === 'soloist' ? ' soloist' : '') +
+        (slotKey === 'spotlight' ? ' spotlight' : '') +
         (slotKey === 'footwork' ? ' footwork' : '') +
         (slotKey === 'bridge' ? ' bridge' : '');
       const slotLabel = (PAIR_META[slotKey] && PAIR_META[slotKey].label) || slotKey.toUpperCase();
@@ -1204,7 +1206,7 @@ function bootParahuma() {
         ? `5th Bridge Slot: links cross-persona payoffs. Click or press ${pickRange}.`
         : (isFootwork
           ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
-          : `Max 1 relic per pair, up to Lv.2. Click or press ${pickRange}.`));
+          : `Max 1 relic per slot, up to Lv.2. Click or press ${pickRange}.`));
       renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');

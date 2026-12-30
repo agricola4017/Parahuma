@@ -244,9 +244,12 @@ kbd {
 
 .relic-bar {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 5px;
   width: 100%;
+}
+@media (max-width: 900px) {
+  .relic-bar { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
 }
 .rslot {
   display: flex;
@@ -275,6 +278,20 @@ kbd {
 }
 .rslot.bridge.filled .rpair {
   color: #ffcb47;
+}
+.rslot.soloist.filled {
+  border-color: #ff85c0;
+  background: #241320;
+}
+.rslot.soloist.filled .rpair {
+  color: #ff85c0;
+}
+.rslot.spotlight.filled {
+  border-color: #c77dff;
+  background: #1e1329;
+}
+.rslot.spotlight.filled .rpair {
+  color: #c77dff;
 }
 .rslot .rpair { color: #aa96a7; font-size: 9px; letter-spacing: 0.06em; }
 .rslot .rname { font-weight: 700; }

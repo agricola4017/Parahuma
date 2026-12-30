@@ -59,7 +59,8 @@
 * **Boss casting calls:** `TYPECAST` forces you into a persona for 4s; `NO UNDERSTUDIES` stops swapping for 5s. Breaking the boss lifts either.
 * **Why combo:** each combo hands something back (ammo, heat, dash or cooldowns); swapping right after a partner's hit makes a **Tag-in** strike; a **D to S style rank** climbs when you vary and drops when you repeat, with cheers and roses; keycaps over set-up foes show the next move.
 * **Yank** reels light foes to SNIP (SNIP zips to bosses, elites and Brutes). **Loaded Dice** turn slowly once parked: press `Q` to set one on 1-2 (mine), 3-4 (three chips) or 5-6 (Jackpot). Only a set die can go off or be combo'd; press `Q` again to crack it yourself. An unset die fizzles.
-* **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics Knife Fan, Scatter Charge and Hooked Line upgrade Carve, Boom and Bank-shot.
+* **Room grade and script:** each room has one requested combo. An **S** grade adds a third relic card. New relics cover combo upgrades (*Knife Fan*, *Scatter Charge*, *Hooked Line*, *Paper Cut*, *All-In Punch*), **`SOLOIST`** craft/ability picks (*Sixth Chamber*, *Loaded Odds*, *White Hot*, *Final Cut*, *Extra Pins*, *Stacked Deck*, *Heavy Crown*), and **`SPOTLIGHT`** timing picks (*Violet Encore*, *Second Wind*).
+* **VON kit:** **`RMB` (*Clap & Crush*)** sweeps two gauntlets together after a `0.14s` windup, pulling foes/props in, triggering **`CLASH!`** (bonus dmg/poise + `25%` heat vent) on 2+ foes, and crushing up to 3 red bullets into 1 hovering slug. **`Q` (*Royal Decree*)** leaps up to `52px` to your cursor and slams a radial burst + `88px` seismic crack launching props and breaking guards (**Scorched Decree** at `≥50%` heat vents `50%` heat). **`R` (*Sovereign Barrage*)** runs ~`2.0s` (`14` ticks × `0.14s`) with zero heat gain and `+25%` move speed, firing **`ROYAL FINALE!`** at the end or on swap-out.
 * **Stages:** a room ends once everything in it is down; a bar shows how many foes are left. Fork rewards are chosen by walking into a signed hallway.
 * **Damage trail:** health lost to the current combo shows white until the combo drops.
 * **Violet bullets** can't be slashed or punched: dodge them, or parry with `Shift` at the price of a 3s cooldown. The Brute can't be parried.
@@ -140,8 +141,8 @@
   * **Spotlight Prompter (`36 HP / 40 Poise`):** Perches beside pillars; charges `2.2s` LOS beam only when clear, trapdoors after `1.5s` blocked, interrupted by **Impale** (`+20` poise).
   * **Stagehand Brute (`70 HP / 60 Poise`):** Heavy slam (`35px` honest circle; stun cancels windup!).
 
-## 3-Persona-Pair Levelled Relics + Footwork Slot (`src/game/relics.js`)
-Hard caps prevent choice overload and single-combo snowballing: **max 1 relic per Persona Pair, max `Lv.2` per relic**, plus a **4th `FOOTWORK` movement slot** offered after Scene 2. Relic-spawned ammo is tagged **`comped`** (deals damage, never refunds cooldowns or triggers relic chains). Cooldown refunds are capped at **1 per setup persona per `0.25s`**.
+## 3-Persona-Pair Levelled Relics + Soloist, Spotlight & Footwork Slots (`src/game/relics.js`)
+Hard caps prevent choice overload and single-combo snowballing: **max 1 relic per slot, max `Lv.2` per relic** (7 slots total: 3 Persona Pairs + **`SOLOIST`** + **`SPOTLIGHT`** + **`FOOTWORK`** + **`BRIDGE`**). Relic-spawned ammo is tagged **`comped`** (deals damage, never refunds cooldowns or triggers relic chains). Cooldown refunds are capped at **1 per setup persona per `0.25s`**.
 
 | Slot | Relic | Lv.1 | Lv.2 (Horizontal Twist) |
 | --- | --- | --- | --- |
@@ -153,10 +154,21 @@ Hard caps prevent choice overload and single-combo snowballing: **max 1 relic pe
 | `RIG × VON` | **Chain Letter** | Each chained mine blast after the first spawns a hovering slug | Chained blasts shove nearby mines `40px` toward enemies |
 | `RIG × VON` | **High Roller** | Punching a die launches it (`280 px/s`); Jackpots on first body/wall | Bonus slugs fly back toward VON |
 | `RIG × VON` | **Table Flip** | Royal Decree flings mines `70px` outward (blow on contact/end) | Flung mine carries first non-boss enemy with it |
+| `RIG × VON` | **All-In Punch** | Boosting a staked RIG bullet pays Double or Nothing immediately | Doubled bullets launch straight along VON's punch aim |
 | `SNIP × RIG` | **House Edge** | Bank-Shots hitting enemies drop 1 hovering slug (`noBank`) | Bank-Shot prism hop range `+35px` |
 | `SNIP × RIG` | **Split the Pot** | SNIP slashing a Loaded Die splits it once into 2 dice (shared refund) | Split dice start rolling at face `4+` |
 | `SNIP × RIG` | **Marked Deck** | RIG razor card marks target; Bank-Shots seek it over nearer targets/mines | Banked mark cannot turn for `0.5s` |
 | `SNIP × RIG` | **Long Fuse** | Cut-Fuse mine trails thread (`1.2s`) dragging crossing enemies `40px` | Slashing the thread detonates the mine on demand |
+| `SNIP × RIG` | **Paper Cut** | Slicing a RIG bullet sends bleeding shrapnel that seeks foes | Shred X5 pellets also apply Card Mark for `3s` |
+| `SOLOIST` | **Sixth Chamber** | Last round in RIG's clip pierces 2 foes and breaks shields | Bullseye on the last round reloads the clip immediately |
+| `SOLOIST` | **Loaded Odds** | Setting a Loaded Die on 5–6 cuts Q's cooldown by `2.5s` | Cracking a set Die with Q fires 2 aimed chips |
+| `SOLOIST` | **White Hot** | VON Haymakers above `70%` Heat shatter shields & launch `2×` far | Landing one halts Heat buildup for `1.0s` |
+| `SOLOIST` | **Final Cut** | Full SNIP Draw Cut drops a Pin at both ends and resets Dash | Also slices red bullets along your dash path |
+| `SOLOIST` | **Extra Pins** | SNIP `RMB` drops +1 Pin and Pins last `+1.5s` | Pin Cushion Pins deal `+2` dmg on contact and Impale |
+| `SOLOIST` | **Stacked Deck** | RIG `RMB` House Chips arm faster and blast `+6px` wider | Chip-Mines deal `+2` dmg and last `+3s` longer |
+| `SOLOIST` | **Heavy Crown** | VON `RMB` Clap `+14px` wider; `Q` Decree crack `+28px` longer | Clap Clash and Decree crack deal `+3` dmg and `+6` poise |
+| `SPOTLIGHT` | **Violet Encore** | Parrying a violet orb breaks nearby guards and grants `+25` Encore | Combos on violet parry CD cut parry CD by `1.0s` |
+| `SPOTLIGHT` | **Second Wind** | Staying on 1 persona `4s` empowers your next spell cast | Charges in `1.5s` while a boss locks or forces swaps |
 | `FOOTWORK` | **Quick Change** | Shift-Stepping through enemy bullet steals it as hovering slug (no Soloist) | Dashes steal too (max 2 live stolen) |
 | `FOOTWORK` | **Stage Left** | Wall-Kick shoves slugs/pins/mines within `40px` along kick by `50px` | Shoved objects last `+1.0s` (once each) |
 

@@ -659,6 +659,94 @@ function DGM_render(g, id, accent) {
       pxRect(g, 57, 12, 4, 4, DGM_PAL.ink);
       pxRect(g, 58, 13, 2, 2, DGM_PAL.red);
       break;
+    case 'paper_cut':
+      DGM_slug(g, 11, 14, DGM_PAL.rig, false);
+      DGM_slash(g, 20, 14, 7, DGM_PAL.snip, false);
+      DGM_arrow(g, 26, 9, 44, 12, DGM_PAL.snipHi);
+      DGM_arrow(g, 26, 19, 44, 16, DGM_PAL.snipHi);
+      DGM_enemy(g, 51, 14, true);
+      pxRect(g, 48, 5, 2, 2, DGM_PAL.red);
+      pxRect(g, 52, 4, 2, 2, DGM_PAL.snip);
+      break;
+    case 'all_in_punch':
+      DGM_fist(g, 11, 14, DGM_PAL.von);
+      pxEllipseRing(g, 24, 14, 6, 6, DGM_PAL.gold, 2, 0);
+      DGM_slug(g, 24, 14, DGM_PAL.rig, false);
+      DGM_beam(g, 30, 11, 52, 9, DGM_PAL.gold);
+      DGM_beam(g, 30, 17, 52, 19, DGM_PAL.gold);
+      DGM_slug(g, 54, 9, DGM_PAL.gold, true);
+      DGM_slug(g, 54, 19, DGM_PAL.gold, true);
+      break;
+    case 'sixth_chamber':
+      for (let i = 0; i < 5; i++) pxRect(g, 6 + i * 4, 19, 2, 5, DGM_PAL.wall);
+      pxRect(g, 26, 18, 3, 6, DGM_PAL.gold);
+      DGM_beam(g, 12, 11, 50, 11, DGM_PAL.gold);
+      DGM_enemy(g, 34, 11, true);
+      DGM_enemy(g, 48, 11, true);
+      pxRect(g, 27, 6, 2, 10, DGM_PAL.parch);
+      break;
+    case 'loaded_odds':
+      DGM_die(g, 16, 14, 6);
+      pxEllipseRing(g, 16, 14, 8, 8, DGM_PAL.gold, 2, 0);
+      DGM_arrow(g, 26, 14, 38, 14, DGM_PAL.rigHi);
+      DGM_slug(g, 46, 9, DGM_PAL.rig, true);
+      DGM_slug(g, 46, 19, DGM_PAL.rig, true);
+      pxRect(g, 52, 6, 5, 16, DGM_PAL.ink);
+      pxRect(g, 53, 14, 3, 7, DGM_PAL.rig);
+      break;
+    case 'white_hot':
+      pxRect(g, 7, 19, 20, 4, DGM_PAL.ink);
+      pxRect(g, 8, 20, 18, 2, DGM_PAL.red);
+      pxRect(g, 18, 20, 8, 2, DGM_PAL.white);
+      DGM_fist(g, 18, 11, DGM_PAL.white);
+      DGM_arrow(g, 26, 11, 44, 11, DGM_PAL.gold);
+      DGM_blast(g, 49, 13, 8, DGM_PAL.gold);
+      pxRect(g, 41, 6, 2, 12, DGM_PAL.parch);
+      break;
+    case 'final_cut':
+      DGM_pin(g, 12, 14, DGM_PAL.snip, false);
+      DGM_beam(g, 14, 14, 50, 14, DGM_PAL.white);
+      DGM_pin(g, 52, 14, DGM_PAL.snip, false);
+      DGM_slash(g, 32, 14, 8, DGM_PAL.snip, false);
+      pxRect(g, 28, 4, 8, 3, DGM_PAL.rigHi);
+      break;
+    case 'extra_pins':
+      DGM_pin(g, 14, 14, DGM_PAL.snip, false);
+      DGM_pin(g, 26, 10, DGM_PAL.snipHi, false);
+      DGM_pin(g, 38, 10, DGM_PAL.snipHi, false);
+      DGM_pin(g, 50, 14, DGM_PAL.gold, false);
+      pxRect(g, 48, 3, 4, 2, DGM_PAL.gold);
+      pxRect(g, 49, 2, 2, 4, DGM_PAL.gold);
+      break;
+    case 'stacked_deck':
+      DGM_mine(g, 20, 14, false);
+      DGM_mine(g, 32, 14, true);
+      pxEllipseRing(g, 32, 14, 14, 10, DGM_PAL.rigHi, 2, 0);
+      DGM_blast(g, 48, 14, 8, DGM_PAL.gold);
+      break;
+    case 'heavy_crown':
+      DGM_fist(g, 11, 12, DGM_PAL.von);
+      DGM_fist(g, 29, 12, DGM_PAL.von);
+      DGM_arrow(g, 15, 12, 20, 12, DGM_PAL.gold);
+      DGM_arrow(g, 25, 12, 20, 12, DGM_PAL.gold);
+      DGM_beam(g, 34, 19, 57, 19, DGM_PAL.gold);
+      pxRect(g, 36, 17, 2, 4, DGM_PAL.white);
+      pxRect(g, 46, 16, 2, 6, DGM_PAL.red);
+      break;
+    case 'violet_encore':
+      DGM_slug(g, 12, 14, DGM_PAL.plum, false);
+      DGM_arrow(g, 16, 14, 25, 14, DGM_PAL.plum);
+      DGM_parryRing(g, 33, 14, 9, DGM_PAL.plum);
+      DGM_blast(g, 51, 14, 6, DGM_PAL.gold);
+      pxRect(g, 23, 22, 22, 3, DGM_PAL.plum);
+      pxRect(g, 23, 22, 16, 3, DGM_PAL.gold);
+      break;
+    case 'second_wind':
+      pxEllipseRing(g, 18, 14, 8, 8, DGM_PAL.rigHi, 2, 0);
+      pxRect(g, 12, 21, 12, 3, DGM_PAL.rigHi);
+      DGM_arrow(g, 28, 14, 38, 14, DGM_PAL.gold);
+      DGM_blast(g, 48, 14, 9, DGM_PAL.rigHi);
+      break;
     default: {
       const col = accent || DGM_PAL.gold;
       pxEllipseRing(g, 24, 14, 7, 7, col, 0, 0);

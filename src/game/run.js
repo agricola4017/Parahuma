@@ -1,4 +1,4 @@
-import { RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
+import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
 import {
   PERSONA_LORE,
   makeBonusUnlockRibbon,
@@ -172,8 +172,8 @@ export function makeIntermissionModal(runState, prog = null) {
       curse: false
     });
   }
-  // The Dare must always pay out a Lv.2: with no Lv.1 relic left to upgrade, bring a new one for an open pair
-  const hasLv1 = RELIC_PAIRS.some((pair) => runState.relics.slots[pair] && runState.relics.slots[pair].level === 1);
+  // The Dare must always pay out a Lv.2: with no Lv.1 relic left to upgrade, bring a new one for an open slot
+  const hasLv1 = DRAFT_SLOTS.some((slotKey) => runState.relics.slots[slotKey] && runState.relics.slots[slotKey].level === 1);
   let newRelic = null;
   if (!hasLv1) {
     const after = hijack ? { ...prog, personas: { ...prog.personas, [hijack.personaId]: true } } : prog;

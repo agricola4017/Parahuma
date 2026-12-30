@@ -35,11 +35,13 @@ export class InteractionSystem {
     let boosted = 0;
     let triggered = 0;
     let impaled = 0;
+    let boostedStaked = false;
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
       if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
+      if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
       boosted++;
     }
@@ -72,7 +74,7 @@ export class InteractionSystem {
       this.sfx.slice();
     }
 
-    return { boosted, triggered, impaled };
+    return { boosted, triggered, impaled, boostedStaked };
   }
 
   launchNeedleLance(needle, dirAngle, dmgMult = 1, silent = false) {
@@ -83,7 +85,7 @@ export class InteractionSystem {
     needle.spin = 0;
     needle.life = 1.25;
     needle.maxLife = 1.25;
-    needle.dmg = Math.round(15 * dmgMult);
+    needle.dmg = Math.round(15 * dmgMult) + (needle.lanceBonusDmg || 0);
     needle.pierce = 2;
     needle.hitIds.clear();
 
@@ -220,7 +222,8 @@ export class InteractionSystem {
   }
 
   // BLADE arc (e.g., SNIP slash or Cross-Stitch) slicing SLUGs into bleed shrapnel fans!
-  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs) {
+  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null) {
+    const pcLv = getRelicLevel(relics, 'paper_cut');
     const newSlugs = [];
     const removeIds = new Set();
     let slicedCount = 0;
@@ -237,6 +240,8 @@ export class InteractionSystem {
       const spreadStep = isSuper ? 0.16 : 0.18;
       const half = (pelletCount - 1) * 0.5;
       const speed = isSuper ? 255 : 220;
+      const seekBleed = pcLv >= 1 && s.team === 'p';
+      const markOnHit = seekBleed && pcLv >= 2 && isSuper ? 3.0 : 0;
 
       for (let k = 0; k < pelletCount; k++) {
         const a = arcAngle + (k - half) * spreadStep;
@@ -249,12 +254,14 @@ export class InteractionSystem {
           team: 'p',
           dmg: 4,
           col: '#ff3d9a',
-          life: 0.72,
+          life: seekBleed ? 0.9 : 0.72,
           sliced: MAX_SLICE_DEPTH, // shrapnel itself cannot recursively split
           bleedOnHit: 1,
           pierce: 1,
           isShrapnel: true,
-          comped: !!s.comped
+          comped: !!s.comped,
+          seekBleed,
+          markOnHit
         }));
       }
 
@@ -270,9 +277,12 @@ export class InteractionSystem {
   }
 
   // Hovering blade needle touches a slug
-  sliceSingleSlug(slug, dirAngle, outNewSlugs) {
+  sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null) {
     if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH) return false;
+    const pcLv = getRelicLevel(relics, 'paper_cut');
     const isSuper = slug.boosted || slug.sliced >= 1;
+    const seekBleed = pcLv >= 1 && slug.team === 'p';
+    const markOnHit = seekBleed && pcLv >= 2 && isSuper ? 3.0 : 0;
     const count = isSuper ? 5 : 3;
     const half = (count - 1) * 0.5;
     for (let k = 0; k < count; k++) {
@@ -286,12 +296,14 @@ export class InteractionSystem {
         team: 'p',
         dmg: 4,
         col: '#ff3d9a',
-        life: 0.65,
+        life: seekBleed ? 0.9 : 0.65,
         sliced: MAX_SLICE_DEPTH,
         bleedOnHit: 1,
         pierce: 1,
         isShrapnel: true,
-        comped: !!slug.comped
+        comped: !!slug.comped,
+        seekBleed,
+        markOnHit
       }));
     }
     this.j.spark(slug.x, slug.y, '#ff3d9a', 6, 56, 0.22);
@@ -308,8 +320,9 @@ export class InteractionSystem {
   }
 
   detonateTrap(trap, enemies, allTraps, onDamageEnemy, onPayoff = null, relics = null, slugs = null) {
-    const dmg = trap.overcharged ? 18 : 9;
-    const radius = trap.overcharged ? TRAP_BLAST_RADIUS : 26;
+    const sdLv = getRelicLevel(relics, 'stacked_deck');
+    const dmg = (trap.overcharged ? 18 : 9) + (sdLv >= 2 ? 2 : 0);
+    const radius = (trap.overcharged ? TRAP_BLAST_RADIUS : 26) + (sdLv >= 1 ? 6 : 0);
     const kb = trap.overcharged ? 195 : 110;
     const col = trap.overcharged ? '#ffcb47' : '#e8432e';
     const clLv = getRelicLevel(relics, 'chain_letter');

@@ -79,9 +79,9 @@ export const PERSONAS = {
     },
     spells: {
       q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
-      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9 },
+      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9, leapDist: 52, crackLen: 88 },
       e: { name: 'Dismissed', short: 'DISMISS', cd: 6.0, grabRange: 50, throwSpeed: 280, boomRange: 90 },
-      r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 4, dmg: 7 }
+      r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 14, dmg: 6 }
     }
   }
 };

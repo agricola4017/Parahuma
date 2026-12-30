@@ -58,13 +58,13 @@ export const PERSONA_LORE = {
     introRole: 'Royal Box ([3:VON])',
     qName: '[3:VON] [K:Q] Royal Decree',
     qDiagram: 'table_flip',
-    qDesc: 'Shockwave slam that stuns nearby enemies and detonates [2:RIG] [K:RMB] Chip-Mines.',
+    qDesc: 'Leaps to your cursor and slams a seismic crack that launches props and vents Heat.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
     lmbDesc: 'Punches bullets, Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush & [K:Q] Decree',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Clap gathers, Decree slams.'
+    rmbQDesc: 'Clap sweeps foes into a Clash; Decree leaps and splits the stage.'
   }
 };
 

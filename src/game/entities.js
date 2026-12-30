@@ -36,6 +36,11 @@ export function makePlayer(x, y) {
     heat: 0, // VON's gauntlets: 0..1
     overheated: false,
     heatHold: 0,
+    whiteHotCoolTimer: 0,
+    violetParryLock: false,
+    stageHoldTimer: 0,
+    secondWindReady: false,
+    decreeLeap: null,
     tagT: 0, // tag-in: swap right after a partner's hit and the first strike is stronger
     drawCut: 0, // SNIP: time left in which releasing a held swing cuts the whole dash path
     dashFromX: 0,
@@ -89,6 +94,7 @@ export function makePlayer(x, y) {
     // VON R Sovereign Barrage state
     barrageTimer: 0,
     barrageTicks: 0,
+    barrageMaxTicks: 14,
     barrageAim: 0,
     // Animation & reactive portrait timers
     animState: 'idle',
@@ -257,7 +263,11 @@ export function makeSlug(opts) {
     staked: false,
     shovedOnce: false,
     isCurtain: !!opts.isCurtain,
-    isSoloist: !!opts.isSoloist
+    isSoloist: !!opts.isSoloist,
+    lastRound: !!opts.lastRound,
+    reloadedClip: false,
+    seekBleed: !!opts.seekBleed,
+    markOnHit: opts.markOnHit ?? 0
   };
 }
 
@@ -291,7 +301,8 @@ export function makeNeedle(opts) {
     noMantle: !!opts.noMantle,
     returnStitchUsed: !!opts.returnStitchUsed,
     shovedOnce: false,
-    payoffCredited: false
+    payoffCredited: false,
+    lanceBonusDmg: opts.lanceBonusDmg ?? 0
   };
 }
 

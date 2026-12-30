@@ -3,6 +3,7 @@ import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
+import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import {
@@ -291,6 +292,38 @@ export class GameRenderer {
       const pct = Math.max(0, Math.min(0.999, 1 - c.life / c.max));
       const f = frc.slamCrater[Math.floor(pct * frc.slamCrater.length)];
       ctx.drawImage(f, Math.round(c.x - f.width / 2), Math.round(c.y - f.height / 2));
+    }
+
+    for (const fis of sim.fissures || []) {
+      const a = Math.max(0, fis.life / fis.max);
+      ctx.globalAlpha = Math.min(1, a * 1.4);
+      const outer = fis.scorched ? '#ff8a3d' : PAL.brassLight;
+      const steps = 6;
+      let px0 = fis.x0;
+      let py0 = fis.y0;
+      for (let k = 1; k <= steps; k++) {
+        const u = k / steps;
+        const j = k < steps ? ((k % 2 === 0 ? 1 : -1) * 3) : 0;
+        const ang = Math.atan2(fis.y1 - fis.y0, fis.x1 - fis.x0);
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        const px1 = fis.x0 + (fis.x1 - fis.x0) * u + nx * j;
+        const py1 = fis.y0 + (fis.y1 - fis.y0) * u + ny * j;
+        pxLine(ctx, px0, py0, px1, py1, PAL.ink, 5);
+        pxLine(ctx, px0, py0, px1, py1, outer, 3);
+        pxLine(ctx, px0, py0, px1, py1, '#ffffff', 1);
+        px0 = px1;
+        py0 = py1;
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    if (sim.player.decreeLeap) {
+      const dl = sim.player.decreeLeap;
+      const k = Math.max(0, Math.min(1, dl.t / dl.dur));
+      const col = dl.scorched ? '#ff8a3d' : PAL.brassLight;
+      pxEllipseRing(ctx, dl.tx, dl.ty, Math.round(28 * (1 - k * 0.45)), Math.round(18 * (1 - k * 0.45)), col, 2, Math.floor(sim.time * 18));
+      pxRect(ctx, dl.tx - 2, dl.ty - 2, 4, 4, col);
     }
 
     for (const r of sim.roulettes) {
@@ -1203,6 +1236,13 @@ export class GameRenderer {
     const blades = sim.needles.filter((n) => n.mode === 'mantle' && n.life > 0);
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
+    if (p.barrageTicks > 0) buffs.push(['FURY!', p.barrageTicks / (p.barrageMaxTicks || 14), '#ffcb47']);
+    if (p.whiteHotCoolTimer > 0) buffs.push(['WHITE HOT', p.whiteHotCoolTimer / 1.0, '#fff0d2']);
+    if (p.secondWindReady) buffs.push(['SECOND WIND', 1, '#7df9ff']);
+    else if (getRelicLevel(sim.run.relics, 'second_wind') >= 1 && p.stageHoldTimer > 0.5) {
+      const need = (getRelicLevel(sim.run.relics, 'second_wind') >= 2 && p.swapLocked) ? 1.5 : 4.0;
+      buffs.push(['WIND', Math.min(1, p.stageHoldTimer / need), '#7df9ff']);
+    }
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
@@ -1254,7 +1294,13 @@ export class GameRenderer {
       pxRect(ctx, ax - 1, ay - 1, 25, 6, PAL.ink);
       if (p.reload > 0) pxRect(ctx, ax, ay, Math.round(23 * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
       else if (sim.inFrenzy()) pxRect(ctx, ax, ay, 23, 4, Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#ffcb47'); // bottomless
-      else for (let i = 0; i < RIG_CLIP; i++) pxRect(ctx, ax + i * 4, ay, 3, 4, i < p.ammo ? per.accent : '#3a2b38');
+      else {
+        const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+        for (let i = 0; i < RIG_CLIP; i++) {
+          const pipCol = i < p.ammo ? (sixthReady && i === 0 ? '#ffcb47' : per.accent) : '#3a2b38';
+          pxRect(ctx, ax + i * 4, ay, 3, 4, pipCol);
+        }
+      }
     }
     const arc = (radius, half, col, alpha) => {
       ctx.globalAlpha = alpha;
@@ -1272,7 +1318,10 @@ export class GameRenderer {
         const hx = Math.round(p.x - 12);
         const hy = Math.round(p.y - 27);
         const blink = Math.floor(sim.time * 8) % 2;
-        const col = p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47');
+        const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.7 && !p.overheated;
+        const col = p.whiteHotCoolTimer > 0
+          ? '#fff0d2'
+          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47')));
         pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
         pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
@@ -1489,8 +1538,13 @@ export class GameRenderer {
     // body and fists only: rings, chains and reach markers stay at true size
     const footX = Math.round(p.x);
     const footY = Math.round(p.y + 8);
+    const leapLift = p.decreeLeap ? Math.round(Math.sin(Math.max(0, Math.min(1, p.decreeLeap.t / p.decreeLeap.dur)) * Math.PI) * 14) : 0;
+    if (per.id === 'von' && p.barrageTicks > 0) {
+      const auraCol = Math.floor(sim.time * 16) % 2 === 0 ? '#ffcb47' : '#9d5cff';
+      pxEllipseRing(ctx, p.x, p.y, 18, 13, auraCol, 2, Math.floor(sim.time * 20));
+    }
     ctx.save();
-    ctx.translate(footX, footY);
+    ctx.translate(footX, footY - leapLift);
     ctx.scale(PLAYER_SCALE, PLAYER_SCALE);
     ctx.translate(-footX, -footY);
 
@@ -1828,6 +1882,34 @@ export class GameRenderer {
       const idx = h.snapped ? (h.timer < h.max * 0.2 ? 2 : 1) : 0;
       const sh = frc.hemlineShears[idx];
       ctx.drawImage(sh, Math.round(h.x - 20), Math.round(h.y - 24));
+    }
+
+    const gClap = this.sprites.chars.gauntlets.punch;
+    const clapFrame = gClap[Math.floor(sim.time * 16) % gClap.length];
+    for (const c of sim.claps || []) {
+      const perp = c.aim + Math.PI / 2;
+      if (!c.snapped) {
+        const prog = Math.max(0, Math.min(1, 1 - c.timer / c.max));
+        const off = c.rad * (1 - prog * 0.85);
+        pxEllipseRing(ctx, c.x, c.y, c.rad, Math.round(c.rad * 0.72), '#dfa43a', 2, Math.floor(sim.time * 18));
+        for (const side of [-1, 1]) {
+          const gx = c.x + Math.cos(perp) * off * side;
+          const gy = c.y + Math.sin(perp) * off * side;
+          const ang = perp + (side === 1 ? Math.PI : 0);
+          ctx.save();
+          ctx.translate(Math.round(gx), Math.round(gy));
+          ctx.scale(1.35, 1.35);
+          this._drawGauntlet(ctx, clapFrame, 0, 0, ang);
+          ctx.restore();
+        }
+      } else {
+        const a = Math.max(0, c.timer / c.fade);
+        ctx.globalAlpha = a;
+        const seam = Math.round(c.rad * 0.65);
+        pxLine(ctx, c.x - Math.cos(c.aim) * seam, c.y - Math.sin(c.aim) * seam, c.x + Math.cos(c.aim) * seam, c.y + Math.sin(c.aim) * seam, '#ffcb47', 5);
+        pxLine(ctx, c.x - Math.cos(c.aim) * seam, c.y - Math.sin(c.aim) * seam, c.x + Math.cos(c.aim) * seam, c.y + Math.sin(c.aim) * seam, '#ffffff', 2);
+        ctx.globalAlpha = 1;
+      }
     }
 
     const slashSets = this.sprites.abilities.slashes;

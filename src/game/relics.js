@@ -1,10 +1,11 @@
 // 3-Persona-Pair Levelled Relics ("House Rules") + Footwork Relics
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
-import { isPersonaUnlocked, isSlotUnlocked } from './progression.js';
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progression.js';
 
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
-export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'footwork', 'bridge'];
+export const DRAFT_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight'];
+export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight', 'footwork', 'bridge'];
 export const FOOTWORK_IDS = ['quick_change', 'stage_left'];
 export const BRIDGE_IDS = ['plus_one', 'trapdoor_clause', 'lost_property', 'coat_tails', 'side_bet', 'refund_window'];
 
@@ -12,6 +13,8 @@ export const PAIR_META = {
   snip_von: { label: 'SNIP × VON', colors: ['#ff3d9a', '#dfa43a'] },
   rig_von: { label: 'RIG × VON', colors: ['#5ee0a8', '#dfa43a'] },
   snip_rig: { label: 'SNIP × RIG', colors: ['#ff3d9a', '#5ee0a8'] },
+  soloist: { label: 'SOLOIST', colors: ['#ffcb47', '#ff85c0'] },
+  spotlight: { label: 'SPOTLIGHT', colors: ['#c77dff', '#7df9ff'] },
   footwork: { label: 'FOOTWORK', colors: ['#5ee0a8', '#f2e5c6'] },
   bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] }
 };
@@ -373,13 +376,180 @@ export const RELICS = {
     accent: '#ffcb47',
     desc1: 'Overcharged [2:RIG] [K:RMB] blasts turn 3 enemy bullets into yours (1.5s CD).',
     desc2: ''
+  },
+  paper_cut: {
+    sign: 'Sliced slugs seek foes',
+    id: 'paper_cut',
+    pair: 'snip_rig',
+    slot: 'snip_rig',
+    name: 'Paper Cut',
+    icon: 'needle',
+    diagram: 'paper_cut',
+    triggerTag: 'SLICE UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['snip', 'rig'] },
+    accent: '#ff3d9a',
+    desc1: 'Slicing a [2:RIG] bullet sends bleeding shrapnel that seeks foes.',
+    desc2: "Shred X5 pellets also apply [2:RIG]'s Card Mark for 3s."
+  },
+  all_in_punch: {
+    sign: 'Punch staked shots to pay out',
+    id: 'all_in_punch',
+    pair: 'rig_von',
+    slot: 'rig_von',
+    name: 'All-In Punch',
+    icon: 'ricochet',
+    diagram: 'all_in_punch',
+    triggerTag: 'STAKE UPGRADE',
+    unlocksCombo: null,
+    requires: { personas: ['rig', 'von'], slots: ['e'] },
+    accent: '#ffcb47',
+    desc1: 'Boosting a staked [2:RIG] bullet pays Double or Nothing at once.',
+    desc2: "The doubled bullets launch straight along [3:VON]'s punch aim."
+  },
+  sixth_chamber: {
+    sign: 'Last round pierces & breaks guards',
+    id: 'sixth_chamber',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Sixth Chamber',
+    icon: 'ricochet',
+    diagram: 'sixth_chamber',
+    triggerTag: 'RIG SOLOIST',
+    unlocksCombo: null,
+    requires: { personas: ['rig'] },
+    accent: '#5ee0a8',
+    desc1: "The last bullet in [2:RIG]'s clip pierces 2 foes and breaks shields.",
+    desc2: 'Landing a Bullseye on the last bullet reloads the clip at once.'
+  },
+  loaded_odds: {
+    sign: 'Setting 5-6 refunds Dice CD',
+    id: 'loaded_odds',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Loaded Odds',
+    icon: 'dice',
+    diagram: 'loaded_odds',
+    triggerTag: 'RIG SOLOIST',
+    unlocksCombo: null,
+    requires: { personas: ['rig'], slots: ['w'] },
+    accent: '#5ee0a8',
+    desc1: 'Setting [2:RIG] [K:Q] Die on 5 or 6 cuts its cooldown by 2.5s.',
+    desc2: 'Cracking a set Die yourself with [K:Q] fires 2 aimed chips.'
+  },
+  white_hot: {
+    sign: 'Hot Haymakers shatter guards',
+    id: 'white_hot',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'White Hot',
+    icon: 'mine',
+    diagram: 'white_hot',
+    triggerTag: 'VON SOLOIST',
+    unlocksCombo: null,
+    requires: { personas: ['von'] },
+    accent: '#dfa43a',
+    desc1: '[3:VON] Haymakers above 70% Heat shatter shields & launch 2× far.',
+    desc2: 'Landing a White-Hot Haymaker halts Heat buildup for 1.0s.'
+  },
+  final_cut: {
+    sign: 'Full Draw Cut drops 2 Pins & resets Dash',
+    id: 'final_cut',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Final Cut',
+    icon: 'needle',
+    diagram: 'final_cut',
+    triggerTag: 'SNIP SOLOIST',
+    unlocksCombo: null,
+    requires: { personas: ['snip'] },
+    accent: '#ff3d9a',
+    desc1: 'A full [1:SNIP] Draw Cut drops a Pin at both ends and resets Dash.',
+    desc2: 'Full Draw Cuts also slice every red bullet along your dash path.'
+  },
+  extra_pins: {
+    sign: 'Pin Cushion drops +1 longer Pin',
+    id: 'extra_pins',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Extra Pins',
+    icon: 'needle',
+    diagram: 'extra_pins',
+    triggerTag: 'SNIP ABILITY',
+    unlocksCombo: null,
+    requires: { personas: ['snip'] },
+    accent: '#ff3d9a',
+    desc1: '[1:SNIP] [K:RMB] Pin Cushion drops +1 Pin and Pins last +1.5s.',
+    desc2: 'Pin Cushion Pins deal +2 damage on contact and Impale.'
+  },
+  stacked_deck: {
+    sign: 'House Chips arm fast & blast wider',
+    id: 'stacked_deck',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Stacked Deck',
+    icon: 'mine',
+    diagram: 'stacked_deck',
+    triggerTag: 'RIG ABILITY',
+    unlocksCombo: null,
+    requires: { personas: ['rig'] },
+    accent: '#5ee0a8',
+    desc1: '[2:RIG] [K:RMB] House Chips arm faster and blast +6px wider.',
+    desc2: 'Chip-Mines deal +2 damage and stay armed +3s longer.'
+  },
+  heavy_crown: {
+    sign: 'Wider Clap & longer Decree crack',
+    id: 'heavy_crown',
+    pair: 'soloist',
+    slot: 'soloist',
+    name: 'Heavy Crown',
+    icon: 'cloak',
+    diagram: 'heavy_crown',
+    triggerTag: 'VON ABILITY',
+    unlocksCombo: null,
+    requires: { personas: ['von'] },
+    accent: '#dfa43a',
+    desc1: '[3:VON] [K:RMB] Clap pulls +14px wider; [K:Q] Decree crack +28px.',
+    desc2: 'Clap Clash and Decree crack deal +3 damage and +6 poise.'
+  },
+  violet_encore: {
+    sign: 'Violet parries break guards & give Encore',
+    id: 'violet_encore',
+    pair: 'spotlight',
+    slot: 'spotlight',
+    name: 'Violet Encore',
+    icon: 'prism',
+    diagram: 'violet_encore',
+    triggerTag: 'PARRY SPOTLIGHT',
+    unlocksCombo: null,
+    requires: { counter: true },
+    accent: '#c77dff',
+    desc1: 'Parrying a violet orb breaks nearby guards and grants +25 Encore.',
+    desc2: 'Landing any combo on violet parry CD cuts parry CD by 1.0s.'
+  },
+  second_wind: {
+    sign: 'Stay on 1 persona 4s to empower spells',
+    id: 'second_wind',
+    pair: 'spotlight',
+    slot: 'spotlight',
+    name: 'Second Wind',
+    icon: 'cloak',
+    diagram: 'second_wind',
+    triggerTag: 'PACING SPOTLIGHT',
+    unlocksCombo: null,
+    requires: {},
+    accent: '#7df9ff',
+    desc1: 'Staying on one persona for 4s empowers your next spell cast.',
+    desc2: 'While a boss locks or forces swaps, this charges in 1.5s.'
   }
 };
 
-const RLC_BY_PAIR = {
+const RLC_BY_SLOT = {
   snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat', 'knife_fan'],
-  rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip', 'scatter_charge'],
-  snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse', 'hooked_line']
+  rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip', 'scatter_charge', 'all_in_punch'],
+  snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse', 'hooked_line', 'paper_cut'],
+  soloist: ['sixth_chamber', 'loaded_odds', 'white_hot', 'final_cut', 'extra_pins', 'stacked_deck', 'heavy_crown'],
+  spotlight: ['violet_encore', 'second_wind']
 };
 
 const RLC_PAIR_PERSONAS = {
@@ -404,6 +574,7 @@ function RLC_isRelicAllowed(def, prog) {
   if (!prog || prog.fullKit) return true;
   const req = def.requires;
   if (!req) return true;
+  if (req.counter && !isCounterUnlocked(prog)) return false;
   if (req.personas) {
     for (let i = 0; i < req.personas.length; i++) {
       if (!isPersonaUnlocked(prog, req.personas[i])) return false;
@@ -455,7 +626,7 @@ function RLC_makeHealFallback(pair, desc1) {
 
 export function makeRelicState() {
   return {
-    slots: { snip_von: null, rig_von: null, snip_rig: null, footwork: null, bridge: null }, // { id, level }
+    slots: { snip_von: null, rig_von: null, snip_rig: null, soloist: null, spotlight: null, footwork: null, bridge: null }, // { id, level }
     levels: Object.create(null),
     bridgeCd: 0
   };
@@ -487,9 +658,9 @@ export function applyRelicChoice(state, relicId, opts = {}) {
 
 export function upgradeFirstLv1Relic(state, prog = null) {
   if (!state || !state.slots) return { upgraded: false };
-  for (let i = 0; i < RELIC_PAIRS.length; i++) {
-    const pair = RELIC_PAIRS[i];
-    const cur = state.slots[pair];
+  for (let i = 0; i < DRAFT_SLOTS.length; i++) {
+    const slotKey = DRAFT_SLOTS[i];
+    const cur = state.slots[slotKey];
     if (!cur || cur.level !== 1) continue;
     const def = RELICS[cur.id];
     if (!def) continue;
@@ -544,23 +715,23 @@ function RLC_replaceNonBias(choices, card, biasPair, maxChoices = 2) {
 
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const maxChoices = Math.max(1, (opts && opts.maxChoices) || 2);
-  const biasPair = opts && opts.biasPair && RELIC_PAIRS.includes(opts.biasPair) ? opts.biasPair : null;
+  const biasPair = opts && opts.biasPair && DRAFT_SLOTS.includes(opts.biasPair) ? opts.biasPair : null;
   const preferPairs = opts && Array.isArray(opts.preferPairs)
-    ? opts.preferPairs.filter((pair) => RELIC_PAIRS.includes(pair))
+    ? opts.preferPairs.filter((pair) => DRAFT_SLOTS.includes(pair))
     : null;
   const preferQRecast = !!(opts && opts.preferQRecast);
   const preferRelicId = opts && opts.preferRelicId ? opts.preferRelicId : null;
   const allowRecast = !!(opts && opts.allowRecast);
   const prog = opts && opts.prog ? opts.prog : null;
   const choices = [];
-  const allowedPool = (pair) => RLC_BY_PAIR[pair].filter((id) => RLC_isRelicAllowed(RELICS[id], prog));
-  const openPairs = RELIC_PAIRS.filter((pair) => !state.slots[pair] && allowedPool(pair).length > 0);
-  const upgradeable = RELIC_PAIRS
-    .map((pair) => state.slots[pair])
+  const allowedPool = (slotKey) => RLC_BY_SLOT[slotKey].filter((id) => RLC_isRelicAllowed(RELICS[id], prog));
+  const openSlots = DRAFT_SLOTS.filter((slotKey) => !state.slots[slotKey] && allowedPool(slotKey).length > 0);
+  const upgradeable = DRAFT_SLOTS
+    .map((slotKey) => state.slots[slotKey])
     .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog));
 
   // Special Scene 1-2 Q-unlock roll: Card 1 = Lv.2 upgrade of equipped rig_von relic, Card 2 = Recast into a newly unlocked Q relic
-  if (openPairs.length === 0 && allowRecast && preferQRecast && upgradeable.length > 0) {
+  if (openSlots.length === 0 && allowRecast && preferQRecast && upgradeable.length > 0) {
     const cur = state.slots.rig_von || upgradeable[0];
     if (cur && RELICS[cur.id] && cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2)) {
       const def = RELICS[cur.id];
@@ -581,24 +752,24 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
       }
     }
   } else {
-    // 1. Prioritize explicitly preferred open pairs (e.g. SNIP pairs right after Hijack)
+    // 1. Prioritize explicitly preferred open slots (e.g. SNIP pairs right after Hijack)
     if (preferPairs && preferPairs.length > 0) {
       for (let i = 0; i < preferPairs.length && choices.length < maxChoices; i++) {
-        const pair = preferPairs[i];
-        if (!openPairs.includes(pair)) continue;
-        const pool = allowedPool(pair);
+        const slotKey = preferPairs[i];
+        if (!openSlots.includes(slotKey)) continue;
+        const pool = allowedPool(slotKey);
         const pickId = pool[Math.floor(Math.random() * pool.length)];
-        choices.push(RLC_makeCard(pickId, pair, 1));
+        choices.push(RLC_makeCard(pickId, slotKey, 1));
       }
     }
 
-    // 2. Fill remaining slots with 1 Lv.1 choice from other open pairs
-    const otherOpen = RLC_shuffle(openPairs.filter((pair) => !choices.some((c) => c.pair === pair)));
+    // 2. Fill remaining choices with 1 Lv.1 choice from other open slots
+    const otherOpen = RLC_shuffle(openSlots.filter((slotKey) => !choices.some((c) => c.pair === slotKey)));
     for (let i = 0; i < otherOpen.length && choices.length < maxChoices; i++) {
-      const pair = otherOpen[i];
-      const pool = allowedPool(pair);
+      const slotKey = otherOpen[i];
+      const pool = allowedPool(slotKey);
       const pickId = pool[Math.floor(Math.random() * pool.length)];
-      choices.push(RLC_makeCard(pickId, pair, 1));
+      choices.push(RLC_makeCard(pickId, slotKey, 1));
     }
 
     // 3. Add up to 1 Lv.2 upgrade card for an already-equipped Lv.1 relic
@@ -636,37 +807,37 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
       }
     }
 
-    // 6. Optionally include 1 Recast card swapping any filled pair slot to a different allowed relic at the same level
+    // 6. Optionally include 1 Recast card swapping any filled draft slot to a different allowed relic at the same level
     if (allowRecast) {
-      const recastablePairs = RELIC_PAIRS.filter((pair) => {
-        const cur = state.slots[pair];
+      const recastableSlots = DRAFT_SLOTS.filter((slotKey) => {
+        const cur = state.slots[slotKey];
         if (!cur) return false;
-        return allowedPool(pair).some((id) => id !== cur.id && !choices.some((c) => c.id === id));
+        return allowedPool(slotKey).some((id) => id !== cur.id && !choices.some((c) => c.id === id));
       });
-      if (recastablePairs.length > 0) {
-        const recastPair = (biasPair && recastablePairs.includes(biasPair))
+      if (recastableSlots.length > 0) {
+        const recastSlot = (biasPair && recastableSlots.includes(biasPair))
           ? biasPair
-          : recastablePairs[Math.floor(Math.random() * recastablePairs.length)];
-        const cur = state.slots[recastPair];
-        const alts = allowedPool(recastPair).filter((id) => id !== cur.id && !choices.some((c) => c.id === id));
+          : recastableSlots[Math.floor(Math.random() * recastableSlots.length)];
+        const cur = state.slots[recastSlot];
+        const alts = allowedPool(recastSlot).filter((id) => id !== cur.id && !choices.some((c) => c.id === id));
         const altId = (preferRelicId && alts.includes(preferRelicId))
           ? preferRelicId
           : alts[Math.floor(Math.random() * alts.length)];
-        const recastCard = RLC_makeCard(altId, recastPair, cur.level, { isRecast: true });
+        const recastCard = RLC_makeCard(altId, recastSlot, cur.level, { isRecast: true });
         RLC_replaceNonBias(choices, recastCard, biasPair, maxChoices);
       }
     }
   }
 
-  // 7. Fill up to maxChoices distinct cards from open unlocked pairs when fewer pairs are open
-  if (choices.length < maxChoices && openPairs.length > 0) {
+  // 7. Fill up to maxChoices distinct cards from open unlocked slots when fewer slots are open
+  if (choices.length < maxChoices && openSlots.length > 0) {
     const extras = [];
-    for (let i = 0; i < openPairs.length; i++) {
-      const pair = openPairs[i];
-      const pool = allowedPool(pair);
+    for (let i = 0; i < openSlots.length; i++) {
+      const slotKey = openSlots[i];
+      const pool = allowedPool(slotKey);
       for (let j = 0; j < pool.length; j++) {
         const id = pool[j];
-        if (!choices.some((c) => c.id === id)) extras.push({ id, pair });
+        if (!choices.some((c) => c.id === id)) extras.push({ id, pair: slotKey });
       }
     }
     const shuffled = RLC_shuffle(extras);
@@ -686,9 +857,9 @@ export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
     unique.push(RLC_makeHealFallback(unique[0].pair, 'Skip the Recast. Restore +2 Hearts and +50 Encore.'));
   }
 
-  // Softlock guard: if all 3 pairs are maxed at Lv.2, offer a recovery card
+  // Softlock guard: if all draft slots are maxed at Lv.2, offer a recovery card
   if (unique.length === 0) {
-    unique.push(RLC_makeHealFallback('snip_von', 'All relic pairs maxed! Restore +2 Hearts and +50 Encore.'));
+    unique.push(RLC_makeHealFallback('snip_von', 'All relic slots maxed! Restore +2 Hearts and +50 Encore.'));
   }
 
   return unique;
