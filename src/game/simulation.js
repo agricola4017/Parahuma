@@ -2115,7 +2115,7 @@ export class GameSimulation {
       p.disarmed = false;
       if (this.stageTransition || !this.started || this.curse) return; // one meddling at a time
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain)/.test(boss.state)) return;
+      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
       if (boss.disarmCd > 0) return;
       const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
@@ -2167,7 +2167,7 @@ export class GameSimulation {
     for (const e of this.enemies) {
       const boss = e.isBoss;
       if (!boss && !(e.kind === 'heckler' && this.run.act === 2)) continue;
-      if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'curtain' || e.state === 'curtain_wind') continue;
+      if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'curtain' || e.state === 'curtain_wind' || e.state === 'half_wind' || e.state === 'half_fire') continue;
       e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
       if (e.trickTimer > 0) continue;
       e.trickTimer = boss ? (e.phase === 2 ? 2.6 : 3.6) : 5;

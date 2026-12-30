@@ -556,6 +556,51 @@ export class GameRenderer {
 
   _drawBossTelegraph(ctx, tg, t) {
     ctx.save();
+    if (tg.kind === 'half') {
+      const blink = Math.floor(t * (6 + 14 * tg.progress)) % 2;
+      if (tg.firing) {
+        pxRect(ctx, tg.x, tg.y, tg.w, tg.h, 'rgba(255,246,229,0.82)');
+        for (let y = tg.y + 4; y < tg.y + tg.h; y += 14) {
+          pxRect(ctx, tg.x, y, tg.w, 6, '#ff3b3b');
+          pxRect(ctx, tg.x, y + 2, tg.w, 2, '#ffffff');
+        }
+      } else {
+        pxRect(ctx, tg.x, tg.y, tg.w, tg.h, `rgba(255,40,40,${(0.16 + 0.3 * tg.progress + (blink ? 0.1 : 0)).toFixed(2)})`);
+        // hazard stripes rising with the charge
+        const fill = Math.round(tg.h * tg.progress);
+        for (let i = -tg.h; i < tg.w; i += 16) {
+          for (let k = 0; k < fill; k += 2) {
+            const x = tg.x + i + k;
+            if (x >= tg.x && x < tg.x + tg.w - 4) pxRect(ctx, x, tg.y + tg.h - fill + k, 4, 2, 'rgba(255,190,60,0.45)');
+          }
+        }
+        const edge = blink ? '#ffffff' : '#ff3b3b';
+        pxRect(ctx, tg.x, tg.y, tg.w, 3, edge); pxRect(ctx, tg.x, tg.y + tg.h - 3, tg.w, 3, edge);
+        pxRect(ctx, tg.x, tg.y, 3, tg.h, edge); pxRect(ctx, tg.x + tg.w - 3, tg.y, 3, tg.h, edge);
+        // big warning marks and arrows pointing to safety
+        const cx = tg.x + tg.w / 2;
+        const cy = tg.y + tg.h / 2;
+        pxRect(ctx, cx - 4, cy - 22, 9, 28, PAL.ink); pxRect(ctx, cx - 4, cy + 10, 9, 9, PAL.ink);
+        pxRect(ctx, cx - 2, cy - 20, 5, 24, edge); pxRect(ctx, cx - 2, cy + 12, 5, 5, edge);
+        const dir = -tg.side;
+        for (const oy of [-44, 44]) {
+          for (let n = 0; n < 3; n++) {
+            const ax = cx + dir * (n * 14 - 14 + ((t * 40) % 14));
+            pxLine(ctx, ax - dir * 5, cy + oy - 7, ax + dir * 3, cy + oy, '#ffffff', 2);
+            pxLine(ctx, ax - dir * 5, cy + oy + 7, ax + dir * 3, cy + oy, '#ffffff', 2);
+          }
+        }
+        // she gathers the light
+        for (let i = 0; i < 6; i++) {
+          const a = t * 7 + i;
+          const r = 30 * (1 - ((t * 2 + i / 6) % 1));
+          pxRect(ctx, tg.fromX + Math.cos(a) * r - 1, tg.fromY + Math.sin(a) * r - 1, 3, 3, '#ffcb47');
+        }
+        pxLine(ctx, tg.fromX, tg.fromY, tg.x + (tg.side < 0 ? tg.w : 0), tg.y + tg.h / 2, '#ffcb47', 1);
+      }
+      ctx.restore();
+      return;
+    }
     if (tg.kind === 'circle') {
       ctx.fillStyle = tg.flash ? 'rgba(255,255,255,0.42)' : 'rgba(232,67,46,0.2)';
       ctx.beginPath();

@@ -18,6 +18,9 @@ function mcAdvanceMark(boss) {
 const MC_STRIKE_R = 30;   // reach of the slash when she lands
 const MC_LINE_LEN = 340;
 const MC_MINE_LOCKOUT = 6; // seconds before another mine on her mark can catch her
+const MC_BLACKOUT_EVERY = [7, 6]; // teleports between half-stage blasts, by phase
+const MC_BLACKOUT_WIND = [1.6, 1.3]; // warning time after she lands
+const MC_BLACKOUT_FIRE = 0.45;
 
 function mcPuff(sim, x, y) {
   sim.j.spark(x, y, '#5ee0a8', 10, 80, 0.26);
@@ -44,6 +47,7 @@ function mcVanish(boss, sim) {
 
 function mcAppear(boss, sim, x, y) {
   boss.x = x; boss.y = y; boss.vx = 0; boss.vy = 0;
+  boss.blinks = (boss.blinks || 0) + 1;
   boss.hidden = false;
   boss.invulnTimer = 0;
   mcPuff(sim, x, y);
@@ -167,6 +171,7 @@ export function makeMissCue() {
     subCount: 0,
     subTimer: 0,
     hidden: false,
+    blinks: 0,
     lines: [],
     doubles: [],
     strikesLeft: 0,
@@ -208,7 +213,7 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
   }
 
   // caught mid shell game: no card can save her
-  if (boss.state === 'monte') return 'hit';
+  if (boss.state === 'monte' || boss.state === 'half_wind' || boss.state === 'half_fire') return 'hit';
 
   if (boss.cards > 0 && boss.stunTimer <= 0 && boss.exposedTimer <= 0) {
     const canDodge = opts.spendsCueCard ||
@@ -383,6 +388,22 @@ export function updateMissCue(boss, sim, dt) {
     boss.stateTimer -= dt;
     if (boss.stateTimer > 0) return;
     const cycle = boss.phase === 1 ? ['strike', 'lines', 'monte'] : ['strike', 'curtain', 'lines', 'monte'];
+    if (boss.blinks >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
+      // HOUSE LIGHTS: she takes the far side from you and burns the half you are standing in
+      const mid = ARENA.bounds.x + ARENA.bounds.w / 2;
+      const spots = boss.marks.filter(([x]) => (x > mid) !== (p.x > mid));
+      const [x, y] = spots[Math.floor(Math.random() * spots.length)];
+      mcPuff(sim, boss.x, boss.y);
+      mcAppear(boss, sim, x, y);
+      boss.blinks = 0;
+      boss.hitSide = x > mid ? -1 : 1; // the half she is not on
+      boss.spellTitle = 'HOUSE LIGHTS';
+      boss.state = 'half_wind';
+      boss.stateTimer = MC_BLACKOUT_WIND[boss.phase - 1];
+      boss.beepT = 0;
+      sim.stageBanner = { text: `GET TO THE ${boss.hitSide < 0 ? 'RIGHT' : 'LEFT'}!`, sub: 'HALF THE STAGE IS ABOUT TO BURN', timer: boss.stateTimer, max: boss.stateTimer, col: '#ff3b3b' };
+      return;
+    }
     const move = cycle[boss.cycleStep % cycle.length];
     boss.cycleStep++;
     if (move === 'strike') {
@@ -407,6 +428,32 @@ export function updateMissCue(boss, sim, dt) {
       boss.state = 'curtain_wind';
       boss.stateTimer = 0.55;
     }
+    return;
+  }
+
+  if (boss.state === 'half_wind' || boss.state === 'half_fire') {
+    const b = ARENA.bounds;
+    const w = b.w / 2;
+    const x = boss.hitSide < 0 ? b.x : b.x + w;
+    const max = MC_BLACKOUT_WIND[boss.phase - 1];
+    boss.stateTimer -= dt;
+    const firing = boss.state === 'half_fire';
+    boss.telegraph = { kind: 'half', x, y: b.y, w, h: b.h, side: boss.hitSide, firing, progress: firing ? 1 : 1 - Math.max(0, boss.stateTimer) / max, fromX: boss.x, fromY: boss.y };
+    if (!firing) {
+      if ((boss.beepT -= dt) <= 0) { // the beeps close up as it charges
+        boss.beepT = 0.08 + 0.22 * Math.max(0, boss.stateTimer / max);
+        sim.sfx.playTone(880, 880, 0.05, 'square', 0.05);
+      }
+      if (boss.stateTimer > 0) return;
+      boss.state = 'half_fire';
+      boss.stateTimer = MC_BLACKOUT_FIRE;
+      sim.j.bump(7, 0.04);
+      sim.sfx.slam();
+      sim.sfx.overdrive();
+      return;
+    }
+    if (p.x > x && p.x < x + w) sim.hurtPlayer(1, boss.x, boss.y, boss, null);
+    if (boss.state === 'half_fire' && boss.stateTimer <= 0) mcRest(boss, 0.6);
     return;
   }
 
