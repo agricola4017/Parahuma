@@ -32,6 +32,7 @@ import {
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
+import { startDeck, updateDeck } from './deck.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
@@ -563,7 +564,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
-    p.disarmed = false; this.disarm = null; this.houseRule = null;
+    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0;
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -3091,29 +3092,9 @@ export class GameSimulation {
       this.hemlines.push({ x: tx, y: ty, timer: 0.28, max: 0.28, snapped: false, bonus });
       this.j.floatText(tx, ty - 22, 'GRAND HEMLINE!', '#ff3d9a', 0.72, { kind: 'word' });
     } else if (per.id === 'rig') {
-      this.roulettes.push({ x: p.x, y: p.y, timer: 0.42, max: 0.42 });
-      for (let i = 0; i < 6; i++) {
-        const a = aim + (i / 6) * Math.PI * 2;
-        const pt = pushPointOutOfBlocks(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 6, ARENA.bounds, ARENA.pillars);
-        const sl = makeSlug({
-          x: pt.x, y: pt.y, vx: Math.cos(a) * 16, vy: Math.sin(a) * 16,
-          team: 'p', dmg: 14 + bonus, col: '#5ee0a8', hanging: true, life: 3.8
-        });
-        sl.hangPhase = 'hover'; sl.hangTimer = 1.0 + i * 0.08; sl.seek = true;
-        this.slugs.push(sl);
-      }
-      for (const n of this.needles) {
-        if (n.mode === 'prism') {
-          this.fx.triggerBankShot(
-            { x: p.x, y: p.y, baseAngle: aim }, n, this.needles, this.enemies, this.traps,
-            (e, d, kx, ky, o) => this.damageEnemy(e, d + bonus, kx, ky, o),
-            (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-            this.run.relics, this.slugs, this.dice
-          );
-        }
-      }
+      startDeck(this, bonus);
       for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
-      this.j.floatText(p.x, p.y - 22, 'ALL-IN ROULETTE!', '#5ee0a8', 0.76, { kind: 'word' });
+      this.j.floatText(p.x, p.y - 22, 'FULL DECK!', '#5ee0a8', 0.76, { kind: 'word' });
     } else {
       p.barrageTicks = per.spells.r.ticks;
       p.barrageMaxTicks = per.spells.r.ticks;
@@ -4108,6 +4089,7 @@ export class GameSimulation {
     this._disarm(dt);
     this._castCurse(dt, sprites);
     updateHouseRule(this, dt);
+    updateDeck(this, dt);
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)

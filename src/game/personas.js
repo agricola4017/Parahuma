@@ -53,7 +53,7 @@ export const PERSONAS = {
       q: { name: 'House Chips', short: 'MINE', cd: 4.0, count: 2 },
       w: { name: 'Loaded Dice', short: 'DICE', cd: 5.0, speed: 175 },
       e: { name: 'Double or Nothing', short: 'STAKE', cd: 6.5, maxStake: 3, dur: 1.5 },
-      r: { name: 'All-In Roulette', short: 'SPIN!', encoreCost: 100, slugCount: 6 }
+      r: { name: 'Full Deck', short: 'DECK!', encoreCost: 100 }
     }
   },
   von: {
