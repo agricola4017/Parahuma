@@ -1,6 +1,7 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA, setArena, clearPillars } from './world.js';
+import { countRun, countWin, fileRun } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
@@ -333,8 +334,19 @@ export class GameSimulation {
     if (this.onModalChange) this.onModalChange(modal);
   }
 
+  // Write this run's per-persona time and depth into the lifetime record, once.
+  fileRunRecord() {
+    if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
+    this._filed = true;
+    const stage = ((this.run.act || 1) - 1) * 4 + (this.run.sceneIndex || 0) + 1;
+    fileRun(this.charTime, this.bossVictory ? 8 : Math.min(8, stage));
+  }
+
   reset(modeOverride = null) {
+    this.fileRunRecord(); // a restart still counts what was played
     if (modeOverride) this.mode = modeOverride;
+    this.charTime = { snip: 0, rig: 0, von: 0 };
+    this._filed = false;
     resetEntityIds();
     this.j.reset();
     this.barks.reset();
@@ -1166,11 +1178,13 @@ export class GameSimulation {
     } else {
       if (this.mode === 'run' && this.run.act === 2) {
         this.run.act2Time = Math.max(0, this.time - (this.run.act1Time || 0));
+        countWin();
       }
       this.actCleared = true;
       this.bossVictory = true;
       this.victoryTitle = (this.mode === 'run' && this.run.act === 2) ? 'ACT 2 CLEARED!' : (e.victoryTitle || 'BOSS DEFEATED!');
       this.bossClearTime = this.time;
+      this.fileRunRecord();
       this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
       this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
       this.j.bump(5.0, 0.032);
@@ -2500,6 +2514,10 @@ export class GameSimulation {
       if (this.stageTransition.timer <= 0) this.stageTransition = null;
     }
 
+    if (this.started && !this.dead && !this.bossVictory && this.dyingTimer <= 0 && !this.run.pendingModal) {
+      this.charTime[this.getActivePersona().id] += dt;
+    }
+
     if (this.dyingTimer > 0) {
       this.dyingTimer = Math.max(0, this.dyingTimer - dt);
       if (this.dyingTimer > this.dyingMax * 0.48 && Math.random() < 0.45) {
@@ -2508,13 +2526,17 @@ export class GameSimulation {
       }
       if (this.dyingTimer <= 0) {
         this.dead = true;
+        this.fileRunRecord();
         this.j.shake = 0;
       }
       this.lastSimMs = performance.now() - t0;
       return;
     }
 
-    if (!this.started && this.input.anyActivity && !this.dead && !this.bossVictory) this.started = true;
+    if (!this.started && this.input.anyActivity && !this.dead && !this.bossVictory) {
+      this.started = true;
+      if (this.mode === 'run') countRun();
+    }
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;

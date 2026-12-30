@@ -15,6 +15,7 @@ import {
   setComboMuted,
   setDisableAllTooltips
 } from './game/progression.js';
+import { loadRecord, recordLine } from './game/record.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
@@ -311,6 +312,32 @@ function bootParahuma() {
     return card;
   }
 
+  // Lifetime: how long each persona has been on stage and how far runs with them get
+  function makeCastRecord() {
+    const record = loadRecord();
+    const table = document.createElement('div');
+    table.className = 'cast-record';
+    const cell = (text, cls) => {
+      const node = makeRichEl('span', cls || '', text);
+      table.appendChild(node);
+      return node;
+    };
+    ['', 'TIME PLAYED', 'RUNS', 'AVG STAGE'].forEach((h) => cell(h, 'cast-head'));
+    PERSONA_ORDER.forEach((pid) => {
+      const c = record.cast[pid] || { time: 0, runs: 0, stages: 0 };
+      const L = PERSONA_LORE[pid];
+      cell(L.name, 'cast-name').style.color = L.accent;
+      cell(c.time >= 60 ? `${Math.floor(c.time / 60)}m ${Math.floor(c.time % 60)}s` : `${Math.floor(c.time)}s`);
+      cell(String(c.runs));
+      const avg = c.runs ? c.stages / c.runs : 0;
+      cell(avg ? `${avg.toFixed(1)} / 8` : '-');
+    });
+    return table;
+  }
+
+  // closing the tab mid-run still files what was played
+  window.addEventListener('pagehide', () => sim.fileRunRecord());
+
   function openNextDiscovery() {
     if (discoveryQueue.length === 0) return false;
     const entry = discoveryQueue.shift();
@@ -593,10 +620,14 @@ function bootParahuma() {
     wrap.className = 'run-summary';
     const section = (title) => wrap.appendChild(makeRichEl('div', 'sum-section-title', title));
 
+    section('ALL-TIME');
+    wrap.appendChild(makeCastRecord());
+
     section('RUN STATS');
     const stats = document.createElement('div');
     stats.className = 'sum-stats';
     [
+      ['RUNS / WINS', `${loadRecord().runs} / ${loadRecord().wins}`],
       ['HEARTS', `${Math.max(0, p.hp)} / ${p.maxHp}`],
       ['ENCORE', isSlotUnlocked(prog, 'r') ? `${Math.floor(p.encore)} / ${p.maxEncore}` : 'LOCKED'],
       ['TIME', `${sim.time.toFixed(1)}s`],
@@ -1012,7 +1043,8 @@ function bootParahuma() {
 
     if (modal.kind === 'intro') {
       elModalTitle.textContent = modal.title || 'PARAHUMA — OPENING NIGHT';
-      elModalSub.textContent = modal.sub || 'ACT I · THE UNDERSTUDY';
+      const record = loadRecord();
+      elModalSub.textContent = `${modal.sub || 'ACT I · THE UNDERSTUDY'}${record.runs ? ` · ${recordLine(record)} SO FAR` : ''}`;
 
       const wrap = document.createElement('div');
       wrap.style.gridColumn = '1 / -1';
@@ -1341,6 +1373,10 @@ function bootParahuma() {
         el('end-next-keys', next.formula, info);
       }
 
+      if (sim.mode === 'run') {
+        el('end-eyebrow', recordLine());
+        summary.appendChild(makeCastRecord());
+      }
       elModalCards.appendChild(summary);
 
       const retry = document.createElement('button');
