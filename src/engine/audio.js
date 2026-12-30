@@ -72,6 +72,20 @@ export class SoundFX {
     } catch (_) {}
   }
 
+  fistLaunch() {
+    this.playNoise(0.14, 600, 0.22);
+    this.playTone(120, 340, 0.12, 'sawtooth', 0.1);
+  }
+  fistHit() {
+    if (!this._canPlay('fistHit', 60)) return;
+    this.playNoise(0.1, 900, 0.34);
+    this.playTone(130, 42, 0.18, 'sawtooth', 0.14);
+  }
+  fistCatch() {
+    this.playNoise(0.05, 2600, 0.22);
+    this.playTone(520, 260, 0.08, 'square', 0.07);
+  }
+
   clap() {
     if (!this._canPlay('clap', 80)) return;
     this.playNoise(0.05, 1500, 0.5);

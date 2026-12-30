@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
@@ -141,6 +141,7 @@ export class GameRenderer {
     this._drawTraps(ctx, sim);
     this._drawDice(ctx, sim);
     this._drawDeployTimers(ctx, sim);
+    this._drawWeb(ctx, sim);
     this._drawRoses(ctx, sim);
     this._drawAfterimages(ctx, juice);
     this._drawNeedles(ctx, sim, 'ground');
@@ -650,6 +651,38 @@ export class GameRenderer {
   }
 
   // Every deployable wears a small bar that drains until it expires (or rolls, or launches).
+  _drawWeb(ctx, sim) {
+    const w = sim.web;
+    if (!w) return;
+    const p = sim.player;
+    const reach = Math.min(1, w.t / WEB_SHOOT);
+    const ex = w.e ? w.e.x : w.hx;
+    const ey = w.e ? w.e.y : w.hy;
+    const x = p.x + (ex - p.x) * reach;
+    const y = p.y + (ey - p.y) * reach;
+    const len = Math.hypot(x - p.x, y - p.y) || 1;
+    const nx = -(y - p.y) / len;
+    const ny = (x - p.x) / len;
+    const sag = w.t < WEB_SHOOT ? 7 : 2; // slack while flying, taut while pulling
+    let prev = [null, null];
+    for (let i = 0; i <= 6; i++) {
+      const k = i / 6;
+      const bow = Math.sin(k * Math.PI) * sag;
+      const cx = p.x + (x - p.x) * k;
+      const cy = p.y + (y - p.y) * k;
+      const pair = [[cx + nx * bow, cy + ny * bow], [cx - nx * bow, cy - ny * bow]];
+      if (i > 0) for (let s = 0; s < 2; s++) pxLine(ctx, prev[s][0], prev[s][1], pair[s][0], pair[s][1], '#fff6e5', 1);
+      if (i > 0 && i < 6) pxLine(ctx, pair[0][0], pair[0][1], pair[1][0], pair[1][1], '#ff6cb4', 1);
+      prev = pair;
+    }
+    // the hooked end
+    pxRect(ctx, x - 2, y - 2, 5, 5, '#ff3d9a');
+    if (w.e && w.t >= WEB_SHOOT) {
+      pxLine(ctx, ex - 9, ey - 6, ex + 9, ey + 6, '#fff6e5', 1);
+      pxLine(ctx, ex - 9, ey + 6, ex + 9, ey - 6, '#fff6e5', 1);
+    }
+  }
+
   _drawRoses(ctx, sim) {
     for (const r of sim.roses) {
       if (r.life < 0.8 && Math.floor(sim.time * 12) % 2) continue;
@@ -678,6 +711,15 @@ export class GameRenderer {
       pxRect(ctx, left0, Math.round(y) + 19, Math.max(1, Math.round(w * (left / full))), 2, col);
     };
     const snip = '#ff3d9a'; const rig = '#5ee0a8'; const von = '#dfa43a';
+    for (const die of sim.dice) {
+      if (!die.parked) continue;
+      const [word, col] = die.face >= 5 ? ['JACKPOT', '#ffcb47'] : die.face >= 3 ? ['3 CHIPS', rig] : ['MINE', '#dfa43a'];
+      const x = die.x * RND_SCALE; const y = die.y * RND_SCALE + 24;
+      pxRect(ctx, x - 34, y, 68, 24, PAL.ink);
+      pxStrokeRect(ctx, x - 34, y, 68, 24, col);
+      rndHudText(ctx, word, x, y + 3, col, 10, 'center', null);
+      rndHudText(ctx, 'Q: STOP', x, y + 14, '#c9b6c6', 8, 'center', null);
+    }
     for (const e of sim.enemies) {
       if (e.isDummy) continue;
       const open = Math.max(e.thrownTimer || 0, e.pinTimer || 0, e.stunTimer || 0, e.bleedStacks >= 2 ? e.bleedTimer : 0);
@@ -1473,7 +1515,23 @@ export class GameRenderer {
     if (p.boomerang) {
       const bm = p.boomerang;
       const bmFrames = hasMantle ? gSets.bladeClamped : gSets.punch;
-      this._drawGauntlet(ctx, bmFrames[Math.floor(sim.time * 18) % bmFrames.length], bm.x, bm.y, bm.angle + sim.time * 18);
+      const sp = sim.player;
+      const len = Math.hypot(bm.x - sp.x, bm.y - sp.y);
+      for (let d = 8; d < len - 6; d += 5) {
+        const k = d / len;
+        const lx = sp.x + (bm.x - sp.x) * k;
+        const ly = sp.y + (bm.y - sp.y) * k;
+        const odd = Math.floor(d / 5) % 2;
+        pxRect(ctx, lx - 2, ly - 2, odd ? 5 : 4, odd ? 4 : 5, PAL.ink);
+        pxRect(ctx, lx - 1, ly - 1, odd ? 3 : 2, odd ? 2 : 3, odd ? '#ffcb47' : '#dfa43a');
+      }
+      // knuckles first, whichever way it is travelling
+      const facing = bm.phase === 'back' ? Math.atan2(bm.y - sp.y, bm.x - sp.x) : bm.angle;
+      ctx.save();
+      ctx.translate(bm.x, bm.y);
+      ctx.scale(1.6, 1.6);
+      this._drawGauntlet(ctx, bmFrames[Math.floor(sim.time * 18) % bmFrames.length], 0, 0, facing);
+      ctx.restore();
     }
     if (p.stitchAnchor) {
       const sa = p.stitchAnchor;

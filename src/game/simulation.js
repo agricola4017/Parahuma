@@ -112,6 +112,16 @@ const TAG_MULT = 1.5;
 const SCRIPT_KINDS = ['boost', 'boom', 'jackpot', 'impale', 'bank', 'carve', 'cash_out', 'slice', 'cut_fuse', 'mantle'];
 const SCRIPT_TWICE = ['boost', 'impale', 'slice'];
 const SCRIPT_ENCORE = 40;
+// Yank: the web shoots out, then reels. Light foes come to SNIP; SNIP goes to heavy ones.
+export const WEB_SHOOT = 0.07;
+const WEB_REEL = 0.16;
+// A parked Loaded Die turns slowly enough to read. Press Q again to stop it where you want.
+const DIE_FACE_SECONDS = 0.22;
+const DIE_PARK_SECONDS = 2.6;
+// VON's extending gauntlet
+const FIST_OUT_SPEED = 430;
+const FIST_BACK_SPEED = 520;
+const FIST_HANG = 0.09;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -370,6 +380,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.web = null;
     this.craters = [];
     this.roulettes = [];
     this.toys = [];
@@ -428,6 +439,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.web = null;
     this.craters = [];
     this.roulettes = [];
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
@@ -2119,6 +2131,15 @@ export class GameSimulation {
     }
   }
 
+  // Q with a die already sitting out: stop the roll on the face showing.
+  stopDice() {
+    const parked = this.dice.filter((d) => d.parked && !d.cracked);
+    if (!parked.length) return false;
+    for (const die of parked) die.life = 0; // cracks this step, on its current face
+    this.sfx.card();
+    return true;
+  }
+
   doSpellW(aim) {
     const p = this.player;
     if (!isSlotUnlocked(this.prog, 'w')) {
@@ -2127,6 +2148,7 @@ export class GameSimulation {
       return;
     }
     const per = this.getActivePersona();
+    if (per.id === 'rig' && this.stopDice()) return;
     if (!this.tryUseSpellCooldown(per.id, 'w')) return;
     const bonus = this.consumeUnhingedBonus();
     const wk = this.consumeWallKickMomentum();
@@ -2163,12 +2185,24 @@ export class GameSimulation {
           target.exposedTimer = Math.max(target.exposedTimer, 1.2);
           this.j.floatText(target.x, target.y - 22, 'GUARD SNATCHED!', '#ff3d9a', 0.72, { kind: 'word' });
         }
-        this.damageEnemy(target, Math.round((per.spells.w.dmg + bonus) * wk.mult), Math.cos(pullA) * 210 * wk.mult, Math.sin(pullA) * 210 * wk.mult, {
-          col: '#ff3d9a', bleed: 2, stun: 0.45, dmgClass: 'spell',
+        const heavy = !!(target.isBoss || target.isElite || target.kind === 'brute');
+        this.damageEnemy(target, Math.round((per.spells.w.dmg + bonus) * wk.mult), 0, 0, {
+          col: '#ff3d9a', bleed: 2, stun: WEB_SHOOT + WEB_REEL + 0.45, dmgClass: 'spell',
           spendsCueCard: target.bossId === 'misscue',
           ignorePaper: target.bossId === 'panning' || target.hasShield,
           srcX: p.x, srcY: p.y
         });
+        // stop a sword's length apart, whoever does the travelling
+        const mover = heavy ? p : target;
+        const anchor = heavy ? target : p;
+        const a = angleBetween(anchor.x, anchor.y, mover.x, mover.y);
+        const gap = p.r + target.r + 5;
+        const to = pushPointOutOfBlocks(anchor.x + Math.cos(a) * gap, anchor.y + Math.sin(a) * gap, mover.r, ARENA.bounds, ARENA.pillars);
+        target.vx = 0; target.vy = 0;
+        this.web = { t: 0, e: target, heavy, sx: mover.x, sy: mover.y, tx: to.x, ty: to.y };
+        if (heavy) p.iframes = Math.max(p.iframes, WEB_SHOOT + WEB_REEL + 0.15);
+      } else {
+        this.web = { t: 0, e: null, hx, hy };
       }
       for (const tr of this.traps) {
         if (distBetween(tr.x, tr.y, hx, hy) <= 50) {
@@ -2192,7 +2226,7 @@ export class GameSimulation {
         vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp, life: 3.4
       });
       die.flight = Math.max(0.02, (this.rigReach(p) - 10) / sp);
-      if (wk.active) die.face = 6;
+      if (wk.active) { die.face = 6; die.locked = true; }
       this.dice.push(die);
       this.sfx.dice(0);
     } else {
@@ -2356,12 +2390,14 @@ export class GameSimulation {
         this.sfx.boost();
       } else {
         // Dismissed: boomerang gauntlet flies 90px out & back, boosting & impaling!
-        const sp = (per.spells.e.throwSpeed || 280) * wk.mult;
+        const sp = FIST_OUT_SPEED * wk.mult;
+        this.j.bump(2.4, 0);
+        this.sfx.fistLaunch();
         p.boomerang = {
           x: p.x, y: p.y,
           vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp,
           angle: aim, phase: 'out', dist: 0, maxDist: (per.spells.e.boomRange || 90) * wk.mult,
-          hitIds: new Set(), life: 1.2
+          hitIds: new Set(), life: 1.2, hang: 0
         };
         p.oneHandTimer = 0.6;
         this.j.floatText(p.x, p.y - 19, 'DISMISSED!', '#dfa43a', 0.56, { kind: 'word' });
@@ -2564,15 +2600,25 @@ export class GameSimulation {
           if (bm.x > box.x - 4 && bm.x < box.x + box.w + 4 && bm.y > box.y - 4 && bm.y < box.y + box.h + 4) { hitB = true; break; }
         }
         if (bm.dist >= bm.maxDist || hitB) {
-          bm.phase = 'back';
-          bm.hitIds.clear();
+          bm.phase = 'hang';
+          bm.hang = FIST_HANG;
+          this.j.addRing(bm.x, bm.y, 20, '#ffcb47', 0.22);
+          this.j.spark(bm.x, bm.y, '#ffcb47', 8, 80, 0.24);
+          this.j.bump(hitB ? 3.6 : 2.0, hitB ? 0.03 : 0);
+          this.sfx.fistHit();
         }
+      } else if (bm.phase === 'hang') {
+        if ((bm.hang -= dt) <= 0) { bm.phase = 'back'; bm.hitIds.clear(); }
       } else {
         const retA = angleBetween(bm.x, bm.y, p.x, p.y);
         bm.angle = retA;
-        bm.x += Math.cos(retA) * 310 * dt;
-        bm.y += Math.sin(retA) * 310 * dt;
-        if (distBetween(bm.x, bm.y, p.x, p.y) <= 12) {
+        bm.x += Math.cos(retA) * FIST_BACK_SPEED * dt;
+        bm.y += Math.sin(retA) * FIST_BACK_SPEED * dt;
+        if (distBetween(bm.x, bm.y, p.x, p.y) <= 14) {
+          // the clank of it seating back on the arm
+          this.j.bump(2.6, 0.02);
+          this.j.spark(p.x, p.y, '#f2e5c6', 6, 60, 0.18);
+          this.sfx.fistCatch();
           p.boomerang = null;
           p.oneHandTimer = 0;
         }
@@ -2584,9 +2630,15 @@ export class GameSimulation {
         for (const e of this.enemies) {
           if (!bm.hitIds.has(e.id) && distBetween(bm.x, bm.y, e.x, e.y) <= 10 + e.r) {
             bm.hitIds.add(e.id);
-            this.damageEnemy(e, 7, Math.cos(bm.angle) * 110, Math.sin(bm.angle) * 110, {
-              col: '#dfa43a', dmgClass: 'spell', srcX: p.x, srcY: p.y
+            // out: blows them away; back: drags them in for the follow-up
+            const force = bm.phase === 'back' ? 190 : 240;
+            this.damageEnemy(e, 7, Math.cos(bm.angle) * force, Math.sin(bm.angle) * force, {
+              col: '#ffcb47', crit: true, dmgClass: 'spell', srcX: p.x, srcY: p.y
             });
+            this.j.addRing(e.x, e.y, 18, '#ffcb47', 0.2);
+            this.j.spark(e.x, e.y, '#f2e5c6', 10, 100, 0.26);
+            this.j.bump(3.6, 0.032);
+            this.sfx.fistHit();
           }
         }
         if (bm.life <= 0) { p.boomerang = null; p.oneHandTimer = 0; }
@@ -2723,7 +2775,8 @@ export class GameSimulation {
       const canDash = p.dashTimer <= 0 && p.dashCharges > 0;
       if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
       if (queued('sp1', cd().q)) this.doSpellQ(aim);
-      if (queued('sp2', cd().w)) this.doSpellW(aim);
+      const dieOut = this.getActivePersona().id === 'rig' && this.dice.some((d) => d.parked);
+      if (queued('sp2', dieOut ? 0 : cd().w)) this.doSpellW(aim);
       const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
@@ -2933,17 +2986,41 @@ export class GameSimulation {
       }
     }
 
+    if (this.web) {
+      const w = this.web;
+      w.t += dt;
+      const k = clampVal((w.t - WEB_SHOOT) / WEB_REEL, 0, 1);
+      if (w.e && k > 0 && w.e.hp > 0) {
+        const mover = w.heavy ? this.player : w.e;
+        const ease = k * k;
+        mover.x = w.sx + (w.tx - w.sx) * ease;
+        mover.y = w.sy + (w.ty - w.sy) * ease;
+        mover.vx = 0; mover.vy = 0;
+        if (k >= 1) {
+          this.j.addRing(w.e.x, w.e.y, 16, '#ff3d9a', 0.2);
+          this.j.bump(2.6, 0.03);
+          this.sfx.punch();
+        }
+      }
+      if (w.t >= WEB_SHOOT + WEB_REEL) this.web = null;
+    }
+
     // Update Loaded Dice (collides with pillars; High Roller cracks on first body or bounce!)
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      die.life -= dt; die.spinTimer -= dt;
-      if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; }
+      if (die.life > 0) die.spinTimer -= dt;
+      die.life -= dt;
+      if (die.spinTimer <= 0) {
+        die.spinTimer = die.parked ? DIE_FACE_SECONDS : 0.08;
+        if (!die.locked) die.face = (die.face % 6) + 1;
+        if (die.parked && !die.locked) this.sfx.playTone(300 + die.face * 70, 300 + die.face * 70, 0.04, 'square', 0.025);
+      }
       if (Math.hypot(die.vx, die.vy) > 4) die.lastAngle = Math.atan2(die.vy, die.vx);
       die.x += die.vx * dt; die.y += die.vy * dt;
       const flying = die.flight > 0 && !die.highRoller;
       if (flying) {
         die.flight -= dt;
-        if (die.flight <= 0) { die.vx = 0; die.vy = 0; die.parked = true; die.life = 1.65; }
+        if (die.flight <= 0) { die.vx = 0; die.vy = 0; die.parked = true; die.life = DIE_PARK_SECONDS; die.spinTimer = DIE_FACE_SECONDS; }
       } else if (!die.highRoller) {
         die.vx *= Math.pow(0.28, dt); die.vy *= Math.pow(0.28, dt);
       }
