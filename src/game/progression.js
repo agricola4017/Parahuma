@@ -30,7 +30,7 @@ export const PERSONA_LORE = {
     name: 'RIG',
     dept: 'Box Office',
     theme: 'EIGHT ROUNDS, COUNTED TWICE',
-    bio: 'Ran the box office, and the card game behind it. Eight in the chamber; tap to deal slugs, hold to play the snipe slider, or snap a reload off the wall.',
+    bio: 'Ran the box office, and the card game behind it. Eight in the chamber; tap to deal slugs, hold to steady a long shot, or snap a reload off the wall.',
     accent: '#5ee0a8',
     token: '[2:RIG]',
     quote: 'TERRIBLE ODDS. MOVE OVER.',
@@ -40,7 +40,7 @@ export const PERSONA_LORE = {
     qDesc: 'Lands a die at your cursor. [K:Q] sets the roll; only a set die goes off.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
-    lmbDesc: 'Tap for slugs, hold to slider-snipe, then punch or slice.',
+    lmbDesc: 'Tap for slugs, hold to aim, then punch or slice.',
     rmbQName: '[2:RIG] [K:RMB] House Chips & [K:Q] Dice',
     rmbQDiagram: 'boom',
     rmbQDesc: 'Mines and dice land at your cursor. Punch them to blow up.'

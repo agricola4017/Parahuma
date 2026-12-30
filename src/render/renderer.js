@@ -1333,8 +1333,7 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
     const cx = Math.round(p.x * RND_SCALE);
-    const sighting = !!(p.rigSnipe && p.rigSnipe.t >= RIG_TAP_THRESHOLD);
-    let y = Math.round((p.y + (sighting ? 22 : 17)) * RND_SCALE);
+    let y = Math.round((p.y + 17) * RND_SCALE);
     for (const [label, frac, col] of buffs) {
       rndHudText(ctx, label, cx, y, col, 9, 'center');
       pxRect(ctx, cx - 27, y + 11, 54, 5, PAL.ink);
@@ -1353,30 +1352,29 @@ export class GameRenderer {
       const rs = p.rigSnipe;
       const sighting = !!(rs && rs.t >= RIG_TAP_THRESHOLD);
       if (sighting) {
-        const sweetHalf = sim.rigSnipeSweetHalf();
-        const inSweet = Math.abs(rs.pos - 0.5) <= sweetHalf;
-        const sightCol = (inSweet || (p.hotRounds || 0) > 0) ? '#ffcb47' : per.accent;
+        const steady = rs.shake === 0;
+        const sightCol = steady ? '#ffcb47' : per.accent;
         const sx = p.x + Math.cos(rs.aim) * 9;
         const sy = p.y + Math.sin(rs.aim) * 9;
         const ex = Math.max(ARENA.bounds.x + 2, Math.min(ARENA.bounds.x + ARENA.bounds.w - 2, p.x + Math.cos(rs.aim) * RIG_SNIPE_RANGE));
         const ey = Math.max(ARENA.bounds.y + 2, Math.min(ARENA.bounds.y + ARENA.bounds.h - 2, p.y + Math.sin(rs.aim) * RIG_SNIPE_RANGE));
         const los = getBossLOSPoint(sx, sy, ex, ey, ARENA.pillars);
-        ctx.globalAlpha = inSweet ? 0.9 : 0.45;
+        ctx.globalAlpha = steady ? 0.95 : 0.7;
         pxLine(ctx, sx, sy, los.x, los.y, sightCol);
         ctx.globalAlpha = 1;
         const cx = Math.round(los.x);
         const cy = Math.round(los.y);
         pxRect(ctx, cx - 2, cy, 2, 1, sightCol); pxRect(ctx, cx + 1, cy, 2, 1, sightCol);
         pxRect(ctx, cx, cy - 2, 1, 2, sightCol); pxRect(ctx, cx, cy + 1, 1, 2, sightCol);
-        const bx = Math.round(p.x - 17);
-        const by = Math.round(p.y + 12);
-        pxRect(ctx, bx - 1, by - 1, 36, 6, PAL.ink);
-        pxRect(ctx, bx, by, 34, 4, '#241827');
-        const bandX = bx + Math.round((0.5 - sweetHalf) * 34);
-        const bandW = Math.max(2, Math.round(sweetHalf * 2 * 34));
-        pxRect(ctx, bandX, by, Math.min(34 - (bandX - bx), bandW), 4, inSweet ? '#fff0d2' : '#dfa43a');
-        const needleX = bx + Math.round(rs.pos * 32);
-        pxRect(ctx, needleX, by - 1, 2, 6, inSweet ? '#ffffff' : '#ffcb47');
+        // ghost of the bullet at the end of the line; it swells gold on the steady beat
+        const d = steady ? 6 : 4;
+        pxRect(ctx, cx - d / 2 - 1, cy - d / 2 - 1, d + 2, d + 2, PAL.ink);
+        pxRect(ctx, cx - d / 2, cy - d / 2, d, d, sightCol);
+        if (steady) {
+          pxLine(ctx, sx, sy + 1, los.x, los.y + 1, sightCol);
+          pxRect(ctx, cx - 7, cy, 3, 1, '#ffffff'); pxRect(ctx, cx + 4, cy, 3, 1, '#ffffff');
+          pxRect(ctx, cx, cy - 7, 1, 3, '#ffffff'); pxRect(ctx, cx, cy + 4, 1, 3, '#ffffff');
+        }
       } else {
         ctx.globalAlpha = 0.5;
         for (let i = 0; i < 90; i++) {

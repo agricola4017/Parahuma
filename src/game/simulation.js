@@ -77,8 +77,11 @@ const DASH_COOLDOWN = 1.1;
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
 export const RIG_TAP_THRESHOLD = 0.11;
-export const RIG_SNIPE_SPEED = 1.55;
-export const RIG_SNIPE_SWEET = 0.12;
+// Held shot: the preview shakes, settles for a beat, then the hand tires and it starts over
+export const RIG_SHAKE = 0.17; // radians of sway at its widest
+export const RIG_SETTLE = 0.65;
+export const RIG_STEADY = 0.25;
+export const RIG_TIRE = 0.4;
 export const RIG_SNIPE_RANGE = 260;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
 export const RIG_WALL_ACTIVE_WIN = [0.30, 0.78];
@@ -1930,8 +1933,12 @@ export class GameSimulation {
     }
   }
 
-  rigSnipeSweetHalf() {
-    return RIG_SNIPE_SWEET + (this.inFrenzy('rig') ? 0.10 : 0) + ((this.player.hotRounds || 0) > 0 ? 0.06 : 0);
+  // How far the held shot is swaying after t seconds of holding; 0 is the steady beat (ACE)
+  rigShake(t) {
+    const hold = RIG_STEADY + (this.inFrenzy('rig') ? 0.2 : 0) + ((this.player.hotRounds || 0) > 0 ? 0.12 : 0);
+    const c = Math.max(0, t - RIG_TAP_THRESHOLD) % (RIG_SETTLE + hold + RIG_TIRE);
+    if (c < RIG_SETTLE) return 1 - c / RIG_SETTLE;
+    return c < RIG_SETTLE + hold ? 0 : (c - RIG_SETTLE - hold) / RIG_TIRE;
   }
 
   rigActiveReloadWindow() {
@@ -2244,7 +2251,7 @@ export class GameSimulation {
       return;
     }
     if (!released && per.id === 'rig') {
-      p.rigSnipe = { t: 0, pos: 0, dir: 1, aim };
+      p.rigSnipe = { t: 0, aim, shake: 1 };
       p.aim = aim; p.flip = Math.cos(aim) < 0;
       return;
     }
@@ -2432,7 +2439,7 @@ export class GameSimulation {
         });
         rSlug.aimed = false;
         this.slugs.push(rSlug);
-        this.j.floatText(p.x, p.y - 22, 'GRAZE', '#9c8899', 0.52, { kind: 'word' });
+        this.j.floatText(p.x, p.y - 22, 'SHAKY', '#9c8899', 0.52, { kind: 'word' });
         this.sfx.whiff();
         this.sfx.shot();
       } else {
@@ -3371,20 +3378,18 @@ export class GameSimulation {
           const rs = p.rigSnipe;
           const prevT = rs.t;
           rs.t += dt;
-          rs.aim = aim;
           p.flip = Math.cos(aim) < 0;
-          if (rs.t >= RIG_TAP_THRESHOLD) {
-            if (prevT < RIG_TAP_THRESHOLD) this.sfx.playTone(540, 820, 0.05, 'triangle', 0.05);
-            rs.pos += rs.dir * RIG_SNIPE_SPEED * dt;
-            if (rs.pos >= 1) { rs.pos = 1 - (rs.pos - 1); rs.dir = -1; }
-            else if (rs.pos <= 0) { rs.pos = -rs.pos; rs.dir = 1; }
-            rs.pos = clampVal(rs.pos, 0, 1);
-          }
+          const was = rs.shake;
+          rs.shake = this.rigShake(rs.t);
+          // the shot goes exactly where the preview points
+          rs.aim = aim + (rs.t < RIG_TAP_THRESHOLD ? 0 : RIG_SHAKE * rs.shake * (Math.sin(rs.t * 29) * 0.7 + Math.sin(rs.t * 47) * 0.3));
+          if (prevT < RIG_TAP_THRESHOLD && rs.t >= RIG_TAP_THRESHOLD) this.sfx.playTone(540, 820, 0.05, 'triangle', 0.05);
+          if (was > 0 && rs.shake === 0) this.sfx.playTone(880, 1100, 0.07, 'triangle', 0.09);
           if (!this.input.isPrimaryHeld()) {
             const mode = rs.t < RIG_TAP_THRESHOLD
               ? 'tap'
-              : (Math.abs(rs.pos - 0.5) <= this.rigSnipeSweetHalf() ? 'ace' : 'graze');
-            const snipeAim = rs.aim;
+              : (rs.shake === 0 ? 'ace' : 'graze');
+            const snipeAim = rs.t < RIG_TAP_THRESHOLD ? aim : rs.aim;
             p.rigSnipe = null;
             this.doPrimary(snipeAim, true, 0, { mode });
           }
