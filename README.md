@@ -75,7 +75,7 @@ src/
 | **Loadout & Run Stats** (`I`) | Your cast and unlocked moves, equipped relics with their Lv.2 previews, live run stats and combo counts. Pauses the game; also reachable from reward screens, the pause menu and the relic bar |
 | **Act 2 Enemies & Stage Toys** | **Lost-&-Found Clerk** (steals idle setups, flees east gate, hits armed mines), **Curtain Puller** (`112 px/s` sweeping walls), **Fight Choreographer** (sidesteps 1st `Boost`/`Impale`, 3-hit Mantle-stripping flurry), **Flash Pots** & **Sandbags** (interactive for both sides, zero Encore) |
 | **RIG Prism Snipe Assist** | Firing `LMB` within `±14°` of a Trick-Pin prism extends `zip` straight into the prism (`245 px/s`) for instant Bank-Shots |
-| **7-Slot Relics** | Hard cap of **1 relic per slot**, max **`Lv.2`**: 3 Persona Pairs (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`, including *Knife Fan*, *Scatter Charge*, *Hooked Line*, *Paper Cut*, *All-In Punch*), **`SOLOIST`** (*Sixth Chamber*, *Loaded Odds*, *White Hot*, *Final Cut*, *Extra Pins*, *Stacked Deck*, *Heavy Crown*), **`SPOTLIGHT`** (*Violet Encore*, *Second Wind*), **`FOOTWORK`** (*Quick Change*, *Stage Left*), and **`BRIDGE`** |
+| **7-Slot Relics** | Hard cap of **1 relic per slot**, max **`Lv.2`**: 3 Persona Pairs (`SNIP×VON`, `RIG×VON`, `SNIP×RIG`, including *Knife Fan*, *Scatter Charge*, *Hooked Line*, *Paper Cut*, *All-In Punch*), **`SOLOIST`** (*Last Chamber*, *Loaded Odds*, *White Hot*, *Final Cut*, *Extra Pins*, *Stacked Deck*, *Heavy Crown*), **`SPOTLIGHT`** (*Violet Encore*, *Second Wind*), **`FOOTWORK`** (*Quick Change*, *Stage Left*), and **`BRIDGE`** |
 | **Lord Panning, The Critic** (`Boss` Mode) | Charcoal/parchment/brass staff critic with stepped-pixel Newspaper armor, 3-class damage gate (basics=`1`, spells=`50%`, payoffs=`100%`), Poise Break (`3.2s` stun), Understudies, and Phase-2 Lunge pillar-crashes |
 | **Scene Steal** (Fracture Heat 5) | Replaces `FRACTURE +3`: at Heat `5`, the next shift makes the *third* persona barge in with one free primary strike along your aim (no cooldown refund, no Heat) |
 | **Finishers** | **Carve:** SNIP `LMB` lunges onto a stunned, pinned, thrown or 2+ Bleed foe. **Cash Out:** RIG `RMB` near a bleeding or marked foe detonates it and nearby mines |
@@ -87,14 +87,14 @@ src/
 | | Basic attack (`LMB`) | Skill it asks for |
 | :--- | :--- | :--- |
 | **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Shift or a hit cancels. Hold, **dash**, release for a **Draw Cut** along the path | Commit at the right moment |
-| **RIG** (gun) | Slow shots, `13`; an aimed shot through the centre is a **BULLSEYE** (double, counts fully against elites). **Point blank** shots hit 1.25x and refund the round | Aim |
+| **RIG** (gun) | Tap for short `80px` Hanging Slugs (`13`) + card swipe (**Point blank** `1.25×` refunds a round); **hold** to play the **Slider-Snipe** (`260px` rail shot — release in gold for a piercing **`ACE!`** with guaranteed **BULLSEYE**, shield break, mine detonation & die cracking; miss for a weak **`GRAZE`**) | Aim & timing |
 | **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), The haymaker launches and dazes; partners cash it in. Held too long, the gauntlets **overheat** and lock until they cool. Any character who swaps in and hits a foe a partner just worked over gets **FRENZY** for 3s: VON punches faster with no heat, RIG fires without using ammo, SNIP charges twice as fast (once per 6s each) | Stay on the target, then hand off |
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.
 * **Dash:** one dash on a `1.1s` cooldown; wall-kicks and parries refresh it.
 * **Feedback:** a DPS graph and the keys of each combo you land appear on the left.
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
-* **RIG ammo:** `6` shots, `1.2s` reload (`X` or automatic); it keeps reloading while you play someone else.
+* **RIG ammo & Active Reload:** `8` rounds, `1.2s` reload (`X` or automatic); keeps reloading while swapped out. Press **`X`** in the gold band (`42–68%`) for **`ACTIVE RELOAD!`** (`2` **Hot Rounds**: `1.3×` dmg + wider snipe sweet spot; missing jams `+0.25s`). **Wall-Kick** mid-reload snaps the clip shut (even if jammed) — in the wider `30–78%` band gives **`WALL-KICK RELOAD!`** (`3` Hot Rounds + `+10` Encore); outside gives `1` Hot Round. Wall-kicking right before pressing `X` also grants the wider `30–78%` window.
 * **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
 * **Boss casting calls:** `TYPECAST` forces you into a persona for 4s; `NO UNDERSTUDIES` stops swapping for 5s. Breaking the boss lifts either.

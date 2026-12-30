@@ -678,7 +678,7 @@ function DGM_render(g, id, accent) {
       DGM_slug(g, 54, 19, DGM_PAL.gold, true);
       break;
     case 'sixth_chamber':
-      for (let i = 0; i < 5; i++) pxRect(g, 6 + i * 4, 19, 2, 5, DGM_PAL.wall);
+      for (let i = 0; i < 7; i++) pxRect(g, 5 + i * 3, 19, 2, 5, DGM_PAL.wall);
       pxRect(g, 26, 18, 3, 6, DGM_PAL.gold);
       DGM_beam(g, 12, 11, 50, 11, DGM_PAL.gold);
       DGM_enemy(g, 34, 11, true);

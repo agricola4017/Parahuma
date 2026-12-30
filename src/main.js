@@ -209,7 +209,7 @@ function bootParahuma() {
     const spellKeys = hasE ? 'RMB/Q/E' : (hasW ? 'RMB/Q' : 'RMB');
     let html =
       `<span><kbd>WASD</kbd> Move</span>` +
-      `<span><kbd>LMB</kbd> ${per.primary.name}${per.id === 'snip' ? ' (hold to charge)' : ''}</span>` +
+      `<span><kbd>LMB</kbd> ${per.primary.name}${per.id === 'snip' ? ' (hold to charge)' : (per.id === 'rig' ? ' (hold to snipe)' : '')}</span>` +
       (per.id === 'rig' ? '<span><kbd>X</kbd> Reload</span>' : '') +
       `<span><kbd>${spellKeys}</kbd> Spells</span>`;
     if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;

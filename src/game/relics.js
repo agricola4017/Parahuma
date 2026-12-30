@@ -412,7 +412,7 @@ export const RELICS = {
     id: 'sixth_chamber',
     pair: 'soloist',
     slot: 'soloist',
-    name: 'Sixth Chamber',
+    name: 'Last Chamber',
     icon: 'ricochet',
     diagram: 'sixth_chamber',
     triggerTag: 'RIG SOLOIST',

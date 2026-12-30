@@ -1,5 +1,6 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, RIG_SNIPE_RANGE, RIG_TAP_THRESHOLD } from '../game/simulation.js';
+import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
@@ -1243,6 +1244,7 @@ export class GameRenderer {
       const need = (getRelicLevel(sim.run.relics, 'second_wind') >= 2 && p.swapLocked) ? 1.5 : 4.0;
       buffs.push(['WIND', Math.min(1, p.stageHoldTimer / need), '#7df9ff']);
     }
+    if (sim.getActivePersona().id === 'rig' && p.hotRounds > 0) buffs.push([`HOT x${p.hotRounds}`, Math.min(1, p.hotRounds / 3), '#ffcb47']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
@@ -1252,7 +1254,8 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
     const cx = Math.round(p.x * RND_SCALE);
-    let y = Math.round((p.y + 17) * RND_SCALE);
+    const sighting = !!(p.rigSnipe && p.rigSnipe.t >= RIG_TAP_THRESHOLD);
+    let y = Math.round((p.y + (sighting ? 22 : 17)) * RND_SCALE);
     for (const [label, frac, col] of buffs) {
       rndHudText(ctx, label, cx, y, col, 9, 'center');
       pxRect(ctx, cx - 27, y + 11, 54, 5, PAL.ink);
@@ -1268,36 +1271,80 @@ export class GameRenderer {
     if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
     const per = sim.getActivePersona();
     if (per.id === 'rig') {
-      ctx.globalAlpha = 0.5;
-      for (let i = 0; i < 90; i++) {
-        const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
-        pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
-      }
-      ctx.globalAlpha = 0.85;
-      // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
-      const inside = sim.enemies.some((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r <= POINT_BLANK);
-      ctx.globalAlpha = inside ? 0.9 : 0.25;
-      for (let i = 0; i < 20; i++) {
-        const a = (i / 20) * Math.PI * 2 - sim.time;
-        pxRect(ctx, p.x + Math.cos(a) * POINT_BLANK, p.y + Math.sin(a) * POINT_BLANK, inside ? 2 : 1, 1, inside ? '#ffcb47' : per.accent);
+      const rs = p.rigSnipe;
+      const sighting = !!(rs && rs.t >= RIG_TAP_THRESHOLD);
+      if (sighting) {
+        const sweetHalf = sim.rigSnipeSweetHalf();
+        const inSweet = Math.abs(rs.pos - 0.5) <= sweetHalf;
+        const sightCol = (inSweet || (p.hotRounds || 0) > 0) ? '#ffcb47' : per.accent;
+        const sx = p.x + Math.cos(rs.aim) * 9;
+        const sy = p.y + Math.sin(rs.aim) * 9;
+        const ex = Math.max(ARENA.bounds.x + 2, Math.min(ARENA.bounds.x + ARENA.bounds.w - 2, p.x + Math.cos(rs.aim) * RIG_SNIPE_RANGE));
+        const ey = Math.max(ARENA.bounds.y + 2, Math.min(ARENA.bounds.y + ARENA.bounds.h - 2, p.y + Math.sin(rs.aim) * RIG_SNIPE_RANGE));
+        const los = getBossLOSPoint(sx, sy, ex, ey, ARENA.pillars);
+        ctx.globalAlpha = inSweet ? 0.9 : 0.45;
+        pxLine(ctx, sx, sy, los.x, los.y, sightCol);
+        ctx.globalAlpha = 1;
+        const cx = Math.round(los.x);
+        const cy = Math.round(los.y);
+        pxRect(ctx, cx - 2, cy, 2, 1, sightCol); pxRect(ctx, cx + 1, cy, 2, 1, sightCol);
+        pxRect(ctx, cx, cy - 2, 1, 2, sightCol); pxRect(ctx, cx, cy + 1, 1, 2, sightCol);
+        const bx = Math.round(p.x - 17);
+        const by = Math.round(p.y + 12);
+        pxRect(ctx, bx - 1, by - 1, 36, 6, PAL.ink);
+        pxRect(ctx, bx, by, 34, 4, '#241827');
+        const bandX = bx + Math.round((0.5 - sweetHalf) * 34);
+        const bandW = Math.max(2, Math.round(sweetHalf * 2 * 34));
+        pxRect(ctx, bandX, by, Math.min(34 - (bandX - bx), bandW), 4, inSweet ? '#fff0d2' : '#dfa43a');
+        const needleX = bx + Math.round(rs.pos * 32);
+        pxRect(ctx, needleX, by - 1, 2, 6, inSweet ? '#ffffff' : '#ffcb47');
+      } else {
+        ctx.globalAlpha = 0.5;
+        for (let i = 0; i < 90; i++) {
+          const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
+          pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
+        }
+        ctx.globalAlpha = 0.85;
+        // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
+        const inside = sim.enemies.some((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r <= POINT_BLANK);
+        ctx.globalAlpha = inside ? 0.9 : 0.25;
+        for (let i = 0; i < 20; i++) {
+          const a = (i / 20) * Math.PI * 2 - sim.time;
+          pxRect(ctx, p.x + Math.cos(a) * POINT_BLANK, p.y + Math.sin(a) * POINT_BLANK, inside ? 2 : 1, 1, inside ? '#ffcb47' : per.accent);
+        }
+        ctx.globalAlpha = 1;
+        const reach = sim.rigReach(p);
+        const mx = Math.round(p.x + Math.cos(p.aim) * reach);
+        const my = Math.round(p.y + Math.sin(p.aim) * reach);
+        pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
+        pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
       }
       ctx.globalAlpha = 1;
-      const reach = sim.rigReach(p);
-      const mx = Math.round(p.x + Math.cos(p.aim) * reach);
-      const my = Math.round(p.y + Math.sin(p.aim) * reach);
-      pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
-      pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
-      ctx.globalAlpha = 1;
-      // ammo over RIG's head; a filling bar while reloading
-      const ax = Math.round(p.x - 12);
+      // 8-round ammo & active reload bar over RIG's head
+      const ax = Math.round(p.x - 16);
       const ay = Math.round(p.y - 27);
-      pxRect(ctx, ax - 1, ay - 1, 25, 6, PAL.ink);
-      if (p.reload > 0) pxRect(ctx, ax, ay, Math.round(23 * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
-      else if (sim.inFrenzy()) pxRect(ctx, ax, ay, 23, 4, Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#ffcb47'); // bottomless
-      else {
+      pxRect(ctx, ax - 1, ay - 1, 33, 6, PAL.ink);
+      pxRect(ctx, ax, ay, 31, 4, '#241827');
+      if (p.reload > 0) {
+        const prog = Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD));
+        const [lo, hi] = sim.rigActiveReloadWindow();
+        const inWin = !p.reloadJam && prog >= lo && prog <= hi;
+        if (!p.reloadJam) {
+          const wx = ax + Math.round(lo * 31);
+          const ww = Math.max(2, Math.round((hi - lo) * 31));
+          pxRect(ctx, wx, ay, Math.min(31 - (wx - ax), ww), 4, inWin ? '#fff0d2' : '#dfa43a');
+        }
+        const fillW = Math.round(31 * prog);
+        pxRect(ctx, ax, ay, fillW, 4, p.reloadJam ? '#e8432e' : (inWin ? '#ffcb47' : '#5ee0a8'));
+        pxRect(ctx, ax + Math.max(0, Math.min(29, fillW - 1)), ay - 1, 2, 6, p.reloadJam ? '#e8432e' : '#ffffff');
+      } else if (sim.inFrenzy()) {
+        pxRect(ctx, ax, ay, 31, 4, Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#ffcb47'); // bottomless
+      } else {
         const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+        const hot = p.hotRounds || 0;
         for (let i = 0; i < RIG_CLIP; i++) {
-          const pipCol = i < p.ammo ? (sixthReady && i === 0 ? '#ffcb47' : per.accent) : '#3a2b38';
+          const isHotPip = i < p.ammo && i >= p.ammo - hot;
+          const pipCol = i < p.ammo ? ((sixthReady && i === 0) || isHotPip ? '#ffcb47' : per.accent) : '#3a2b38';
           pxRect(ctx, ax + i * 4, ay, 3, 4, pipCol);
         }
       }
@@ -1700,9 +1747,19 @@ export class GameRenderer {
         continue;
       }
 
+      if (s.isGraze) {
+        ctx.save();
+        ctx.translate(Math.round(s.x), Math.round(s.y));
+        ctx.rotate(Math.atan2(s.vy, s.vx));
+        pxRect(ctx, -2, -2, 5, 4, PAL.ink);
+        pxRect(ctx, -1, -1, 3, 2, '#9c8899');
+        ctx.restore();
+        continue;
+      }
+
       let frames = sets.hangingZip;
       let fps = 10;
-      if (s.boosted) { frames = sets.boosted; fps = 16; }
+      if (s.boosted || s.snipeAce) { frames = sets.boosted; fps = 16; }
       else if (s.isShrapnel) { frames = sets.shrapnel; fps = 14; }
       else if (s.countered) { frames = sets.countered; fps = 12; }
 
@@ -2383,14 +2440,24 @@ export class GameRenderer {
     if (per.id === 'rig') {
       const bx = 560; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
       const busy = p.reload > 0;
+      const prog = busy ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 0;
+      const [lo, hi] = sim.rigActiveReloadWindow();
+      const inWin = busy && !p.reloadJam && prog >= lo && prog <= hi;
       const empty = p.ammo <= 1;
       const full = p.ammo >= RIG_CLIP;
       pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
-      if (busy) pxRect(ctx, bx + 2, by + bh - 6, Math.round((bw - 4) * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
-      const col = busy ? '#ffcb47' : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent);
+      if (busy) {
+        if (!p.reloadJam) {
+          const wx = bx + 2 + Math.round(lo * (bw - 4));
+          const ww = Math.max(2, Math.round((hi - lo) * (bw - 4)));
+          pxRect(ctx, wx, by + bh - 6, Math.min(bw - 2 - (wx - bx), ww), 4, inWin ? '#fff0d2' : '#dfa43a');
+        }
+        pxRect(ctx, bx + 2, by + bh - 6, Math.round((bw - 4) * prog), 4, p.reloadJam ? '#e8432e' : '#ffcb47');
+      }
+      const col = inWin ? (Math.floor(sim.time * 16) % 2 ? '#ffffff' : '#ffcb47') : (busy ? (p.reloadJam ? '#e8432e' : '#ffcb47') : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent));
       pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
       rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
-      rndHudText(ctx, busy ? '...' : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
       rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
       reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
     }

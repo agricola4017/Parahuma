@@ -31,8 +31,12 @@ export function makePlayer(x, y) {
     personaIndex: 2, // Start on VON so giant brass gauntlets show immediately
     prevPersonaId: 'von',
     dashCharges: 1,
-    ammo: 6,
+    ammo: 8,
     reload: 0,
+    reloadJam: false,
+    wallReloadBonus: false,
+    hotRounds: 0,
+    rigSnipe: null,
     heat: 0, // VON's gauntlets: 0..1
     overheated: false,
     heatHold: 0,
@@ -265,6 +269,8 @@ export function makeSlug(opts) {
     isCurtain: !!opts.isCurtain,
     isSoloist: !!opts.isSoloist,
     lastRound: !!opts.lastRound,
+    snipeAce: !!opts.snipeAce,
+    isGraze: !!opts.isGraze,
     reloadedClip: false,
     seekBleed: !!opts.seekBleed,
     markOnHit: opts.markOnHit ?? 0
