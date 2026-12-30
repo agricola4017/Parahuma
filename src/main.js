@@ -15,7 +15,8 @@ import {
   setComboMuted,
   setDisableAllTooltips
 } from './game/progression.js';
-import { loadRecord, recordLine } from './game/record.js';
+import { loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
+import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/prologue.js';
 import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
@@ -382,6 +383,65 @@ function bootParahuma() {
     if (banner) wrap.appendChild(makeRichEl('div', 'compare-banner', banner));
     wrap.appendChild(box);
     return wrap;
+  }
+
+  // The story, a page at a time; Space moves on, Esc skips to the cast
+  let skipStory = null;
+  function showStory(intro, beat = 0) {
+    modalOpen = true;
+    codexOpen = false;
+    pauseOpen = false;
+    activeModalKind = 'intro';
+    resetPanelClasses();
+    elModalCards.innerHTML = '';
+    elModalActions.innerHTML = '';
+    const page = PROLOGUE_BEATS[beat];
+    elModalTitle.textContent = page.title;
+    elModalSub.textContent = `${beat + 1} / ${PROLOGUE_BEATS.length}`;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'story';
+    const scene = document.createElement('canvas');
+    scene.width = PROLOGUE_W;
+    scene.height = PROLOGUE_H;
+    scene.className = 'story-scene';
+    wrap.appendChild(scene);
+    wrap.appendChild(makeRichEl('div', 'story-text', page.text));
+    elModalCards.appendChild(wrap);
+    const g = scene.getContext('2d');
+    const started = performance.now();
+    const animate = (now) => {
+      if (!scene.isConnected) return;
+      drawPrologue(g, beat, Math.max(0, now - started) / 1000, sprites);
+      requestAnimationFrame(animate);
+    };
+    drawPrologue(g, beat, 0, sprites);
+    requestAnimationFrame(animate);
+
+    const openedAt = performance.now();
+    const done = () => {
+      skipStory = null;
+      markStorySeen();
+      showModal(intro);
+    };
+    const next = () => {
+      if (performance.now() - openedAt < 250) return; // a held key must not flip through the pages
+      if (beat + 1 < PROLOGUE_BEATS.length) showStory(intro, beat + 1);
+      else done();
+    };
+    skipStory = done;
+    const button = (label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener('click', onClick);
+      elModalActions.appendChild(b);
+    };
+    button(beat + 1 < PROLOGUE_BEATS.length ? '[Space] NEXT' : '[Space] MEET THEM', 'accent', next);
+    button('[Esc] SKIP', '', done);
+    activePickHandlers = [next];
+    elModal.classList.add('show');
   }
 
   function openNextDiscovery() {
@@ -1071,6 +1131,10 @@ function bootParahuma() {
       syncRelicBar();
       return;
     }
+    if (modal.kind === 'intro' && !storySeen()) {
+      showStory(modal);
+      return;
+    }
     if (modal.kind === 'codex') {
       showCodexModal(activeCodexFilter);
       return;
@@ -1126,6 +1190,11 @@ function bootParahuma() {
       startBtn.addEventListener('click', startGame);
       activePickHandlers.push(startGame);
       elModalActions.appendChild(startBtn);
+      const replay = document.createElement('button');
+      replay.type = 'button';
+      replay.textContent = 'REPLAY STORY';
+      replay.addEventListener('click', () => showStory(modal));
+      elModalActions.appendChild(replay);
     } else if (modal.kind === 'relic' || modal.kind === 'footwork' || modal.kind === 'bridge') {
       const isFootwork = modal.kind === 'footwork';
       const isBridge = modal.kind === 'bridge';
@@ -1578,6 +1647,12 @@ function bootParahuma() {
         if (discoveryQueue.length > 0) openNextDiscovery();
         else closeModal();
       }
+      return;
+    }
+    if (activeModalKind === 'intro' && skipStory && e.code === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      skipStory();
       return;
     }
     if (activeModalKind === 'intro' || activeModalKind === 'unlock' || activeModalKind === 'hijack') {

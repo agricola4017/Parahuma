@@ -42,6 +42,24 @@ export function saveSeenTips(seen) {
   }
 }
 
+const STORY_KEY = 'parahuma_story';
+
+export function storySeen() {
+  try {
+    return !!localStorage.getItem(STORY_KEY);
+  } catch (_err) {
+    return false;
+  }
+}
+
+export function markStorySeen() {
+  try {
+    localStorage.setItem(STORY_KEY, '1');
+  } catch (_err) {
+    // storage can be blocked; the story will just play again next visit
+  }
+}
+
 export const countRun = () => bump('runs');
 export const countWin = () => bump('wins');
 

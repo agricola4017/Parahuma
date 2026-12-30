@@ -560,6 +560,15 @@ kbd {
   letter-spacing: 0.06em;
   color: #fff6e5;
 }
+.story { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.story-scene {
+  width: 100%;
+  max-width: 640px;
+  image-rendering: pixelated;
+  border: 2px solid #6b4c24;
+}
+.story-text { max-width: 560px; min-height: 3.2em; font-size: 15px; line-height: 1.6; color: #fff6e5; text-align: center; }
+
 .profile-row {
   display: flex;
   gap: 10px;
