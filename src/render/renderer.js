@@ -1116,7 +1116,7 @@ export class GameRenderer {
     const blades = sim.needles.filter((n) => n.mode === 'mantle' && n.life > 0);
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
-    if (p.frenzy > 0 && p.frenzyTimer > 0) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
+    if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
@@ -1165,6 +1165,7 @@ export class GameRenderer {
       const ay = Math.round(p.y - 27);
       pxRect(ctx, ax - 1, ay - 1, 25, 6, PAL.ink);
       if (p.reload > 0) pxRect(ctx, ax, ay, Math.round(23 * (1 - p.reload / RIG_RELOAD)), 4, '#ffcb47');
+      else if (sim.inFrenzy()) pxRect(ctx, ax, ay, 23, 4, Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#ffcb47'); // bottomless
       else for (let i = 0; i < RIG_CLIP; i++) pxRect(ctx, ax + i * 4, ay, 3, 4, i < p.ammo ? per.accent : '#3a2b38');
     }
     const arc = (radius, half, col, alpha) => {
@@ -2188,7 +2189,7 @@ export class GameRenderer {
       const col = busy ? '#ffcb47' : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent);
       pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
       rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
-      rndHudText(ctx, busy ? '...' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, busy ? '...' : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, '#fff6e5', 10, 'left', null);
       rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
       reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
     }

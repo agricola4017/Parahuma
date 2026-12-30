@@ -80,7 +80,10 @@ const HEAT_HAYMAKER = 0.07;
 const HEAT_REST = 0.25;
 const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
-// VON frenzy: earned by punching a foe a partner just worked over.
+// Frenzy: earned by swapping in and hitting a foe a partner just worked over.
+// VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
+const FRENZY_AGAIN = 6; // seconds before the same character can earn it again
+const SNIP_FRENZY_CHARGE = 2;
 export const FRENZY_SECONDS = 3;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
@@ -446,7 +449,7 @@ export class GameSimulation {
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0;
-    p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = false;
+    p.heat = 0; p.overheated = false; p.heatHold = 0; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null;
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -922,6 +925,10 @@ export class GameSimulation {
     if (!opts.silent) {
       const who = this.getActivePersona().id;
       const pl = this.player;
+      // their own attack (swing, punch or chip), not something left lying around
+      const own = opts.melee || (opts.own && who === 'rig');
+      const setUp = (e.hitBy && e.hitBy !== who && this.time - e.hitAt < PARTNER_WINDOW) || e.pinTimer > 0 || e.bleedStacks > 0 || e.cardMarkedTimer > 0;
+      if (own && setUp && pl.frenzyArmed[who] && this.time >= (pl.frenzyReadyAt[who] || 0)) this._startFrenzy(who);
       if (pl.tagT > 0 && dmg > 0) {
         pl.tagT = 0;
         dmg = Math.round(dmg * TAG_MULT);
@@ -1365,6 +1372,7 @@ export class GameSimulation {
 
     p.tagT = this.enemies.some((e) => e.hitBy === oldPer.id && this.time - e.hitAt < TAG_SETUP_AGE) ? TAG_WINDOW : 0;
     p.prevPersonaId = oldPer.id;
+    p.frenzyTimer = 0; p.frenzy = 0; // frenzy belongs to whoever earned it
     p.personaIndex = next;
     p.shiftCd = 0.16; p.shiftFlash = 0.24;
     p.shiftTransTimer = 0.34; p.shiftTransMax = 0.34;
@@ -1886,7 +1894,7 @@ export class GameSimulation {
             this.j.floatText(e.x, e.y - 18, 'MARKED', '#5ee0a8', 0.48, { kind: 'word' });
           }
           this.damageEnemy(e, per.primary.cardDmg + (p.dashTimer > 0 ? 1 : 0), Math.cos(aim) * 45, Math.sin(aim) * 45, {
-            col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
+            own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
@@ -1914,14 +1922,14 @@ export class GameSimulation {
       rSlug.chip = true;
       this.slugs.push(rSlug);
       this.sfx.shot();
-      if (--p.ammo <= 0) this.startReload();
+      if (!this.inFrenzy('rig') && --p.ammo <= 0) this.startReload();
     } else {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const haymaker = step === 2;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
-      if (p.frenzyTimer <= 0) p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
+      if (!this.inFrenzy('von')) p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
       p.heatHold = HEAT_REST;
       if (p.heat >= 1) {
         p.overheated = true;
@@ -1970,17 +1978,6 @@ export class GameSimulation {
           tearPage: didShatter && shatterBonus >= 14,
           srcX: p.x, srcY: p.y
         });
-      }
-      // Hand off into VON and punch what SNIP or RIG set up: FRENZY, which vents the gauntlets.
-      const setUp = landed && p.frenzyArmed && this.enemies.some((e) => circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad + 2, spread)
-        && (this.time - (e.partnerHitAt ?? -9) < PARTNER_WINDOW || e.pinTimer > 0 || e.bleedStacks > 0 || e.cardMarkedTimer > 0));
-      if (setUp) {
-        p.frenzyArmed = false;
-        p.frenzy = 6; p.frenzyTimer = FRENZY_SECONDS;
-        p.heat = 0;
-        this.j.floatText(p.x, p.y - 24, 'FRENZY!', '#ffcb47', 0.9, { kind: 'word' });
-        this.j.addRing(p.x, p.y, 22, '#ffcb47', 0.3);
-        this.sfx.overdrive();
       }
       this.fx.applyForceArc(p.x, p.y, aim, rad + 4, spread, this.slugs, this.traps, this.needles, (haymaker ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
@@ -2615,7 +2612,7 @@ export class GameSimulation {
       this.sfx.playTone(520, 780, 0.08, 'triangle', 0.08);
     }
     if (p.frenzyTimer <= 0) p.frenzy = 0;
-    if (this.getActivePersona().id !== 'von') p.frenzyArmed = true;
+    for (const id of PERSONA_ORDER) if (id !== this.getActivePersona().id) p.frenzyArmed[id] = true;
     // Cools on every persona, so handing off is a good way to wait it out.
     if (p.heatHold > 0) p.heatHold -= dt;
     else p.heat = Math.max(0, p.heat - HEAT_COOL * dt);
@@ -2737,7 +2734,7 @@ export class GameSimulation {
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
         const before = this.chargeLevel();
-        p.chargeT += dt * (1 + 0.1 * this.phraseRank());
+        p.chargeT += dt * (1 + 0.1 * this.phraseRank()) * (this.inFrenzy('snip') ? SNIP_FRENZY_CHARGE : 1);
         p.comboStepTimer = p.comboStepTimer > 0 ? Math.max(p.comboStepTimer, 0.3) : 0; // charging keeps the chain
         if (before < 1 && this.chargeLevel() >= 1) {
           this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
@@ -3324,6 +3321,7 @@ export class GameSimulation {
               const givePoise = proj.boosted ? (!proj.poiseCredited ? 10 : 0) : (proj.isShrapnel ? 4 : 0);
               if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
+                own: !!proj.aimed && !proj.boosted,
                 col: proj.col, crit: proj.boosted || bullseye, thrown: proj.boosted, bleed: proj.bleedOnHit,
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || bullseye ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
@@ -3685,6 +3683,23 @@ export class GameSimulation {
       });
     }
     if (this.roses.length > 40) this.roses.splice(0, this.roses.length - 40);
+  }
+
+  _startFrenzy(who) {
+    const p = this.player;
+    p.frenzyArmed[who] = false;
+    p.frenzyReadyAt[who] = this.time + FRENZY_AGAIN;
+    p.frenzyWho = who;
+    p.frenzyTimer = FRENZY_SECONDS;
+    if (who === 'von') { p.frenzy = 6; p.heat = 0; p.overheated = false; }
+    if (who === 'rig') { p.ammo = RIG_CLIP; p.reload = 0; }
+    this.j.floatText(p.x, p.y - 24, 'FRENZY!', '#ffcb47', 0.9, { kind: 'word' });
+    this.j.addRing(p.x, p.y, 22, '#ffcb47', 0.3);
+    this.sfx.overdrive();
+  }
+
+  inFrenzy(who = this.getActivePersona().id) {
+    return this.player.frenzyTimer > 0 && this.player.frenzyWho === who;
   }
 
   _startRecovery(e, sec) {

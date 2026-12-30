@@ -40,7 +40,9 @@ export function makePlayer(x, y) {
     drawCut: 0, // SNIP: time left in which releasing a held swing cuts the whole dash path
     dashFromX: 0,
     dashFromY: 0,
-    frenzyArmed: false, // re-armed by leaving VON, so frenzy takes a real handoff
+    frenzyArmed: {}, // per persona, re-armed by leaving them, so frenzy takes a real handoff
+    frenzyReadyAt: {},
+    frenzyWho: null,
     dashRecharge: 0,
     dashTimer: 0,
     dashGrace: 0,
