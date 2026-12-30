@@ -4,9 +4,9 @@ const KEY = 'parahuma_record';
 export function loadRecord() {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    return { runs: saved?.runs || 0, wins: saved?.wins || 0, cast: saved?.cast || {} };
+    return { runs: saved?.runs || 0, wins: saved?.wins || 0, cast: saved?.cast || {}, best: saved?.best || null };
   } catch (_err) {
-    return { runs: 0, wins: 0, cast: {} };
+    return { runs: 0, wins: 0, cast: {}, best: null };
   }
 }
 
@@ -48,17 +48,31 @@ export const countWin = () => bump('wins');
 // A persona shares in a run's result if it was on stage for at least this much of it.
 const PLAYED_SHARE = 0.2;
 
-// times: seconds on stage per persona this run; stage: 1-8, how far the run got.
-export function fileRun(times, stage) {
+// A clear beats any loss; then the further run; then the faster clear or the harder-hitting attempt.
+function beats(a, b) {
+  if (!b) return true;
+  if (a.win !== b.win) return a.win;
+  if (a.stage !== b.stage) return a.stage > b.stage;
+  return a.win ? a.time < b.time : a.damage > b.damage;
+}
+
+// times: seconds on stage per persona this run; summary: how the run went (stage is 1-8).
+// Returns the record it was measured against, or null if nothing was played.
+export function fileRun(times, summary) {
+  const { stage } = summary;
   const total = Object.values(times).reduce((a, b) => a + b, 0);
-  if (total <= 0) return;
+  if (total <= 0) return null;
   const record = loadRecord();
   for (const [id, seconds] of Object.entries(times)) {
     const c = record.cast[id] || (record.cast[id] = { time: 0, runs: 0, stages: 0 });
     c.time += seconds;
     if (seconds / total >= PLAYED_SHARE) { c.runs++; c.stages += stage; }
   }
+  const previous = record.best;
+  const isBest = beats(summary, previous);
+  if (isBest) record.best = summary;
   save(record);
+  return { run: summary, previous, isBest };
 }
 
 export function recordLine(record = loadRecord()) {

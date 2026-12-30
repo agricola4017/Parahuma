@@ -370,7 +370,11 @@ export class GameSimulation {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
     this._filed = true;
     const stage = ((this.run.act || 1) - 1) * 4 + (this.run.sceneIndex || 0) + 1;
-    fileRun(this.charTime, this.bossVictory ? 8 : Math.min(8, stage));
+    const run = this.run;
+    this.comparison = fileRun(this.charTime, {
+      stage: this.bossVictory ? 8 : Math.min(8, stage), win: !!this.bossVictory, time: this.time,
+      peakDps: Math.round(run.peakDps || 0), maxCombo: run.maxCombo || 0, damage: Math.round(run.dmgDealt || 0), kills: run.kills || 0
+    });
   }
 
   reset(modeOverride = null) {
@@ -380,6 +384,7 @@ export class GameSimulation {
     if (modeOverride) this.mode = modeOverride;
     this.charTime = { snip: 0, rig: 0, von: 0 };
     this._filed = false;
+    this.comparison = null;
     resetEntityIds();
     this.j.reset();
     this.barks.reset();

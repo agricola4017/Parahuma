@@ -1494,6 +1494,11 @@ kbd {
 .cast-head { font-size: 10px; letter-spacing: 0.08em; color: #c9b6c6; }
 .cast-name { font-weight: 800; }
 
+.cast-record.compare { grid-template-columns: 1fr 1fr 1fr; }
+.compare-banner { font-size: 14px; font-weight: 800; letter-spacing: 0.16em; color: #ffcb47; margin-bottom: 6px; }
+.compare-up { color: #5ee0a8; font-weight: 800; }
+.compare-old { color: #a893a6; }
+
 .end-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .end-num { background: #140d17; border: 1px solid #4a374d; border-bottom: 3px solid #dfa43a; padding: 8px 4px; }
 .end-num-val { font-size: 28px; font-weight: 700; color: #ffcb47; }

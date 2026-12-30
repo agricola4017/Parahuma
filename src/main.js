@@ -355,6 +355,35 @@ function bootParahuma() {
   // closing the tab mid-run still files what was played
   window.addEventListener('pagehide', () => sim.fileRunRecord());
 
+  // This run beside the best one on record
+  function makeComparison({ run, previous, isBest }) {
+    const box = document.createElement('div');
+    box.className = 'cast-record compare';
+    const cell = (text, cls) => box.appendChild(makeRichEl('span', cls || '', text));
+    const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    const reached = (r) => (r.win ? 'CLEARED' : `${Math.ceil(r.stage / 4)}-${((r.stage - 1) % 4) + 1}`);
+    const banner = !previous ? 'FIRST RUN ON RECORD' : isBest ? 'NEW BEST RUN!' : '';
+    ['', 'THIS RUN', previous ? (isBest ? 'OLD BEST' : 'BEST RUN') : ''].forEach((h) => cell(h, 'cast-head'));
+    [
+      ['REACHED', reached, (r) => r.stage + (r.win ? 1 : 0)],
+      ['TIME', (r) => clock(r.time), null],
+      ['DAMAGE', (r) => String(r.damage), (r) => r.damage],
+      ['PEAK DPS', (r) => String(r.peakDps), (r) => r.peakDps],
+      ['MAX COMBO', (r) => String(r.maxCombo), (r) => r.maxCombo],
+      ['FOES', (r) => String(r.kills), (r) => r.kills]
+    ].forEach(([label, show, score]) => {
+      cell(label, 'cast-head');
+      // time only counts for or against you once both runs went the distance
+      const better = previous && (score ? score(run) > score(previous) : run.win && previous.win && run.time < previous.time);
+      cell(show(run), better ? 'compare-up' : '');
+      cell(previous ? show(previous) : '', 'compare-old');
+    });
+    const wrap = document.createElement('div');
+    if (banner) wrap.appendChild(makeRichEl('div', 'compare-banner', banner));
+    wrap.appendChild(box);
+    return wrap;
+  }
+
   function openNextDiscovery() {
     if (discoveryQueue.length === 0) return false;
     const entry = discoveryQueue.shift();
@@ -1331,13 +1360,20 @@ function bootParahuma() {
         }
       }
 
-      const big = el('end-big');
-      [['TIME', clock], ['PEAK DPS', Math.round(run.peakDps || 0)], ['MAX COMBO', run.maxCombo || 0]].forEach(([label, val]) => {
-        const box = el('end-num', '', big);
-        el('end-num-val', String(val), box);
-        el('end-eyebrow', label, box);
-      });
-      el('end-small', [`${run.kills || 0} foes`, `${run.dmgDealt || 0} damage`, `${run.counters || 0} parries`, `${run.wallKicks || 0} wall-kicks`, `best phrase ${run.bestPhrase || 0}`].join('  ·  '));
+      // the comparison carries the headline numbers; without one, show them large
+      const extras = [`${run.counters || 0} parries`, `${run.wallKicks || 0} wall-kicks`, `best phrase ${run.bestPhrase || 0}`];
+      if (sim.mode === 'run' && sim.comparison) {
+        summary.appendChild(makeComparison(sim.comparison));
+      } else {
+        const big = el('end-big');
+        [['TIME', clock], ['PEAK DPS', Math.round(run.peakDps || 0)], ['MAX COMBO', run.maxCombo || 0]].forEach(([label, val]) => {
+          const box = el('end-num', '', big);
+          el('end-num-val', String(val), box);
+          el('end-eyebrow', label, box);
+        });
+        extras.unshift(`${run.kills || 0} foes`, `${run.dmgDealt || 0} damage`);
+      }
+      el('end-small', extras.join('  ·  '));
 
       // Cast and relics
       const build = el('end-build');
