@@ -77,11 +77,9 @@ const DASH_COOLDOWN = 1.1;
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
 export const RIG_TAP_THRESHOLD = 0.11;
-// Held shot: the preview shakes, settles for a beat, then the hand tires and it starts over
-export const RIG_SHAKE = 0.17; // radians of sway at its widest
-export const RIG_SETTLE = 0.65;
-export const RIG_STEADY = 0.25;
-export const RIG_TIRE = 0.4;
+export const RIG_SNIPE_SPEED = 1.55; // needle sweeps per second along the aim line
+export const RIG_SNIPE_SWEET = 0.12;
+export const BOMB_BLAST = 40;
 export const RIG_SNIPE_RANGE = 260;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
 export const RIG_WALL_ACTIVE_WIN = [0.30, 0.78];
@@ -1933,12 +1931,8 @@ export class GameSimulation {
     }
   }
 
-  // How far the held shot is swaying after t seconds of holding; 0 is the steady beat (ACE)
-  rigShake(t) {
-    const hold = RIG_STEADY + (this.inFrenzy('rig') ? 0.2 : 0) + ((this.player.hotRounds || 0) > 0 ? 0.12 : 0);
-    const c = Math.max(0, t - RIG_TAP_THRESHOLD) % (RIG_SETTLE + hold + RIG_TIRE);
-    if (c < RIG_SETTLE) return 1 - c / RIG_SETTLE;
-    return c < RIG_SETTLE + hold ? 0 : (c - RIG_SETTLE - hold) / RIG_TIRE;
+  rigSnipeSweetHalf() {
+    return RIG_SNIPE_SWEET + (this.inFrenzy('rig') ? 0.10 : 0) + ((this.player.hotRounds || 0) > 0 ? 0.06 : 0);
   }
 
   rigActiveReloadWindow() {
@@ -2114,9 +2108,18 @@ export class GameSimulation {
       e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
       if (e.trickTimer > 0) continue;
       e.trickTimer = boss ? (e.phase === 2 ? 2.6 : 3.6) : 5;
-      const kinds = boss ? ['curve', 'homing', 'boomerang', 'accel', 'portal'] : ['curve', 'homing', 'accel'];
+      const kinds = boss ? ['curve', 'ghost', 'homing', 'bomb', 'boomerang', 'accel', 'portal'] : ['curve', 'homing', 'accel'];
       e.trickIdx = ((e.trickIdx ?? -1) + 1) % kinds.length;
-      this.fireTrickShot(e, kinds[e.trickIdx]);
+      const kind = kinds[e.trickIdx];
+      this.fireTrickShot(e, kind);
+      // Name each new kind the first time it shows up
+      const seen = kind + 'Seen';
+      if ((kind === 'ghost' || kind === 'bomb') && !this.run[seen]) {
+        this.run[seen] = true;
+        this.stageBanner = kind === 'ghost'
+          ? { text: 'GHOST SHOT!', sub: 'PILLARS WILL NOT SAVE YOU', timer: 2.2, max: 2.2, col: '#bdf4ff' }
+          : { text: 'ORANGE BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
+      }
     }
   }
 
@@ -2149,8 +2152,34 @@ export class GameSimulation {
       for (const side of [-1, 1]) shot(aim + side * 1.1, 62, { life: 4.2 });
     } else if (kind === 'portal') {
       shot(aim, 70, { life: 5 });
+    } else if (kind === 'ghost') { // sails straight through cover
+      for (const off of [-0.22, 0, 0.22]) shot(aim + off, 95, { life: 4 });
+      for (const s of this.slugs.slice(-3)) s.ghost = true;
+    } else if (kind === 'bomb') { // slow and fat: dodge it, or turn it from range
+      for (const off of [-0.35, 0.35]) shot(aim + off, 62, { life: 4.6 });
+      for (const s of this.slugs.slice(-2)) { s.bomb = true; s.r = 5; s.home.r = 5; }
     }
     this.sfx.shot();
+  }
+
+  // Reflecting a bomb sets it off where it is: it hurts whoever is close, you included.
+  _popBomb(s) {
+    const p = this.player;
+    this.slugs = this.slugs.filter((o) => o !== s);
+    this.j.addRing(s.x, s.y, BOMB_BLAST, '#ff9d2e', 0.32);
+    this.j.spark(s.x, s.y, '#ff9d2e', 18, 110, 0.35);
+    this.j.floatText(s.x, s.y - 14, 'BOOM!', '#ff9d2e', 0.6, { kind: 'word' });
+    this.j.bump(4, 0.04);
+    this.sfx.slam();
+    for (const e of this.enemies) {
+      if (distBetween(s.x, s.y, e.x, e.y) > BOMB_BLAST + e.r) continue;
+      const a = angleBetween(s.x, s.y, e.x, e.y);
+      this.damageEnemy(e, 10, Math.cos(a) * 90, Math.sin(a) * 90, { col: '#ff9d2e', dmgClass: 'payoff', srcX: s.x, srcY: s.y });
+    }
+    if (distBetween(s.x, s.y, p.x, p.y) <= BOMB_BLAST + p.r) {
+      p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
+      this.hurtPlayer(1, s.x, s.y, null, null);
+    }
   }
 
   _bounceHoming(s) {
@@ -2251,7 +2280,7 @@ export class GameSimulation {
       return;
     }
     if (!released && per.id === 'rig') {
-      p.rigSnipe = { t: 0, aim, shake: 1 };
+      p.rigSnipe = { t: 0, pos: 0, dir: 1, aim };
       p.aim = aim; p.flip = Math.cos(aim) < 0;
       return;
     }
@@ -2424,23 +2453,6 @@ export class GameSimulation {
         this.j.floatText(p.x, p.y - 24, isHot ? 'HOT ACE!' : 'ACE!', '#ffcb47', 0.65, { kind: 'word' });
         this.j.bump(3.4, 0.03);
         this.sfx.boost();
-        this.sfx.shot();
-      } else if (mode === 'graze') {
-        if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 10; p.vy -= Math.sin(aim) * 10; }
-        const rSlug = makeSlug({
-          x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
-          vx: Math.cos(aim) * 290, vy: Math.sin(aim) * 290,
-          team: 'p',
-          dmg: Math.round(8 * hotMult),
-          col: isLast ? '#ffcb47' : '#9c8899', hanging: false,
-          life: 0.85,
-          pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 2.8,
-          isGraze: true, lastRound: isLast
-        });
-        rSlug.aimed = false;
-        this.slugs.push(rSlug);
-        this.j.floatText(p.x, p.y - 22, 'SHAKY', '#9c8899', 0.52, { kind: 'word' });
-        this.sfx.whiff();
         this.sfx.shot();
       } else {
         if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
@@ -3378,18 +3390,19 @@ export class GameSimulation {
           const rs = p.rigSnipe;
           const prevT = rs.t;
           rs.t += dt;
+          rs.aim = aim;
           p.flip = Math.cos(aim) < 0;
-          const was = rs.shake;
-          rs.shake = this.rigShake(rs.t);
-          // the shot goes exactly where the preview points
-          rs.aim = aim + (rs.t < RIG_TAP_THRESHOLD ? 0 : RIG_SHAKE * rs.shake * (Math.sin(rs.t * 29) * 0.7 + Math.sin(rs.t * 47) * 0.3));
-          if (prevT < RIG_TAP_THRESHOLD && rs.t >= RIG_TAP_THRESHOLD) this.sfx.playTone(540, 820, 0.05, 'triangle', 0.05);
-          if (was > 0 && rs.shake === 0) this.sfx.playTone(880, 1100, 0.07, 'triangle', 0.09);
+          if (rs.t >= RIG_TAP_THRESHOLD) {
+            if (prevT < RIG_TAP_THRESHOLD) this.sfx.playTone(540, 820, 0.05, 'triangle', 0.05);
+            rs.pos += rs.dir * RIG_SNIPE_SPEED * dt;
+            if (rs.pos >= 1) { rs.pos = 2 - rs.pos; rs.dir = -1; }
+            else if (rs.pos <= 0) { rs.pos = -rs.pos; rs.dir = 1; }
+            rs.pos = clampVal(rs.pos, 0, 1);
+          }
           if (!this.input.isPrimaryHeld()) {
-            const mode = rs.t < RIG_TAP_THRESHOLD
-              ? 'tap'
-              : (rs.shake === 0 ? 'ace' : 'graze');
-            const snipeAim = rs.t < RIG_TAP_THRESHOLD ? aim : rs.aim;
+            // a miss is just an ordinary shot
+            const mode = rs.t >= RIG_TAP_THRESHOLD && Math.abs(rs.pos - 0.5) <= this.rigSnipeSweetHalf() ? 'ace' : 'tap';
+            const snipeAim = rs.aim;
             p.rigSnipe = null;
             this.doPrimary(snipeAim, true, 0, { mode });
           }
@@ -3798,7 +3811,7 @@ export class GameSimulation {
         let crushed = 0;
         for (let si = this.slugs.length - 1; si >= 0 && crushed < 3; si--) {
           const s = this.slugs[si];
-          if (s.team !== 'e' || s.heavy || s.isSoloist) continue;
+          if (s.team !== 'e' || s.heavy || s.isSoloist || s.bomb) continue;
           if (distBetween(c.x, c.y, s.x, s.y) > c.rad + s.r) continue;
           this.slugs.splice(si, 1);
           crushed++;
@@ -4040,6 +4053,7 @@ export class GameSimulation {
       const s = slugSnap[i];
       if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
+      if (s.bomb && s.team !== 'e') { this._popBomb(s); continue; }
       if (s.motion) {
         // A homing shot shrugs off the first deflect (stealing it still works).
         if (s.team !== 'e' && s.motion === 'homing' && !s.bounced && !s.hanging) this._bounceHoming(s);
@@ -4081,7 +4095,7 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
-      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, ARENA.pillars, (proj) => {
+      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, s.ghost && s.team === 'e' ? [] : ARENA.pillars, (proj) => {
         if (proj.boosted || proj.snipeAce) {
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {
@@ -4095,6 +4109,15 @@ export class GameSimulation {
           }
         }
         if (proj.snipeAce) {
+          for (const o of this.slugs) {
+            if (o.team !== 'e' || o.heavy || o.isSoloist || distBetween(proj.x, proj.y, o.x, o.y) > proj.r + o.r + 4) continue;
+            const speed = Math.max(240, Math.hypot(o.vx, o.vy) * 2.1);
+            const back = Math.atan2(-o.vy, -o.vx); // back the way it came
+            Object.assign(o, { team: 'p', vx: Math.cos(back) * speed, vy: Math.sin(back) * speed, dmg: 14, col: '#5ee0a8', life: 2, countered: true, isCurtain: false, hanging: false, hangPhase: 'none' });
+            o.hitIds.clear();
+            this.j.addRing(o.x, o.y, 9, '#ffcb47', 0.14);
+            this.sfx.ricochet(1);
+          }
           for (let di = this.dice.length - 1; di >= 0; di--) {
             const die = this.dice[di];
             if (!die.set || die.cracked) continue;

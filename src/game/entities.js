@@ -270,7 +270,6 @@ export function makeSlug(opts) {
     isSoloist: !!opts.isSoloist,
     lastRound: !!opts.lastRound,
     snipeAce: !!opts.snipeAce,
-    isGraze: !!opts.isGraze,
     reloadedClip: false,
     seekBleed: !!opts.seekBleed,
     markOnHit: opts.markOnHit ?? 0

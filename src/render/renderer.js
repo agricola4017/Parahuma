@@ -1352,29 +1352,34 @@ export class GameRenderer {
       const rs = p.rigSnipe;
       const sighting = !!(rs && rs.t >= RIG_TAP_THRESHOLD);
       if (sighting) {
-        const steady = rs.shake === 0;
-        const sightCol = steady ? '#ffcb47' : per.accent;
-        const sx = p.x + Math.cos(rs.aim) * 9;
-        const sy = p.y + Math.sin(rs.aim) * 9;
-        const ex = Math.max(ARENA.bounds.x + 2, Math.min(ARENA.bounds.x + ARENA.bounds.w - 2, p.x + Math.cos(rs.aim) * RIG_SNIPE_RANGE));
-        const ey = Math.max(ARENA.bounds.y + 2, Math.min(ARENA.bounds.y + ARENA.bounds.h - 2, p.y + Math.sin(rs.aim) * RIG_SNIPE_RANGE));
-        const los = getBossLOSPoint(sx, sy, ex, ey, ARENA.pillars);
-        ctx.globalAlpha = steady ? 0.95 : 0.7;
-        pxLine(ctx, sx, sy, los.x, los.y, sightCol);
-        ctx.globalAlpha = 1;
-        const cx = Math.round(los.x);
-        const cy = Math.round(los.y);
-        pxRect(ctx, cx - 2, cy, 2, 1, sightCol); pxRect(ctx, cx + 1, cy, 2, 1, sightCol);
-        pxRect(ctx, cx, cy - 2, 1, 2, sightCol); pxRect(ctx, cx, cy + 1, 1, 2, sightCol);
-        // ghost of the bullet at the end of the line; it swells gold on the steady beat
-        const d = steady ? 6 : 4;
-        pxRect(ctx, cx - d / 2 - 1, cy - d / 2 - 1, d + 2, d + 2, PAL.ink);
-        pxRect(ctx, cx - d / 2, cy - d / 2, d, d, sightCol);
-        if (steady) {
-          pxLine(ctx, sx, sy + 1, los.x, los.y + 1, sightCol);
-          pxRect(ctx, cx - 7, cy, 3, 1, '#ffffff'); pxRect(ctx, cx + 4, cy, 3, 1, '#ffffff');
-          pxRect(ctx, cx, cy - 7, 1, 3, '#ffffff'); pxRect(ctx, cx, cy + 4, 1, 3, '#ffffff');
-        }
+        const half = sim.rigSnipeSweetHalf();
+        const inSweet = Math.abs(rs.pos - 0.5) <= half;
+        const ux = Math.cos(rs.aim);
+        const uy = Math.sin(rs.aim);
+        const sx = p.x + ux * 9;
+        const sy = p.y + uy * 9;
+        // clip along the ray, so the line never bends at a wall
+        const b = ARENA.bounds;
+        const tx = ux > 0 ? (b.x + b.w - 2 - p.x) / ux : ux < 0 ? (b.x + 2 - p.x) / ux : Infinity;
+        const ty = uy > 0 ? (b.y + b.h - 2 - p.y) / uy : uy < 0 ? (b.y + 2 - p.y) / uy : Infinity;
+        const len = Math.max(10, Math.min(RIG_SNIPE_RANGE, tx, ty));
+        const los = getBossLOSPoint(sx, sy, p.x + ux * len, p.y + uy * len, ARENA.pillars);
+        const at = (f) => [sx + (los.x - sx) * f, sy + (los.y - sy) * f];
+        const nx = -uy;
+        const ny = ux;
+        // track
+        pxLine(ctx, sx, sy, los.x, los.y, inSweet ? '#ffcb47' : per.accent, 1);
+        // gold stretch: let go while the marker is inside it
+        const [g0x, g0y] = at(0.5 - half);
+        const [g1x, g1y] = at(0.5 + half);
+        for (const o of [-2, 2]) pxLine(ctx, g0x + nx * o, g0y + ny * o, g1x + nx * o, g1y + ny * o, inSweet ? '#ffffff' : '#dfa43a', 1);
+        pxLine(ctx, g0x - nx * 3, g0y - ny * 3, g0x + nx * 3, g0y + ny * 3, '#dfa43a', 1);
+        pxLine(ctx, g1x - nx * 3, g1y - ny * 3, g1x + nx * 3, g1y + ny * 3, '#dfa43a', 1);
+        // the marker sliding along the line
+        const [mx, my] = at(rs.pos);
+        const d = inSweet ? 7 : 5;
+        pxRect(ctx, mx - d / 2 - 1, my - d / 2 - 1, d + 2, d + 2, PAL.ink);
+        pxRect(ctx, mx - d / 2, my - d / 2, d, d, inSweet ? '#ffffff' : '#ffcb47');
       } else {
         ctx.globalAlpha = 0.5;
         for (let i = 0; i < 90; i++) {
@@ -1397,15 +1402,30 @@ export class GameRenderer {
         pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
       }
       ctx.globalAlpha = 1;
-      // 8-round ammo & active reload bar over RIG's head
-      const ax = Math.round(p.x - 16);
-      const ay = Math.round(p.y - 27);
-      pxRect(ctx, ax - 1, ay - 1, 33, 6, PAL.ink);
-      pxRect(ctx, ax, ay, 31, 4, '#241827');
+      // revolver cylinder at RIG's side: one chamber per round
+      const cx = Math.round(p.x - 17);
+      const cy = Math.round(p.y - 2);
+      for (let row = -8; row <= 8; row++) { const w = Math.round(Math.sqrt(72 - row * row)); pxRect(ctx, cx - w, cy + row, w * 2 + 1, 1, PAL.ink); }
+      pxRect(ctx, cx - 1, cy - 1, 2, 2, '#6b5a68');
+      const prog = p.reload > 0 ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 1;
+      const hot = p.hotRounds || 0;
+      const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
+      const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+      for (let i = 0; i < RIG_CLIP; i++) {
+        const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
+        const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;
+        const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i === 0) || (i < p.ammo && i >= p.ammo - hot));
+        const col = !loaded ? '#3a2b38' : (gold ? '#ffcb47' : (low ? '#ffffff' : per.accent));
+        pxRect(ctx, cx + Math.cos(a) * 5.5 - 1, cy + Math.sin(a) * 5.5 - 1, 3, 3, col);
+      }
+      // reload bar with the sweet window, only while reloading
       if (p.reload > 0) {
-        const prog = Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD));
+        const ax = Math.round(p.x - 16);
+        const ay = Math.round(p.y - 34);
         const [lo, hi] = sim.rigActiveReloadWindow();
         const inWin = !p.reloadJam && prog >= lo && prog <= hi;
+        pxRect(ctx, ax - 1, ay - 1, 33, 6, PAL.ink);
+        pxRect(ctx, ax, ay, 31, 4, '#241827');
         if (!p.reloadJam) {
           const wx = ax + Math.round(lo * 31);
           const ww = Math.max(2, Math.round((hi - lo) * 31));
@@ -1414,16 +1434,18 @@ export class GameRenderer {
         const fillW = Math.round(31 * prog);
         pxRect(ctx, ax, ay, fillW, 4, p.reloadJam ? '#e8432e' : (inWin ? '#ffcb47' : '#5ee0a8'));
         pxRect(ctx, ax + Math.max(0, Math.min(29, fillW - 1)), ay - 1, 2, 6, p.reloadJam ? '#e8432e' : '#ffffff');
-      } else if (sim.inFrenzy()) {
-        pxRect(ctx, ax, ay, 31, 4, Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#ffcb47'); // bottomless
-      } else {
-        const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
-        const hot = p.hotRounds || 0;
-        for (let i = 0; i < RIG_CLIP; i++) {
-          const isHotPip = i < p.ammo && i >= p.ammo - hot;
-          const pipCol = i < p.ammo ? ((sixthReady && i === 0) || isHotPip ? '#ffcb47' : per.accent) : '#3a2b38';
-          pxRect(ctx, ax + i * 4, ay, 3, 4, pipCol);
-        }
+      }
+    }
+    // your health, right over your head
+    {
+      const step = 7;
+      const x0 = Math.round(p.x - (p.maxHp * step - 2) / 2);
+      const y0 = Math.round(p.y - 27);
+      pxRect(ctx, x0 - 2, y0 - 1, p.maxHp * step + 2, 7, 'rgba(10,6,14,0.65)');
+      const flash = p.hitFx > 0 && Math.floor(p.hitFx * 14) % 2 === 0;
+      for (let i = 0; i < p.maxHp; i++) {
+        const lost = flash && i >= p.hp && i < p.hp + (p.hitDmg || 1);
+        drawHeartPx(ctx, x0 + i * step, y0, i < p.hp || lost, lost ? '#ffffff' : PAL.vermilion);
       }
     }
     const arc = (radius, half, col, alpha) => {
@@ -1440,7 +1462,7 @@ export class GameRenderer {
       // Heat bar: gold, then red near the top; locked (blinking) until it drops to the notch.
       if (p.heat > 0) {
         const hx = Math.round(p.x - 12);
-        const hy = Math.round(p.y - 27);
+        const hy = Math.round(p.y - 34);
         const blink = Math.floor(sim.time * 8) % 2;
         const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.7 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
@@ -1824,16 +1846,6 @@ export class GameRenderer {
         continue;
       }
 
-      if (s.isGraze) {
-        ctx.save();
-        ctx.translate(Math.round(s.x), Math.round(s.y));
-        ctx.rotate(Math.atan2(s.vy, s.vx));
-        pxRect(ctx, -2, -2, 5, 4, PAL.ink);
-        pxRect(ctx, -1, -1, 3, 2, '#9c8899');
-        ctx.restore();
-        continue;
-      }
-
       let frames = sets.hangingZip;
       let fps = 10;
       if (s.boosted || s.snipeAce) { frames = sets.boosted; fps = 16; }
@@ -1891,6 +1903,29 @@ export class GameRenderer {
           const a = sim.time * 16;
           pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, tint, 2);
         }
+      }
+      if (s.ghost) {
+        // pale comet: goes through pillars
+        const a = Math.atan2(s.vy, s.vx);
+        for (let t = 5; t >= 1; t--) {
+          ctx.globalAlpha = 0.7 * (1 - t / 6);
+          pxRect(ctx, sx - Math.cos(a) * t * 3 - 2, sy - Math.sin(a) * t * 3 - 2, 4, 4, '#bdf4ff');
+        }
+        ctx.globalAlpha = 1;
+        pxEllipseRing(ctx, sx, sy, 5, 5, '#bdf4ff', 1, 0);
+        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#ffffff');
+        continue;
+      }
+      if (s.bomb) {
+        // round orange bomb with a sparking fuse and a warning ring
+        const blink = Math.floor(sim.time * 8) % 2;
+        for (let row = -5; row <= 5; row++) { const w = Math.round(Math.sqrt(30 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, PAL.ink); }
+        for (let row = -4; row <= 4; row++) { const w = Math.round(Math.sqrt(18 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, '#ff9d2e'); }
+        pxRect(ctx, sx - 1, sy - 1, 3, 3, blink ? '#ffffff' : '#7a2a0a');
+        pxLine(ctx, sx + 3, sy - 4, sx + 6, sy - 8, '#f2e5c6', 1);
+        pxRect(ctx, sx + 5, sy - 10, 3, 3, blink ? '#ffcb47' : '#ffffff');
+        pxEllipseRing(ctx, sx, sy, 8, 8, '#ff9d2e', 3, Math.floor(sim.time * 16));
+        continue;
       }
       if (s.heavy) {
         // Violet spiked diamond: no slash or punch. Different shape as well as colour.
