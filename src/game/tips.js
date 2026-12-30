@@ -25,8 +25,8 @@ const FOES = {
     ['Punch them into each other with [3:VON] [K:LMB].', 'von']
   ] },
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
-    ['Violet orbs cannot be slashed or punched: step around them or [K:Shift] parry.'],
-    ['Slash the red tickets back with [1:SNIP] [K:LMB].', 'snip'],
+    ['Violet orbs: step around, [K:Shift] parry, or a full-charge [1:SNIP] cut.'],
+    ['Hold [1:SNIP] [K:LMB] to full charge, then cut the tickets back.', 'snip'],
     ['Punch a ticket with [3:VON] [K:LMB] to send it back as a rail shot.', 'von'],
     ['[K:Shift] reflects red tickets near you.', 'parry'],
     ['Close the distance: it backs away but gets stuck on walls.']
@@ -60,12 +60,12 @@ const FOES = {
     ['When the shield is up, stop attacking. Dodge until the page turns.'],
     ['Safe ring: stand in the gold and run with it. White arrows flash before it turns back.'],
     ['Beam walls flash three times. Get to the gap before the wall moves; a dash will not save you.'],
-    ['Violet cannot be slashed or punched: step around it.']
+    ['Violet: step around it, or cut it with a full-charge [1:SNIP] swing.']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
-    ['Violet spiked orbs cannot be slashed or punched: move or [K:Space] dash.'],
+    ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],
     ['[K:Shift] reflects bullets around you. A violet one leaves it cooling for longer.', 'parry'],
-    ['Slash bullets back with [1:SNIP] [K:LMB].', 'snip'],
+    ['A full-charge [1:SNIP] [K:LMB] cuts bullets back, violet too.', 'snip'],
     ['Punch bullets with [3:VON] [K:LMB] to send them back.', 'von'],
     ['Hold [K:Space] dashes for the walls, not for moving around.']
   ] },

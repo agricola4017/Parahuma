@@ -19,7 +19,7 @@ export const PERSONA_LORE = {
     qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
-    lmbDesc: 'Cuts red bullets into a fan.',
+    lmbDesc: 'Hold to charge: a full cut turns red and violet bullets.',
     rmbQName: '[1:SNIP] [K:RMB] Pin Cushion & [K:Q] Garrote',
     rmbQDiagram: 'impale',
     rmbQDesc: 'Pins to punch or shoot. The hook breaks guards.'
@@ -143,7 +143,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig'],
     formula: 'BULLET ▶ [1:SNIP] [K:LMB]',
     diagram: 'slice',
-    how: 'Slash incoming enemy bullets or hovering [2:RIG] slugs with [1:SNIP] [K:LMB].',
+    how: 'Slash hovering [2:RIG] slugs with [1:SNIP] [K:LMB], or enemy bullets with a full charge.',
     effect: 'Reverses enemy fire and splits shots into a bleeding fan.',
     spiel: 'Reverses enemy fire and splits shots into a bleeding fan.',
     accent: '#ff3d9a',

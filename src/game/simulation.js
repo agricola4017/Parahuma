@@ -2447,7 +2447,7 @@ export class GameSimulation {
             const drawCutSlugs = [];
             for (let si = this.slugs.length - 1; si >= 0; si--) {
               const sl = this.slugs[si];
-              if (sl.team !== 'e' || sl.isShrapnel || sl.isSoloist || sl.heavy) continue;
+              if (sl.team !== 'e' || sl.isShrapnel || sl.isSoloist) continue; // a full-charge cut: violet too
               if (simPointToSegDist(sl.x, sl.y, p.dashFromX, p.dashFromY, p.x, p.y) > sl.r + 14) continue;
               if (sl.motion === 'homing' && !sl.bounced) {
                 sl.team = 'p';
@@ -2505,7 +2505,7 @@ export class GameSimulation {
       }
       this.fx.splitLoadedDice(p.x, p.y, aim, rad, spread, this.dice, this.run.relics);
       this._setDiceInArc(p.x, p.y, aim, rad, spread);
-      const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics);
+      const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics, { enemyShots: full, violet: full });
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) this.slugs.push(ns);
@@ -3190,7 +3190,7 @@ export class GameSimulation {
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;
-      this.stageBanner = { text: 'VIOLET ORB!', sub: isCounterUnlocked(this.prog) ? 'NO SLASH OR PUNCH: DODGE OR PARRY' : 'NO SLASH OR PUNCH: DODGE IT', timer: 2.2, max: 2.2 };
+      this.stageBanner = { text: 'VIOLET ORB!', sub: isCounterUnlocked(this.prog) ? 'PARRY IT, DODGE IT, OR SNIP A CHARGED CUT' : 'DODGE IT, OR SNIP A CHARGED CUT', timer: 2.2, max: 2.2 };
     }
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
 

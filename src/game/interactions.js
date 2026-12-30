@@ -222,7 +222,7 @@ export class InteractionSystem {
   }
 
   // BLADE arc (e.g., SNIP slash or Cross-Stitch) slicing SLUGs into bleed shrapnel fans!
-  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null) {
+  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null, { enemyShots = true, violet = false } = {}) {
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const newSlugs = [];
     const removeIds = new Set();
@@ -230,7 +230,9 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || s.heavy) continue;
+      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
+      // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
+      if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
       // A fresh homing shot can't be cut: the blade only knocks it away, and the sim loops it back.
       if (s.motion === 'homing' && !s.bounced && s.team === 'e') { s.team = 'p'; this.sfx.slice(); continue; }
