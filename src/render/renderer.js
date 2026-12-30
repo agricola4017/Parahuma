@@ -8,6 +8,7 @@ import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
 import { drawHouseRule } from './houserules.js';
+import { drawFuryClone, drawFuryFists } from './fury.js';
 import {
   drawPlaywright, drawPlaywrightCurtain, drawPlaywrightFloor, drawPlaywrightHud, drawPlaywrightLight
 } from './playwright.js';
@@ -171,6 +172,7 @@ export class GameRenderer {
     for (const e of sim.enemies) {
       drawQueue.push({ y: e.y + e.r, draw: () => this._drawSingleEnemy(ctx, sim, e) });
     }
+    if (sim.furyClone) drawQueue.push({ y: sim.furyClone.y + 8, draw: () => drawFuryClone(this, ctx, sim, PLAYER_SCALE) });
     drawQueue.push({
       y: sim.player.y + 8,
       draw: () => {
@@ -212,6 +214,7 @@ export class GameRenderer {
     // Enemy bullets drawn LAST so nothing hides lethal shots!
     this._drawBossFall(ctx, sim);
     drawPlaywrightCurtain(ctx, sim);
+    drawFuryFists(this, ctx, sim);
     drawHouseRule(ctx, sim);
     this._drawEnemyBullets(ctx, sim);
 

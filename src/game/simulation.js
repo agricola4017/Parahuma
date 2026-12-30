@@ -31,6 +31,7 @@ import {
 } from './progression.js';
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
+import { furyBeat, updateFury } from './fury.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
@@ -3391,6 +3392,7 @@ export class GameSimulation {
       p.barrageTimer -= dt;
       if (p.barrageTimer <= 0) {
         p.barrageTicks--; p.barrageTimer = 0.14;
+        furyBeat(this, this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim));
         p.punchAnim = 0.14; p.punchSide = p.barrageTicks % 2;
         const a = this.input.getAimAngle(p.x, p.y, this.enemies, p.barrageAim);
         this.j.addSlash(p.x, p.y, a, 36, 1.38, '#ffcb47', 0.14, false, this.countMantleNeedles() > 0 ? 'vonMantleFist' : 'vonFist', p.barrageTicks % 2 === 0);
@@ -3414,6 +3416,8 @@ export class GameSimulation {
         }
       }
     }
+
+    updateFury(this, dt);
 
     const moveVec = this.input.getMoveVector();
     const aim = this.input.getAimAngle(p.x, p.y, this.enemies, p.aim);
