@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, RIG_SNIPE_RANGE, RIG_TAP_THRESHOLD } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, RIG_SNIPE_RANGE, RIG_TAP_THRESHOLD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -204,6 +204,7 @@ export class GameRenderer {
     this._drawComboBrackets(ctx, sim);
     this._drawEffectsOver(ctx, sim, juice);
     // Enemy bullets drawn LAST so nothing hides lethal shots!
+    this._drawBossFall(ctx, sim);
     this._drawEnemyBullets(ctx, sim);
 
     if (this.debug) this._drawDebugOverlay(ctx, sim);
@@ -950,6 +951,59 @@ export class GameRenderer {
       ctx.fillRect(bx - 12, by + dy, 24, 1);
     }
     ctx.restore();
+  }
+
+  // The boss shaking itself apart, then confetti and roses for the curtain call
+  _drawBossFall(ctx, sim) {
+    const f = sim.bossFall;
+    if (!f) return;
+    const b = f.boss;
+    if (f.t < BOSS_THROES) {
+      const k = f.t / BOSS_THROES;
+      const blink = Math.floor(f.t * (8 + 24 * k)) % 2;
+      ctx.save();
+      ctx.globalAlpha = k > 0.7 && blink ? 0.35 : 1;
+      this._drawBoss(ctx, sim, {
+        ...b, x: b.x + Math.sin(f.t * 63) * (1 + 3 * k), y: b.y + Math.sin(f.t * 47) * (1 + 2 * k),
+        flash: blink ? 0.1 : 0, invulnTimer: 0, stunTimer: 0, exposedTimer: 0, telegraph: null
+      });
+      ctx.restore();
+      // light leaking out through the cracks
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.9 + f.t * 0.7;
+        const len = 8 + 34 * k * (0.6 + 0.4 * Math.sin(f.t * 9 + i));
+        ctx.globalAlpha = 0.35 + 0.5 * k;
+        pxLine(ctx, b.x + Math.cos(a) * 6, b.y + Math.sin(a) * 6, b.x + Math.cos(a) * len, b.y + Math.sin(a) * len, '#fff0d2', 1);
+      }
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (!f.finish) return;
+    const t = f.t - BOSS_THROES;
+    const area = ARENA.bounds;
+    const cols = ['#ffcb47', '#ff3d9a', '#5ee0a8', '#fff0d2', '#c77dff'];
+    ctx.globalAlpha = Math.min(1, (BOSS_CURTAIN - t) / 0.5);
+    for (let i = 0; i < 110; i++) {
+      // each piece has its own lane, delay and sway, derived from its index
+      const fall = t * (38 + (i * 13) % 34) - (i * 29) % 90;
+      if (fall < 0 || fall > area.h) continue;
+      const x = area.x + ((i * 83) % area.w) + Math.sin(t * 4 + i) * 4;
+      const flat = Math.floor(t * 10 + i) % 2;
+      pxRect(ctx, x, area.y + fall, flat ? 3 : 2, flat ? 1 : 3, cols[i % cols.length]);
+    }
+    for (let i = 0; i < 9; i++) {
+      // roses arc up from the house and land around the stage
+      const u = Math.min(1, Math.max(0, (t - i * 0.16) / 0.8));
+      if (u <= 0) continue;
+      const tx = area.x + 30 + ((i * 97) % (area.w - 60));
+      const ty = area.y + area.h * (0.45 + ((i * 37) % 40) / 100);
+      const x = tx + (1 - u) * ((i % 2) * 60 - 30);
+      const y = area.y + area.h + 6 + (ty - area.y - area.h - 6) * u - Math.sin(u * Math.PI) * 26;
+      pxLine(ctx, x, y, x - 4, y + 5, '#2f7d4f', 1);
+      pxRect(ctx, x - 2, y - 2, 4, 4, PAL.ink);
+      pxRect(ctx, x - 1, y - 1, 3, 3, '#e8432e');
+    }
+    ctx.globalAlpha = 1;
   }
 
   _drawBoss(ctx, sim, boss) {

@@ -73,6 +73,9 @@ function simPointToSegDist(px, py, x0, y0, x1, y1) {
 }
 
 const DEATH_SECONDS = 2.3;
+// A boss comes apart, then takes a curtain call before anything else happens
+export const BOSS_THROES = 1.8;
+export const BOSS_CURTAIN = 3.0;
 const DASH_COOLDOWN = 1.1;
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
@@ -417,6 +420,7 @@ export class GameSimulation {
     this.carvePreview = null;
     this.actCleared = false;
     this.bossVictory = false;
+    this.bossFall = null;
     this.victoryTitle = '';
     this.bossClearTime = 0;
     this.bossPayoffKinds = new Set();
@@ -518,7 +522,7 @@ export class GameSimulation {
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
     this.wave2Spawns = sceneCfg.wave2 ? sceneCfg.wave2.slice() : [];
     this.clearTimer = null;
-    this.fallenBoss = null;
+    this.fallenBoss = null; this.bossFall = null;
     this.stageTotal = sceneCfg.isBossScene ? 0 : sceneCfg.spawns.length + (sceneCfg.wave2 || []).length;
     this.wave2Triggered = false;
     this.pendingSpawns = [];
@@ -1456,9 +1460,11 @@ export class GameSimulation {
           // understudies still standing: the curtain waits for them
           this.fallenBoss = e;
           this.enemies.splice(this.enemies.indexOf(e), 1);
+          this._startBossFall(e, false);
           this.stageBanner = { text: 'FINISH THE UNDERSTUDIES', timer: 1.8, max: 1.8 };
         } else {
-          this._finishBoss(e);
+          this.enemies.splice(this.enemies.indexOf(e), 1);
+          this._startBossFall(e, true);
         }
       }
     } else if (e.hp <= 0 && !e.isDummy) {
@@ -1468,9 +1474,60 @@ export class GameSimulation {
     }
   }
 
+  // finish: nothing else is left, so the fall runs on into the curtain call and then the win
+  _startBossFall(boss, finish, t = 0) {
+    boss.fallTime ??= this.time;
+    this.bossFall = { boss, finish, t, burst: 0, clap: 0, bowed: false };
+    if (finish) this.slugs = this.slugs.filter((s) => s.team !== 'e');
+    if (t < BOSS_THROES) {
+      this.j.hitstop = Math.max(this.j.hitstop, 0.22);
+      this.j.bump(6, 0);
+      this.sfx.slam();
+    }
+  }
+
+  _updateBossFall(dt) {
+    const f = this.bossFall;
+    const b = f.boss;
+    f.t += dt;
+    if (f.t < BOSS_THROES) {
+      // bursts come faster as it goes
+      if ((f.burst -= dt) <= 0) {
+        f.burst = 0.22 - 0.16 * (f.t / BOSS_THROES);
+        const x = b.x + (Math.random() - 0.5) * 30;
+        const y = b.y + (Math.random() - 0.5) * 30;
+        this.j.spark(x, y, ['#ffcb47', '#ff3d9a', '#fff0d2'][Math.floor(Math.random() * 3)], 8, 90, 0.35);
+        this.j.addRing(x, y, 12, '#ffcb47', 0.18);
+        this.j.bump(1.6, 0);
+        this.sfx.ricochet(1);
+      }
+      return;
+    }
+    if (!f.bowed) {
+      f.bowed = true;
+      f.t = BOSS_THROES;
+      for (const [r, col] of [[40, '#fff0d2'], [72, '#ffcb47'], [110, '#ff3d9a']]) this.j.addRing(b.x, b.y, r, col, 0.6);
+      this.j.spark(b.x, b.y, '#ffcb47', 40, 150, 0.8);
+      this.j.spark(b.x, b.y, '#ff3d9a', 28, 120, 0.7);
+      this.j.bump(7, 0.05);
+      this.sfx.slam();
+      this.sfx.jackpot();
+      if (f.finish) this.stageBanner = { text: 'BRAVO!', sub: `${b.name || 'THE HEADLINER'} HAS LEFT THE STAGE`, timer: BOSS_CURTAIN, max: BOSS_CURTAIN, col: '#ffcb47' };
+    }
+    if (!f.finish) { this.bossFall = null; return; }
+    if (f.t < BOSS_THROES + BOSS_CURTAIN - 0.6 && (f.clap -= dt) <= 0) {
+      f.clap = 0.09;
+      this.sfx.applause?.();
+    }
+    if (f.t >= BOSS_THROES + BOSS_CURTAIN) {
+      this.bossFall = null;
+      this._finishBoss(b);
+    }
+  }
+
   _finishBoss(e) {
     if (this.mode === 'run' && this.run.act === 1 && e.bossId === 'panning') {
-      this.run.act1Time = this.time;
+      this.run.act1Time = e.fallTime ?? this.time;
       this.actCleared = true;
       this.slugs = this.slugs.filter((s) => s.team !== 'e');
       this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
@@ -1481,13 +1538,13 @@ export class GameSimulation {
       this._setPendingModal(makeIntermissionModal(this.run, this.prog));
     } else {
       if (this.mode === 'run' && this.run.act === 2) {
-        this.run.act2Time = Math.max(0, this.time - (this.run.act1Time || 0));
+        this.run.act2Time = Math.max(0, (e.fallTime ?? this.time) - (this.run.act1Time || 0));
         countWin();
       }
       this.actCleared = true;
       this.bossVictory = true;
       this.victoryTitle = (this.mode === 'run' && this.run.act === 2) ? 'ACT 2 CLEARED!' : (e.victoryTitle || 'BOSS DEFEATED!');
-      this.bossClearTime = this.time;
+      this.bossClearTime = e.fallTime ?? this.time;
       this.fileRunRecord();
       this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
       this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
@@ -1615,7 +1672,7 @@ export class GameSimulation {
 
   hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null) {
     const p = this.player;
-    if (this.dead || this.dyingTimer > 0 || this.bossVictory) return false;
+    if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
     if (((projectile && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
@@ -3120,6 +3177,7 @@ export class GameSimulation {
     const p = this.player;
     const activePer = this.getActivePersona();
     this.physics.beginStep();
+    if (this.bossFall) this._updateBossFall(dt);
 
     if (!p.refundCd) p.refundCd = { snip: 0, rig: 0, von: 0 };
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
@@ -4434,7 +4492,7 @@ export class GameSimulation {
       if (door.arm <= 0 && distBetween(this.player.x, this.player.y, door.x, door.y) <= 13) { this.takeExit(door); break; }
     }
 
-    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && this.exits.length === 0) {
+    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0) {
       if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
         this.wave2Triggered = true;
         for (const [kind, sx, sy] of this.wave2Spawns) {
@@ -4456,7 +4514,7 @@ export class GameSimulation {
           if (this.fallenBoss) {
             const boss = this.fallenBoss;
             this.fallenBoss = null;
-            this._finishBoss(boss);
+            this._startBossFall(boss, true, BOSS_THROES); // it already came apart
           } else {
             this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
             const post = getPostClearModal(this.run, this.prog);

@@ -202,6 +202,10 @@ export class SoundFX {
     this.playTone(440, 587, 0.22, 'triangle', 0.075, 85);
     this.playTone(587, 880, 0.26, 'sine', 0.065, 170);
   }
+  applause() {
+    // a scatter of short high ticks reads as hands
+    for (let i = 0; i < 4; i++) this.playTone(900 + Math.random() * 1600, 300 + Math.random() * 400, 0.025, i % 2 ? 'square' : 'sawtooth', 0.018, Math.random() * 80);
+  }
   spawnPortal() {
     if (!this._canPlay('spawnPortal', 180)) return;
     this.playTone(180, 340, 0.16, 'triangle', 0.06, 0);
