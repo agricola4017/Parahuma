@@ -4005,11 +4005,18 @@ export class GameSimulation {
       } else if (n.mode === 'pin') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (!s || s.isShrapnel) continue;
+          if (!s || s.isShrapnel || s.isSoloist) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
+            const violet = s.heavy && s.team === 'e';
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
               const rmIdx = this.slugs.indexOf(s);
               if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
+              // a pin can still turn a violet orb, but it breaks doing it
+              if (violet) {
+                this.needles.splice(i, 1);
+                this.j.floatText(n.x, n.y - 12, 'PIN SNAPPED!', '#c77dff', 0.6, { kind: 'word' });
+                break;
+              }
             }
           }
         }
