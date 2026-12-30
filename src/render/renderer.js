@@ -825,7 +825,7 @@ export class GameRenderer {
       pxRect(ctx, x - 34, y, 68, 24, PAL.ink);
       pxStrokeRect(ctx, x - 34, y, 68, 24, col);
       rndHudText(ctx, word, x, y + 3, col, 10, 'center', null);
-      rndHudText(ctx, die.set ? 'Q: CRACK' : 'Q: SET', x, y + 14, '#c9b6c6', 8, 'center', null);
+      rndHudText(ctx, sim.getActivePersona().id === 'rig' ? (die.set ? 'Q: CRACK' : 'Q: SET') : (die.set ? 'SET' : 'HIT: SET'), x, y + 14, '#c9b6c6', 8, 'center', null);
     }
     for (const e of sim.enemies) {
       if (e.isDummy) continue;

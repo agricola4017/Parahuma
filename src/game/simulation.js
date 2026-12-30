@@ -2466,6 +2466,7 @@ export class GameSimulation {
         }
       }
       this.fx.splitLoadedDice(p.x, p.y, aim, rad, spread, this.dice, this.run.relics);
+      this._setDiceInArc(p.x, p.y, aim, rad, spread);
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
@@ -2600,6 +2601,7 @@ export class GameSimulation {
       this._applyForce(p.x, p.y, aim, rad + 4, spread, (haymaker ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
+      this._setDiceInArc(p.x, p.y, aim, rad + 4, spread);
     }
   }
 
@@ -2719,6 +2721,29 @@ export class GameSimulation {
     }
   }
 
+  // Stop a rolling die on the face showing
+  _setDie(die) {
+    die.set = true;
+    die.locked = true;
+    die.life = DIE_SET_SECONDS;
+    if (getRelicLevel(this.run.relics, 'loaded_odds') >= 1 && die.face >= 5 && !die.oddsRefunded) {
+      die.oddsRefunded = true;
+      this.player.cds.rig.w = Math.max(0, this.player.cds.rig.w - 2.5);
+      this.j.floatText(die.x, die.y - 26, 'ODDS -2.5s!', '#5ee0a8', 0.65, { kind: 'word' });
+    }
+    this.j.addRing(die.x, die.y, 16, '#ffcb47', 0.25);
+    this.j.floatText(die.x, die.y - 16, 'SET!', '#ffcb47', 0.6, { kind: 'word' });
+  }
+
+  // SNIP and VON have no Q for it: hitting a rolling die stops it
+  _setDiceInArc(x, y, angle, radius, spread) {
+    for (const die of this.dice) {
+      if (!die.parked || die.set || die.cracked || !circleHitsArc(die.x, die.y, die.r + 5, x, y, angle, radius + 6, spread)) continue;
+      this._setDie(die);
+      this.sfx.card();
+    }
+  }
+
   // Q with a die already sitting out: stop the roll on the face showing.
   stopDice() {
     const parked = this.dice.filter((d) => d.parked && !d.cracked);
@@ -2748,16 +2773,7 @@ export class GameSimulation {
         die.life = 0;
         continue; // cracks this step, on the face it was set to
       }
-      die.set = true;
-      die.locked = true;
-      die.life = DIE_SET_SECONDS;
-      if (loLv >= 1 && die.face >= 5 && !die.oddsRefunded) {
-        die.oddsRefunded = true;
-        this.player.cds.rig.w = Math.max(0, this.player.cds.rig.w - 2.5);
-        this.j.floatText(die.x, die.y - 26, 'ODDS -2.5s!', '#5ee0a8', 0.65, { kind: 'word' });
-      }
-      this.j.addRing(die.x, die.y, 16, '#ffcb47', 0.25);
-      this.j.floatText(die.x, die.y - 16, 'SET!', '#ffcb47', 0.6, { kind: 'word' });
+      this._setDie(die);
     }
     this.sfx.card();
     return true;
@@ -2932,6 +2948,7 @@ export class GameSimulation {
       }
       this._triggerBladeToys((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
       this.fx.splitLoadedDice((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.dice, this.run.relics);
+      this._setDiceInArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
       const res = this.fx.applyBladeArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.slugs, this.run.relics);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
