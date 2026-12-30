@@ -1015,7 +1015,7 @@ export class GameRenderer {
       const broken = boss.stunTimer > 0 || boss.exposedTimer > 0;
       const flash = boss.flash > 0;
       if (!boss.isDouble) {
-        if (boss.state === 'monte') {
+        if (boss.state === 'monte' && (boss.phase === 1 || boss.stateTimer > 0.55)) { // later she lets the light die: remember who had it
           // Dramatic overhead golden spotlight cone distinguishing the real Miss Cue
           ctx.save();
           ctx.fillStyle = 'rgba(255,224,150,0.16)';

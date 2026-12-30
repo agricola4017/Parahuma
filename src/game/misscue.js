@@ -85,7 +85,7 @@ function mcNextStrike(boss, p) {
   boss.strikeX = Math.max(b.x + 12, Math.min(b.x + b.w - 12, p.x + p.moveVx * 0.28));
   boss.strikeY = Math.max(b.y + 12, Math.min(b.y + b.h - 12, p.y + p.moveVy * 0.28));
   boss.state = 'strike_wind';
-  boss.stateTimer = boss.phase === 1 ? 0.65 : 0.5;
+  boss.stateTimer = boss.phase === 1 ? 0.55 : 0.42;
 }
 
 function mcEnsureStuntDouble(sim) {
@@ -387,13 +387,13 @@ export function updateMissCue(boss, sim, dt) {
     boss.cycleStep++;
     if (move === 'strike') {
       boss.spellTitle = 'ON YOUR MARK';
-      boss.strikesLeft = boss.phase === 1 ? 1 : 2;
+      boss.strikesLeft = boss.phase === 1 ? 1 : 2; // follow-up dives
       mcVanish(boss, sim);
       mcNextStrike(boss, p);
     } else if (move === 'lines') {
       boss.spellTitle = 'CUE LINES';
       boss.lines = [];
-      boss.subCount = boss.phase === 1 ? 3 : 5;
+      boss.subCount = boss.phase === 1 ? 4 : 7;
       boss.subTimer = 0;
       boss.state = 'lines_set';
     } else if (move === 'monte') {
@@ -414,7 +414,7 @@ export function updateMissCue(boss, sim, dt) {
   if (boss.state === 'strike_wind') {
     mcVanish(boss, sim);
     boss.stateTimer -= dt;
-    const maxT = boss.phase === 1 ? 0.65 : 0.5;
+    const maxT = boss.phase === 1 ? 0.55 : 0.42;
     boss.telegraph = { kind: 'strike', x: boss.strikeX, y: boss.strikeY, r: MC_STRIKE_R, progress: 1 - Math.max(0, boss.stateTimer) / maxT, flash: boss.stateTimer <= 0.14 };
     if (boss.stateTimer > 0) return;
     mcAppear(boss, sim, boss.strikeX, boss.strikeY);
@@ -430,6 +430,8 @@ export function updateMissCue(boss, sim, dt) {
   if (boss.state === 'strike_hold') {
     boss.stateTimer -= dt;
     if (boss.stateTimer > 0) return;
+    // the landing throws a ring: keep moving after you dodge the slash
+    mcRing(sim, boss.x, boss.y, boss.phase === 1 ? 9 : 12, boss.strikesLeft * 0.33, boss.phase === 1 ? 62 : 72, boss.phase === 1 ? 0 : 3);
     if (boss.strikesLeft > 0) {
       boss.strikesLeft--;
       mcVanish(boss, sim);
@@ -437,8 +439,8 @@ export function updateMissCue(boss, sim, dt) {
     } else {
       // out of breath: the opening for your combo
       boss.state = 'exposed';
-      boss.stateTimer = 1.1;
-      boss.exposedTimer = 1.1;
+      boss.stateTimer = 0.9;
+      boss.exposedTimer = 0.9;
       boss.spellTitle = null;
     }
     return;
@@ -452,9 +454,11 @@ export function updateMissCue(boss, sim, dt) {
         boss.subCount--;
         mcPuff(sim, boss.x, boss.y);
         if (!mcBlinkToMark(boss, sim)) return;
-        const a = angleBetween(boss.x, boss.y, p.x, p.y);
+        // every other line leads you, so running straight is no longer safe
+        const lead = boss.lines.length % 2 ? 0.35 : 0;
+        const a = angleBetween(boss.x, boss.y, p.x + p.moveVx * lead, p.y + p.moveVy * lead);
         boss.lines.push({ x0: boss.x, y0: boss.y, x1: boss.x + Math.cos(a) * MC_LINE_LEN, y1: boss.y + Math.sin(a) * MC_LINE_LEN, lit: 0, done: false });
-        boss.subTimer = boss.phase === 1 ? 0.42 : 0.32;
+        boss.subTimer = boss.phase === 1 ? 0.34 : 0.24;
       } else {
         boss.state = 'lines_fire';
         boss.subTimer = 0.35;
@@ -471,12 +475,12 @@ export function updateMissCue(boss, sim, dt) {
     const line = boss.lines.find((l) => !l.done);
     if (!line) {
       boss.lines = [];
-      mcRest(boss, 0.9);
+      mcRest(boss, 0.45);
       return;
     }
     line.done = true;
     line.lit = 0.16;
-    boss.subTimer = boss.phase === 1 ? 0.3 : 0.22;
+    boss.subTimer = boss.phase === 1 ? 0.24 : 0.18;
     sim.sfx.ricochet(2);
     const dx = line.x1 - line.x0;
     const dy = line.y1 - line.y0;
@@ -500,7 +504,7 @@ export function updateMissCue(boss, sim, dt) {
     });
     boss.monteHp = boss.hp;
     boss.state = 'monte';
-    boss.stateTimer = boss.phase === 1 ? 1.5 : 1.15;
+    boss.stateTimer = boss.phase === 1 ? 1.2 : 0.95;
     return;
   }
 
@@ -509,8 +513,8 @@ export function updateMissCue(boss, sim, dt) {
     if (boss.hp < boss.monteHp) {
       mcClearTricks(boss, sim);
       boss.state = 'exposed';
-      boss.stateTimer = 2.2;
-      boss.exposedTimer = 2.2;
+      boss.stateTimer = 1.8;
+      boss.exposedTimer = 1.8;
       boss.spellTitle = null;
       sim.j.floatText(boss.x, boss.y - 22, 'CAUGHT!', '#ffcb47', 0.9, { kind: 'word' });
       sim.sfx.bossBreak();
@@ -535,7 +539,7 @@ export function updateMissCue(boss, sim, dt) {
     }
     sim.sfx.shot();
     mcClearTricks(boss, sim);
-    mcRest(boss, 0.9);
+    mcRest(boss, 0.45);
     return;
   }
 
@@ -555,7 +559,7 @@ export function updateMissCue(boss, sim, dt) {
     boss.subTimer -= dt;
     if (boss.subTimer > 0) return;
     if (boss.subCount <= 0) {
-      mcRest(boss, 1.1);
+      mcRest(boss, 0.6);
       return;
     }
     boss.subCount--;
@@ -571,6 +575,6 @@ export function updateMissCue(boss, sim, dt) {
       }));
       sim.j.floatText(boss.x, boss.y - 20, 'PARRY ORB!', '#ffcb47', 0.72, { kind: 'word' });
     }
-    boss.subTimer = 0.72;
+    boss.subTimer = 0.6;
   }
 }

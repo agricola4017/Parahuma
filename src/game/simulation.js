@@ -19,7 +19,7 @@ import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
 import { getPostClearModal, getSceneConfig, makeIntermissionModal, makeRunState } from './run.js';
 import {
-  applyBonusUnlock,
+  applyBonusUnlock, unlockHijackPersona,
   COMBO_CODEX,
   isCounterUnlocked,
   isPersonaUnlocked,
@@ -293,6 +293,7 @@ export class GameSimulation {
     if (m.healAmount) this.player.hp = Math.min(this.player.maxHp, this.player.hp + m.healAmount);
     else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
+    if (next === 'intermission') { this._setPendingModal(this.afterHijack); return; }
     this._setPendingModal(null);
     this._advanceRunStep(next);
   }
@@ -341,6 +342,11 @@ export class GameSimulation {
         kind: 'unlock', title: 'NEW ABILITY', sub: '', nextStep: 'doors', bonusUnlock: u,
         items: [{ name: u.name, diagram: u.diagram, accent: u.accent, desc: u.desc }]
       };
+    }
+    if (modal && modal.kind === 'intermission' && modal.hijack) {
+      // introduce the newcomer on their own screen, then deal the cards
+      this.afterHijack = { ...modal, hijack: null };
+      modal = { ...unlockHijackPersona(this.prog), healAmount: 0, nextStep: 'intermission' };
     }
     this.run.pendingModal = modal;
     let playedUnlock = false;
