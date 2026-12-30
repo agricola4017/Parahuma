@@ -1,6 +1,6 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
-import { ARENA, setArena } from './world.js';
+import { ARENA, setArena, clearPillars } from './world.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
@@ -272,6 +272,8 @@ export class GameSimulation {
   }
 
   _openDoors() {
+    // nothing may stand between you and the hallway signs
+    for (const b of clearPillars()) this.j.spark(b.x + b.w / 2, b.y + b.h / 2, '#c9b6c6', 10, 70, 0.4);
     const b = ARENA.bounds;
     this.exits = this.forkDoors.map((d, i) => ({
       x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.8, relic: d.relicChoice,
