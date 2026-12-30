@@ -136,7 +136,7 @@ export class GameSimulation {
     this.time = 0;
     this.lastSimMs = 0;
     this.fullKitPref = false;
-    this._introShown = false;
+    this._met = new Set();
     this.onModalChange = null;
     this.onDiscovery = null;
     this.reset('run');
@@ -393,9 +393,10 @@ export class GameSimulation {
     this.stageBanner = null;
     this.stageTransition = null;
     this.setupModeEntities();
-    if (this.mode === 'run' && !this._introShown) {
-      this._introShown = true;
-      this._setPendingModal(makeOpeningIntroModal(this.prog));
+    const intro = this.mode === 'run' ? makeOpeningIntroModal(this.prog) : null;
+    if (intro && intro.cast.some((id) => !this._met.has(id))) {
+      intro.cast.forEach((id) => this._met.add(id));
+      this._setPendingModal(intro);
     } else {
       this._setPendingModal(null);
     }

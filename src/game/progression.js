@@ -8,6 +8,13 @@ export const PERSONA_LORE = {
     num: 1,
     name: 'SNIP',
     dept: 'Wardrobe',
+    style: 'HEAVY',
+    bio: 'The costume shop\u2019s temper. Alters anything that does not fit, critics included.',
+    moves: [
+      ['LMB', 'Shear Slash: tap to cut, hold to charge a guard-tearing swing.'],
+      ['RMB', 'Pin Cushion: throws pins your partners can punch or shoot.'],
+      ['SPACE', 'Charging? Dash, then let go for a Draw Cut.']
+    ],
     accent: '#ff3d9a',
     token: '[1:SNIP]',
     quote: 'TERRIBLE REVIEW. MOVE OVER.',
@@ -27,6 +34,13 @@ export const PERSONA_LORE = {
     num: 2,
     name: 'RIG',
     dept: 'Box Office',
+    style: 'PRECISE',
+    bio: 'A card sharp who has never bet on anything that was not rigged.',
+    moves: [
+      ['LMB', 'Hanging Slug: shots park at your cursor. Dead centre hits double.'],
+      ['X', 'Six shots, then reload. Close-range hits pay a round back.'],
+      ['RMB', 'House Chips: drops mines at your cursor.']
+    ],
     accent: '#5ee0a8',
     token: '[2:RIG]',
     quote: 'TERRIBLE ODDS. MOVE OVER.',
@@ -46,6 +60,13 @@ export const PERSONA_LORE = {
     num: 3,
     name: 'VON',
     dept: 'Royal Box',
+    style: 'RELENTLESS',
+    bio: 'Minor royalty, major fists. Has never once waited for an encore.',
+    moves: [
+      ['LMB', 'Haunted Fist: jab, jab, HAYMAKER.'],
+      ['LMB', 'Hold too long and the fist overheats.'],
+      ['RMB', 'Clap & Crush: gathers foes together.']
+    ],
     accent: '#dfa43a',
     token: '[3:VON]',
     quote: 'TERRIBLE FORM. MOVE OVER.',
@@ -415,18 +436,16 @@ export function makeOpeningIntroModal(prog = null) {
   const startIds = (prog && Array.isArray(prog.startingPersonas) && prog.startingPersonas.length >= 2)
     ? prog.startingPersonas
     : ['rig', 'von'];
-  const pA = PERSONA_LORE[startIds[0]] || PERSONA_LORE.rig;
-  const pB = PERSONA_LORE[startIds[1]] || PERSONA_LORE.von;
   const locked = (prog && prog.hijackPersona && PERSONA_LORE[prog.hijackPersona]) ? PERSONA_LORE[prog.hijackPersona] : null;
   return {
     kind: 'intro',
     lockedPersona: locked ? locked.id : null,
     title: 'PARAHUMA — OPENING NIGHT',
     sub: 'ACT I · THE UNDERSTUDY',
+    cast: prog && prog.fullKit ? PRG_ALL_PERSONAS.slice() : startIds.slice(0, 2),
     lines: [
-      'You are the Understudy — an empty actor onstage.',
-      `Tonight, ${pA.introRole} and ${pB.introRole} hijacked your head.`,
-      locked ? `Seat ${locked.num} in your skull is still empty. Survive the Critic.` : 'All three seats are occupied. Survive the Critic.'
+      'You are the Understudy, an empty actor onstage. Tonight these have moved into your head.',
+      locked ? `Seat ${locked.num} is still empty. Survive the Critic to fill it.` : 'All three seats are taken. Survive the Critic.'
     ],
     tip: `Attack with [K:LMB], cast with [K:RMB]. Press [K:F] to shift, [K:Space] near walls to Wall-Kick, and [K:Esc] to pause.`,
     cta: '[Space / Enter] STEP ONTO STAGE'

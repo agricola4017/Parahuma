@@ -277,6 +277,40 @@ function bootParahuma() {
     return c;
   }
 
+  // Portrait, temperament and the three things to know about one persona
+  function makeProfileCard(personaId, quote) {
+    const L = PERSONA_LORE[personaId] || PERSONA_LORE.snip;
+    const card = document.createElement('div');
+    card.className = 'profile-card';
+    card.style.borderColor = L.accent;
+    const top = document.createElement('div');
+    top.className = 'profile-top';
+    const port = drawPersonaPortraitCanvas(personaId, 'intro-portrait', quote ? 'attack' : 'normal');
+    port.style.borderColor = L.accent;
+    top.appendChild(port);
+    const meta = document.createElement('div');
+    const name = makeRichEl('div', 'profile-name', `[K:${L.num}] ${L.name}`);
+    name.style.color = L.accent;
+    meta.appendChild(name);
+    meta.appendChild(makeRichEl('div', 'profile-role', `${L.dept.toUpperCase()} · ${L.style}`));
+    top.appendChild(meta);
+    card.appendChild(top);
+    card.appendChild(makeRichEl('div', 'profile-bio', L.bio));
+    if (quote) {
+      const q = makeRichEl('div', 'profile-quote', `"${quote}"`);
+      q.style.color = L.accent;
+      card.appendChild(q);
+    }
+    L.moves.forEach(([key, text]) => {
+      const row = document.createElement('div');
+      row.className = 'profile-move';
+      row.appendChild(makeRichEl('span', 'profile-key', `[K:${key}]`));
+      row.appendChild(makeRichEl('span', '', text));
+      card.appendChild(row);
+    });
+    return card;
+  }
+
   function openNextDiscovery() {
     if (discoveryQueue.length === 0) return false;
     const entry = discoveryQueue.shift();
@@ -970,7 +1004,7 @@ function bootParahuma() {
     activeModalKind = modal.kind;
     activePickHandlers = [];
     resetPanelClasses();
-    if (elModalPanel && (modal.kind === 'intro' || modal.compact)) {
+    if (elModalPanel && (modal.compact && modal.kind !== 'intro')) {
       elModalPanel.classList.add('compact');
     }
     elModalCards.innerHTML = '';
@@ -983,43 +1017,10 @@ function bootParahuma() {
       const wrap = document.createElement('div');
       wrap.style.gridColumn = '1 / -1';
 
-      // Strictly 1 | 2 | 3 order matching top-center HUD tabs!
+      // seat order, matching the HUD tabs
       const cast = document.createElement('div');
-      cast.className = 'intro-cast';
-      PERSONA_ORDER.forEach((pid, idx) => {
-        const num = idx + 1;
-        const L = PERSONA_LORE[pid] || PERSONA_LORE.rig;
-        const unlocked = isPersonaUnlocked(sim.prog, pid);
-        const slot = document.createElement('div');
-        slot.className = 'intro-slot';
-        if (unlocked) {
-          const port = drawPersonaPortraitCanvas(pid, 'intro-portrait', 'normal');
-          port.style.borderColor = L.accent;
-          slot.appendChild(port);
-          const lbl = document.createElement('div');
-          lbl.className = 'intro-label';
-          lbl.style.color = L.accent;
-          const kb = document.createElement('kbd');
-          kb.textContent = String(num);
-          lbl.appendChild(kb);
-          lbl.appendChild(document.createTextNode(L.name));
-          slot.appendChild(lbl);
-        } else {
-          const empty = document.createElement('div');
-          empty.className = 'intro-empty';
-          empty.textContent = '???';
-          slot.appendChild(empty);
-          const lbl = document.createElement('div');
-          lbl.className = 'intro-label';
-          lbl.style.color = '#ff85c0';
-          const kb = document.createElement('kbd');
-          kb.textContent = String(num);
-          lbl.appendChild(kb);
-          lbl.appendChild(document.createTextNode('EMPTY SEAT'));
-          slot.appendChild(lbl);
-        }
-        cast.appendChild(slot);
-      });
+      cast.className = 'profile-row';
+      PERSONA_ORDER.filter((pid) => (modal.cast || []).includes(pid)).forEach((pid) => cast.appendChild(makeProfileCard(pid)));
       wrap.appendChild(cast);
 
       const linesBox = document.createElement('div');
@@ -1120,23 +1121,12 @@ function bootParahuma() {
       renderRichText(elModalSub, modal.sub || '');
 
       if (isHijack) {
-        const accent = modal.accent || '#ff3d9a';
-        const hero = document.createElement('div');
-        hero.className = 'hijack-hero';
-        hero.style.borderColor = accent;
-        hero.style.gridColumn = '1 / -1';
-        const port = drawPersonaPortraitCanvas(modal.personaId || 'snip', 'hijack-portrait', 'attack');
-        port.style.borderColor = accent;
-        hero.appendChild(port);
-        const quote = document.createElement('div');
-        quote.className = 'hijack-quote';
-        quote.style.color = accent;
-        quote.textContent = modal.quote || 'MOVE OVER.';
-        hero.appendChild(quote);
-        elModalCards.appendChild(hero);
+        const solo = makeProfileCard(modal.personaId || 'snip', modal.quote || 'MOVE OVER.');
+        solo.style.gridColumn = '1 / -1';
+        elModalCards.appendChild(solo);
       }
 
-      (modal.items || []).forEach((item) => {
+      (isHijack ? [] : modal.items || []).forEach((item) => {
         const card = document.createElement('div');
         card.className = 'mcard';
         card.style.borderColor = item.accent || '#ffcb47';
@@ -1177,56 +1167,9 @@ function bootParahuma() {
 
       if (modal.hijack) {
         const hj = modal.hijack;
-        const accent = hj.accent || '#ff3d9a';
-        const hero = document.createElement('div');
-        hero.className = 'hijack-hero with-kit';
-        hero.style.borderColor = accent;
-        hero.style.gridColumn = '1 / -1';
-
-        const hTop = document.createElement('div');
-        hTop.className = 'hijack-top';
-        const port = drawPersonaPortraitCanvas(hj.personaId || 'snip', 'hijack-portrait', 'attack');
-        port.style.borderColor = accent;
-        hTop.appendChild(port);
-
-        const meta = document.createElement('div');
-        meta.className = 'hijack-meta';
-        const eyebrow = document.createElement('div');
-        eyebrow.className = 'hijack-eyebrow';
-        eyebrow.style.color = accent;
-        eyebrow.textContent = `HIJACK · [${hj.num || 1}] ${hj.name || (hj.personaId || 'SNIP').toUpperCase()}${hj.dept ? ` · ${hj.dept}` : ''}`;
-        meta.appendChild(eyebrow);
-        const quote = document.createElement('div');
-        quote.className = 'hijack-quote';
-        quote.style.color = '#fff6e5';
-        quote.textContent = hj.quote || 'MOVE OVER.';
-        meta.appendChild(quote);
-        hTop.appendChild(meta);
-        hero.appendChild(hTop);
-
-        const hjItems = (hj.items || []).slice(0, 2);
-        if (hjItems.length > 0) {
-          const strip = document.createElement('div');
-          strip.className = 'hijack-kit-strip';
-          hjItems.forEach((item) => {
-            const chip = document.createElement('div');
-            chip.className = 'hijack-kit-chip';
-            chip.style.borderColor = item.accent || accent;
-            const cDiag = drawDiagramCanvas(item.diagram || item.name, item.accent || accent);
-            cDiag.className = 'hijack-chip-diagram';
-            chip.appendChild(cDiag);
-            const info = document.createElement('div');
-            info.className = 'hijack-chip-info';
-            const cName = makeRichEl('div', 'hijack-chip-name', item.name || '');
-            cName.style.color = item.accent || accent;
-            info.appendChild(cName);
-            if (item.desc) info.appendChild(makeRichEl('div', 'hijack-chip-desc', item.desc));
-            chip.appendChild(info);
-            strip.appendChild(chip);
-          });
-          hero.appendChild(strip);
-        }
-        elModalCards.appendChild(hero);
+        const solo = makeProfileCard(hj.personaId || 'snip', hj.quote || 'MOVE OVER.');
+        solo.style.gridColumn = '1 / -1';
+        elModalCards.appendChild(solo);
       }
 
       (modal.deals || []).forEach((deal, idx) => {

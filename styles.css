@@ -560,6 +560,38 @@ kbd {
   letter-spacing: 0.06em;
   color: #fff6e5;
 }
+.profile-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.profile-card {
+  flex: 1 1 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #1d1320;
+  border: 2px solid;
+  text-align: left;
+}
+.profile-top { display: flex; gap: 10px; align-items: center; }
+.profile-name { font-size: 18px; font-weight: 800; }
+.profile-role { font-size: 11px; letter-spacing: 0.08em; color: #c9b6c6; }
+.profile-bio { font-size: 12.5px; line-height: 1.5; color: #fff6e5; }
+.profile-quote { font-size: 13px; font-weight: 700; }
+.profile-move {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 6px;
+  align-items: start;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e6d8e3;
+}
+
 .intro-lines {
   display: flex;
   flex-direction: column;
