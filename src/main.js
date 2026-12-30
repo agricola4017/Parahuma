@@ -16,6 +16,7 @@ import {
   setDisableAllTooltips
 } from './game/progression.js';
 import { loadRecord, recordLine } from './game/record.js';
+import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
@@ -278,7 +279,7 @@ function bootParahuma() {
     return c;
   }
 
-  // Portrait, temperament and the three things to know about one persona
+  // Portrait, theme and a little history for one persona
   function makeProfileCard(personaId, quote) {
     const L = PERSONA_LORE[personaId] || PERSONA_LORE.snip;
     const card = document.createElement('div');
@@ -293,22 +294,18 @@ function bootParahuma() {
     const name = makeRichEl('div', 'profile-name', `[K:${L.num}] ${L.name}`);
     name.style.color = L.accent;
     meta.appendChild(name);
-    meta.appendChild(makeRichEl('div', 'profile-role', `${L.dept.toUpperCase()} · ${L.style}`));
+    meta.appendChild(makeRichEl('div', 'profile-role', L.dept.toUpperCase()));
     top.appendChild(meta);
     card.appendChild(top);
+    const theme = makeRichEl('div', 'profile-theme', L.theme);
+    theme.style.color = L.accent;
+    card.appendChild(theme);
     card.appendChild(makeRichEl('div', 'profile-bio', L.bio));
     if (quote) {
       const q = makeRichEl('div', 'profile-quote', `"${quote}"`);
       q.style.color = L.accent;
       card.appendChild(q);
     }
-    L.moves.forEach(([key, text]) => {
-      const row = document.createElement('div');
-      row.className = 'profile-move';
-      row.appendChild(makeRichEl('span', 'profile-key', `[K:${key}]`));
-      row.appendChild(makeRichEl('span', '', text));
-      card.appendChild(row);
-    });
     return card;
   }
 
@@ -333,6 +330,26 @@ function bootParahuma() {
       cell(avg ? `${avg.toFixed(1)} / 8` : '-');
     });
     return table;
+  }
+
+  const elTip = document.createElement('div');
+  elTip.className = 'tip-card';
+  elTip.hidden = true;
+  canvas.parentElement.appendChild(elTip);
+  let shownTip = null;
+  function syncTip() {
+    const id = sim.tip && !modalOpen ? sim.tip.id : null;
+    if (id === shownTip) return;
+    shownTip = id;
+    elTip.hidden = !id;
+    if (!id) return;
+    const tip = FIRST_TIPS[id];
+    elTip.innerHTML = '';
+    elTip.style.borderColor = tip.accent;
+    const title = makeRichEl('div', 'tip-title', tip.title);
+    title.style.color = tip.accent;
+    elTip.appendChild(title);
+    elTip.appendChild(makeRichEl('div', 'tip-text', tip.text));
   }
 
   // closing the tab mid-run still files what was played
@@ -1656,6 +1673,7 @@ function bootParahuma() {
       }
     }
 
+    syncTip();
     const endNow = sim.dead || sim.bossVictory;
     if (endNow && !lastEndState && !modalOpen) {
       lastEndState = true;

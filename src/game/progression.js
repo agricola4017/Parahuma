@@ -8,13 +8,8 @@ export const PERSONA_LORE = {
     num: 1,
     name: 'SNIP',
     dept: 'Wardrobe',
-    style: 'HEAVY',
-    bio: 'The costume shop\u2019s temper. Alters anything that does not fit, critics included.',
-    moves: [
-      ['LMB', 'Shear Slash: tap to cut, hold to charge a guard-tearing swing.'],
-      ['RMB', 'Pin Cushion: throws pins your partners can punch or shoot.'],
-      ['SPACE', 'Charging? Dash, then let go for a Draw Cut.']
-    ],
+    theme: 'CHARGED BLADES',
+    bio: 'Cut every costume in this house for forty years and never once took a bow. The shears are patient: hold a swing and it gathers weight until it tears straight through a guard.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
     quote: 'TERRIBLE REVIEW. MOVE OVER.',
@@ -34,13 +29,8 @@ export const PERSONA_LORE = {
     num: 2,
     name: 'RIG',
     dept: 'Box Office',
-    style: 'PRECISE',
-    bio: 'A card sharp who has never bet on anything that was not rigged.',
-    moves: [
-      ['LMB', 'Hanging Slug: shots park at your cursor. Dead centre hits double.'],
-      ['X', 'Six shots, then reload. Close-range hits pay a round back.'],
-      ['RMB', 'House Chips: drops mines at your cursor.']
-    ],
+    theme: 'SIX ROUNDS, COUNTED TWICE',
+    bio: 'Ran the box office, and the card game behind it. There are only ever six in the chamber, and dealing again takes a moment, unless a shot lands close enough to steal one back.',
     accent: '#5ee0a8',
     token: '[2:RIG]',
     quote: 'TERRIBLE ODDS. MOVE OVER.',
@@ -60,13 +50,8 @@ export const PERSONA_LORE = {
     num: 3,
     name: 'VON',
     dept: 'Royal Box',
-    style: 'RELENTLESS',
-    bio: 'Minor royalty, major fists. Has never once waited for an encore.',
-    moves: [
-      ['LMB', 'Haunted Fist: jab, jab, HAYMAKER.'],
-      ['LMB', 'Hold too long and the fist overheats.'],
-      ['RMB', 'Clap & Crush: gathers foes together.']
-    ],
+    theme: 'RUNNING HOT',
+    bio: 'Minor royalty with the best seat in the house and no patience for a second act. The gauntlets are haunted and never tire. The arms wearing them do: swing too long and they overheat.',
     accent: '#dfa43a',
     token: '[3:VON]',
     quote: 'TERRIBLE FORM. MOVE OVER.',

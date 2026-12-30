@@ -92,3 +92,13 @@ export function getRunTips(run, prog) {
     tips: foe.tips.filter(([, ...needs]) => needs.every(has)).slice(0, 3).map(([text]) => text)
   };
 }
+
+// Shown once ever, the first time each thing happens to you. The game keeps running.
+export const FIRST_TIPS = {
+  charge: { title: 'CHARGED SWING', accent: '#ff3d9a', text: 'Hold [K:LMB] to wind up. A full charge tears guards. [K:Space] mid-charge, then let go, for a Draw Cut.' },
+  ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Six rounds to a clip. [K:X] reloads early, and a close-range hit pays one back.' },
+  overheat: { title: 'OVERHEATED', accent: '#e8432e', text: 'The fists are locked until they cool. Ease off sooner, or swap out: heat drains on anyone.' },
+  frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 3s: [1:SNIP] charges twice as fast, [2:RIG] fires free, [3:VON] runs cold.' },
+  encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (HEM!, SPIN! or FURY!). It spends the whole bar.' },
+  disarm: { title: 'DISARMED', accent: '#c77dff', text: 'No attacks for now. Walk the gap in the violet rings. Survive it and the boss is winded.' }
+};

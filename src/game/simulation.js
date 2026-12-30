@@ -1,7 +1,7 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA, setArena, clearPillars } from './world.js';
-import { countRun, countWin, fileRun } from './record.js';
+import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
@@ -125,6 +125,7 @@ const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
+const TIP_SECONDS = 7;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 
 export class GameSimulation {
@@ -140,6 +141,7 @@ export class GameSimulation {
     this.lastSimMs = 0;
     this.fullKitPref = false;
     this._met = new Set();
+    this._seenTips = loadSeenTips();
     this.onModalChange = null;
     this.onDiscovery = null;
     this.reset('run');
@@ -336,6 +338,29 @@ export class GameSimulation {
     if (this.onModalChange) this.onModalChange(modal);
   }
 
+  // First-time tooltips: queue each the moment it first matters, show one at a time.
+  _updateTips(dt) {
+    if (this.tip && (this.tip.t -= dt) <= 0) this.tip = null;
+    if (this.mode !== 'run' || !this.started || this.dead || this.run.pendingModal) return;
+    const p = this.player;
+    const who = this.getActivePersona().id;
+    const now = {
+      charge: who === 'snip' && p.pendingSwing > 0,
+      ammo: who === 'rig' && p.reload > 0,
+      overheat: p.overheated,
+      frenzy: p.frenzyTimer > 0,
+      encore: isSlotUnlocked(this.prog, 'r') && p.encore >= p.maxEncore,
+      disarm: !!p.disarmed
+    };
+    for (const id in now) {
+      if (!now[id] || this._seenTips.has(id)) continue;
+      this._seenTips.add(id);
+      saveSeenTips(this._seenTips);
+      this.tipQueue.push(id);
+    }
+    if (!this.tip && this.tipQueue.length) this.tip = { id: this.tipQueue.shift(), t: TIP_SECONDS };
+  }
+
   // Write this run's per-persona time and depth into the lifetime record, once.
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
@@ -346,6 +371,8 @@ export class GameSimulation {
 
   reset(modeOverride = null) {
     this.fileRunRecord(); // a restart still counts what was played
+    this.tip = null;
+    this.tipQueue = [];
     if (modeOverride) this.mode = modeOverride;
     this.charTime = { snip: 0, rig: 0, von: 0 };
     this._filed = false;
@@ -2551,6 +2578,7 @@ export class GameSimulation {
       this.started = true;
       if (this.mode === 'run') countRun();
     }
+    this._updateTips(dt);
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;

@@ -24,6 +24,24 @@ function bump(field) {
   save(record);
 }
 
+const TIPS_KEY = 'parahuma_tips';
+
+export function loadSeenTips() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(TIPS_KEY)) || []);
+  } catch (_err) {
+    return new Set();
+  }
+}
+
+export function saveSeenTips(seen) {
+  try {
+    localStorage.setItem(TIPS_KEY, JSON.stringify([...seen]));
+  } catch (_err) {
+    // storage can be blocked; tips will just repeat next visit
+  }
+}
+
 export const countRun = () => bump('runs');
 export const countWin = () => bump('wins');
 
