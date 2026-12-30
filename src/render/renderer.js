@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, RIG_SNIPE_RANGE, RIG_TAP_THRESHOLD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -1448,58 +1448,25 @@ export class GameRenderer {
     if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
     const per = sim.getActivePersona();
     if (per.id === 'rig') {
-      const rs = p.rigSnipe;
-      const sighting = !!(rs && rs.t >= RIG_TAP_THRESHOLD);
-      if (sighting) {
-        const half = sim.rigSnipeSweetHalf();
-        const inSweet = Math.abs(rs.pos - 0.5) <= half;
-        const ux = Math.cos(rs.aim);
-        const uy = Math.sin(rs.aim);
-        const sx = p.x + ux * 9;
-        const sy = p.y + uy * 9;
-        // clip along the ray, so the line never bends at a wall
-        const b = ARENA.bounds;
-        const tx = ux > 0 ? (b.x + b.w - 2 - p.x) / ux : ux < 0 ? (b.x + 2 - p.x) / ux : Infinity;
-        const ty = uy > 0 ? (b.y + b.h - 2 - p.y) / uy : uy < 0 ? (b.y + 2 - p.y) / uy : Infinity;
-        const len = Math.max(10, Math.min(RIG_SNIPE_RANGE, tx, ty));
-        const los = getBossLOSPoint(sx, sy, p.x + ux * len, p.y + uy * len, ARENA.pillars);
-        const at = (f) => [sx + (los.x - sx) * f, sy + (los.y - sy) * f];
-        const nx = -uy;
-        const ny = ux;
-        // track
-        pxLine(ctx, sx, sy, los.x, los.y, inSweet ? '#ffcb47' : per.accent, 1);
-        // gold stretch: let go while the marker is inside it
-        const [g0x, g0y] = at(0.5 - half);
-        const [g1x, g1y] = at(0.5 + half);
-        for (const o of [-2, 2]) pxLine(ctx, g0x + nx * o, g0y + ny * o, g1x + nx * o, g1y + ny * o, inSweet ? '#ffffff' : '#dfa43a', 1);
-        pxLine(ctx, g0x - nx * 3, g0y - ny * 3, g0x + nx * 3, g0y + ny * 3, '#dfa43a', 1);
-        pxLine(ctx, g1x - nx * 3, g1y - ny * 3, g1x + nx * 3, g1y + ny * 3, '#dfa43a', 1);
-        // the marker sliding along the line
-        const [mx, my] = at(rs.pos);
-        const d = inSweet ? 7 : 5;
-        pxRect(ctx, mx - d / 2 - 1, my - d / 2 - 1, d + 2, d + 2, PAL.ink);
-        pxRect(ctx, mx - d / 2, my - d / 2, d, d, inSweet ? '#ffffff' : '#ffcb47');
-      } else {
-        ctx.globalAlpha = 0.5;
-        for (let i = 0; i < 90; i++) {
-          const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
-          pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
-        }
-        ctx.globalAlpha = 0.85;
-        // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
-        const inside = sim.enemies.some((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r <= POINT_BLANK);
-        ctx.globalAlpha = inside ? 0.9 : 0.25;
-        for (let i = 0; i < 20; i++) {
-          const a = (i / 20) * Math.PI * 2 - sim.time;
-          pxRect(ctx, p.x + Math.cos(a) * POINT_BLANK, p.y + Math.sin(a) * POINT_BLANK, inside ? 2 : 1, 1, inside ? '#ffcb47' : per.accent);
-        }
-        ctx.globalAlpha = 1;
-        const reach = sim.rigReach(p);
-        const mx = Math.round(p.x + Math.cos(p.aim) * reach);
-        const my = Math.round(p.y + Math.sin(p.aim) * reach);
-        pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
-        pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
+      ctx.globalAlpha = 0.5;
+      for (let i = 0; i < 90; i++) {
+        const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
+        pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
       }
+      ctx.globalAlpha = 0.85;
+      // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
+      const inside = sim.enemies.some((e) => Math.hypot(e.x - p.x, e.y - p.y) - e.r <= POINT_BLANK);
+      ctx.globalAlpha = inside ? 0.9 : 0.25;
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * Math.PI * 2 - sim.time;
+        pxRect(ctx, p.x + Math.cos(a) * POINT_BLANK, p.y + Math.sin(a) * POINT_BLANK, inside ? 2 : 1, 1, inside ? '#ffcb47' : per.accent);
+      }
+      ctx.globalAlpha = 1;
+      const reach = sim.rigReach(p);
+      const mx = Math.round(p.x + Math.cos(p.aim) * reach);
+      const my = Math.round(p.y + Math.sin(p.aim) * reach);
+      pxRect(ctx, mx - 4, my, 3, 1, per.accent); pxRect(ctx, mx + 2, my, 3, 1, per.accent);
+      pxRect(ctx, mx, my - 4, 1, 3, per.accent); pxRect(ctx, mx, my + 2, 1, 3, per.accent);
       ctx.globalAlpha = 1;
       // revolver cylinder at RIG's side: one chamber per round
       const cx = Math.round(p.x - 17);
@@ -1947,7 +1914,7 @@ export class GameRenderer {
 
       let frames = sets.hangingZip;
       let fps = 10;
-      if (s.boosted || s.snipeAce) { frames = sets.boosted; fps = 16; }
+      if (s.boosted) { frames = sets.boosted; fps = 16; }
       else if (s.isShrapnel) { frames = sets.shrapnel; fps = 14; }
       else if (s.countered) { frames = sets.countered; fps = 12; }
 

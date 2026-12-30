@@ -36,7 +36,6 @@ export function makePlayer(x, y) {
     reloadJam: false,
     wallReloadBonus: false,
     hotRounds: 0,
-    rigSnipe: null,
     heat: 0, // VON's gauntlets: 0..1
     overheated: false,
     heatHold: 0,
@@ -269,7 +268,6 @@ export function makeSlug(opts) {
     isCurtain: !!opts.isCurtain,
     isSoloist: !!opts.isSoloist,
     lastRound: !!opts.lastRound,
-    snipeAce: !!opts.snipeAce,
     reloadedClip: false,
     seekBleed: !!opts.seekBleed,
     markOnHit: opts.markOnHit ?? 0

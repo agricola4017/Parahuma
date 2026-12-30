@@ -87,7 +87,7 @@ src/
 | | Basic attack (`LMB`) | Skill it asks for |
 | :--- | :--- | :--- |
 | **SNIP** (sword) | Tap `12 / 12 / 20`, or hold to charge up to `3.2x` with more reach and guard tear. Shift or a hit cancels. Hold, **dash**, release for a **Draw Cut** along the path | Commit at the right moment |
-| **RIG** (gun) | Tap for short `80px` Hanging Slugs (`13`) + card swipe (**Point blank** `1.25×` refunds a round); **hold** to take aim (`260px`; a marker slides along the aim line. Release inside the gold stretch for a piercing **`ACE!`** with guaranteed **BULLSEYE**, shield break, mine detonation & die cracking; it also reflects red shots; a miss is an ordinary slug) | Aim & timing |
+| **RIG** (gun) | Short `80px` Hanging Slugs (`13`) + card swipe (**Point blank** `1.25×` refunds a round); hold to keep firing | Aim & timing |
 | **VON** (fist) | Fast jab, jab, **HAYMAKER** (`3 / 3 / 7`), The haymaker launches and dazes; partners cash it in. Held too long, the gauntlets **overheat** and lock until they cool. Any character who swaps in and hits a foe a partner just worked over gets **FRENZY** for 3s: VON punches faster with no heat, RIG fires without using ammo, SNIP charges twice as fast (once per 6s each) | Stay on the target, then hand off |
 
 * **RIG range:** slugs fly to the cursor (max `80px`), park, then fizzle.

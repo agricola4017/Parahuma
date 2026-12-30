@@ -76,14 +76,10 @@ const DEATH_SECONDS = 2.3;
 // A boss comes apart, then takes a curtain call before anything else happens
 export const BOSS_THROES = 1.8;
 export const BOSS_CURTAIN = 3.0;
+export const BOMB_BLAST = 40;
 const DASH_COOLDOWN = 1.1;
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
-export const RIG_TAP_THRESHOLD = 0.11;
-export const RIG_SNIPE_SPEED = 1.55; // needle sweeps per second along the aim line
-export const RIG_SNIPE_SWEET = 0.12;
-export const BOMB_BLAST = 40;
-export const RIG_SNIPE_RANGE = 260;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
 export const RIG_WALL_ACTIVE_WIN = [0.30, 0.78];
 // VON overheat: about 2s of held punching from cold fills it. Cooling starts after a short rest.
@@ -543,7 +539,7 @@ export class GameSimulation {
     p.y = 102;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
-    p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0; p.rigSnipe = null;
+    p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null;
     p.tagT = 0; this.roses = []; this.refundAt = {};
@@ -1710,7 +1706,7 @@ export class GameSimulation {
     }
 
     if (p.iframes > 0) return false;
-    p.pendingSwing = 0; p.rigSnipe = null; p.frenzy = 0;
+    p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
       this.slugs = this.slugs.filter((s) => !stakedIds.has(s.id));
@@ -1808,7 +1804,7 @@ export class GameSimulation {
     p.personaIndex = next;
     p.shiftCd = 0.16; p.shiftFlash = 0.24;
     p.shiftTransTimer = 0.34; p.shiftTransMax = 0.34;
-    p.atkCd = 0; p.comboStep = 0; p.comboStepTimer = 0; p.pendingSwing = 0; p.rigSnipe = null;
+    p.atkCd = 0; p.comboStep = 0; p.comboStepTimer = 0; p.pendingSwing = 0;
     p.ctrWhiff = Math.min(p.ctrWhiff, 0.05);
 
     const mv = this.input.getMoveVector();
@@ -1994,10 +1990,6 @@ export class GameSimulation {
     }
   }
 
-  rigSnipeSweetHalf() {
-    return RIG_SNIPE_SWEET + (this.inFrenzy('rig') ? 0.10 : 0) + ((this.player.hotRounds || 0) > 0 ? 0.06 : 0);
-  }
-
   rigActiveReloadWindow() {
     return this.player.wallReloadBonus ? RIG_WALL_ACTIVE_WIN : RIG_ACTIVE_WIN;
   }
@@ -2009,7 +2001,7 @@ export class GameSimulation {
     p.reload = RIG_RELOAD;
     p.reloadJam = false;
     p.wallReloadBonus = p.wallKickBoostTimer > 0;
-    p.rigSnipe = null;
+
     this.sfx.playTone(220, 140, 0.09, 'square', 0.07);
   }
 
@@ -2328,10 +2320,10 @@ export class GameSimulation {
     return clampVal((p.chargeT - prim.windup) / prim.chargeTime, 0, 1);
   }
 
-  doPrimary(aim, released = false, charge = 0, snipeOpt = null) {
+  doPrimary(aim, released = false, charge = 0) {
     const p = this.player;
     if (p.disarmed) return;
-    if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0 || p.rigSnipe)) return;
+    if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
     if (per.id === 'von' && p.overheated) return;
@@ -2339,11 +2331,6 @@ export class GameSimulation {
     if (!released && per.primary.windup) {
       p.pendingSwing = 1; // charging until released (see step)
       p.chargeT = 0;
-      p.aim = aim; p.flip = Math.cos(aim) < 0;
-      return;
-    }
-    if (!released && per.id === 'rig') {
-      p.rigSnipe = { t: 0, pos: 0, dir: 1, aim };
       p.aim = aim; p.flip = Math.cos(aim) < 0;
       return;
     }
@@ -2486,85 +2473,56 @@ export class GameSimulation {
       }
     } else if (per.id === 'rig') {
       p.atkCd = per.primary.cooldown;
-      const mode = (snipeOpt && snipeOpt.mode) || 'tap';
       const isHot = (p.hotRounds || 0) > 0;
       if (isHot) p.hotRounds--;
       const hotMult = isHot ? 1.3 : 1;
       const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo === 1;
-      if (mode === 'ace') {
-        if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 36; p.vy -= Math.sin(aim) * 36; }
-        const sx = p.x + Math.cos(aim) * 9;
-        const sy = p.y + Math.sin(aim) * 9;
-        const rSlug = makeSlug({
-          x: sx, y: sy,
-          vx: Math.cos(aim) * 460, vy: Math.sin(aim) * 460,
-          team: 'p',
-          dmg: Math.round((per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0)) * wk.mult * hotMult),
-          col: '#ffcb47', hanging: false,
-          life: RIG_SNIPE_RANGE / 460 + 0.05,
-          pierce: isLast ? 4 : 3, r: 4.2,
-          snipeAce: true, lastRound: isLast
-        });
-        rSlug.aimed = true;
-        this.slugs.push(rSlug);
-        const ex = clampVal(p.x + Math.cos(aim) * RIG_SNIPE_RANGE, ARENA.bounds.x + 2, ARENA.bounds.x + ARENA.bounds.w - 2);
-        const ey = clampVal(p.y + Math.sin(aim) * RIG_SNIPE_RANGE, ARENA.bounds.y + 2, ARENA.bounds.y + ARENA.bounds.h - 2);
-        const los = getBossLOSPoint(sx, sy, ex, ey, ARENA.pillars);
-        this.j.addBeam(sx, sy, los.x, los.y, '#ffcb47', 0.2);
-        this.j.addRing(sx, sy, 14, '#ffcb47', 0.16);
-        this.j.spark(sx, sy, '#ffcb47', 6, 70, 0.2);
-        this.j.floatText(p.x, p.y - 24, isHot ? 'HOT ACE!' : 'ACE!', '#ffcb47', 0.65, { kind: 'word' });
-        this.j.bump(3.4, 0.03);
-        this.sfx.boost();
-        this.sfx.shot();
-      } else {
-        if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
-        p.cardFlip = !p.cardFlip;
-        const mdLv = getRelicLevel(this.run.relics, 'marked_deck');
-        this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
-        for (let i = 0; i < this.enemies.length; i++) {
-          const e = this.enemies[i];
-          if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, per.primary.cardRange, 0.72)) {
-            if (mdLv >= 1) {
-              e.cardMarkedTimer = 5.0;
-              this.j.floatText(e.x, e.y - 18, 'MARKED', '#5ee0a8', 0.48, { kind: 'word' });
-            }
-            this.damageEnemy(e, per.primary.cardDmg + (p.dashTimer > 0 ? 1 : 0), Math.cos(aim) * 45, Math.sin(aim) * 45, {
-              own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
-            });
+      if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
+      p.cardFlip = !p.cardFlip;
+      const mdLv = getRelicLevel(this.run.relics, 'marked_deck');
+      this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, per.primary.cardRange, 0.72)) {
+          if (mdLv >= 1) {
+            e.cardMarkedTimer = 5.0;
+            this.j.floatText(e.x, e.y - 18, 'MARKED', '#5ee0a8', 0.48, { kind: 'word' });
           }
+          this.damageEnemy(e, per.primary.cardDmg + (p.dashTimer > 0 ? 1 : 0), Math.cos(aim) * 45, Math.sin(aim) * 45, {
+            own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
+          });
         }
-        let slugSpeed = wk.active ? 300 : 240;
-        let slugHang = 0;
-        // Fly to the cursor, capped at RIG_RANGE (no cursor on touch: full range).
-        const reach = this.rigReach(p);
-        slugHang = Math.max(0.02, (reach - 9) / slugSpeed);
-        let bestPrismD = 166;
-        for (const n of this.needles) {
-          if (n.mode !== 'prism' || n.life <= 0) continue;
-          const d = distBetween(p.x, p.y, n.x, n.y);
-          if (d > 165 || d >= bestPrismD) continue;
-          const diff = Math.abs(simWrapAngle(angleBetween(p.x, p.y, n.x, n.y) - aim));
-          if (diff <= 0.245) { bestPrismD = d; slugSpeed = wk.active ? 340 : 280; slugHang = Math.min(0.65, d / slugSpeed); }
-        }
-        const rSlug = makeSlug({
-          x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
-          vx: Math.cos(aim) * slugSpeed, vy: Math.sin(aim) * slugSpeed,
-          team: 'p', dmg: Math.round((per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0)) * wk.mult * hotMult),
-          col: (isHot || wk.active || isLast) ? '#ffcb47' : '#5ee0a8',
-          hanging: true, life: 3.0,
-          pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 3.5, lastRound: isLast
-        });
-        rSlug.hangTimer = slugHang;
-        rSlug.aimed = true;
-        rSlug.chip = true;
-        if (isLast) {
-          this.j.spark(rSlug.x, rSlug.y, '#ffcb47', 6, 48, 0.22);
-          this.sfx.boost();
-        }
-        this.slugs.push(rSlug);
-        this.sfx.shot();
       }
+      let slugSpeed = wk.active ? 300 : 240;
+      let slugHang = 0;
+      // Fly to the cursor, capped at RIG_RANGE (no cursor on touch: full range).
+      const reach = this.rigReach(p);
+      slugHang = Math.max(0.02, (reach - 9) / slugSpeed);
+      let bestPrismD = 166;
+      for (const n of this.needles) {
+        if (n.mode !== 'prism' || n.life <= 0) continue;
+        const d = distBetween(p.x, p.y, n.x, n.y);
+        if (d > 165 || d >= bestPrismD) continue;
+        const diff = Math.abs(simWrapAngle(angleBetween(p.x, p.y, n.x, n.y) - aim));
+        if (diff <= 0.245) { bestPrismD = d; slugSpeed = wk.active ? 340 : 280; slugHang = Math.min(0.65, d / slugSpeed); }
+      }
+      const rSlug = makeSlug({
+        x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
+        vx: Math.cos(aim) * slugSpeed, vy: Math.sin(aim) * slugSpeed,
+        team: 'p', dmg: Math.round((per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0)) * wk.mult * hotMult),
+        col: (isHot || wk.active || isLast) ? '#ffcb47' : '#5ee0a8',
+        hanging: true, life: 3.0,
+        pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 3.5, lastRound: isLast
+      });
+      rSlug.hangTimer = slugHang;
+      rSlug.aimed = true;
+      rSlug.chip = true;
+      if (isLast) {
+        this.j.spark(rSlug.x, rSlug.y, '#ffcb47', 6, 48, 0.22);
+        this.sfx.boost();
+      }
+      this.slugs.push(rSlug);
+      this.sfx.shot();
       if (!this.inFrenzy('rig') && --p.ammo <= 0) this.startReload();
     } else {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
@@ -3417,7 +3375,7 @@ export class GameSimulation {
       // disarmed: presses are dropped, not saved up. Moving, dashing, parrying and swapping still work.
       if (p.disarmed) {
         p.pendingSwing = 0;
-        p.rigSnipe = null;
+       
         for (const a of ['atk', 'sp1', 'sp2', 'sp3', 'sp4', 'reload']) this.input.consumeBuffered(a);
       }
       const canDash = p.dashTimer <= 0 && p.dashCharges > 0;
@@ -3447,32 +3405,7 @@ export class GameSimulation {
           this.doPrimary(aim, true, charge);
         }
       }
-      if (p.rigSnipe) {
-        if (this.getActivePersona().id !== 'rig' || p.reload > 0 || p.disarmed) {
-          p.rigSnipe = null;
-        } else {
-          const rs = p.rigSnipe;
-          const prevT = rs.t;
-          rs.t += dt;
-          rs.aim = aim;
-          p.flip = Math.cos(aim) < 0;
-          if (rs.t >= RIG_TAP_THRESHOLD) {
-            if (prevT < RIG_TAP_THRESHOLD) this.sfx.playTone(540, 820, 0.05, 'triangle', 0.05);
-            rs.pos += rs.dir * RIG_SNIPE_SPEED * dt;
-            if (rs.pos >= 1) { rs.pos = 2 - rs.pos; rs.dir = -1; }
-            else if (rs.pos <= 0) { rs.pos = -rs.pos; rs.dir = 1; }
-            rs.pos = clampVal(rs.pos, 0, 1);
-          }
-          if (!this.input.isPrimaryHeld()) {
-            // a miss is just an ordinary shot
-            const mode = rs.t >= RIG_TAP_THRESHOLD && Math.abs(rs.pos - 0.5) <= this.rigSnipeSweetHalf() ? 'ace' : 'tap';
-            const snipeAim = rs.aim;
-            p.rigSnipe = null;
-            this.doPrimary(snipeAim, true, 0, { mode });
-          }
-        }
-      }
-      const canSwing = p.atkCd <= 0 && p.ctrWhiff <= 0.08 && !(p.pendingSwing > 0) && !p.rigSnipe;
+      const canSwing = p.atkCd <= 0 && p.ctrWhiff <= 0.08 && !(p.pendingSwing > 0);
       if (canSwing && (this.input.consumeBuffered('atk') || this.input.isPrimaryHeld())) this.doPrimary(aim);
     }
 
@@ -3570,8 +3503,7 @@ export class GameSimulation {
         }
       }
     } else {
-      const snipeSlow = (p.rigSnipe && p.rigSnipe.t >= RIG_TAP_THRESHOLD) ? 0.72 : 1;
-      const slow = p.ctrWhiff > 0.08 ? 0.55 : (p.pendingSwing > 0 ? 0.65 : snipeSlow);
+      const slow = p.ctrWhiff > 0.08 ? 0.55 : (p.pendingSwing > 0 ? 0.65 : 1);
       const speedMult = (curPer.id === 'von' && p.barrageTicks > 0) ? 1.25 : 1;
       const t = Math.min(1, (moveVec.len > 0.1 ? 18 : 14) * dt);
       p.moveVx += (moveVec.x * curPer.moveSpeed * slow * speedMult - p.moveVx) * t;
@@ -4160,7 +4092,7 @@ export class GameSimulation {
         }
       }
       const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, s.ghost && s.team === 'e' ? [] : ARENA.pillars, (proj) => {
-        if (proj.boosted || proj.snipeAce) {
+        if (proj.boosted) {
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {
               this.fx.queueTrapDetonation(tr, true, 0);
@@ -4169,31 +4101,6 @@ export class GameSimulation {
           for (const toy of this.toys) {
             if (toy.kind === 'flashPot' && toy.active && distBetween(proj.x, proj.y, toy.x, toy.y) <= proj.r + toy.r + 3) {
               this._detonateFlashPot(toy, false);
-            }
-          }
-        }
-        if (proj.snipeAce) {
-          for (const o of this.slugs) {
-            if (o.team !== 'e' || o.heavy || o.isSoloist || distBetween(proj.x, proj.y, o.x, o.y) > proj.r + o.r + 4) continue;
-            const speed = Math.max(240, Math.hypot(o.vx, o.vy) * 2.1);
-            const back = Math.atan2(-o.vy, -o.vx); // back the way it came
-            Object.assign(o, { team: 'p', vx: Math.cos(back) * speed, vy: Math.sin(back) * speed, dmg: 14, col: '#5ee0a8', life: 2, countered: true, isCurtain: false, hanging: false, hangPhase: 'none' });
-            o.hitIds.clear();
-            this.j.addRing(o.x, o.y, 9, '#ffcb47', 0.14);
-            this.sfx.ricochet(1);
-          }
-          for (let di = this.dice.length - 1; di >= 0; di--) {
-            const die = this.dice[di];
-            if (!die.set || die.cracked) continue;
-            if (distBetween(proj.x, proj.y, die.x, die.y) <= proj.r + die.r + 4) {
-              const isJackpot = this.fx.crackLoadedDie(
-                die, true, this.enemies, this.slugs, this.traps,
-                (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
-                (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-                this.splitSeen, this.player, this.run.relics
-              );
-              if (isJackpot) this.barks.trigger(this.getActivePersona().id, 'event', 'jackpot', this.sfx, { intense: true });
-              this.dice.splice(di, 1);
             }
           }
         }
@@ -4215,7 +4122,7 @@ export class GameSimulation {
               const kb = proj.boosted ? 185 : 35;
               // Precision: an aimed shot (not a parked, drifting one) through the middle counts double.
               const off = Math.abs((e.x - proj.x) * proj.vy - (e.y - proj.y) * proj.vx) / speed;
-              const bullseye = !!proj.snipeAce || (proj.aimed && proj.hangPhase !== 'hover' && off <= Math.max(3, e.r * 0.3));
+              const bullseye = proj.aimed && proj.hangPhase !== 'hover' && off <= Math.max(3, e.r * 0.3);
               const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
                 && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
               const hitDmg = Math.round((bullseye ? proj.dmg * 2 : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
@@ -4241,12 +4148,11 @@ export class GameSimulation {
               if (proj.markOnHit > 0) {
                 e.cardMarkedTimer = Math.max(e.cardMarkedTimer || 0, proj.markOnHit);
               }
-              const isPayoff = proj.boosted || proj.isShrapnel || proj.countered || proj.snipeAce;
+              const isPayoff = proj.boosted || proj.isShrapnel || proj.countered;
               if (proj.boosted && !proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('boost', 'rig', { comped: !!proj.comped }); }
               if (proj.isShrapnel && this.slicePayoffCd <= 0) { this.slicePayoffCd = 0.2; this.registerPayoff('slice', 'rig', { comped: !!proj.comped }); }
               let givePoise = proj.boosted ? (!proj.poiseCredited ? 10 : 0) : (proj.isShrapnel ? 4 : 0);
-              if (proj.snipeAce && !proj.poiseCredited) { givePoise = Math.max(givePoise, 14); proj.poiseCredited = true; }
-              else if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
+              if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
                 own: !!proj.aimed && !proj.boosted,
@@ -4254,7 +4160,7 @@ export class GameSimulation {
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || bullseye || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
-                tearPage: !!(proj.lastRound || proj.snipeAce),
+                tearPage: !!proj.lastRound,
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05
               });
               proj.pierce--;
