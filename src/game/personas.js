@@ -28,7 +28,7 @@ export const PERSONAS = {
       q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
       w: { name: 'Silk Garrote', short: 'YANK', cd: 5.0, range: 112, dmg: 5 },
       e: { name: 'Cross-Stitch', short: 'STITCH', cd: 6.5, dashDist: 58, dmg: 10 },
-      r: { name: 'Grand Hemline', short: 'HEM!', encoreCost: 100, radius: 52, dmg: 14 }
+      r: { name: 'Cut to Pattern', short: 'PATTERN!', encoreCost: 100 }
     }
   },
   rig: {

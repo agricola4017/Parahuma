@@ -10,6 +10,7 @@ import { PAL } from './palette.js';
 import { drawHouseRule } from './houserules.js';
 import { drawFuryClone, drawFuryFists } from './fury.js';
 import { drawDeck } from './deck.js';
+import { drawPattern } from './pattern.js';
 import {
   drawPlaywright, drawPlaywrightCurtain, drawPlaywrightFloor, drawPlaywrightHud, drawPlaywrightLight
 } from './playwright.js';
@@ -217,6 +218,7 @@ export class GameRenderer {
     drawPlaywrightCurtain(ctx, sim);
     drawFuryFists(this, ctx, sim);
     drawDeck(ctx, sim);
+    drawPattern(ctx, sim);
     drawHouseRule(ctx, sim);
     this._drawEnemyBullets(ctx, sim);
 
@@ -1470,6 +1472,7 @@ export class GameRenderer {
     const blades = sim.needles.filter((n) => n.mode === 'mantle' && n.life > 0);
     if (blades.length) buffs.push([`MANTLE x${blades.length}`, Math.max(...blades.map((n) => n.life / n.maxLife)), '#ff6cb4']);
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) buffs.push([`MOMENTUM x${p.wallKickStacks >= 2 ? '1.6' : '1.3'}`, p.wallKickBoostTimer / 1.8, '#5ee0a8']);
+    if (p.pattern > 0) buffs.push(['PATTERN!', p.pattern / 5, '#ff3d9a']);
     if (p.deck > 0) buffs.push(['DECK!', p.deck / 5, '#5ee0a8']);
     if (p.barrageTicks > 0) buffs.push(['FURY!', p.barrageTicks / (p.barrageMaxTicks || 14), '#ffcb47']);
     if (p.whiteHotCoolTimer > 0) buffs.push(['WHITE HOT', p.whiteHotCoolTimer / 1.0, '#fff0d2']);

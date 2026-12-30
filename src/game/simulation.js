@@ -32,7 +32,8 @@ import {
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
-import { startDeck, updateDeck } from './deck.js';
+import { showdown, startDeck, updateDeck } from './deck.js';
+import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
@@ -145,6 +146,7 @@ const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
 const TIP_SECONDS = 7;
+const ULT_HOLD = 2; // covers the last cards and blows still landing
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
@@ -564,7 +566,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
-    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0;
+    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -1879,14 +1881,15 @@ export class GameSimulation {
   doDash(moveVec) {
     const p = this.player;
     if (p.dashTimer > 0) return;
-    if (p.dashCharges <= 0) return;
+    const drawing = p.pattern > 0 && this.getActivePersona().id === 'snip';
+    if (p.dashCharges <= 0 && !drawing) return;
 
     const per = this.getActivePersona();
-    p.dashCharges--;
+    if (!drawing) p.dashCharges--;
     p.dashRecharge = 0;
     p.chainDashCount = p.dashGrace > 0 ? Math.min(2, p.chainDashCount + 1) : 0;
 
-    p.dashTimer = per.dash.duration; p.dashGrace = 0;
+    p.dashTimer = per.dash.duration * (drawing ? PATTERN_DASH : 1); p.dashGrace = 0;
     // SNIP keeps a held swing through the dash; releasing it cuts everything along the way.
     if (per.id === 'snip' && p.pendingSwing > 0) {
       p.drawCut = per.dash.duration + DRAW_CUT_GRACE;
@@ -3071,6 +3074,9 @@ export class GameSimulation {
 
   doSpellR(aim) {
     const p = this.player;
+    // pressed again while it runs: finish it now
+    if (p.pattern > 0 && this.getActivePersona().id === 'snip') return snapPattern(this);
+    if (p.deck > 0 && this.getActivePersona().id === 'rig') return showdown(this);
     if (!isSlotUnlocked(this.prog, 'r')) {
       this.j.floatText(p.x, p.y - 19, 'LOCKED', '#9c8899', 0.42, { kind: 'word' });
       this.sfx.whiff();
@@ -3087,10 +3093,8 @@ export class GameSimulation {
     this.barks.trigger(per.id, 'event', 'overdrive', this.sfx, { force: true, intense: true });
 
     if (per.id === 'snip') {
-      const tx = clampVal(p.x + Math.cos(aim) * 44, ARENA.bounds.x + 24, ARENA.bounds.x + ARENA.bounds.w - 24);
-      const ty = clampVal(p.y + Math.sin(aim) * 44, ARENA.bounds.y + 24, ARENA.bounds.y + ARENA.bounds.h - 24);
-      this.hemlines.push({ x: tx, y: ty, timer: 0.28, max: 0.28, snapped: false, bonus });
-      this.j.floatText(tx, ty - 22, 'GRAND HEMLINE!', '#ff3d9a', 0.72, { kind: 'word' });
+      startPattern(this, bonus);
+      this.j.floatText(p.x, p.y - 24, 'DASH TO DRAW, R TO CUT!', '#ff3d9a', 1.2, { kind: 'word' });
     } else if (per.id === 'rig') {
       startDeck(this, bonus);
       for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.08);
@@ -3419,7 +3423,7 @@ export class GameSimulation {
        
         for (const a of ['atk', 'sp1', 'sp2', 'sp3', 'sp4', 'reload']) this.input.consumeBuffered(a);
       }
-      const canDash = p.dashTimer <= 0 && p.dashCharges > 0;
+      const canDash = p.dashTimer <= 0 && (p.dashCharges > 0 || p.pattern > 0);
       if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
       if (queued('sp1', cd().q)) this.doSpellQ(aim);
       const dieOut = this.getActivePersona().id === 'rig' && this.dice.some((d) => d.parked);
@@ -4090,6 +4094,11 @@ export class GameSimulation {
     this._castCurse(dt, sprites);
     updateHouseRule(this, dt);
     updateDeck(this, dt);
+    updatePattern(this, dt);
+    // An ultimate can't charge the next one: no Encore while it runs, or for a moment after.
+    const pl = this.player;
+    if (pl.deck > 0 || pl.pattern > 0 || pl.barrageTicks > 0) pl.ultHold = ULT_HOLD;
+    if (pl.ultHold > 0) { pl.ultHold -= dt; pl.encore = 0; }
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
@@ -4171,7 +4180,7 @@ export class GameSimulation {
               const speed = Math.hypot(proj.vx, proj.vy) || 1;
               const kb = proj.boosted ? 185 : 35;
               // Spacing: a shot on a foe standing right on the rim of RIG's range crits.
-              const edge = proj.aimed && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND;
+              const edge = (proj.aimed || proj.card) && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND;
               const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
                 && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
               const hitDmg = Math.round((edge ? proj.dmg * RIG_EDGE_MULT : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
