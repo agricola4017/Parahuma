@@ -14,7 +14,7 @@ export function makePlayer(x, y) {
     x, y,
     vx: 0, vy: 0,
     moveVx: 0, moveVy: 0,
-    r: 7,
+    r: 5.5, // hit circle; shrunk along with the drawn size
     aim: 0,
     flip: false,
     hp: 6,

@@ -108,6 +108,9 @@ function rndCornerBrackets(ctx, x, y, r, col, solid) {
   }
 }
 
+// The hero is drawn under art size, feet planted on the same spot.
+const PLAYER_SCALE = 0.8;
+
 export class GameRenderer {
   constructor(canvas, sprites) {
     this.canvas = canvas;
@@ -1027,7 +1030,7 @@ export class GameRenderer {
       ctx.save();
       ctx.globalAlpha = (a.life / a.max) * 0.42;
       ctx.translate(Math.round(a.x), Math.round(a.y + 8));
-      if (a.flip) ctx.scale(-1, 1);
+      ctx.scale(a.flip ? -PLAYER_SCALE : PLAYER_SCALE, PLAYER_SCALE);
       ctx.drawImage(a.canvas, -Math.round(a.canvas.width / 2), -30);
       ctx.restore();
     }
@@ -1383,7 +1386,7 @@ export class GameRenderer {
       return;
     }
 
-    pxEllipse(ctx, p.x, p.y + 8, 9, 3, 'rgba(6,3,12,0.55)');
+    pxEllipse(ctx, p.x, p.y + 8, 7, 2, 'rgba(6,3,12,0.55)');
 
     // High-visibility 360° [Shift] Parry Aegis Dome
     if (p.ctrActive > 0) {
@@ -1439,6 +1442,14 @@ export class GameRenderer {
     const aimY = Math.sin(p.aim);
     const perpX = -aimY;
     const perpY = aimX;
+
+    // body and fists only: rings, chains and reach markers stay at true size
+    const footX = Math.round(p.x);
+    const footY = Math.round(p.y + 8);
+    ctx.save();
+    ctx.translate(footX, footY);
+    ctx.scale(PLAYER_SCALE, PLAYER_SCALE);
+    ctx.translate(-footX, -footY);
 
     if (per.id === 'von') {
       const punch = p.punchAnim > 0 ? (p.punchAnim / 0.18) * 18 : 0;
@@ -1512,6 +1523,7 @@ export class GameRenderer {
       const rFrames = hasMantle ? gSets.bladeClamped : (p.punchSide === 1 && p.punchAnim > 0 ? gSets.punch : gSets.idle);
       this._drawGauntlet(ctx, rFrames[Math.floor(sim.time * 8 + 1) % rFrames.length], rx, ry, p.aim);
     }
+    ctx.restore();
     if (p.boomerang) {
       const bm = p.boomerang;
       const bmFrames = hasMantle ? gSets.bladeClamped : gSets.punch;
