@@ -17,7 +17,7 @@ import {
 } from './boss.js';
 import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
-import { getPostClearModal, getSceneConfig, makeIntermissionModal, makeRunState } from './run.js';
+import { getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
 import {
   applyBonusUnlock, unlockHijackPersona,
   COMBO_CODEX,
@@ -30,6 +30,10 @@ import {
   saveProgression
 } from './progression.js';
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
+import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
+import {
+  makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
+} from './playwright.js';
 
 export const COUNTER_ACTIVE = 0.22;
 export const COUNTER_WHIFF = 0.36;
@@ -140,6 +144,8 @@ const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
 const TIP_SECONDS = 7;
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
+export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
+const RIG_EDGE_MULT = 1.5;
 
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
@@ -185,6 +191,7 @@ export class GameSimulation {
     if (this.mode === 'misscue') return 'PROMPT CRNR';
     if (this.mode === 'run') return getSceneConfig(this.run).shortLabel;
     if (this.mode === 'boss') return 'CRITIC HALL';
+    if (this.mode === 'playwright') return 'THE STUDY';
     if (this.mode === 'sandbox') return 'SANDBOX';
     return `WAVE ${this.wave}`;
   }
@@ -265,6 +272,15 @@ export class GameSimulation {
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
       this.stageBanner.sub = 'FULLY HEALED: +1 MAX HEART';
+    } else if (next === 'act3_start') {
+      // the finale: one scene, the author
+      this.run.act = 3;
+      this.run.sceneIndex = 3;
+      this.actCleared = false;
+      this.player.hp = this.player.maxHp;
+      const cfg = getSceneConfig(this.run);
+      this.enterRoom(cfg.roomId, cfg);
+      this.stageBanner.sub = 'FULLY HEALED';
     } else if (next === 'scene_2_2') {
       this.run.sceneIndex = 1;
       const cfg = getSceneConfig(this.run);
@@ -389,10 +405,11 @@ export class GameSimulation {
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
     this._filed = true;
+    // acts 1 and 2 are four scenes each; the Playwright is the ninth
     const stage = ((this.run.act || 1) - 1) * 4 + (this.run.sceneIndex || 0) + 1;
     const run = this.run;
     this.comparison = fileRun(this.charTime, {
-      stage: this.bossVictory ? 8 : Math.min(8, stage), win: !!this.bossVictory, time: this.time,
+      stage: this.bossVictory ? 9 : Math.min(9, stage), win: !!this.bossVictory, time: this.time,
       peakDps: Math.round(run.peakDps || 0), maxCombo: run.maxCombo || 0, damage: Math.round(run.dmgDealt || 0), kills: run.kills || 0
     });
   }
@@ -434,7 +451,7 @@ export class GameSimulation {
     this.slicePayoffCd = 0;
     this._inSceneSteal = false;
     this.splitSeen = new Set();
-    setArena(this.mode === 'misscue' ? 'promptCorner' : 'mainHall');
+    setArena(this.mode === 'misscue' ? 'promptCorner' : (this.mode === 'playwright' ? 'writersStudy' : 'mainHall'));
     this.player = makePlayer(this.mode === 'misscue' ? 84 : (this.mode === 'boss' ? 74 : 78), 102);
     if (!isPersonaUnlocked(this.prog, PERSONA_ORDER[this.player.personaIndex])) {
       const startId = (this.prog.startingPersonas && this.prog.startingPersonas[0]) || 'rig';
@@ -481,6 +498,10 @@ export class GameSimulation {
       this.enemies.push(makeLordPanning());
       this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      return;
+    }
+    if (kind === 'boss_playwright') {
+      this.enemies.push(makePlaywright());
       return;
     }
     if (kind === 'boss_misscue') {
@@ -541,7 +562,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
-    p.disarmed = false; this.disarm = null;
+    p.disarmed = false; this.disarm = null; this.houseRule = null;
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -637,6 +658,9 @@ export class GameSimulation {
     } else if (this.mode === 'run') {
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
+    } else if (this.mode === 'playwright') {
+      setArena('writersStudy');
+      this.enemies.push(makePlaywright());
     } else if (this.mode === 'boss') {
       setArena('mainHall');
       this.enemies.push(makeLordPanning());
@@ -713,7 +737,7 @@ export class GameSimulation {
   }
 
   toggleMode() {
-    const order = ['run', 'misscue', 'boss', 'sandbox', 'combat'];
+    const order = ['run', 'misscue', 'boss', 'playwright', 'sandbox', 'combat'];
     const idx = order.indexOf(this.mode);
     this.reset(order[(idx + 1) % order.length]);
   }
@@ -1031,7 +1055,7 @@ export class GameSimulation {
         const shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
         if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
         this.damageEnemy(e, dl.dmg + shatterBonus, Math.cos(oa) * 210 * dl.mult, Math.sin(oa) * 210 * dl.mult, {
-          col: '#ffcb47', crit: true, thrown: true, stun: 0.35,
+          col: '#ffcb47', crit: true, thrown: true, stun: 0.35, direct: true,
           dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
           payoff: shatterBonus > 0 ? 'shatter' : null,
           poise: shatterBonus >= 14 ? 20 : 0, tearPage: shatterBonus >= 14,
@@ -1076,11 +1100,11 @@ export class GameSimulation {
       }
       if (radialHitIds.has(e.id)) {
         this.damageEnemy(e, Math.max(4, crackBonus), 0, 0, {
-          col: crackCol, crit: true, tearPage: true, poise: passPoise, dmgClass: 'payoff', srcX: p.x, srcY: p.y
+          col: crackCol, crit: true, direct: true, tearPage: true, poise: passPoise, dmgClass: 'payoff', srcX: p.x, srcY: p.y
         });
       } else {
         this.damageEnemy(e, dl.dmg + crackBonus, Math.cos(dl.aim) * 190 * dl.mult, Math.sin(dl.aim) * 190 * dl.mult, {
-          col: crackCol, crit: true, thrown: true, stun: 0.45, tearPage: true, poise: passPoise, dmgClass: 'spell', srcX: p.x, srcY: p.y
+          col: crackCol, crit: true, thrown: true, stun: 0.45, direct: true, tearPage: true, poise: passPoise, dmgClass: 'spell', srcX: p.x, srcY: p.y
         });
       }
     }
@@ -1220,7 +1244,7 @@ export class GameSimulation {
   }
 
   applyPoise(e, amount, payoffKind = null) {
-    if (!e || e.maxPoise <= 0 || e.stunTimer > 0 || (e.isBoss && e.invulnTimer > 0) || amount <= 0) return false;
+    if (!e || e.guarding || e.lap || e.maxPoise <= 0 || e.stunTimer > 0 ||(e.isBoss && e.invulnTimer > 0) || amount <= 0) return false;
     let finalPoise = amount;
     if (e.hasDerivative && e.phase === 2 && payoffKind && payoffKind !== 'lunge_crash' && payoffKind === e.lastPayoffKind) {
       finalPoise = Math.round(amount * 0.5);
@@ -1255,8 +1279,10 @@ export class GameSimulation {
   }
 
   damageEnemy(e, dmg, kx = 0, ky = 0, opts = {}) {
+    if (e.lap) { playwrightLapHit(this, e, dmg, opts); return; }
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
+    if (e.guarding) { playwrightGuardHit(e, this, opts); return; }
     if (this.getActivePersona().id !== 'von') e.partnerHitAt = this.time;
     if (!opts.silent) {
       const who = this.getActivePersona().id;
@@ -1308,8 +1334,10 @@ export class GameSimulation {
       return;
     }
 
+    if (ruleBlocksDamage(this, e, opts)) return;
+
     let mcArmored = false;
-    if (e.isBoss && e.bossId === 'misscue') {
+    if (e.isBoss && e.bossId === 'misscue' && !this.houseRule) {
       const mcState = tryMissCueCardDodge(e, opts.payoff || null, this, opts);
       if (mcState === 'dodged') return;
       if (mcState === 'half_bank') {
@@ -1450,11 +1478,13 @@ export class GameSimulation {
       }
       if (!e.phase2Triggered && e.hp <= p2Hp) {
         if (e.bossId === 'misscue') triggerMissCuePhase2(e, this);
+        else if (e.bossId === 'playwright') triggerPlaywrightPhase2(e, this);
         else triggerBossPhase2(e, this);
         return;
       }
       if (e.hp <= 0) {
         e.hp = 0;
+        if (e.bossId === 'playwright') { startPlaywrightLap(e, this); return; } // the victory lap comes first
         if (e.isBoss) this.enemies = this.enemies.filter((o) => o.kind !== 'cueDouble'); // fakes go with her
         this.run.kills = (this.run.kills || 0) + 1;
         this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
@@ -1538,14 +1568,20 @@ export class GameSimulation {
       this.sfx.jackpot();
       this.j.floatText(e.x, e.y - 20, 'ACT 1 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
       this._setPendingModal(makeIntermissionModal(this.run, this.prog));
+    } else if (this.mode === 'run' && this.run.act === 2) {
+      // a short intermission, then the author
+      this.run.act2Time = Math.max(0, (e.fallTime ?? this.time) - (this.run.act1Time || 0));
+      this.actCleared = true;
+      this.slugs = this.slugs.filter((s) => s.team !== 'e');
+      this.j.addRing(e.x, e.y, 72, '#ff3d9a', 0.45);
+      this.sfx.jackpot();
+      this.j.floatText(e.x, e.y - 20, 'ACT 2 CLEARED!', '#ffcb47', 1.2, { kind: 'word' });
+      this._setPendingModal(makeFinaleModal());
     } else {
-      if (this.mode === 'run' && this.run.act === 2) {
-        this.run.act2Time = Math.max(0, (e.fallTime ?? this.time) - (this.run.act1Time || 0));
-        countWin();
-      }
+      if (this.mode === 'run') countWin();
       this.actCleared = true;
       this.bossVictory = true;
-      this.victoryTitle = (this.mode === 'run' && this.run.act === 2) ? 'ACT 2 CLEARED!' : (e.victoryTitle || 'BOSS DEFEATED!');
+      this.victoryTitle = e.victoryTitle || 'BOSS DEFEATED!';
       this.bossClearTime = e.fallTime ?? this.time;
       this.fileRunRecord();
       this.j.spark(e.x, e.y, '#ffcb47', 24, 110, 0.55);
@@ -1674,7 +1710,7 @@ export class GameSimulation {
 
   hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null) {
     const p = this.player;
-    if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish) return false;
+    if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
     if (((projectile && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
@@ -1832,7 +1868,7 @@ export class GameSimulation {
       if (thirdId && isPersonaUnlocked(this.prog, thirdId)) this._performSceneSteal(thirdId, p.aim, sprites);
     } else if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
-    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
+    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && this.mode !== 'playwright' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
       if (Math.random() < 0.52) this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
       else this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
     }
@@ -2062,9 +2098,10 @@ export class GameSimulation {
     const c = this.curse;
     if (!c) {
       p.swapLocked = false;
-      if (this.stageTransition || !this.started || this.disarm) return;
+      if (this.stageTransition || !this.started || this.disarm || this.houseRule) return;
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return;
+      // the Playwright has rules of their own; nothing else gets layered on top
+      if (!boss || boss.bossId === 'playwright' || boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return;
       boss.curseCd = (boss.curseCd ?? CURSE_FIRST) - dt;
       if (boss.curseCd > 0) return;
       // Panning only locks; Miss Cue casts you, and in her second half does either
@@ -2105,9 +2142,9 @@ export class GameSimulation {
     const d = this.disarm;
     if (!d) {
       p.disarmed = false;
-      if (this.stageTransition || !this.started || this.curse) return; // one meddling at a time
+      if (this.stageTransition || !this.started || this.curse || this.houseRule) return; // one meddling at a time
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
+      if (!boss || boss.bossId === 'playwright' || boss.invulnTimer > 0 ||boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
       if (boss.disarmCd > 0) return;
       const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
@@ -2155,10 +2192,11 @@ export class GameSimulation {
   }
 
   _trickShots(dt) {
-    if (this.stageTransition || this.disarm) return;
+    if (this.stageTransition || this.disarm || this.houseRule) return;
     for (const e of this.enemies) {
+      if (e.bossId === 'playwright') continue;
       const boss = e.isBoss;
-      if (!boss && !(e.kind === 'heckler' && this.run.act === 2)) continue;
+      if (!boss &&!(e.kind === 'heckler' && this.run.act === 2)) continue;
       if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'curtain' || e.state === 'curtain_wind' || e.state === 'half_wind' || e.state === 'half_fire') continue;
       e.trickTimer = (e.trickTimer ?? (boss ? 3 : 4)) - dt;
       if (e.trickTimer > 0) continue;
@@ -2737,6 +2775,7 @@ export class GameSimulation {
 
   // SNIP and VON have no Q for it: hitting a rolling die stops it
   _setDiceInArc(x, y, angle, radius, spread) {
+    cutRuleWall(this, x, y, angle, radius, spread); // the same swing cuts newsprint
     for (const die of this.dice) {
       if (!die.parked || die.set || die.cracked || !circleHitsArc(die.x, die.y, die.r + 5, x, y, angle, radius + 6, spread)) continue;
       this._setDie(die);
@@ -2826,7 +2865,7 @@ export class GameSimulation {
         }
         const heavy = !!(target.isBoss || target.isElite || target.kind === 'brute');
         this.damageEnemy(target, Math.round((per.spells.w.dmg + bonus + (sw ? 4 : 0)) * wk.mult), 0, 0, {
-          col: '#ff3d9a', bleed: 2, stun: WEB_SHOOT + WEB_REEL + 0.45, dmgClass: 'spell',
+          col: '#ff3d9a', bleed: 2, stun: WEB_SHOOT + WEB_REEL + 0.45, dmgClass: 'spell', direct: true,
           spendsCueCard: target.bossId === 'misscue',
           ignorePaper: target.bossId === 'panning' || target.hasShield,
           srcX: p.x, srcY: p.y
@@ -2906,7 +2945,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (simPointToSegDist(e.x, e.y, sx, sy, pt.x, pt.y) <= e.r + 14) {
           this.damageEnemy(e, 6, Math.cos(backA) * 70, Math.sin(backA) * 70, {
-            col: '#ff3d9a', bleed: 1, dmgClass: 'spell', srcX: sx, srcY: sy
+            col: '#ff3d9a', bleed: 1, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
           });
         }
       }
@@ -2939,7 +2978,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
           this.damageEnemy(e, Math.round((per.spells.e.dmg + bonus) * wk.mult), Math.cos(aim) * 90 * wk.mult, Math.sin(aim) * 90 * wk.mult, {
-            col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', srcX: sx, srcY: sy
+            col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
           });
         }
       }
@@ -3003,7 +3042,7 @@ export class GameSimulation {
         const sp = per.spells.e.throwSpeed * wk.mult * swMult;
         if (target.kind === 'enemy') {
           this.damageEnemy(target.ref, Math.round((10 + bonus) * wk.mult * swMult), Math.cos(aim) * sp, Math.sin(aim) * sp, {
-            col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', srcX: p.x, srcY: p.y
+            col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
           });
         } else {
           target.ref.vx = Math.cos(aim) * sp; target.ref.vy = Math.sin(aim) * sp; target.ref.overcharged = true;
@@ -3244,7 +3283,7 @@ export class GameSimulation {
             // out: blows them away; back: drags them in for the follow-up
             const force = bm.phase === 'back' ? 190 : 240;
             this.damageEnemy(e, Math.round(7 * (bm.dmgMult || 1)), Math.cos(bm.angle) * force, Math.sin(bm.angle) * force, {
-              col: '#ffcb47', crit: true, dmgClass: 'spell', srcX: p.x, srcY: p.y
+              col: '#ffcb47', crit: true, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
             });
             this.j.addRing(e.x, e.y, 18, '#ffcb47', 0.2);
             this.j.spark(e.x, e.y, '#f2e5c6', 10, 100, 0.26);
@@ -3711,7 +3750,7 @@ export class GameSimulation {
         for (const e of this.enemies) {
           if (distBetween(h.x, h.y, e.x, e.y) <= 46 + e.r) {
             this.damageEnemy(e, 14 + h.bonus, 0, 0, {
-              col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: 15, ignorePaper: true
+              col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: 15, ignorePaper: true, direct: true
             });
           }
         }
@@ -3787,7 +3826,7 @@ export class GameSimulation {
           this.damageEnemy(e, c.dmg + clashDmgBonus + shatterBonus, Math.cos(pa) * (e.isBoss ? 140 * c.mult : 60), Math.sin(pa) * (e.isBoss ? 140 * c.mult : 60), {
             col: isClash ? '#ffcb47' : (shatterBonus > 0 ? '#ff3d9a' : '#dfa43a'),
             crit: isClash || shatterBonus > 0,
-            stun: e.isElite ? 0.5 : 0.95,
+            stun: e.isElite ? 0.5 : 0.95, direct: true,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
             payoff: shatterBonus > 0 ? 'shatter' : null,
             poise: passPoise,
@@ -4057,6 +4096,7 @@ export class GameSimulation {
 
     this._disarm(dt);
     this._castCurse(dt, sprites);
+    updateHouseRule(this, dt);
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
@@ -4108,7 +4148,7 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
-      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, s.ghost && s.team === 'e' ? [] : ARENA.pillars, (proj) => {
+      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, (s.ghost && s.team === 'e') || (s.team === 'p' && (s.sender || s.returnId != null)) ? [] : ARENA.pillars, (proj) => {
         if (proj.boosted) {
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {
@@ -4137,20 +4177,19 @@ export class GameSimulation {
               proj.hitIds.add(e.id);
               const speed = Math.hypot(proj.vx, proj.vy) || 1;
               const kb = proj.boosted ? 185 : 35;
-              // Precision: an aimed shot (not a parked, drifting one) through the middle counts double.
-              const off = Math.abs((e.x - proj.x) * proj.vy - (e.y - proj.y) * proj.vx) / speed;
-              const bullseye = proj.aimed && proj.hangPhase !== 'hover' && off <= Math.max(3, e.r * 0.3);
+              // Spacing: a shot on a foe standing right on the rim of RIG's range crits.
+              const edge = proj.aimed && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND;
               const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
                 && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
-              const hitDmg = Math.round((bullseye ? proj.dmg * 2 : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
+              const hitDmg = Math.round((edge ? proj.dmg * RIG_EDGE_MULT : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
               if (close) {
                 proj.chip = false; // one refund per round
                 if (!(this.player.reload > 0)) this.player.ammo = Math.min(RIG_CLIP, this.player.ammo + 1);
                 this.j.floatText(e.x, e.y - 28, 'POINT BLANK!', '#5ee0a8', 0.6, { kind: 'word' });
                 this.j.bump(1.6, 0.02);
               }
-              if (bullseye) {
-                this.j.floatText(e.x, e.y - 20, 'BULLSEYE!', '#ffcb47', 0.6, { kind: 'word' });
+              if (edge) {
+                this.j.floatText(e.x, e.y - 20, 'EDGE CRIT!', '#ffcb47', 0.6, { kind: 'word' });
                 this.sfx.slice();
                 if (proj.lastRound && !proj.reloadedClip && getRelicLevel(this.run.relics, 'sixth_chamber') >= 2) {
                   proj.reloadedClip = true;
@@ -4172,13 +4211,14 @@ export class GameSimulation {
               if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
-                own: !!proj.aimed && !proj.boosted,
-                col: proj.col, crit: proj.boosted || bullseye || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
-                dmgClass: isPayoff ? 'payoff' : (proj.seek || bullseye || proj.lastRound ? 'spell' : 'basic'),
+                own: !!proj.aimed && !proj.boosted && !proj.preGuard,
+                col: proj.col, crit: proj.boosted || edge || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
+                dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
                 tearPage: !!proj.lastRound,
-                srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05
+                srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05,
+                returnId: proj.sender ? proj.id : proj.returnId
               });
               proj.pierce--;
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
@@ -4333,6 +4373,7 @@ export class GameSimulation {
       if (e.isBoss) {
         if (this.started && !(this.disarm && this.disarm.boss === e)) { // its own AI waits out a disarm
           if (e.bossId === 'misscue') updateMissCue(e, this, dt);
+          else if (e.bossId === 'playwright') updatePlaywright(e, this, dt);
           else updateLordPanning(e, this, dt);
         }
         this.physics.integrateBody(e, dt, 0.015);

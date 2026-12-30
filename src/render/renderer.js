@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -7,6 +7,10 @@ import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } fro
 import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
+import { drawHouseRule } from './houserules.js';
+import {
+  drawPlaywright, drawPlaywrightCurtain, drawPlaywrightFloor, drawPlaywrightHud, drawPlaywrightLight
+} from './playwright.js';
 import {
   drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText, pxTextWidth, pxTri
 } from './pixels.js';
@@ -142,6 +146,7 @@ export class GameRenderer {
     this._drawArena(ctx, sim.time);
     this._drawExits(ctx, sim);
     this._drawEffectsUnder(ctx, sim, juice);
+    drawPlaywrightFloor(ctx, sim);
     this._drawToysUnder(ctx, sim);
     this._drawTraps(ctx, sim);
     this._drawDice(ctx, sim);
@@ -200,11 +205,14 @@ export class GameRenderer {
       }
     }
 
+    drawPlaywrightLight(ctx, sim); // dark house, safe ring, beam walls: over bodies, under bullets
     this._drawSlugs(ctx, sim);
     this._drawComboBrackets(ctx, sim);
     this._drawEffectsOver(ctx, sim, juice);
     // Enemy bullets drawn LAST so nothing hides lethal shots!
     this._drawBossFall(ctx, sim);
+    drawPlaywrightCurtain(ctx, sim);
+    drawHouseRule(ctx, sim);
     this._drawEnemyBullets(ctx, sim);
 
     if (this.debug) this._drawDebugOverlay(ctx, sim);
@@ -1052,6 +1060,7 @@ export class GameRenderer {
   }
 
   _drawBoss(ctx, sim, boss) {
+    if (boss.bossId === 'playwright') { drawPlaywright(ctx, sim, boss); return; }
     if (boss.bossId === 'misscue') {
       if (boss.hidden) return;
       const bob = boss.stunTimer > 0 ? 0 : Math.sin(sim.time * 5.2) * 1.4;
@@ -1193,45 +1202,80 @@ export class GameRenderer {
 
     const bx = Math.round(boss.x);
     const by = Math.round(boss.y + bob);
-    // Staff charcoal body + 1px ink outline (plum reserved strictly for VON!)
-    pxEllipse(ctx, bx, by, 14, 14, PAL.ink);
-    pxEllipse(ctx, bx, by, 13, 13, boss.flash > 0 ? '#fff0d2' : (boss.stunTimer > 0 ? PAL.charcoalDark || '#1e1920' : PAL.charcoal));
-    // Highlight crown + parchment cravat & dull brass pin
-    pxEllipse(ctx, bx - 3, by - 5, 5, 3, boss.flash > 0 ? '#ffffff' : PAL.charcoalLight);
-    pxRect(ctx, bx - 3, by + 7, 6, 3, PAL.parchmentSh);
-    pxRect(ctx, bx - 1, by + 7, 2, 3, PAL.brass);
-
-    // Eyes / brass monocle (turns X-eyes + stars when broken!)
-    const lx = bx + Math.round(Math.cos(boss.facing) * 4);
-    const ly = by + Math.round(Math.sin(boss.facing) * 2) - 2;
+    // Lord Panning, theatre critic: tweed coat, press hat, monocle, and a red pen for the bad reviews
+    const hurt = boss.flash > 0;
+    const coat = hurt ? '#fff0d2' : (boss.stunTimer > 0 ? '#4a3f38' : '#6b4f36');
+    const coatLo = hurt ? '#fff0d2' : '#4a3524';
+    const skin = hurt ? '#ffffff' : '#e9c39c';
+    // coat: broad shoulders tapering to two tails
+    pxEllipse(ctx, bx, by + 3, 14, 10, PAL.ink);
+    pxEllipse(ctx, bx, by + 3, 13, 9, coat);
+    pxRect(ctx, bx - 11, by + 6, 22, 5, coatLo);
+    pxRect(ctx, bx - 1, by + 9, 2, 4, PAL.ink);
+    for (let i = -9; i <= 9; i += 6) pxRect(ctx, bx + i, by + 2, 1, 7, coatLo); // tweed stripes
+    // shirt front and a red bow tie
+    pxTri(ctx, bx - 5, by - 3, bx + 5, by - 3, bx, by + 7, PAL.parchmentHi);
+    pxTri(ctx, bx - 5, by - 3, bx - 5, by + 2, bx, by - 1, PAL.vermilion);
+    pxTri(ctx, bx + 5, by - 3, bx + 5, by + 2, bx, by - 1, PAL.vermilion);
+    pxRect(ctx, bx - 1, by - 2, 2, 3, PAL.vermilionDark);
+    // head
+    pxEllipse(ctx, bx, by - 9, 8, 7, PAL.ink);
+    pxEllipse(ctx, bx, by - 9, 7, 6, skin);
+    const look = Math.round(Math.cos(boss.facing) * 2);
+    const ey = by - 10;
     if (boss.stunTimer > 0) {
-      pxRect(ctx, lx - 3, ly - 1, 1, 1, '#ffffff');
-      pxRect(ctx, lx - 1, ly + 1, 1, 1, '#ffffff');
-      pxRect(ctx, lx + 2, ly - 1, 1, 1, '#ffffff');
-      pxRect(ctx, lx + 4, ly + 1, 1, 1, '#ffffff');
+      for (const ex of [bx - 4, bx + 2]) {
+        pxRect(ctx, ex, ey - 1, 1, 1, PAL.ink); pxRect(ctx, ex + 2, ey - 1, 1, 1, PAL.ink);
+        pxRect(ctx, ex + 1, ey, 1, 1, PAL.ink);
+        pxRect(ctx, ex, ey + 1, 1, 1, PAL.ink); pxRect(ctx, ex + 2, ey + 1, 1, 1, PAL.ink);
+      }
       const sa = sim.time * 6;
-      pxRect(ctx, bx + Math.cos(sa) * 10, by - 16 + Math.sin(sa) * 3, 2, 2, PAL.brassLight);
-      pxRect(ctx, bx - Math.cos(sa) * 10, by - 16 - Math.sin(sa) * 3, 2, 2, PAL.magenta);
+      pxRect(ctx, bx + Math.cos(sa) * 12, by - 24 + Math.sin(sa) * 3, 2, 2, PAL.brassLight);
+      pxRect(ctx, bx - Math.cos(sa) * 12, by - 24 - Math.sin(sa) * 3, 2, 2, PAL.magenta);
     } else {
-      pxRect(ctx, lx - 3, ly, 2, 2, PAL.ink);
-      pxRect(ctx, lx + 2, ly - 1, 4, 4, PAL.brass);
-      pxRect(ctx, lx + 3, ly, 2, 2, PAL.parchmentHi);
-      // Monocle chain
-      pxLine(ctx, lx + 5, ly + 3, bx + 9, by + 8, PAL.brassDark, 1);
-      // Furrowed brow
-      pxRect(ctx, lx - 4, ly - 2, 3, 1, PAL.ink);
-      pxRect(ctx, lx + 1, ly - 2, 5, 1, PAL.ink);
+      pxRect(ctx, bx - 4 + look, ey, 2, 2, PAL.ink);
+      // monocle on the other eye, chain down to the lapel
+      pxEllipseRing(ctx, bx + 3 + look, ey + 1, 3, 3, PAL.brass);
+      pxRect(ctx, bx + 3 + look, ey, 1, 2, PAL.ink);
+      pxLine(ctx, bx + 6 + look, ey + 2, bx + 8, by + 3, PAL.brassDark, 1);
+      // one raised eyebrow, one scowl
+      pxLine(ctx, bx - 5 + look, ey - 2, bx - 2 + look, ey - 1, PAL.ink, 1);
+      pxRect(ctx, bx + 1 + look, ey - 4, 4, 1, PAL.ink);
     }
+    // pencil moustache and a turned-down mouth (open while he reads you his review)
+    pxRect(ctx, bx - 4 + look, by - 6, 3, 1, PAL.ink);
+    pxRect(ctx, bx + 1 + look, by - 6, 3, 1, PAL.ink);
+    if (boss.state === 'monologue' && Math.floor(sim.time * 8) % 2) pxRect(ctx, bx - 1 + look, by - 5, 3, 3, PAL.vermilionDark);
+    else { pxRect(ctx, bx - 1 + look, by - 5, 3, 1, PAL.ink); pxRect(ctx, bx - 2 + look, by - 4, 1, 1, PAL.ink); pxRect(ctx, bx + 2 + look, by - 4, 1, 1, PAL.ink); }
+    // fedora with a PRESS card in the band
+    pxRect(ctx, bx - 11, by - 16, 22, 3, PAL.ink);
+    pxRect(ctx, bx - 10, by - 15, 20, 1, coatLo);
+    pxRect(ctx, bx - 7, by - 24, 14, 9, PAL.ink);
+    pxRect(ctx, bx - 6, by - 23, 12, 7, hurt ? '#fff0d2' : '#3d3431');
+    pxRect(ctx, bx - 6, by - 18, 12, 2, PAL.vermilion);
+    pxRect(ctx, bx + 1, by - 26, 10, 8, PAL.ink);
+    pxRect(ctx, bx + 2, by - 25, 8, 6, PAL.parchmentHi);
+    pxRect(ctx, bx + 3, by - 23, 6, 1, PAL.ink);
+    pxRect(ctx, bx + 3, by - 21, 4, 1, PAL.vermilion);
+    // the red pen, raised when he is about to tear into you
+    const raised = /wind|fire|lunge/.test(boss.state);
+    const px = bx + (Math.cos(boss.facing) < 0 ? 14 : -18); // off hand, so the paper never hides it
+    const py = by + (raised ? -8 : 2) + (raised ? Math.round(Math.sin(sim.time * 22)) : 0);
+    pxLine(ctx, px - 1, py + 9, px + 3, py - 7, PAL.ink, 5);
+    pxLine(ctx, px, py + 8, px + 3, py - 6, PAL.vermilion, 3);
+    pxTri(ctx, px + 1, py - 6, px + 6, py - 6, px + 5, py - 13, PAL.brassLight);
+    pxRect(ctx, px + 4, py - 12, 1, 4, PAL.ink);
+    pxEllipse(ctx, px + 2, py + 2, 3, 3, skin);
 
     // Bleed pips above boss (saved as Shatter ammo!)
     if (boss.bleedStacks > 0) {
       for (let b = 0; b < boss.bleedStacks; b++) {
-        pxRect(ctx, bx - 7 + b * 3, by - 18, 2, 2, PAL.magenta);
+        pxRect(ctx, bx - 7 + b * 3, by - 29, 2, 2, PAL.magenta);
       }
     }
     if (boss.cardMarkedTimer > 0) {
-      pxRect(ctx, bx - 2, by - 23, 4, 4, PAL.ink);
-      pxRect(ctx, bx - 1, by - 22, 2, 2, PAL.mintHi);
+      pxRect(ctx, bx - 2, by - 34, 4, 4, PAL.ink);
+      pxRect(ctx, bx - 1, by - 33, 2, 2, PAL.mintHi);
     }
 
     // On-body Newspaper Guard (Phase 1 front 140° arc / Phase 2 two orbiting 100° plates)
@@ -1269,6 +1313,12 @@ export class GameRenderer {
       const px = Math.round(cx + Math.cos(a) * rad);
       const py = Math.round(cy + Math.sin(a) * rad);
       pxRect(ctx, px - 1, py - 1, 3, 3, fillCol);
+    }
+    if (!steel) {
+      for (let i = 1; i < steps; i += 3) {
+        const a = start + ((end - start) * i) / steps;
+        for (let d = -1; d <= 1; d += 2) pxRect(ctx, Math.round(cx + Math.cos(a) * (rad + d)), Math.round(cy + Math.sin(a) * (rad + d)), 1, 1, PAL.ink);
+      }
     }
     const hStart = centerAng - halfArc * 0.55;
     const hEnd = centerAng + halfArc * 0.55;
@@ -1452,6 +1502,16 @@ export class GameRenderer {
       for (let i = 0; i < 90; i++) {
         const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
         pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
+      }
+      // a foe sitting on the rim takes a crit: bracket it
+      for (const e of sim.enemies) {
+        if (e.hidden || Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - RIG_RANGE) > RIG_EDGE_BAND) continue;
+        ctx.globalAlpha = 1;
+        const r = Math.round(e.r) + 4;
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          pxRect(ctx, e.x + sx * r - (sx > 0 ? 4 : 0), e.y + sy * r, 5, 1, '#ffcb47');
+          pxRect(ctx, e.x + sx * r, e.y + sy * r - (sy > 0 ? 4 : 0), 1, 5, '#ffcb47');
+        }
       }
       ctx.globalAlpha = 0.85;
       // inner ring: stand this close for POINT BLANK; it lights up when a foe is inside
@@ -2461,7 +2521,9 @@ export class GameRenderer {
       pxRect(ctx, 192, 69, 212, 4, '#241e18');
       pxRect(ctx, 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
-      if (boss.bossId === 'misscue') {
+      if (boss.bossId === 'playwright') {
+        drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, 320, 81, col, 10, 'center', PAL.ink));
+      } else if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;
           pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.brassLight : '#2b2029');

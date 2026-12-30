@@ -190,9 +190,9 @@ function bootParaphrenia() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
     btnMode.textContent = labels[sim.mode] || 'Mode: Run';
-    btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss');
+    btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss' || sim.mode === 'playwright');
     const fullKit = !!(sim.prog && sim.prog.fullKit);
     btnKit.textContent = fullKit ? 'Kit: Full' : 'Kit: Ramp';
     btnKit.classList.toggle('on', fullKit);
@@ -330,7 +330,7 @@ function bootParaphrenia() {
       cell(c.time >= 60 ? `${Math.floor(c.time / 60)}m ${Math.floor(c.time % 60)}s` : `${Math.floor(c.time)}s`);
       cell(String(c.runs));
       const avg = c.runs ? c.stages / c.runs : 0;
-      cell(avg ? `${avg.toFixed(1)} / 8` : '-');
+      cell(avg ? `${avg.toFixed(1)} / 9` : '-');
     });
     return table;
   }
@@ -1409,12 +1409,15 @@ function bootParaphrenia() {
       const totalTime = modal.victory && modal.time > 0 ? modal.time : sim.time;
       const clock = `${Math.floor(totalTime / 60)}:${String(Math.floor(totalTime % 60)).padStart(2, '0')}`;
       if (sim.mode === 'run') {
-        const at = modal.victory ? 8 : ((run.act || 1) - 1) * 4 + (run.sceneIndex || 0);
+        // nine stops: two acts of four, then the Playwright alone in act 3
+        const act = run.act || 1;
+        const at = modal.victory ? 9 : act === 3 ? 8 : (act - 1) * 4 + (run.sceneIndex || 0);
         const track = el('end-track');
-        for (let i = 0; i < 8; i++) {
-          if (i === 4) el('end-act-gap', '', track);
-          const node = el('end-node' + (i < at ? ' done' : i === at ? ' fell' : '') + (i % 4 === 3 ? ' boss' : ''), '', track);
-          el('end-dot', i === at ? '✖' : i % 4 === 3 ? '★' : '', node);
+        for (let i = 0; i < 9; i++) {
+          if (i === 4 || i === 8) el('end-act-gap', '', track);
+          const star = i % 4 === 3 || i === 8;
+          const node = el('end-node' + (i < at ? ' done' : i === at ? ' fell' : '') + (star ? ' boss' : ''), '', track);
+          el('end-dot', i === at ? '✖' : star ? '★' : '', node);
           el('end-node-label', `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`, node);
         }
       }

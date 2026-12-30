@@ -169,6 +169,18 @@ export const ROOMS = {
       [236, 142],
       [84, 142]
     ]
+  },
+  // the Playwright's stage: nothing to hide behind, nothing in the way of a gap
+  writersStudy: {
+    id: 'writersStudy',
+    name: 'THE STUDY',
+    theme: 'theatre',
+    bounds: BASE_BOUNDS,
+    carpet: BASE_CARPET,
+    pillars: [],
+    braziers: BASE_BRAZIERS,
+    perches: [],
+    toys: []
   }
 };
 

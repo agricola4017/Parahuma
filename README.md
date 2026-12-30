@@ -43,6 +43,7 @@ src/
     interactions.js  # Systemic combo physics + all 6 relic hooks + Volley Falloff
     boss.js          # Lord Panning, The Critic + generalized elite guard checks
     misscue.js       # Miss Cue, The Stage Manager + Touhou movement Spell Cards
+    playwright.js    # The Playwright, final boss (art in render/playwright.js)
     simulation.js    # Fixed-step loop, Miss Cue/Run/Panning/Sandbox/Combat
   render/
     palette.js       # Disgaea Velvet x Ink & Brimstone color sheet
@@ -70,7 +71,8 @@ src/
 | **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards that teleport her out of your payoffs, mines on the lit mark (`WRONG MARK!`), `ON YOUR MARK` teleport slashes, `CUE LINES`, the `WHICH MARK?` shell game, and `CURTAIN CALL` rings from mark to mark with **Soloist Parry Orbs** |
 | **Onboarding Ramp & Hijack** | Default `Kit: Ramp` starts with a random two of `SNIP` / `RIG` / `VON` on `LMB` + `RMB`. Counter, `Q`, `E` and `R` unlock as bonus ribbons on room rewards, and the third persona hijacks at the Intermission. Toggle `Kit: Ramp / Full` anytime |
 | **2-Tier Relic-Unlocked Combos & Diagrams** | Relics **unlock** advanced combos (`Bank-Shot`, `Blade Mantle`, `Force Jackpot`, `Carve`, `Cut Fuse`) at Lv.1 and twist them at Lv.2, each drawn with a `64×28` pixel schematic and crisp micro-copy. First-time combos pop a non-blocking **Discovery Toast**, logged in the **`[C]` Combo Playbill** |
-| **Run Mode (Act 1 & Act 2)** | *Lobby* → 2-door Fork → picked room → *Dress Rehearsal* (other door) → *Lord Panning* → **Intermission** (Bridge Relic or Critic's Dare) → *Trap Room* → 2-door Fork → picked room → *Tech Rehearsal* (other door) → *Miss Cue* → Run Summary |
+| **The Playwright** (`Mode: Playwright`) | Final boss, the author of all three personas. **Stage light** (rotating safe ring, beam walls with one gap) cannot be parried, dashed or blocked: 2 hearts, 3 after the Act Break. **Guard:** stop attacking or eat the punish burst. Ends on a victory lap |
+| **Run Mode (Acts 1-3)** | *Lobby* → 2-door Fork → picked room → *Dress Rehearsal* (other door) → *Lord Panning* → **Intermission** (Bridge Relic or Critic's Dare) → *Trap Room* → 2-door Fork → picked room → *Tech Rehearsal* (other door) → *Miss Cue* → Intermission (full heal) → *The Playwright* → Run Summary |
 | **Bridge Relics & Recast** | 6 Bridge Relics (`Plus One`, `Trapdoor Clause`, `Lost Property`, `Coat Tails`, `Side Bet`, `Refund Window`; max 1 per run, `1.5s` lockout, `comped`) + Act 2 **Recast** swaps to a sibling relic at the same level |
 | **Loadout & Run Stats** (`I`) | Your cast and unlocked moves, equipped relics with their Lv.2 previews, live run stats and combo counts. Pauses the game; also reachable from reward screens, the pause menu and the relic bar |
 | **Act 2 Enemies & Stage Toys** | **Lost-&-Found Clerk** (steals idle setups, flees east gate, hits armed mines), **Curtain Puller** (`112 px/s` sweeping walls), **Fight Choreographer** (sidesteps 1st `Boost`/`Impale`, 3-hit Mantle-stripping flurry), **Flash Pots** & **Sandbags** (interactive for both sides, zero Encore) |

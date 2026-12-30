@@ -263,6 +263,7 @@ export class InteractionSystem {
           seekBleed,
           markOnHit
         }));
+        if (s.sender) newSlugs[newSlugs.length - 1].returnId = s.id;
       }
 
       removeIds.add(s.id);
@@ -305,6 +306,7 @@ export class InteractionSystem {
         seekBleed,
         markOnHit
       }));
+      if (slug.sender) outNewSlugs[outNewSlugs.length - 1].returnId = slug.id;
     }
     this.j.spark(slug.x, slug.y, '#ff3d9a', 6, 56, 0.22);
     this.j.floatText(slug.x, slug.y - 9, isSuper ? 'SHRED X5!' : 'SLICE!', '#ff3d9a', 0.48, { kind: 'word' });

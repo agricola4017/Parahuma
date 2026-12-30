@@ -56,6 +56,12 @@ const FOES = {
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
+  playwright: { name: 'THE PLAYWRIGHT', why: 'Their stage light cannot be blocked, and their guard punishes attacks.', tips: [
+    ['When the shield is up, stop attacking. Dodge until the page turns.'],
+    ['Safe ring: stand in the gold and run with it. White arrows flash before it turns back.'],
+    ['Beam walls flash three times. Get to the gap before the wall moves; a dash will not save you.'],
+    ['Violet cannot be slashed or punched: step around it.']
+  ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
     ['Violet spiked orbs cannot be slashed or punched: move or [K:Space] dash.'],
     ['[K:Shift] reflects bullets around you. A violet one leaves it cooling for longer.', 'parry'],

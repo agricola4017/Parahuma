@@ -207,9 +207,28 @@ export function makeIntermissionModal(runState, prog = null) {
   };
 }
 
+// The breather between Miss Cue and the last boss: no deals, just a full heal.
+export function makeFinaleModal() {
+  return {
+    kind: 'unlock',
+    title: 'INTERMISSION — ACT 2 CLEARED',
+    sub: 'Full heal. One act left.',
+    nextStep: 'act3_start',
+    healAmount: 99,
+    items: [{
+      name: 'THE PLAYWRIGHT',
+      accent: '#c77dff',
+      diagram: 'playwright',
+      desc: 'They wrote all three of you. Stage light cannot be blocked: move. When their guard is up, stop attacking.'
+    }]
+  };
+}
+
 export function getPostClearModal(runState, prog = null) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
+
+  if (act === 3) return null; // the finale ends on its own curtain
 
   if (act === 2) {
     if (idx === 0) {
@@ -280,6 +299,20 @@ export function getPostClearModal(runState, prog = null) {
 export function getSceneConfig(runState) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
+
+  if (act === 3) {
+    return {
+      act: 3,
+      sceneNum: 1,
+      title: 'Scene 3-1 — The Playwright',
+      shortLabel: '3-1 AUTHOR',
+      roomId: 'writersStudy',
+      isBossScene: true,
+      bossId: 'playwright',
+      spawns: [['boss_playwright', 160, 106]],
+      wave2: []
+    };
+  }
 
   if (act === 2) {
     if (idx === 0) {
