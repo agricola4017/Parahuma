@@ -518,7 +518,7 @@ export function makeOpeningIntroModal(prog = null) {
       'You are the Understudy, an empty actor onstage. Tonight these have moved into your head.',
       locked ? `Seat ${locked.num} is still empty. Survive the Critic to fill it.` : 'All three seats are taken. Survive the Critic.'
     ],
-    tip: `[K:LMB] attack · cast with [K:RMB], [K:Q], [K:E], [K:R] · [K:F] shift · [K:Space] dash and wall-kick · [K:Esc] pause`,
+    tip: `[K:LMB] attack · cast with [K:RMB], [K:Q], [K:E], [K:R] · [K:Shift] parry · [K:F] swap · [K:Space] dash and wall-kick · [K:Esc] pause`,
     unlocks: prog && prog.fullKit ? '' : 'You start with [K:RMB]. Unlocks: [K:Shift] parry after the first room · [K:Q] / [K:E] spells and new combos from draft cards · [K:R] after the first boss.',
     cta: '[Space / Enter] STEP ONTO STAGE'
   };
