@@ -1,4 +1,5 @@
 // The Playwright's art: the author, their desk things, and the tells for their attacks.
+import { WORLD_W, WORLD_H } from '../game/world.js';
 import { PW_HOME, PW_READ_CUT, PW_BOMB } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
@@ -169,14 +170,14 @@ export function drawPlaywrightCurtain(ctx, sim) {
   if (!f || !f.finish || f.boss.bossId !== 'playwright') return;
   const k = Math.max(0, Math.min(1, (f.t - 2.6) / 2));
   if (k <= 0) return;
-  const h = Math.round(240 * k * k * (3 - 2 * k));
-  pxRect(ctx, 0, 0, 400, h, '#57122f');
-  for (let x = 0; x < 400; x += 16) {
+  const h = Math.round(WORLD_H * k * k * (3 - 2 * k));
+  pxRect(ctx, 0, 0, WORLD_W, h, '#57122f');
+  for (let x = 0; x < WORLD_W; x += 16) {
     pxRect(ctx, x, 0, 5, h, '#3a0a1e');
     pxRect(ctx, x + 9, 0, 2, h, '#7d1d46');
   }
-  pxRect(ctx, 0, h - 4, 400, 3, '#ffcb47');
-  pxRect(ctx, 0, h - 1, 400, 1, PAL.ink);
+  pxRect(ctx, 0, h - 4, WORLD_W, 3, '#ffcb47');
+  pxRect(ctx, 0, h - 1, WORLD_W, 1, PAL.ink);
 }
 
 // Under the boss bar: phase pips and what they are doing.

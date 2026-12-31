@@ -5,12 +5,14 @@
 // GUARD: they raise a shield and you hold your attacks, or the script punishes you.
 // Act Break at half health; at zero they fall and you get a victory lap.
 import { angleBetween, distBetween } from '../engine/math.js';
-import { ARENA, raiseBlocks, dropBlocks } from './world.js';
+import { ARENA, raiseBlocks, dropBlocks, mx, my } from './world.js';
 import { makeSlug } from './entities.js';
 
-export const PW_HOME = [200, 130];
+export const PW_HOME = [mx(200), my(130)];
 // Bombs lobbed during FIRE WALLS: a circle fills on the floor, then it goes off.
-export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0] };
+export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 0.6 }; // lead: how much of the fuse they aim ahead
+// FIRE WALLS: each arm drops `skip` shots in every `of`, a narrow slot to squeeze through
+const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
 export const PW_READ_CAP = 140; // damage by one character before they are fully read
 export const PW_READ_CUT = 0.5; // damage lost when fully read
 const PW_READ_FORGET = 6; // seconds for a benched character to be forgotten
@@ -22,10 +24,10 @@ export const PW_ACT_BREAK = 2.8;
 // Every few scenes the author loses the thread: nothing fires and everything lands in full.
 export const PW_STAGGER = { after: 3, secs: 5 };
 // THE MARGINS: a frame of shots racing round the edge of the stage, peeling inward.
-export const PW_MARGIN = { inset: 7, count: 52, speed: 115, grace: 1.1, live: [10, 12], every: [1.0, 0.75], peel: [50, 62] };
+export const PW_MARGIN = { inset: 7, count: 66, speed: 115, grace: 1.1, live: [10, 12], every: [1.0, 0.75], peel: [50, 62] };
 // Cover, raised for the scenes that need it.
-export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]];
-const PW_GUARD_SHELVES = [[118, 130], [282, 130]];
+export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]].map(([x, y]) => [mx(x), my(y)]);
+const PW_GUARD_SHELVES = [[118, 130], [282, 130]].map(([x, y]) => [mx(x), my(y)]);
 
 const PW_CYCLE = [
   ['blank', 'redacted', 'strokes', 'fire', 'fourthwall', 'cover', 'margins'],
@@ -437,7 +439,9 @@ function pwUpdatePattern(boss, sim, dt) {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.4); return; }
     if ((boss.bombIn -= dt) <= 0) {
       boss.bombIn = PW_BOMB.every[boss.phase - 1];
-      boss.bombs.push({ x: sim.player.x, y: sim.player.y, t: PW_BOMB.fuse });
+      // thrown where you are heading, not where you were
+      const p = sim.player, b = ARENA.bounds, t = PW_BOMB.fuse * PW_BOMB.lead;
+      boss.bombs.push({ x: pwClamp(p.x + (p.moveVx || 0) * t, b.x + 8, b.x + b.w - 8), y: pwClamp(p.y + (p.moveVy || 0) * t, b.y + 8, b.y + b.h - 8), t: PW_BOMB.fuse });
       sim.sfx.playTone(520, 260, 0.12, 'square', 0.05);
     }
     // half way: the walls stop, then come round the other way
@@ -452,7 +456,10 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.spin += (two ? 0.083 : 0.09) * boss.way;
     boss.sub++;
     const walls = two ? 4 : 3;
-    for (let i = 0; i < walls; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
+    for (let i = 0; i < walls; i++) {
+      if ((boss.sub + i * PW_WALL_GAP.stagger) % PW_WALL_GAP.of < PW_WALL_GAP.skip) continue;
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
+    }
     if (boss.sub % 3 === 0) sim.sfx.shot();
   } else if (boss.state === 'strokes') {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.2); return; }

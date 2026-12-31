@@ -1,12 +1,12 @@
 import { angleBetween, distBetween } from '../engine/math.js';
-import { ARENA } from './world.js';
+import { ARENA, mx, my } from './world.js';
 import { makeEnemy, makeSlug } from './entities.js';
 
 const MC_MARKS = [
-  [103, 78],
-  [297, 78],
-  [297, 177],
-  [103, 177]
+  [mx(103), my(78)],
+  [mx(297), my(78)],
+  [mx(297), my(177)],
+  [mx(103), my(177)]
 ];
 
 function mcAdvanceMark(boss) {
@@ -165,8 +165,8 @@ export function makeMissCue() {
     lines: [],
     doubles: [],
     strikesLeft: 0,
-    strikeX: 200,
-    strikeY: 125,
+    strikeX: mx(200),
+    strikeY: my(125),
     monteHp: 0,
     invulnTimer: 0,
     exposedTimer: 0,
