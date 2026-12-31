@@ -3,7 +3,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, COUNTER_COOLDOWN, VIOLET_COUNTER_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -2980,21 +2980,21 @@ export class GameRenderer {
       rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
 
-    // DASH, at the left end of the strip: same wipe and countdown as a spell
+    // PARRY and DASH, left of the strip and smaller than the spells: same wipe and countdown
     {
-      const sx = RND_HUD_W / 2 - 234 - 92; const sy = RND_HUD_H - 31; const sw = 88; const sh = 25;
-      const ready = p.dashCharges > 0;
-      const left = ready ? 0 : Math.max(0, DASH_COOLDOWN - p.dashRecharge);
-      pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
-      if (!ready) {
-        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, left / DASH_COOLDOWN)));
-        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
-      }
-      pxStrokeRect(ctx, sx, sy, sw, sh, ready ? PAL.mint : PAL.wallTrim);
-      const txt = ready ? 'DASH' : `${left.toFixed(1)}s`;
-      const tx = Math.round(sx + (sw - rndKeyCapWidth(ctx, '', 'SPC') - 6 - rndHudTextWidth(ctx, txt, 10)) / 2);
-      const cw = rndKeyCap(ctx, tx, sy + 4, '', 'SPC', ready ? PAL.mint : '#8d7f93');
-      rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
+      const small = (sx, key, name, left, max, col) => {
+        const sy = RND_HUD_H - 28; const sw = 70; const sh = 19;
+        const ready = left <= 0;
+        pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
+        if (!ready) pxRect(ctx, sx + 1, sy + sh - 1 - Math.max(2, Math.round((sh - 2) * Math.min(1, left / max))), sw - 2, Math.max(2, Math.round((sh - 2) * Math.min(1, left / max))), 'rgba(6,4,10,0.8)');
+        pxStrokeRect(ctx, sx, sy, sw, sh, ready ? col : PAL.wallTrim);
+        rndHudText(ctx, key, sx + 6, sy + 5, ready ? col : '#8d7f93', 8, 'left', null);
+        rndHudText(ctx, ready ? name : `${left.toFixed(1)}s`, sx + sw - 5, sy + 4, ready ? '#fff6e5' : '#9c8899', 9, 'right', null);
+      };
+      const edge = RND_HUD_W / 2 - 234;
+      small(edge - 74, 'SPC', 'DASH', p.dashCharges > 0 ? 0 : Math.max(0, DASH_COOLDOWN - p.dashRecharge), DASH_COOLDOWN, PAL.mint);
+      // a violet parry leaves it locked for longer, and the box turns violet to say why
+      if (isCounterUnlocked(sim.prog)) small(edge - 148, 'SHIFT', 'PARRY', p.ctrCd, p.violetParryLock ? VIOLET_COUNTER_COOLDOWN : COUNTER_COOLDOWN, p.violetParryLock ? '#c77dff' : PAL.mint);
     }
 
     if (hint) this._drawStringHint(ctx, sim, hint, hintOn);
