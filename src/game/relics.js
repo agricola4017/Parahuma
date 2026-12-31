@@ -47,8 +47,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'Mine blasts spray 4 bullets.',
-    desc2: 'Mine blasts spray 8 bullets.'
+    desc1: 'Big mine blasts spray 4 bullets.',
+    desc2: 'Big mine blasts spray 8 bullets.'
   },
   hooked_line: {
     sign: 'Bank-shots drag foes in',
@@ -141,19 +141,19 @@ export const RELICS = {
     desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
   chain_letter: {
-    sign: 'Mine chains drop a bullet',
+    sign: 'Punched mines bank the pot',
     id: 'chain_letter',
     pair: 'rig_von',
     slot: 'rig_von',
-    name: 'Chain Letter',
+    name: 'Cash on Delivery',
     icon: 'mine',
     diagram: 'chain_letter',
-    triggerTag: 'MINE BLASTS',
+    triggerTag: 'POT BANK',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Chained mine blasts leave a floating bullet.',
-    desc2: 'Blasts push other mines toward foes.'
+    desc1: 'A mine [3:VON] sets off banks the pot.',
+    desc2: 'Chained blasts leave a bullet and push mines.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -205,7 +205,7 @@ export const RELICS = {
     id: 'split_pot',
     pair: 'snip_rig',
     slot: 'snip_rig',
-    name: 'Split the Pot',
+    name: 'Split Die',
     icon: 'dice',
     diagram: 'split_pot',
     triggerTag: 'DICE',
@@ -227,8 +227,8 @@ export const RELICS = {
     unlocksCombo: 'bank',
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
-    desc1: '[2:RIG] card swipes mark foes. Shots home on marks.',
-    desc2: 'A bounced shot stops a marked foe turning.'
+    desc1: '[2:RIG] card swipes mark foes. Bounced shots seek marks.',
+    desc2: '[2:RIG] [K:RMB] on a marked foe banks the pot.'
   },
   long_fuse: {
     sign: 'Slash mines into snares',
@@ -287,7 +287,7 @@ export const RELICS = {
     diagram: 'plus_one',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { personas: ['snip', 'rig', 'von'] },
     accent: '#ffcb47',
     desc1: '[3:VON] Pin lances power up [2:RIG] bullets they cross.',
     desc2: ''
@@ -304,7 +304,7 @@ export const RELICS = {
     diagram: 'trapdoor_clause',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { personas: ['snip', 'von'] },
     accent: '#ffcb47',
     desc1: 'Pinning a foe to a wall drops a mine.',
     desc2: ''
@@ -321,7 +321,7 @@ export const RELICS = {
     diagram: 'lost_property',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { personas: ['snip', 'rig'] },
     accent: '#ffcb47',
     desc1: 'After a shot bounces off a Pin, the Pin stays.',
     desc2: ''
@@ -338,7 +338,7 @@ export const RELICS = {
     diagram: 'coat_tails',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { personas: ['snip', 'von'] },
     accent: '#ffcb47',
     desc1: '[3:VON] shattering a worn Pin drops it behind the foe.',
     desc2: ''
@@ -355,7 +355,7 @@ export const RELICS = {
     diagram: 'side_bet',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: { spells: ['rig.w'] },
+    requires: { personas: ['snip', 'rig'], spells: ['rig.w'] },
     accent: '#ffcb47',
     desc1: '[2:RIG] shots bounced off a Pin can set off dice.',
     desc2: ''
@@ -372,7 +372,7 @@ export const RELICS = {
     diagram: 'refund_window',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { personas: ['rig'] },
     accent: '#ffcb47',
     desc1: 'Big mine blasts turn 3 enemy bullets into yours.',
     desc2: ''
@@ -420,7 +420,7 @@ export const RELICS = {
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
     desc1: 'Your last bullet pierces and breaks shields.',
-    desc2: 'Land it dead center to reload at once.'
+    desc2: 'An edge crit with it reloads at once.'
   },
   loaded_odds: {
     sign: 'Setting 5-6 refunds Dice CD',
@@ -528,19 +528,19 @@ export const RELICS = {
     desc2: 'Combos bring Parry back sooner.'
   },
   second_wind: {
-    sign: 'Stay on 1 persona 4s to empower spells',
+    sign: 'A hit only halves your pot',
     id: 'second_wind',
     pair: 'spotlight',
     slot: 'spotlight',
-    name: 'Second Wind',
+    name: 'Safety Net',
     icon: 'cloak',
     diagram: 'second_wind',
-    triggerTag: 'PACING SPOTLIGHT',
+    triggerTag: 'POT SPOTLIGHT',
     unlocksCombo: null,
     requires: {},
     accent: '#7df9ff',
-    desc1: 'Stay 4s on one persona to boost your next spell.',
-    desc2: 'Only 1.5s while a boss stops your swaps.'
+    desc1: 'Getting hit only halves your pots.',
+    desc2: 'Pots also last 2 seconds longer.'
   }
 };
 

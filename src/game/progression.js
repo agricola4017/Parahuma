@@ -68,6 +68,29 @@ export const PERSONA_LORE = {
   }
 };
 
+// The combo ladder shown first in the Playbill. A part is a new move from a different persona than the
+// last one; every route ends on a heavy hit that banks the pot. All of them use only the two clicks.
+const PUNCHES = '[3:VON] [K:LMB]×3';
+const HOLD = '[1:SNIP] hold [K:LMB]';
+const LAST = '[2:RIG] last round';
+const CLOSE = '[2:RIG] [K:LMB] point-blank';
+export const ROUTES = [
+  { parts: 2, hard: false, personas: ['von', 'snip'], steps: ['[3:VON] [K:LMB]×2', HOLD] },
+  { parts: 2, hard: false, personas: ['snip', 'von'], steps: ['[1:SNIP] [K:RMB]', PUNCHES] },
+  { parts: 2, hard: false, personas: ['rig', 'von'], steps: ['[2:RIG] [K:RMB]', PUNCHES] },
+  { parts: 2, hard: false, personas: ['rig', 'snip'], steps: ['[2:RIG] [K:RMB] on a foe', HOLD] },
+  { parts: 2, hard: false, personas: ['von', 'rig'], steps: ['[3:VON] [K:LMB]×2', CLOSE] },
+  { parts: 3, hard: false, personas: ['von', 'snip'], steps: ['[3:VON] [K:RMB]', '[1:SNIP] [K:LMB]', PUNCHES] },
+  { parts: 3, hard: false, personas: ['von', 'rig'], steps: ['[3:VON] [K:LMB]×2', '[2:RIG] [K:RMB]', PUNCHES] },
+  { parts: 3, hard: false, personas: ['snip', 'rig'], steps: ['[1:SNIP] [K:RMB]', '[2:RIG] [K:RMB] near them', HOLD] },
+  { parts: 3, hard: true, personas: ['snip', 'von'], steps: ['[1:SNIP] [K:RMB]', '[3:VON] [K:LMB]×2', HOLD] },
+  { parts: 3, hard: true, personas: ['rig', 'snip'], steps: ['[2:RIG] [K:RMB] on a foe', '[1:SNIP] [K:LMB]', LAST] },
+  { parts: 4, hard: true, personas: ['snip', 'von'], steps: ['[1:SNIP] [K:LMB]', '[3:VON] [K:RMB]', '[1:SNIP] [K:RMB]', PUNCHES] },
+  { parts: 4, hard: true, personas: ['rig', 'von'], steps: ['[2:RIG] [K:RMB] on a foe', '[3:VON] [K:LMB]×2', '[2:RIG] [K:LMB]', PUNCHES] },
+  { parts: 4, hard: true, personas: ['snip', 'rig'], steps: ['[1:SNIP] [K:RMB]', '[2:RIG] [K:RMB] near them', '[1:SNIP] [K:LMB]', LAST] },
+  { parts: 4, hard: true, personas: ['snip', 'rig', 'von'], steps: ['[1:SNIP] [K:RMB]', '[2:RIG] [K:RMB] near them', '[3:VON] [K:LMB]×2', HOLD] }
+];
+
 export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse'];
 
 export const COMBO_CODEX = {

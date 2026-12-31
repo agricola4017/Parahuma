@@ -3,7 +3,7 @@ import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
-import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
 import { PAL } from './palette.js';
@@ -1478,12 +1478,6 @@ export class GameRenderer {
     if (p.deck > 0) buffs.push(['DECK!', p.deck / 5, '#5ee0a8']);
     if (p.barrageTicks > 0) buffs.push(['FURY!', p.barrageTicks / (p.barrageMaxTicks || 14), '#ffcb47']);
     if (p.whiteHotCoolTimer > 0) buffs.push(['WHITE HOT', p.whiteHotCoolTimer / 1.0, '#fff0d2']);
-    if (p.secondWindReady) buffs.push(['SECOND WIND', 1, '#7df9ff']);
-    else if (getRelicLevel(sim.run.relics, 'second_wind') >= 1 && p.stageHoldTimer > 0.5) {
-      const need = (getRelicLevel(sim.run.relics, 'second_wind') >= 2 && p.swapLocked) ? 1.5 : 4.0;
-      buffs.push(['WIND', Math.min(1, p.stageHoldTimer / need), '#7df9ff']);
-    }
-    if (sim.getActivePersona().id === 'rig' && p.hotRounds > 0) buffs.push([`HOT x${p.hotRounds}`, Math.min(1, p.hotRounds / 3), '#ffcb47']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
@@ -2479,20 +2473,11 @@ export class GameRenderer {
     // Tonight's script, with the keys for it
     const sc = sim.script;
     if (sc && !sim.dead && !(sim.exits || []).length && sim.foesLeft() > 0) {
-      const done = sc.have >= sc.need;
-      const entry = COMBO_CODEX[sc.kind];
-      const caps = [...entry.formula.matchAll(/\[(\d):\w+\] \[K:(\w+)\]/g)];
-      const text = done ? `SCRIPT: ${entry.name}  NAILED!` : `SCRIPT: ${entry.name} ${sc.have}/${sc.need}`;
+      const text = sc.done ? 'SCRIPT NAILED!' : `SCRIPT: BANK A ${sc.parts}-PART POT`;
       const tw = rndHudTextWidth(ctx, text, 10);
-      const capsW = done ? 0 : caps.reduce((w, m) => w + rndKeyCapWidth(ctx, m[1], m[2]) + 6, 8);
-      let x = Math.round(320 - (tw + capsW) / 2);
-      pxRect(ctx, x - 6, 74, tw + capsW + 12, 21, PAL.ink);
-      rndHudText(ctx, text, x, 79, done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
-      x += tw + 8;
-      if (!done) for (const m of caps) {
-        const col = ['#ff3d9a', '#5ee0a8', '#dfa43a'][m[1] - 1];
-        x += rndKeyCap(ctx, x, 76, m[1], m[2], col) + 6;
-      }
+      const x = Math.round(320 - tw / 2);
+      pxRect(ctx, x - 6, 74, tw + 12, 21, PAL.ink);
+      rndHudText(ctx, text, x, 79, sc.done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
     }
 
     // Style rank: D to S, draining; the chain that earned it underneath.
@@ -2508,7 +2493,6 @@ export class GameRenderer {
       const names = p.phraseChain.slice(-3).map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase()));
       names.forEach((n, i) => rndHudText(ctx, n, bx + 46, by + 50 + i * 11, i === names.length - 1 ? col : '#9c8899', 9, 'right', PAL.ink));
     }
-    if (p.tagT > 0) rndHudText(ctx, 'TAG IN READY', p.x * RND_SCALE, p.y * RND_SCALE + 30, '#7df9ff', 9, 'center', PAL.ink);
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {

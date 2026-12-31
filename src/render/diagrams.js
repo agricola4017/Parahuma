@@ -742,10 +742,11 @@ function DGM_render(g, id, accent) {
       pxRect(g, 23, 22, 16, 3, DGM_PAL.gold);
       break;
     case 'second_wind':
-      pxEllipseRing(g, 18, 14, 8, 8, DGM_PAL.rigHi, 2, 0);
-      pxRect(g, 12, 21, 12, 3, DGM_PAL.rigHi);
-      DGM_arrow(g, 28, 14, 38, 14, DGM_PAL.gold);
-      DGM_blast(g, 48, 14, 9, DGM_PAL.rigHi);
+      // a hit lands, and half the pot stays in the net
+      DGM_blast(g, 14, 9, 7, DGM_PAL.gold);
+      DGM_arrow(g, 22, 12, 36, 16, DGM_PAL.parch);
+      pxEllipseRing(g, 48, 14, 8, 8, DGM_PAL.rigHi, 2, 0);
+      pxRect(g, 42, 14, 12, 7, DGM_PAL.rigHi);
       break;
     default: {
       const col = accent || DGM_PAL.gold;

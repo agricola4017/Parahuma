@@ -50,6 +50,7 @@ export class InteractionSystem {
       const tr = traps[i];
       if (tr.detonateTimer >= 0) continue;
       if (!circleHitsArc(tr.x, tr.y, tr.r + 3, ox, oy, arcAngle, arcRadius + 2, halfSpread)) continue;
+      tr.by = 'von';
       this.queueTrapDetonation(tr, true, 0);
       triggered++;
     }
@@ -203,6 +204,7 @@ export class InteractionSystem {
       tr.vx += Math.cos(arcAngle) * 195;
       tr.vy += Math.sin(arcAngle) * 195;
       tr.overcharged = true;
+      tr.by = 'snip';
       if (lfLv >= 1) {
         tr.threadTimer = 1.2;
         tr.threadX = ox;
@@ -266,6 +268,7 @@ export class InteractionSystem {
           markOnHit
         }));
         if (s.sender) newSlugs[newSlugs.length - 1].returnId = s.id;
+        if (s.team === 'p' && !s.comped && !s.countered) newSlugs[newSlugs.length - 1].potSetup = 'rig:shot';
       }
 
       removeIds.add(s.id);
@@ -309,6 +312,7 @@ export class InteractionSystem {
         markOnHit
       }));
       if (slug.sender) outNewSlugs[outNewSlugs.length - 1].returnId = slug.id;
+      if (slug.team === 'p' && !slug.comped && !slug.countered) outNewSlugs[outNewSlugs.length - 1].potSetup = 'rig:shot';
     }
     this.j.spark(slug.x, slug.y, '#ff3d9a', 6, 56, 0.22);
     this.j.floatText(slug.x, slug.y - 9, isSuper ? 'SHRED X5!' : 'SLICE!', '#ff3d9a', 0.48, { kind: 'word' });
@@ -346,7 +350,11 @@ export class InteractionSystem {
       if (d <= radius + e.r) {
         hitAny = true;
         const a = angleBetween(trap.x, trap.y, e.x, e.y);
+        // a mine someone set off counts for them as well as for RIG, who laid it
+        const by = !trap.by ? {} : { move: trap.by === 'snip' ? 'snip:fuse' : 'von:boom', setup: trap.fromBridge || trap.comped ? null : 'rig:mine' };
         onDamageEnemy(e, dmg, Math.cos(a) * kb, Math.sin(a) * kb, {
+          ...by,
+          bank: trap.by === 'von' && clLv >= 1,
           col,
           crit: trap.overcharged,
           thrown: trap.overcharged,
@@ -392,8 +400,8 @@ export class InteractionSystem {
       }
     }
 
-    // Chain Letter relic: chained blasts (depth >= 1) spawn a hovering slug & Lv.2 shoves nearby mines
-    if (!trap.comped && (trap.chainDepth || 0) >= 1 && clLv >= 1 && slugs) {
+    // Cash on Delivery Lv.2: chained blasts leave a hovering slug and shove nearby mines
+    if (!trap.comped && (trap.chainDepth || 0) >= 1 && clLv >= 2 && slugs) {
       const pt = pushPointOutOfBlocks(trap.x, trap.y, 6, ARENA.bounds, ARENA.pillars);
       const sl = makeSlug({
         x: pt.x, y: pt.y, vx: 6, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: true
@@ -401,7 +409,7 @@ export class InteractionSystem {
       sl.hangPhase = 'hover';
       sl.hangTimer = 1.8;
       slugs.push(sl);
-      if (clLv >= 2 && enemies.length > 0) {
+      if (enemies.length > 0) {
         for (let i = 0; i < allTraps.length; i++) {
           const m = allTraps[i];
           if (m.id === trap.id || m.detonateTimer >= 0) continue;
@@ -425,6 +433,7 @@ export class InteractionSystem {
       if (other.id === trap.id || other.detonateTimer >= 0) continue;
       if (distBetween(trap.x, trap.y, other.x, other.y) <= radius + other.r + 6) {
         other.chainDepth = (trap.chainDepth || 0) + 1;
+      other.by = trap.by;
         this.queueTrapDetonation(other, true, TRAP_CHAIN_DELAY);
       }
     }
@@ -660,7 +669,6 @@ export class InteractionSystem {
       const dmg = 12 + extraHops * 4;
       const a = angleBetween(end.x, end.y, bestEnemy.x, bestEnemy.y);
       this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.24);
-      if (mdLv >= 2 && bestEnemy.cardMarkedTimer > 0) bestEnemy.lockTurnTimer = 0.5;
       onDamageEnemy(bestEnemy, dmg, Math.cos(a) * 95, Math.sin(a) * 95, {
         col: '#5ee0a8',
         crit: true,
