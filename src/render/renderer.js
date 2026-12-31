@@ -1651,7 +1651,7 @@ export class GameRenderer {
       const prog = p.reload > 0 ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 1;
       const hot = p.hotRounds || 0;
       const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
-      const sixthReady = p.ammo <= 4 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+      const sixthReady = p.ammo <= 3 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
       for (let i = 0; i < RIG_CLIP; i++) {
         const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
         const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;

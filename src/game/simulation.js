@@ -165,7 +165,7 @@ export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
 
-const LAST_CHAMBER = 4; // how many rounds at the bottom of the clip the Last Chamber loads
+const LAST_CHAMBER = 3; // how many rounds at the bottom of the clip the Last Chamber loads
 const QUICK_CHANGE_REACH = 18; // how far past your body a swap grabs a bullet
 const EPIC_AFTER = 2; // foes downed before a big one walks in
 

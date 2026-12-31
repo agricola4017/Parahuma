@@ -409,7 +409,7 @@ export const RELICS = {
     desc2: 'Winnings fly where you punched.'
   },
   sixth_chamber: {
-    sign: 'Last 4 rounds pierce & break guards',
+    sign: 'Last 3 rounds pierce & break guards',
     id: 'sixth_chamber',
     pair: 'soloist',
     slot: 'soloist',
@@ -420,7 +420,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
-    desc1: 'Your last 4 bullets pierce and break shields.',
+    desc1: 'Your last 3 bullets pierce and break shields.',
     desc2: 'An edge crit with one of them reloads at once.'
   },
   loaded_odds: {
