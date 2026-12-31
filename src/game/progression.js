@@ -9,7 +9,8 @@ export const PERSONA_LORE = {
     name: 'SNIP',
     dept: 'Wardrobe',
     theme: 'CHARGED BLADES',
-    bio: 'Cut every costume in this house for forty years and never once took a bow. The shears are patient: hold a swing and it gathers weight until it tears straight through a guard.',
+    how: 'Hold [K:LMB] to charge. A full cut breaks guards and turns shots back.',
+    bio: 'Forty years in Wardrobe. Never once took a bow.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
     quote: 'TERRIBLE REVIEW. MOVE OVER.',
@@ -30,7 +31,8 @@ export const PERSONA_LORE = {
     name: 'RIG',
     dept: 'Box Office',
     theme: 'EIGHT ROUNDS, COUNTED TWICE',
-    bio: 'Ran the box office, and the card game behind it. Eight in the chamber; deal the slugs, or snap a reload off the wall.',
+    how: '8 rounds, [K:X] reloads. Crits at the very edge of your range.',
+    bio: 'Ran the box office. And the card game behind it.',
     accent: '#5ee0a8',
     token: '[2:RIG]',
     quote: 'TERRIBLE ODDS. MOVE OVER.',
@@ -51,7 +53,8 @@ export const PERSONA_LORE = {
     name: 'VON',
     dept: 'Royal Box',
     theme: 'RUNNING HOT',
-    bio: 'Minor royalty with the best seat in the house and no patience for a second act. The gauntlets are haunted and never tire. The arms wearing them do: swing too long and they overheat.',
+    how: 'Fast punches build heat. Ease off before you overheat.',
+    bio: 'Minor royalty. Haunted gauntlets, mortal arms.',
     accent: '#dfa43a',
     token: '[3:VON]',
     quote: 'TERRIBLE FORM. MOVE OVER.',
@@ -281,7 +284,7 @@ export const COMBO_CODEX = {
   }
 };
 
-// Everyone gets SLICE, IMPALE and BOOST (one per pair). These are learned from draft cards, each run.
+// Everyone gets SLICE, IMPALE and BOOST (one per pair). These are learned from relic picks, each run.
 export const DRAFT_COMBOS = {
   carve: {}, bank: {}, cash_out: {}, boom: {}, ricochet: {}, confetti: {}, shrapnel_bomb: {},
   jackpot: { spells: ['rig.w'] },
@@ -514,12 +517,21 @@ export function makeOpeningIntroModal(prog = null) {
     title: 'PARAPHRENIA — OPENING NIGHT',
     sub: 'ACT I · THE UNDERSTUDY',
     cast: prog && prog.fullKit ? PRG_ALL_PERSONAS.slice() : startIds.slice(0, 2),
-    lines: [
-      'You are the Understudy, an empty actor onstage. Tonight these have moved into your head.',
-      locked ? `Seat ${locked.num} is still empty. Survive the Critic to fill it.` : 'All three seats are taken. Survive the Critic.'
+    story: 'You are the Understudy, an empty actor. Tonight, they moved into your head.',
+    goal: locked ? `Beat the Critic to fill seat ${locked.num}.` : 'Beat the Critic.',
+    controls: [
+      ['[K:LMB]', 'attack'],
+      ['[K:RMB] [K:Q] [K:E] [K:R]', 'abilities'],
+      ['[K:Shift]', 'parry'],
+      ['[K:Space]', 'dash, wall-kick'],
+      ['[K:F]', 'swap'],
+      ['[K:Esc]', 'pause']
     ],
-    tip: `[K:LMB] attack · cast with [K:RMB], [K:Q], [K:E], [K:R] · [K:Shift] parry · [K:F] swap · [K:Space] dash and wall-kick · [K:Esc] pause`,
-    unlocks: prog && prog.fullKit ? '' : 'You start with [K:RMB]. Unlocks: [K:Shift] parry after the first room · [K:Q] / [K:E] spells and new combos from draft cards · [K:R] after the first boss.',
+    unlocks: prog && prog.fullKit ? [] : [
+      ['[K:Shift] parry', 'after room 1'],
+      ['[K:Q] [K:E] and combos', 'from relics'],
+      ['[K:R]', 'after boss 1']
+    ],
     cta: '[Space / Enter] STEP ONTO STAGE'
   };
 }

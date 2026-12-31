@@ -322,6 +322,7 @@ function bootParaphrenia() {
     const theme = makeRichEl('div', 'profile-theme', L.theme);
     theme.style.color = L.accent;
     card.appendChild(theme);
+    card.appendChild(makeRichEl('div', 'profile-how', L.how));
     card.appendChild(makeRichEl('div', 'profile-bio', L.bio));
     if (quote) {
       const q = makeRichEl('div', 'profile-quote', `"${quote}"`);
@@ -387,7 +388,7 @@ function bootParaphrenia() {
     const lesson = LESSONS[t.lesson];
     const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
     elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `STEP ${t.step + 1} OF ${lesson.steps.length}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
-    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? 'More combos come from draft cards during a run. Come back any time with the Tutorial button.' : step.text));
+    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? 'More combos come from relics during a run. Come back any time with the Tutorial button.' : step.text));
     const actions = row('tut-row');
     if (!t.finished) button(actions, 'Skip step', '', () => sim.skipStep());
     button(actions, t.finished ? 'START THE RUN' : 'Skip tutorial', t.finished ? 'accent' : '', leaveTutorial);
@@ -1241,17 +1242,28 @@ function bootParaphrenia() {
       PERSONA_ORDER.filter((pid) => (modal.cast || []).includes(pid)).forEach((pid) => cast.appendChild(makeProfileCard(pid)));
       wrap.appendChild(cast);
 
-      const linesBox = document.createElement('div');
-      linesBox.className = 'intro-lines';
-      (modal.lines || []).forEach((line) => {
-        linesBox.appendChild(makeRichEl('div', 'intro-line', line));
-      });
-      wrap.appendChild(linesBox);
+      wrap.appendChild(makeRichEl('div', 'intro-story', modal.story));
+      wrap.appendChild(makeRichEl('div', 'intro-goal', modal.goal));
 
-      if (modal.tip) {
-        wrap.appendChild(makeRichEl('div', 'intro-tip', modal.tip));
-      }
-      if (modal.unlocks) wrap.appendChild(makeRichEl('div', 'intro-tip', modal.unlocks));
+      // label above a row of key + meaning pairs
+      const keyRow = (label, pairs, cls) => {
+        if (!pairs || !pairs.length) return;
+        const box = document.createElement('div');
+        box.className = `intro-keys ${cls}`;
+        box.appendChild(makeRichEl('div', 'intro-keys-label', label));
+        const row = document.createElement('div');
+        row.className = 'intro-keys-row';
+        pairs.forEach(([key, what]) => {
+          const pair = document.createElement('span');
+          pair.appendChild(makeRichEl('b', '', key));
+          pair.appendChild(makeRichEl('span', '', what));
+          row.appendChild(pair);
+        });
+        box.appendChild(row);
+        wrap.appendChild(box);
+      };
+      keyRow('CONTROLS', modal.controls, 'controls');
+      keyRow('UNLOCKS', modal.unlocks, 'unlocks');
       elModalCards.appendChild(wrap);
 
       const startBtn = document.createElement('button');

@@ -606,7 +606,8 @@ kbd {
 .profile-top { display: flex; gap: 10px; align-items: center; }
 .profile-name { font-size: 18px; font-weight: 800; }
 .profile-role { font-size: 11px; letter-spacing: 0.08em; color: #c9b6c6; }
-.profile-bio { font-size: 12.5px; line-height: 1.5; color: #fff6e5; }
+.profile-how { font-size: 13.5px; font-weight: 700; line-height: 1.45; color: #fff6e5; }
+.profile-bio { font-size: 11.5px; font-style: italic; line-height: 1.45; color: #9d8a9c; }
 .profile-quote { font-size: 13px; font-weight: 700; }
 .profile-theme { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; }
 
@@ -638,28 +639,15 @@ kbd {
 .tip-title { font-size: 13px; font-weight: 800; letter-spacing: 0.14em; }
 .tip-text { font-size: 12.5px; line-height: 1.55; color: #fff6e5; margin-top: 3px; }
 
-.intro-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: center;
-  padding: 0 8px;
-}
-.intro-line {
-  font-size: 15px;
-  line-height: 1.55;
-  color: #fff6e5;
-}
-.intro-tip {
-  margin-top: 12px;
-  padding: 9px 12px;
-  background: #1d1320;
-  border: 1px solid #6b4c24;
-  font-size: 12.5px;
-  line-height: 1.55;
-  text-align: center;
-  color: #72f2bc;
-}
+/* flavor is small italic and muted; what matters is bold and bright */
+.intro-story { font-size: 12.5px; font-style: italic; color: #9d8a9c; text-align: center; }
+.intro-goal { font-size: 17px; font-weight: 800; color: #ffcb47; text-align: center; margin-top: 4px; }
+.intro-keys { margin-top: 12px; text-align: center; }
+.intro-keys-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.18em; color: #c9b6c6; margin-bottom: 5px; }
+.intro-keys-row { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; }
+.intro-keys-row > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #fff6e5; }
+.intro-keys-row b { display: inline-flex; align-items: center; gap: 3px; }
+.intro-keys.unlocks .intro-keys-row > span { color: #72f2bc; font-weight: 700; }
 
 /* Hijack Cut-In */
 .hijack-hero {
