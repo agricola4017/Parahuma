@@ -233,7 +233,7 @@ function bootParaphrenia() {
       `<span><kbd>${spellKeys}</kbd> Spells</span>`;
     if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;
     html += `<span><kbd>F/1-3/Wheel</kbd> Shift</span>`;
-    html += `<span><kbd>Space</kbd> Dash/Wall-Kick</span>`;
+    html += `<span><kbd>Space</kbd> Dash to cursor/Wall-Kick</span>`;
     if (hasCtr) html += `<span><kbd>Shift</kbd> Parry</span>`;
     html += `<span><kbd>C</kbd> Playbill</span>`;
     html += `<span><kbd>I</kbd> Loadout</span>`;
@@ -761,7 +761,7 @@ function bootParaphrenia() {
       ['[K:E]', 'Spell 3 (Signature)'],
       ['[K:R]', 'Encore Overdrive (100)'],
       ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
-      ['[K:Space]', 'Dash & Wall-Kick (X1.3/X1.6)'],
+      ['[K:Space]', 'Dash to cursor & Wall-Kick (X1.3/X1.6)'],
       ['[K:Shift]', 'Parry'],
       ['[K:C] / [K:Esc]', 'Playbill / Pause'],
       ['[K:I]', 'Loadout & Run Stats']

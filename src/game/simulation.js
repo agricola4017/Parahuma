@@ -107,6 +107,7 @@ export const BOSS_THROES = 1.8;
 export const BOSS_CURTAIN = 3.0;
 export const BOMB_BLAST = 40;
 export const DASH_COOLDOWN = 1.1;
+const DASH_REACH = 2.1; // an aimed dash covers, without skid, what the old dash did with it
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
@@ -2198,10 +2199,18 @@ export class GameSimulation {
     p.iframes = Math.max(p.iframes, per.dash.duration + 0.07);
     p.rushHitIds.clear();
 
-    const dx = moveVec.len > 0.1 ? moveVec.x : Math.cos(p.aim);
-    const dy = moveVec.len > 0.1 ? moveVec.y : Math.sin(p.aim);
+    // With a mouse, the dash goes to the cursor: it stops there if that is in reach, and goes the
+    // full distance that way if not. Without one it follows the movement keys.
+    const inp = this.input;
+    const toCursor = inp.mouseMoved && !inp.touchActive;
+    const dx = toCursor ? inp.mouseX - p.x : (moveVec.len > 0.1 ? moveVec.x : Math.cos(p.aim));
+    const dy = toCursor ? inp.mouseY - p.y : (moveVec.len > 0.1 ? moveVec.y : Math.sin(p.aim));
     const len = Math.hypot(dx, dy) || 1;
     p.dashDx = dx / len; p.dashDy = dy / len;
+    // same time either way; the speed is what changes, so a short hop is as dodgy as a long one
+    const full = per.dash.speed * (1 + p.chainDashCount * 0.1);
+    p.dashAimed = toCursor;
+    p.dashSpd = toCursor ? Math.min(len / p.dashTimer, full * DASH_REACH) : full;
     p.lastDashDirX = p.dashDx; p.lastDashDirY = p.dashDy;
 
     this.j.spark(p.x, p.y + 4, per.accent, 5, 44, 0.2);
@@ -3785,9 +3794,10 @@ export class GameSimulation {
         this._finishDecreeLeap(dl);
       }
     } else if (p.dashTimer > 0) {
+      const step = p.dashAimed ? Math.min(dt, p.dashTimer) : dt; // an aimed dash lands exactly
       p.dashTimer -= dt;
-      const dSpd = curPer.dash.speed * (1 + p.chainDashCount * 0.1);
-      p.x += p.dashDx * dSpd * dt; p.y += p.dashDy * dSpd * dt;
+      const dSpd = p.dashSpd || curPer.dash.speed * (1 + p.chainDashCount * 0.1);
+      p.x += p.dashDx * dSpd * step; p.y += p.dashDy * dSpd * step;
       if (sprites && sprites.getPlayerFrame && Math.random() < 0.72) {
         this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(curPer.id, 'dash', p.animTime), p.flip, 0.17);
       }
@@ -3853,7 +3863,9 @@ export class GameSimulation {
         }
       }
       if (p.dashTimer <= 0) {
-        p.vx += p.dashDx * dSpd * 0.65; p.vy += p.dashDy * dSpd * 0.65; p.dashGrace = 0.14;
+        if (!p.dashAimed) { p.vx += p.dashDx * dSpd * 0.65; p.vy += p.dashDy * dSpd * 0.65; } // no skid past the mark
+        else { p.moveVx = 0; p.moveVy = 0; }
+        p.dashGrace = 0.14;
         if (p.carryObj) {
           if (p.carryObj.kind === 'trap') {
             const tr = this.traps.find((t) => t.id === p.carryObj.id);
