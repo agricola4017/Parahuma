@@ -21,6 +21,7 @@ import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
+import { LESSONS, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
 import { RUN_STAGES } from './game/run.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
@@ -147,6 +148,23 @@ function bootParaphrenia() {
   let modalUnlockAt = 0;
   let discoveryQueue = [];
 
+  function startTutorial() {
+    markRehearsed();
+    discoveryQueue = [];
+    returnToPause = false;
+    sim.reset('tutorial');
+    closeModal();
+    syncRelicBar();
+  }
+
+  function leaveTutorial() {
+    sim._met.clear(); // show the opening card again
+    sim.reset('run');
+    syncLegendAndButtons();
+    syncRelicBar();
+    canvas.focus({ preventScroll: true });
+  }
+
   function syncRelicBar() {
     elRelicBar.innerHTML = '';
     for (const slotKey of ALL_SLOTS) {
@@ -191,7 +209,7 @@ function bootParaphrenia() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
     btnMode.textContent = labels[sim.mode] || 'Mode: Run';
     btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss' || sim.mode === 'playwright');
     const fullKit = !!(sim.prog && sim.prog.fullKit);
@@ -341,6 +359,41 @@ function bootParaphrenia() {
   elTip.hidden = true;
   canvas.parentElement.appendChild(elTip);
   let shownTip = null;
+  const elTut = document.createElement('div');
+  elTut.className = 'tut-card';
+  elTut.hidden = true;
+  canvas.parentElement.appendChild(elTut);
+  let shownTut = '';
+  function syncTutorial() {
+    const t = modalOpen ? null : sim.tutorial;
+    const key = t ? `${t.lesson}.${t.step}.${t.count}.${t.wait > 0}.${t.finished}` : '';
+    if (key === shownTut) return;
+    shownTut = key;
+    elTut.hidden = !t;
+    if (!t) return;
+    elTut.innerHTML = '';
+    const button = (parent, label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener('click', () => { onClick(); canvas.focus({ preventScroll: true }); });
+      parent.appendChild(b);
+    };
+    const row = (cls) => { const d = document.createElement('div'); d.className = cls; elTut.appendChild(d); return d; };
+    const tabs = row('tut-row');
+    LESSONS.forEach((lesson, i) => button(tabs, lesson.title, i === t.lesson && !t.finished ? 'accent' : '', () => sim.setLesson(i)));
+    const step = currentStep(t);
+    const lesson = LESSONS[t.lesson];
+    const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
+    elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `STEP ${t.step + 1} OF ${lesson.steps.length}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
+    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? 'More combos come from draft cards during a run. Come back any time with the Tutorial button.' : step.text));
+    const actions = row('tut-row');
+    if (!t.finished) button(actions, 'Skip step', '', () => sim.skipStep());
+    button(actions, t.finished ? 'START THE RUN' : 'Skip tutorial', t.finished ? 'accent' : '', leaveTutorial);
+    elTut.classList.toggle('done', t.wait > 0 || t.finished);
+  }
+
   function syncTip() {
     const id = sim.tip && !modalOpen ? sim.tip.id : null;
     if (id === shownTip) return;
@@ -701,6 +754,12 @@ function bootParaphrenia() {
     elModalActions.appendChild(loadoutBtn);
     elModalActions.appendChild(codexBtn);
     elModalActions.appendChild(restartBtn);
+    const tutorialBtn = document.createElement('button');
+    tutorialBtn.type = 'button';
+    tutorialBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
+    tutorialBtn.textContent = 'TUTORIAL';
+    tutorialBtn.addEventListener('click', startTutorial);
+    elModalActions.appendChild(tutorialBtn);
     elModalActions.appendChild(popToggleBtn);
     elModalActions.appendChild(resetMemBtn);
 
@@ -1204,9 +1263,26 @@ function bootParaphrenia() {
         syncLegendAndButtons();
         syncRelicBar();
       };
-      startBtn.addEventListener('click', startGame);
-      activePickHandlers.push(startGame);
-      elModalActions.appendChild(startBtn);
+      startBtn.addEventListener('click', () => { markRehearsed(); startGame(); });
+      // first visit: rehearsal is the offer, the stage is the skip
+      const learn = document.createElement('button');
+      learn.type = 'button';
+      learn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+      learn.addEventListener('click', startTutorial);
+      if (rehearsed()) {
+        learn.textContent = 'TUTORIAL';
+        activePickHandlers.push(startGame);
+        elModalActions.appendChild(startBtn);
+        elModalActions.appendChild(learn);
+      } else {
+        learn.textContent = '[Space / Enter] LEARN THE ROPES (2 MIN)';
+        learn.className = 'accent';
+        startBtn.className = '';
+        startBtn.textContent = 'SKIP, START THE RUN';
+        activePickHandlers.push(startTutorial);
+        elModalActions.appendChild(learn);
+        elModalActions.appendChild(startBtn);
+      }
       const replay = document.createElement('button');
       replay.type = 'button';
       replay.textContent = 'REPLAY STORY';
@@ -1711,6 +1787,7 @@ function bootParaphrenia() {
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);
   btnMode.addEventListener('click', doToggleMode);
+  document.getElementById('btn-tutorial').addEventListener('click', startTutorial);
   btnKit.addEventListener('click', doToggleKit);
   btnCodex.addEventListener('click', toggleCodex);
   if (btnPause) btnPause.addEventListener('click', togglePause);
@@ -1805,6 +1882,7 @@ function bootParaphrenia() {
     }
 
     syncTip();
+    syncTutorial();
     const endNow = sim.dead || sim.bossVictory;
     if (endNow && !lastEndState && !modalOpen) {
       lastEndState = true;

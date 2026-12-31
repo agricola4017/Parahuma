@@ -624,6 +624,17 @@ kbd {
   z-index: 3;
 }
 .tip-card[hidden] { display: none; }
+.tut-card {
+  position: absolute; left: 50%; top: 16%; transform: translateX(-50%);
+  width: min(460px, 78%); padding: 8px 12px; text-align: center;
+  background: rgba(14, 9, 18, 0.93); border: 2px solid #ffcb47;
+}
+.tut-card[hidden] { display: none; }
+.tut-card.done { border-color: #5ee0a8; }
+.tut-card .tip-title { color: #ffcb47; margin-top: 6px; }
+.tut-card.done .tip-title { color: #5ee0a8; }
+.tut-row { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+.tut-row button { font-size: 10.5px; padding: 3px 9px; }
 .tip-title { font-size: 13px; font-weight: 800; letter-spacing: 0.14em; }
 .tip-text { font-size: 12.5px; line-height: 1.55; color: #fff6e5; margin-top: 3px; }
 

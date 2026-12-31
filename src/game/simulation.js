@@ -2,6 +2,7 @@ import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/ma
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA, setArena, clearPillars } from './world.js';
 import { updateEpic } from './epics.js';
+import { LESSONS, advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
@@ -230,6 +231,41 @@ export class GameSimulation {
     return false;
   }
 
+  // Rehearsal: report what the player just did, tagged with who did it.
+  note(what) {
+    if (!this.tutorial) return;
+    const event = what.startsWith('combo:') ? what : `${what}:${this.getActivePersona().id}`;
+    if (noteTutorial(this.tutorial, event) && this.tutorial.wait > 0) this.sfx.playTone?.(660, 990, 0.12, 'triangle', 0.08);
+  }
+
+  // Each lesson starts clean, as its own persona.
+  setLesson(index) {
+    if (!this.tutorial) return;
+    Object.assign(this.tutorial, makeTutorial(), { lesson: index });
+    this._stageLesson();
+  }
+
+  skipStep() {
+    if (this.tutorial && advanceTutorial(this.tutorial)) this._stageLesson();
+  }
+
+  _stageLesson() {
+    const p = this.player;
+    this.slugs = []; this.needles = []; this.traps = []; this.dice = [];
+    p.personaIndex = LESSONS[this.tutorial.lesson].persona;
+    p.ammo = RIG_CLIP; p.reload = 0; p.heat = 0; p.overheated = false; p.pendingSwing = 0; p.shiftCd = 0;
+    for (const per of Object.values(p.cds)) { per.q = 0; per.w = 0; per.e = 0; }
+  }
+
+  _updateTutorial(dt) {
+    const t = this.tutorial;
+    const p = this.player;
+    if (p.overheated) this.note('overheat');
+    for (const e of this.enemies) if (e.isDummy && e.hp < e.maxHp * 0.5) e.hp = e.maxHp;
+    for (const per of Object.values(p.cds)) per.q = Math.min(per.q, 1.2); // no long waits in rehearsal
+    if (t.wait > 0 && (t.wait -= dt) <= 0 && advanceTutorial(t)) this._stageLesson();
+  }
+
   // A burst of confetti and a title card for the big ones.
   celebrate(name, col, x = this.player.x, y = this.player.y) {
     if (this.cheer && this.cheer.name === name && this.cheer.t < 2) return; // repeats don't restart it
@@ -239,6 +275,7 @@ export class GameSimulation {
   }
 
   _notifyDiscovery(rawKind) {
+    if (this.tutorial) return; // the rehearsal teaches these itself
     const key = rawKind === 'shatter' ? 'mantle' : rawKind;
     if (DRAFT_COMBOS[key] && !this.hasComboUnlocked(key)) return; // e.g. a natural jackpot before the card
     if (COMBO_CODEX[key] && this.run && this.run.comboCounts) {
@@ -441,6 +478,7 @@ export class GameSimulation {
     this.tipQueue = [];
     this.curse = null;
     if (modeOverride) this.mode = modeOverride;
+    this.tutorial = this.mode === 'tutorial' ? makeTutorial() : null;
     this.charTime = { snip: 0, rig: 0, von: 0 };
     this._filed = false;
     this.comparison = null;
@@ -687,6 +725,12 @@ export class GameSimulation {
       this.enemies.push(makeLordPanning());
       if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+    } else if (this.mode === 'tutorial') {
+      setArena('mainHall');
+      this.enemies.push(makeEnemy('dummy', 178, 128));
+      this.enemies.push(makeEnemy('dummy', 244, 144));
+      this._stageLesson();
+      this.started = true;
     } else if (this.mode === 'sandbox') {
       setArena('mainHall');
       this.enemies.push(makeEnemy('dummy', 184, 102));
@@ -804,6 +848,7 @@ export class GameSimulation {
   // Hit-only Encore + capped setup cooldown refund (1/persona/0.25s; comped & Scene Steal excluded)
   registerPayoff(kind, setupPersona = null, opts = {}) {
     if (this.enemies.length === 0) return;
+    this.note(`combo:${kind}`);
     const p = this.player;
     const base = ENCORE_REWARDS[kind] || 0;
     const repeat = kind !== 'break' && p.recentPayoffs.includes(kind);
@@ -2399,6 +2444,8 @@ export class GameSimulation {
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
+    if (per.id !== 'snip') this.note('atk');
+    else if (released) { this.note('atk'); if (charge >= 1) this.note('charged'); }
     if (per.id === 'von' && p.overheated) return;
     // Heavy weapons commit first and hit later; dashing, swapping or being hit cancels.
     if (!released && per.primary.windup) {
@@ -3191,6 +3238,7 @@ export class GameSimulation {
       if (this.mode === 'run') countRun();
     }
     if (this.cheer && (this.cheer.t += dt) > 3) this.cheer = null;
+    if (this.tutorial) this._updateTutorial(dt);
     this._updateTips(dt);
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
@@ -3426,14 +3474,14 @@ export class GameSimulation {
         for (const a of ['atk', 'sp1', 'sp2', 'sp3', 'sp4', 'reload']) this.input.consumeBuffered(a);
       }
       const canDash = p.dashTimer <= 0 && (p.dashCharges > 0 || p.pattern > 0);
-      if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
-      if (queued('sp1', cd().q)) this.doSpellQ(aim);
+      if (canDash && this.input.consumeBuffered('dash')) { this.doDash(moveVec); this.note('dash'); }
+      if (queued('sp1', cd().q)) { this.doSpellQ(aim); this.note('rmb'); }
       const dieOut = this.getActivePersona().id === 'rig' && this.dice.some((d) => d.parked);
       if (queued('sp2', dieOut ? 0 : cd().w)) this.doSpellW(aim);
       const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
-      if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') this.startReload();
+      if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') { this.startReload(); this.note('reload'); }
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
