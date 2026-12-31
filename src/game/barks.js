@@ -125,9 +125,11 @@ export class BarkDirector {
     return true;
   }
 
-  update(dt) {
+  // `busy` holds the line back a while: it is not drawn until there is a quiet moment
+  update(dt, busy = false) {
     if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.current) {
+      if (busy && (this.current.held = (this.current.held || 0) + dt) < 4) return;
       this.current.timer -= dt;
       if (this.current.timer <= 0) this.current = null;
     }

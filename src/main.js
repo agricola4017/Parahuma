@@ -20,7 +20,7 @@ import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/p
 import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS, cardHeadline } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
-import { getRunTips } from './game/tips.js';
+import { describeBlow, getRunTips } from './game/tips.js';
 import { comboLesson, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
 import { RUN_STAGES } from './game/run.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
@@ -209,7 +209,7 @@ function bootParaphrenia() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat', rehearse: 'Mode: Practice' };
     btnMode.textContent = labels[sim.mode] || 'Mode: Run';
     btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss' || sim.mode === 'playwright');
     const fullKit = !!(sim.prog && sim.prog.fullKit);
@@ -233,7 +233,7 @@ function bootParaphrenia() {
       `<span><kbd>${spellKeys}</kbd> Spells</span>`;
     if (hasR) html += `<span><kbd>R</kbd> Encore</span>`;
     html += `<span><kbd>F/1-3/Wheel</kbd> Shift</span>`;
-    html += `<span><kbd>Space</kbd> Dash to cursor/Wall-Kick</span>`;
+    html += `<span><kbd>Space</kbd> Tap: hop · Hold: dash · Wall-Kick</span>`;
     if (hasCtr) html += `<span><kbd>Shift</kbd> Parry</span>`;
     html += `<span><kbd>C</kbd> Playbill</span>`;
     html += `<span><kbd>I</kbd> Loadout</span>`;
@@ -605,7 +605,7 @@ function bootParaphrenia() {
     resetPanelClasses();
     elModal.classList.remove('show');
     input.clearTransient();
-    if (!sim.run.pendingModal && discoveryQueue.length > 0) {
+    if (!sim.run.pendingModal && discoveryQueue.length > 0 && sim.isCalm()) {
       openNextDiscovery();
       return;
     }
@@ -733,7 +733,7 @@ function bootParaphrenia() {
   function queueDiscovery(entry) {
     if (!entry) return;
     discoveryQueue.push(entry);
-    if (!modalOpen) openNextDiscovery();
+    if (!modalOpen && sim.isCalm()) openNextDiscovery();
   }
 
   function showPauseModal() {
@@ -761,7 +761,7 @@ function bootParaphrenia() {
       ['[K:E]', 'Spell 3 (Signature)'],
       ['[K:R]', 'Encore Overdrive (100)'],
       ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
-      ['[K:Space]', 'Dash to cursor & Wall-Kick (X1.3/X1.6)'],
+      ['[K:Space]', 'Tap to hop, hold to dash. Wall-Kick (X1.3/X1.6)'],
       ['[K:Shift]', 'Parry'],
       ['[K:C] / [K:Esc]', 'Playbill / Pause'],
       ['[K:I]', 'Loadout & Run Stats']
@@ -1625,13 +1625,20 @@ function bootParaphrenia() {
 
       // The one thing to learn from this death.
       const coach = modal.victory ? null : getRunTips(run, sim.prog);
+      const blow = modal.victory ? null : describeBlow(run.deathBlow, sim.prog);
       if (!modal.victory) {
         const killer = el('end-killer');
         el('end-eyebrow', 'FELLED BY', killer);
-        el('end-killer-name', (run.killedBy || 'ENEMY FIRE').toUpperCase(), killer);
-        if (coach && coach.tips.length > 0) {
-          el('end-hearts', '♥'.repeat(Math.min(8, Math.max(1, Math.round(coach.hearts)))), killer);
-          el('end-tip', coach.tips[0], killer);
+        if (blow) {
+          el('end-killer-name', blow.attack, killer);
+          const who = el('end-hearts', '', killer);
+          who.style.cssText = 'display:flex;gap:8px;justify-content:center;align-items:center;';
+          if (run.deathBlow.icon) who.appendChild(renderer.portrait(sim, run.deathBlow.icon));
+          who.appendChild(document.createTextNode(` ${blow.foe}`));
+          blow.tips.forEach((tip) => el('end-tip', tip, killer));
+        } else {
+          el('end-killer-name', (run.killedBy || 'ENEMY FIRE').toUpperCase(), killer);
+          if (coach && coach.tips.length > 0) el('end-tip', coach.tips[0], killer);
         }
       }
 
@@ -1737,6 +1744,24 @@ function bootParaphrenia() {
       });
       activePickHandlers.push(() => retry.click());
       elModalActions.appendChild(retry);
+
+      if (blow) {
+        const drill = document.createElement('button');
+        drill.type = 'button';
+        drill.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+        drill.textContent = `[2] PRACTISE ${blow.attack || 'THIS'}`;
+        drill.addEventListener('click', () => {
+          discoveryQueue = [];
+          returnToPause = false;
+          const death = run.deathBlow;
+          closeModal();
+          sim.startAttackPractice({ ...death, label: blow.attack || blow.foe });
+          syncLegendAndButtons();
+          syncRelicBar();
+        });
+        activePickHandlers.push(() => drill.click());
+        elModalActions.appendChild(drill);
+      }
     }
 
     if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock'].includes(modal.kind)) {
@@ -1791,6 +1816,14 @@ function bootParaphrenia() {
 
   // Intercept modal keys cleanly so gameplay actions never leak while paused!
   window.addEventListener('keydown', (e) => {
+    // Enter leaves an attack practice
+    if (!modalOpen && sim.mode === 'rehearse' && e.code === 'Enter') {
+      e.preventDefault();
+      sim.reset('run');
+      syncLegendAndButtons();
+      syncRelicBar();
+      return;
+    }
     if (!modalOpen) return;
     if (loadoutOpen) {
       if (['Escape', 'KeyI', 'KeyC', 'Space', 'Enter', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
@@ -1970,6 +2003,7 @@ function bootParaphrenia() {
 
     syncTip();
     syncTutorial();
+    if (!modalOpen && discoveryQueue.length > 0 && sim.isCalm()) openNextDiscovery();
     const endNow = sim.dead || sim.bossVictory;
     if (endNow && !lastEndState && !modalOpen) {
       lastEndState = true;

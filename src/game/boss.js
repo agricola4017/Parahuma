@@ -317,7 +317,12 @@ export function updateLordPanning(boss, sim, dt) {
     }
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
-      if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
+      if (boss.only) { // rehearsal drills one attack
+        const step = { review: 0, monologue: 1, swat: 2, lunge: 2 }[boss.only];
+        if (step === undefined) { boss.stateTimer = 0.5; return; }
+        boss.cycleStep = step;
+      }
+      if (boss.phase === 2 && !boss.only) spawnBossUnderstudies(sim, 2);
       if (boss.cycleStep === 0) {
         boss.state = 'review_wind';
         boss.stateTimer = boss.phase === 1 ? 0.6 : 0.55;

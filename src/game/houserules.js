@@ -34,7 +34,7 @@ function punish(sim, boss, x, y) {
 }
 
 function banner(sim, text, sub, col, secs) {
-  sim.stageBanner = { text, sub, timer: secs, max: secs, col };
+  sim.stageBanner = { text, sub, timer: secs, max: secs, col, pri: 3 };
 }
 
 function canStart(sim, boss) {
@@ -55,7 +55,8 @@ function newWall(sim, rule) {
   rule.wall = {
     x: dir < 0 ? b.x + b.w - WALL_HALF : b.x + WALL_HALF,
     dir, gy, open: false, shreds: 0, hit: false,
-    warn: WALL_WARN[i], warnMax: WALL_WARN[i], side: 0
+    warn: WALL_WARN[i], warnMax: WALL_WARN[i], side: 0,
+    slow: !rule.wall && rule.slowFirst // the very first sweep of a fight, to show the trick
   };
   sim.sfx.playTone(220, 180, 0.12, 'square', 0.07);
 }
@@ -74,6 +75,8 @@ function start(sim, boss) {
     boss.spellTitle = 'STOP THE PRESSES';
     banner(sim, 'STOP THE PRESSES!', 'CUT THROUGH THE RED PRINT', '#ff3b3b', 2.2);
     rule.left = WALL_COUNT[boss.phase - 1];
+    rule.slowFirst = !boss.pressSeen;
+    boss.pressSeen = true;
     newWall(sim, rule);
   } else {
     boss.spellTitle = 'RETURN TO SENDER';
@@ -122,7 +125,7 @@ function updatePresses(sim, rule, dt) {
     w.side = Math.sign(p.x - w.x) || -w.dir;
     return;
   }
-  w.x += w.dir * WALL_SPEED[rule.phase - 1] * dt;
+  w.x += w.dir * WALL_SPEED[rule.phase - 1] * (w.slow ? 0.65 : 1) * dt;
 
   // RIG shreds it with bullets
   if (!w.open) {
@@ -228,8 +231,8 @@ function updateReturn(sim, rule, dt) {
     const p = sim.player;
     sim.j.addBeam(boss.x, boss.y, p.x, p.y, '#ff3d9a', 0.35);
     sim.j.floatText(p.x, p.y - 28, 'MISSED YOUR CUE!', '#ff3b3b', 0.9, { kind: 'word' });
+    punish(sim, boss, boss.x, boss.y); // before the rule ends, so the death screen can name it
     endRule(sim);
-    punish(sim, boss, boss.x, boss.y);
   }
 }
 

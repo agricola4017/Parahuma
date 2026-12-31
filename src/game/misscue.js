@@ -3,8 +3,8 @@ import { ARENA } from './world.js';
 import { makeEnemy, makeSlug } from './entities.js';
 
 const MC_MARKS = [
-  [103, 72],
-  [297, 72],
+  [103, 78],
+  [297, 78],
   [297, 177],
   [103, 177]
 ];
@@ -90,16 +90,6 @@ function mcNextStrike(boss, p) {
   boss.strikeY = Math.max(b.y + 12, Math.min(b.y + b.h - 12, p.y + p.moveVy * 0.28));
   boss.state = 'strike_wind';
   boss.stateTimer = boss.phase === 1 ? 0.55 : 0.42;
-}
-
-function mcEnsureStuntDouble(sim) {
-  let alive = 0;
-  for (let i = 0; i < sim.enemies.length; i++) {
-    if (sim.enemies[i].kind === 'understudy') alive++;
-  }
-  if (alive >= 1) return;
-  sim.enemies.push(makeEnemy('understudy', 200, 125));
-  sim.j.spark(200, 125, '#ff3d9a', 6, 48, 0.24);
 }
 
 function mcPutOffBook(boss, sim, label = 'OFF BOOK!') {
@@ -281,7 +271,6 @@ export function triggerMissCuePhase2(boss, sim) {
   boss.vx = 0;
   boss.vy = 0;
   sim.slugs = sim.slugs.filter((s) => s.team !== 'e');
-  mcEnsureStuntDouble(sim);
   sim.j.addRing(boss.x, boss.y, 64, '#5ee0a8', 0.4);
   sim.j.bump(4.0, 0.032);
   sim.j.floatText(boss.x, boss.y - 24, 'CUE TO CUE!', '#ffcb47', 1.15, { kind: 'word' });
@@ -386,9 +375,10 @@ export function updateMissCue(boss, sim, dt) {
     boss.danmakuActive = false;
     boss.spellTitle = null;
     boss.stateTimer -= dt;
-    if (boss.stateTimer > 0) return;
+    // the last attack's shots clear the stage before the next one is called
+    if (boss.stateTimer > 0 || (boss.stateTimer > -1.5 && sim.slugs.filter((s) => s.team === 'e').length > 4)) return;
     const cycle = boss.phase === 1 ? ['strike', 'lines', 'monte'] : ['strike', 'curtain', 'lines', 'monte'];
-    if (boss.blinks >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
+    if (boss.only ? boss.only === 'half' : boss.blinks >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
       // HOUSE LIGHTS: she takes the far side from you and burns the half you are standing in
       const mid = ARENA.bounds.x + ARENA.bounds.w / 2;
       const spots = boss.marks.filter(([x]) => (x > mid) !== (p.x > mid));
@@ -401,10 +391,12 @@ export function updateMissCue(boss, sim, dt) {
       boss.state = 'half_wind';
       boss.stateTimer = MC_BLACKOUT_WIND[boss.phase - 1];
       boss.beepT = 0;
-      sim.stageBanner = { text: `GET TO THE ${boss.hitSide < 0 ? 'RIGHT' : 'LEFT'}!`, sub: 'HALF THE STAGE IS ABOUT TO BURN', timer: boss.stateTimer, max: boss.stateTimer, col: '#ff3b3b' };
+      sim.stageBanner = { text: `GET TO THE ${boss.hitSide < 0 ? 'RIGHT' : 'LEFT'}!`, sub: 'HALF THE STAGE IS ABOUT TO BURN', timer: boss.stateTimer, max: boss.stateTimer, col: '#ff3b3b', pri: 3 };
       return;
     }
-    const move = cycle[boss.cycleStep % cycle.length];
+    // rehearsal drills one attack; a house rule or the like is drilled by waiting for it
+    if (boss.only && !['strike', 'curtain', 'lines', 'monte'].includes(boss.only)) { boss.stateTimer = 0.5; return; }
+    const move = boss.only || cycle[boss.cycleStep % cycle.length];
     boss.cycleStep++;
     if (move === 'strike') {
       boss.spellTitle = 'ON YOUR MARK';

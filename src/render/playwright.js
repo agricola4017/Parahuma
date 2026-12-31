@@ -183,8 +183,8 @@ export function drawPlaywrightCurtain(ctx, sim) {
 export function drawPlaywrightHud(ctx, boss, who, text, note) {
   for (let i = 0; i < 2; i++) {
     const up = i >= boss.phase - 1 && !boss.lap;
-    pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
-    if (up) pxLine(ctx, 414 + i * 11, 69, 418 + i * 11, 60, '#4a3577', 1);
+    pxRect(ctx, 492 + i * 11, 65, 8, 12, up ? PAL.parchmentHi : '#2b2029');
+    if (up) pxLine(ctx, 494 + i * 11, 75, 498 + i * 11, 66, '#4a3577', 1);
   }
   if (boss.stunTimer > 0) text('BROKEN', PAL.brassLight);
   else if (boss.spellTitle) text(boss.spellTitle, boss.guarding ? '#ff5a4a' : PAL.parchmentHi);

@@ -1,15 +1,16 @@
 export const WORLD_W = 400;
 export const WORLD_H = 240;
 
-const BASE_BOUNDS = { x: 12, y: 30, w: WORLD_W - 24, h: WORLD_H - 40 };
+// the floor starts below the top HUD panels, so nothing can walk under them
+const BASE_BOUNDS = { x: 12, y: 44, w: WORLD_W - 24, h: WORLD_H - 54 };
 const BASE_CARPET = { y: 105, h: 40 };
 const BASE_PEDESTALS = [
-  { x: 24, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
-  { x: WORLD_W - 38, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
+  { x: 24, y: 54, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
+  { x: WORLD_W - 38, y: 54, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
 ];
 const BASE_BRAZIERS = [
-  { x: 31, y: 43 },
-  { x: WORLD_W - 31, y: 43 },
+  { x: 31, y: 57 },
+  { x: WORLD_W - 31, y: 57 },
   { x: 24, y: WORLD_H - 40 },
   { x: WORLD_W - 24, y: WORLD_H - 40 }
 ];
@@ -26,7 +27,7 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(157, 56),
+      makePillar(157, 66),
       makePillar(246, 164),
       ...BASE_PEDESTALS
     ],
@@ -46,8 +47,8 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(144, 59),
-      makePillar(256, 59),
+      makePillar(144, 68),
+      makePillar(256, 68),
       makePillar(144, 156),
       makePillar(256, 156),
       ...BASE_PEDESTALS
@@ -70,7 +71,7 @@ export const ROOMS = {
     // 4 spaced 16x22 blocks with >= 36px navigable gaps so chasers never jam
     pillars: [
       makePillar(119, 104),
-      makePillar(190, 56),
+      makePillar(190, 66),
       makePillar(190, 156),
       makePillar(281, 104),
       ...BASE_PEDESTALS
@@ -92,7 +93,7 @@ export const ROOMS = {
     carpet: BASE_CARPET,
     pillars: [
       makePillar(119, 156),
-      makePillar(190, 54),
+      makePillar(190, 66),
       makePillar(261, 156),
       ...BASE_PEDESTALS
     ],
@@ -135,8 +136,8 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(119, 56),
-      makePillar(261, 56),
+      makePillar(119, 66),
+      makePillar(261, 66),
       makePillar(190, 164),
       ...BASE_PEDESTALS
     ],
@@ -164,8 +165,8 @@ export const ROOMS = {
     perches: [],
     toys: [],
     marks: [
-      [103, 72],
-      [297, 72],
+      [103, 78],
+      [297, 78],
       [297, 177],
       [103, 177]
     ]

@@ -31,7 +31,7 @@ export class InteractionSystem {
   }
 
   // FORCE arc (e.g., VON fist punch, Clap & Crush, or Brimstone Rush) interacting with SLUGs, TRAPs, and BLADEs
-  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, needles = [], dmgMult = 1) {
+  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, needles = [], dmgMult = 1, turns = true) {
     let boosted = 0;
     let triggered = 0;
     let impaled = 0;
@@ -40,6 +40,7 @@ export class InteractionSystem {
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
       if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || (s.team === 'p' && s.born === 'e')) continue;
+      if (s.team === 'e' && (s.soft || !turns)) continue; // jabs turn nothing; white is only for left clicks
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
@@ -194,7 +195,7 @@ export class InteractionSystem {
   }
 
   // BLADE arc (e.g., SNIP slash or Cross-Stitch) slicing SLUGs into bleed shrapnel fans!
-  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null, { enemyShots = true, violet = false } = {}) {
+  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null, { enemyShots = true, violet = false, paper = false } = {}) {
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const newSlugs = [];
     const removeIds = new Set();
@@ -208,9 +209,9 @@ export class InteractionSystem {
         if (circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) s.team = 'p';
         continue;
       }
-      // white shots break to any cut, tap or charged
+      // white shots break to a left-click cut, tap or charged, and to nothing else
       if (s.soft && s.team === 'e') {
-        if (circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 6, halfSpread + 0.15)) { removeIds.add(s.id); this.j.spark(s.x, s.y, '#fff6e5', 4, 40, 0.18); }
+        if (paper && circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 6, halfSpread + 0.15)) { removeIds.add(s.id); this.j.spark(s.x, s.y, '#fff6e5', 4, 40, 0.18); }
         continue;
       }
       // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included

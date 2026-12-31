@@ -1,5 +1,5 @@
 // THE PLAYWRIGHT: the author who wrote SNIP, RIG and VON. The last boss.
-// A bullet fight in set scenes, one idea each. Shots are colour coded: WHITE breaks to any
+// A bullet fight in set scenes, one idea each. Shots are colour coded: WHITE breaks to a
 // attack (cut your own path), VIOLET is parried or walked around, ORANGE blows up if you hit it.
 // They have read your characters: one of them hitting alone does less and less, so swap.
 // GUARD: they raise a shield and you hold your attacks, or the script punishes you.
@@ -78,8 +78,8 @@ export function playwrightRead(boss, sim, dmg, id) {
   return Math.max(1, Math.round(dmg * (1 - PW_READ_CUT * known)));
 }
 
-function pwBanner(sim, text, sub, col = '#ffcb47', secs = 2) {
-  sim.stageBanner = { text, sub, timer: secs, max: secs, col };
+function pwBanner(sim, text, sub, col = '#ffcb47', secs = 2, pri = 2) {
+  sim.stageBanner = { text, sub, timer: secs, max: secs, col, pri };
 }
 
 // Banner the first time an attack shows up, so the rule is taught once.
@@ -191,7 +191,7 @@ function pwStartGuard(boss, sim) {
   for (const s of sim.slugs) if (s.team === 'p') s.preGuard = true;
   const line = PW_LINES[boss.guardCount % PW_LINES.length];
   boss.guardCount++;
-  pwBanner(sim, line, 'STOP ATTACKING AND DODGE', '#ff3b3b', 2.2);
+  pwBanner(sim, line, 'STOP ATTACKING AND DODGE', '#ff3b3b', 2.2, 3);
   sim.j.addRing(boss.x, boss.y, 34, '#ffcb47', PW_SHOUT);
   sim.sfx.curtainRise();
 }
@@ -281,7 +281,7 @@ export function triggerPlaywrightPhase2(boss, sim) {
   boss.stateTimer = PW_ACT_BREAK;
   boss.invulnTimer = PW_ACT_BREAK;
   boss.cycleStep = 0;
-  pwBanner(sim, 'ACT BREAK', 'NEW DRAFT. FASTER.', '#c77dff', PW_ACT_BREAK);
+  pwBanner(sim, 'ACT BREAK', 'NEW DRAFT. FASTER.', '#c77dff', PW_ACT_BREAK, 3);
   sim.j.addRing(boss.x, boss.y, 90, '#c77dff', 0.6);
   sim.j.bump(6, 0.04);
   sim.sfx.curtainRise();
@@ -303,7 +303,7 @@ export function startPlaywrightLap(boss, sim) {
   sim.disarm = null;
   sim.player.disarmed = false;
   sim.player.swapLocked = false;
-  pwBanner(sim, 'VICTORY LAP!', 'THEY ARE DOWN. LET THEM HAVE IT.', '#ffcb47', 2.4);
+  pwBanner(sim, 'VICTORY LAP!', 'THEY ARE DOWN. LET THEM HAVE IT.', '#ffcb47', 2.4, 3);
   sim.j.spark(boss.x, boss.y, '#f2e5c6', 40, 130, 0.8);
   sim.j.bump(7, 0.05);
   sim.sfx.slam();
@@ -349,6 +349,7 @@ function pwBegin(boss, sim, name) {
   dropBlocks();
   boss.antiMelee = false;
   boss.state = name;
+  boss.lastPattern = name;
   boss.sub = 0;
   boss.subTimer = 0.6;
   if (name === 'blank') {
@@ -360,7 +361,7 @@ function pwBegin(boss, sim, name) {
     boss.way = Math.random() < 0.5 ? -1 : 1;
     boss.turned = false;
     boss.spellTitle = 'QUILL STROKES';
-    pwTeach(boss, sim, 'strokes', 'QUILL STROKES', 'WALK WITH THE SPIN, OR BREAK THE WHITE ARM', '#ffcb47');
+    pwTeach(boss, sim, 'strokes', 'QUILL STROKES', 'WALK WITH THE SPIN, OR LEFT CLICK THE WHITE ARM', '#ffcb47');
   } else if (name === 'cover') {
     boss.sub = two ? 7 : 5;
     boss.volley = 0;
@@ -392,7 +393,7 @@ function pwBegin(boss, sim, name) {
     boss.half = false;
     boss.subTimer = 1.6;
     boss.spellTitle = 'TALK BACK - VON / SNIP';
-    pwBanner(sim, 'TALK BACK', 'PUNCH IT BACK [3], OR CHARGED CUT IT [1]', '#dfa43a', 1.8);
+    pwBanner(sim, 'TALK BACK', 'VON HAYMAKER [3] OR SNIP CHARGED CUT [1]', '#dfa43a', 1.8);
   } else if (name === 'fourthwall') {
     // they close the fourth wall: only RIG's shots reach them
     boss.stateTimer = two ? 8 : 7;
@@ -449,8 +450,8 @@ function pwUpdatePattern(boss, sim, dt) {
       sim.j.floatText(boss.x, boss.y - 28, 'BACKSPACE!', '#ffffff', 0.8, { kind: 'word' });
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.12;
-    boss.spin += (two ? 0.05 : 0.055) * boss.way;
+    boss.subTimer = 0.08;
+    boss.spin += (two ? 0.082 : 0.09) * boss.way;
     boss.sub++;
     const walls = two ? 4 : 3;
     for (let i = 0; i < walls; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
@@ -464,8 +465,8 @@ function pwUpdatePattern(boss, sim, dt) {
       boss.subTimer = 1.1;
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.17;
-    boss.spin += (two ? 0.11 : 0.1) * boss.way;
+    boss.subTimer = 0.1;
+    boss.spin += (two ? 0.14 : 0.13) * boss.way;
     boss.sub++;
     const arms = two ? 6 : 4;
     for (let i = 0; i < arms; i++) {
@@ -510,8 +511,8 @@ function pwUpdatePattern(boss, sim, dt) {
       pwRingShots(sim, boss, 22, boss.spin, 48, pwGap(11, 3));
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.18;
-    boss.spin += 0.07 * boss.way;
+    boss.subTimer = 0.11;
+    boss.spin += 0.1 * boss.way;
     boss.sub++;
     for (let i = 0; i < 2; i++) pwShot(sim, boss.x, boss.y, boss.spin + i * Math.PI, 60, 'orange', 3.4);
     if (boss.sub % 3 === 0) sim.sfx.shot();
@@ -537,8 +538,8 @@ function pwUpdateGuard(boss, sim, dt) {
     return;
   }
   if ((boss.subTimer -= dt) <= 0) {
-    boss.subTimer = 0.14;
-    boss.spin += (two ? 0.084 : 0.07) * (boss.guardCount % 2 ? 1 : -1);
+    boss.subTimer = 0.08;
+    boss.spin += (two ? 0.092 : 0.082) * (boss.guardCount % 2 ? 1 : -1);
     boss.sub++;
     const arms = two ? 4 : 3;
     for (let i = 0; i < arms; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, 68, 'violet', 3.4);
@@ -590,19 +591,20 @@ export function updatePlaywright(boss, sim, dt) {
   if (boss.state === 'intro') {
     if (!boss.seen.intro) {
       boss.seen.intro = true;
-      pwBanner(sim, 'THE PLAYWRIGHT', 'WHITE BREAKS. VIOLET PARRIES. NEVER HIT ORANGE', '#c77dff', 2.2);
+      pwBanner(sim, 'THE PLAYWRIGHT', 'LEFT CLICK BREAKS WHITE. PARRY VIOLET. HAYMAKER OR CHARGE TURNS RED. NEVER HIT ORANGE', '#c77dff', 3);
     }
     if ((boss.stateTimer -= dt) <= 0) pwRest(boss, 0.2);
     return;
   }
   // a chunk of damage and the shield goes up
-  if (boss.sinceGuard >= PW_GUARD_CHUNK) { pwStartGuard(boss, sim); return; }
+  if (boss.only ? boss.only === 'guard' && boss.state === 'rest' && boss.stateTimer <= 0 : boss.sinceGuard >= PW_GUARD_CHUNK) { pwStartGuard(boss, sim); return; }
   if (boss.state === 'rest') {
     boss.stateTimer -= dt;
     // the next scene waits for the last one's shots to leave the stage
     if (boss.stateTimer > 0 || (boss.stateTimer > -2.5 && sim.slugs.filter((q) => q.team === 'e').length > 8)) return;
     const list = PW_CYCLE[boss.phase - 1];
-    pwBegin(boss, sim, list[boss.cycleStep++ % list.length]);
+    if (boss.only === 'guard') return;
+    pwBegin(boss, sim, boss.only || list[boss.cycleStep++ % list.length]);
     return;
   }
   pwUpdatePattern(boss, sim, dt);

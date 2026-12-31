@@ -28,6 +28,13 @@ function drawPresses(ctx, rule, t) {
   drawNewsprint(ctx, x, gy + FLIMSY_H, b.y + b.h);
   if (!w.open) {
     // the flimsy section: red, perforated top and bottom
+    ctx.fillStyle = '#ff3b3b'; // a glow round the part you can cut
+    for (let i = 3; i > 0; i--) {
+      ctx.save();
+      ctx.globalAlpha *= (blink ? 0.2 : 0.12);
+      ctx.fillRect(x - WALL_HALF - i * 4, gy - i * 3, WALL_HALF * 2 + i * 8, FLIMSY_H + i * 6);
+      ctx.restore();
+    }
     pxRect(ctx, x - WALL_HALF - 1, gy, WALL_HALF * 2 + 2, FLIMSY_H, PAL.ink);
     pxRect(ctx, x - WALL_HALF + 1, gy, WALL_HALF * 2 - 2, FLIMSY_H, blink ? '#ff6a55' : PAL.vermilion);
     for (let y = gy + 4; y < gy + FLIMSY_H - 3; y += 7) pxRect(ctx, x - 2, y, 4, 3, '#ffd5cc');

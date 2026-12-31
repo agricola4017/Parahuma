@@ -71,7 +71,7 @@ export function updateEpic(sim, e, dt) {
   if (!e.announced) {
     e.announced = true;
     sim.roomHadEpic = true; // clearing this room heals a heart
-    sim.stageBanner = { text: EPIC_NAMES[e.kind], sub: 'AN EPIC FOE', timer: 1.7, max: 1.7, col: '#ffcb47' };
+    sim.stageBanner = { text: EPIC_NAMES[e.kind], sub: 'AN EPIC FOE', timer: 1.7, max: 1.7, col: '#ffcb47', pri: 2 };
     rest(e, 1.4);
     e.step = 0;
   }

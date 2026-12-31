@@ -94,7 +94,7 @@ export function spray(sim, x, y, count, dmg) {
 }
 
 function wipeShots(sim, x, y, radius) {
-  sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.isSoloist || distBetween(x, y, s.x, s.y) > radius);
+  sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.isSoloist || s.soft || distBetween(x, y, s.x, s.y) > radius);
 }
 
 // Draws the props the string laid down in to where it goes off, and uses them up.

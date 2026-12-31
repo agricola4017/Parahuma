@@ -69,7 +69,7 @@ export function updateDeck(sim, dt) {
 
   for (let i = sim.slugs.length - 1; i >= 0; i--) {
     const s = sim.slugs[i];
-    if (s.team !== 'e' || s.isSoloist || s.warp > 0) continue;
+    if (s.team !== 'e' || s.isSoloist || s.soft || s.warp > 0) continue;
     if (distBetween(p.x, p.y, s.x, s.y) > DECK_RADIUS + s.r + 3) continue;
     sim.j.spark(s.x, s.y, CARD_COL, 5, 60, 0.2);
     sim.sfx.card();
