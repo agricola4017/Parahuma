@@ -1522,10 +1522,10 @@ function bootParaphrenia() {
       table.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr auto;gap:12px 14px;align-items:center;font-size:14px;';
       const cell = (text, css = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = css; table.appendChild(d); };
       for (const [col, name, how, dash] of [
-        ['#e8432e', 'RED', 'Dodge it. Nothing stops it.', false],
+        ['#e8432e', 'RED', 'Dodge it. Parrying it locks your parry.', false],
         ['#a855f7', 'VIOLET', 'Parry [Shift] or SNIP full charge sends it back.', false],
         ['#fff6e5', 'WHITE', 'Left click breaks it.', true],
-        ['#ff9d2e', 'ORANGE', 'Leave it. It explodes if cut or parried.', true]
+        ['#ff9d2e', 'ORANGE', 'Leave it. It explodes if cut. Can\'t be parried.', true]
       ]) {
         cell('', `width:14px;height:14px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col};`);
         cell(name, `color:${col};font-weight:700;`);

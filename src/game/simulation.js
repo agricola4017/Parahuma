@@ -1985,8 +1985,16 @@ export class GameSimulation {
   tryTriggerCounter(sourceX, sourceY, attackerEnemy = null, projectile = null) {
     const p = this.player;
     if (p.ctrActive <= 0) return false;
-    // of their shots, a parry answers violet (and the gold orb, and sets off orange). Red and white it cannot touch
-    if (projectile && !(projectile.heavy || projectile.isSoloist || projectile.bomb)) return false;
+    // of their shots, a parry answers only violet and the gold orb. Trying it on red or orange costs you
+    // the parry for a while, and the shot hits as normal
+    if (projectile && !(projectile.heavy || projectile.isSoloist)) {
+      if (!projectile.soft) {
+        p.ctrActive = 0; p.ctrCd = VIOLET_COUNTER_COOLDOWN;
+        this.j.floatText(p.x, p.y - 26, "CAN'T PARRY THAT!", '#ff3b3b', 0.8, { kind: 'word' });
+        this.sfx.whiff();
+      }
+      return false;
+    }
     if (attackerEnemy && attackerEnemy.kind === 'brute') {
       p.ctrActive = 0;
       this.j.floatText(p.x, p.y - 26, "CAN'T PARRY!", '#c77dff', 0.7, { kind: 'word' });
@@ -1996,7 +2004,7 @@ export class GameSimulation {
     const per = this.getActivePersona();
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.ctrMissedCue = false;
-    p.iframes = Math.max(p.iframes, 0.35);
+    p.parryGuard = 0.35; // covers blows, violet and gold: never a free pass through red or orange
     // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
     p.dashCharges = 1;
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
@@ -2015,7 +2023,7 @@ export class GameSimulation {
     let reflectedCount = 0;
     let turnedViolet = false;
     const reflectSlug = (s, aimX, aimY) => {
-      if (!s || !(s.heavy || s.isSoloist || s.bomb) || reflectedIds.has(s.id)) return; // never red or white
+      if (!s || !(s.heavy || s.isSoloist) || reflectedIds.has(s.id)) return; // never red, orange or white
       reflectedIds.add(s.id);
       const ang = (aimX != null && aimY != null)
         ? angleBetween(p.x, p.y, aimX, aimY)
@@ -2148,6 +2156,7 @@ export class GameSimulation {
     if (p.iframes > 0) return false;
     // the only shots a dash goes over are white and orange. Red, violet and the gold orb catch you mid-dash
     if (p.dashGuard > 0 && !(projectile && !projectile.soft && !projectile.bomb)) return false;
+    if (p.parryGuard > 0 && (!projectile || projectile.heavy || projectile.isSoloist)) return false;
     p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
@@ -3876,6 +3885,7 @@ export class GameSimulation {
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
     p.dashGuard = Math.max(0, (p.dashGuard || 0) - dt);
+    p.parryGuard = Math.max(0, (p.parryGuard || 0) - dt);
     p.flash = Math.max(0, p.flash - dt);
     const prevCtrActive = p.ctrActive;
     p.whiteHotCoolTimer = Math.max(0, (p.whiteHotCoolTimer || 0) - dt);

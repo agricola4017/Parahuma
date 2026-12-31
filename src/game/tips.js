@@ -69,7 +69,7 @@ const FOES = {
   ] },
   playwright: { name: 'THE PLAYWRIGHT', why: 'Left click breaks white, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
     ['White shots break to a left click, and nothing else. When there is no gap, click through one.'],
-    ['Orange blows up if you cut or parry it. RIG can shoot past it safely.'],
+    ['Orange blows up if you cut it, and cannot be parried. RIG can shoot past it safely.'],
     ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
     ['Fire walls: move with them, and step out of the bomb circles.'],
     ['Red walls can only be dodged. Green shield: only [2:RIG] hurts them.'],
@@ -123,7 +123,7 @@ const MOVES = {
   'trick:curve': { name: 'CURVING SHOTS', tips: [['The pair crosses where you stood. Keep moving.']] },
   'trick:ghost': { name: 'GHOST SHOTS', tips: [['Pillars will not stop these. Sidestep them.']] },
   'trick:homing': { name: 'HOMING SHOTS', tips: [['Outturn them.'], ['[K:Shift] parries them.', 'parry']] },
-  'trick:bomb': { name: 'BOMB BLASTS', tips: [['Dodge the orange ones. Never hit or parry one up close.']] },
+  'trick:bomb': { name: 'BOMB BLASTS', tips: [['Dodge the orange ones. Never hit one up close. It cannot be parried.']] },
   'trick:boomerang': { name: 'BOOMERANGS', tips: [['It comes back. Step aside, do not back away along its path.']] },
   'trick:accel': { name: 'SPEEDING SHOTS', tips: [['They start slow. Leave the lane early.']] },
   'trick:portal': { name: 'PORTAL SHOTS', tips: [['Watch where it comes out, not where it goes in.']] }
