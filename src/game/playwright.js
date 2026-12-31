@@ -585,9 +585,15 @@ export function updatePlaywright(boss, sim, dt) {
     return;
   }
   if (boss.state === 'intro') {
+    // the shot colours, spelled out before the first one is fired
+    if (!boss.seen.primer && !boss.only) {
+      boss.seen.primer = true;
+      sim._setPendingModal({ kind: 'primer' });
+      return;
+    }
     if (!boss.seen.intro) {
       boss.seen.intro = true;
-      pwBanner(sim, 'THE PLAYWRIGHT', 'LEFT CLICK BREAKS WHITE. PARRY OR CHARGE VIOLET. DODGE RED. NEVER HIT ORANGE', '#c77dff', 3);
+      pwBanner(sim, 'THE PLAYWRIGHT', 'CURTAIN UP', '#c77dff', 2);
     }
     if ((boss.stateTimer -= dt) <= 0) pwRest(boss, 0.2);
     return;

@@ -1514,6 +1514,37 @@ function bootParaphrenia() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
+    } else if (modal.kind === 'primer') {
+      modalUnlockAt = performance.now() + 500;
+      elModalTitle.textContent = 'READ THE SHOTS';
+      elModalSub.textContent = 'What each colour lets you do.';
+      const table = document.createElement('div');
+      table.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr auto;gap:12px 14px;align-items:center;font-size:14px;';
+      const cell = (text, css = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = css; table.appendChild(d); };
+      for (const [col, name, how, dash] of [
+        ['#e8432e', 'RED', 'Dodge it. Nothing stops it.', false],
+        ['#a855f7', 'VIOLET', 'Parry [Shift] or SNIP full charge sends it back.', true],
+        ['#fff6e5', 'WHITE', 'Left click breaks it.', true],
+        ['#ff9d2e', 'ORANGE', 'Leave it. It explodes if cut or parried.', true]
+      ]) {
+        cell('', `width:14px;height:14px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col};`);
+        cell(name, `color:${col};font-weight:700;`);
+        cell(how);
+        cell(dash ? 'DASH THROUGH' : 'NO DASH', `color:${dash ? '#5ee0a8' : '#ff8f7d'};font-weight:700;white-space:nowrap;`);
+      }
+      elModalCards.appendChild(table);
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.style.cssText = 'padding:10px 20px;font-size:13px;';
+      go.textContent = '[SPACE / ENTER] BEGIN';
+      const begin = () => {
+        if (performance.now() < modalUnlockAt) return;
+        sim.dismissPrimer();
+        syncLegendAndButtons();
+      };
+      go.addEventListener('click', begin);
+      activePickHandlers.push(begin);
+      elModalActions.appendChild(go);
     } else if (modal.kind === 'tune') {
       modalUnlockAt = performance.now() + 300;
       if (elModalPanel) elModalPanel.classList.add('intermission-panel');

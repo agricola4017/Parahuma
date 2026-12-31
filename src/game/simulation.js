@@ -411,6 +411,10 @@ export class GameSimulation {
     return true;
   }
 
+  dismissPrimer() {
+    if (this.run.pendingModal?.kind === 'primer') this._setPendingModal(null);
+  }
+
   chooseTune(i) {
     const m = this.run.pendingModal;
     const t = m?.kind === 'tune' && m.options[i];
