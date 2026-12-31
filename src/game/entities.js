@@ -139,7 +139,7 @@ export function makeEnemy(kind, x, y) {
       isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
     },
     // epic foes (epics.js): no poise, barely pushed
-    chandelier: { hp: 270, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
+    chandelier: { hp: 320, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
     trunk: { hp: 460, r: 15, speed: 16, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
     piano: { hp: 620, r: 17, speed: 10, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 }
   };

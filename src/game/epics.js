@@ -93,8 +93,8 @@ export function updateEpic(sim, e, dt) {
       e.shotT -= dt;
       e.spin += dt * 1.5 * e.turn;
       if (e.stateTimer < e.stateDur - 0.5 && e.shotT <= 0) {
-        e.shotT = 0.2;
-        for (let i = 0; i < 3; i++) shot(sim, e.x, e.y, e.spin + (i / 3) * TAU, 54, i === 0);
+        e.shotT = 0.16;
+        for (let i = 0; i < 4; i++) shot(sim, e.x, e.y, e.spin + (i / 4) * TAU, 58, i === 0);
       }
       if (e.stateTimer <= 0) rest(e);
       break;
@@ -110,7 +110,7 @@ export function updateEpic(sim, e, dt) {
       e.height = 34 * (1 - done);
       if (e.stateTimer <= 0) {
         touch(sim, e, 14);
-        ring(sim, e.x, e.y, 14, 56, angleBetween(e.x, e.y, p.x, p.y) + 0.9, 0.75);
+        ring(sim, e.x, e.y, 18, 62, angleBetween(e.x, e.y, p.x, p.y) + 0.9);
         sim.j.addRing(e.x, e.y, 30, '#ffcb47', 0.3);
         sim.j.bump(3, 0.02);
         sim.sfx.mine();
@@ -208,7 +208,7 @@ function startAttack(sim, e) {
   e.turn = Math.random() < 0.5 ? -1 : 1;
   e.spin = angleBetween(e.x, e.y, sim.player.x, sim.player.y) + 0.6;
   if (move === 'spin') begin(e, 'spin', 3.0);
-  else if (move === 'drop') { aimLeap(sim, e); begin(e, 'drop_wind', 1.05); }
+  else if (move === 'drop') { aimLeap(sim, e); begin(e, 'drop_wind', 0.85); }
   else if (move === 'spill') begin(e, 'spill', 2.1);
   else if (move === 'hop') { aimLeap(sim, e, 76); begin(e, 'hop_wind', 0.4); }
   else if (move === 'charge') { aimLeap(sim, e, 190); begin(e, 'charge_wind', 0.8); }
