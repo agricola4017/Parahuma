@@ -9,7 +9,7 @@ export const PERSONA_LORE = {
     name: 'SNIP',
     dept: 'Wardrobe',
     theme: 'CHARGED BLADES',
-    how: 'Hold [K:LMB] to charge. A full cut breaks guards and turns shots back.',
+    how: 'Hold [K:LMB] to charge. A full charge cuts twice, breaks guards and turns shots back.',
     bio: 'Forty years in Wardrobe. Never once took a bow.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
@@ -20,7 +20,7 @@ export const PERSONA_LORE = {
     qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
-    lmbDesc: 'Hold to charge: a full cut turns red and violet bullets.',
+    lmbDesc: 'Hold to charge: a full charge cuts twice and turns red and violet bullets.',
     rmbQName: '[1:SNIP] [K:RMB] Pin Cushion',
     rmbQDiagram: 'impale',
     rmbQDesc: 'Pins to punch or shoot.'

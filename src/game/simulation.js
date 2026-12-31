@@ -106,10 +106,11 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
+const ECHO_CUT = { delay: 0.13, damage: 0.5 }; // SNIP's full charge cuts twice
 const FRENZY_AGAIN = 15; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
 const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
-export const FRENZY_SECONDS = 3;
+export const FRENZY_SECONDS = 5;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
 const DRAW_CUT_GRACE = 0.25;
@@ -2579,6 +2580,28 @@ export class GameSimulation {
     return clampVal((p.chargeT - prim.windup) / prim.chargeTime, 0, 1);
   }
 
+  // The back-stroke of a fully charged SNIP cut: swung from wherever she is now, the same way
+  _echoCut() {
+    const p = this.player;
+    const c = p.echoCut;
+    p.echoCut = null;
+    if (this.getActivePersona().id !== 'snip' || p.disarmed) return;
+    p.atkAnimTimer = 0.18;
+    this.j.addSlash(p.x, p.y, c.aim, c.rad + 4, c.spread, '#ffffff', 0.18, false, 'snipFinisher', true);
+    this.sfx.slash();
+    for (const e of [...this.enemies]) {
+      if (!circleHitsArc(e.x, e.y, e.r, p.x, p.y, c.aim, c.rad + 4, c.spread)) continue;
+      this.damageEnemy(e, c.dmg, Math.cos(c.aim) * c.kb, Math.sin(c.aim) * c.kb, {
+        melee: true, col: '#ff3d9a', crit: true, hitstop: true, poise: 8, dmgClass: 'basic', srcX: p.x, srcY: p.y
+      });
+    }
+    const res = this.fx.applyBladeArc(p.x, p.y, c.aim, c.rad + 4, c.spread, this.slugs, this.run.relics, { enemyShots: true, violet: true });
+    if (res.slicedCount > 0) {
+      this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
+      for (const ns of res.newSlugs) this.slugs.push(ns);
+    }
+  }
+
   doPrimary(aim, released = false, charge = 0) {
     const p = this.player;
     if (p.disarmed) return;
@@ -2684,6 +2707,10 @@ export class GameSimulation {
         }
       }
 
+      // the second cut does the shoving, so the first one can't knock them out of its reach
+      if (full) p.echoCut = { t: ECHO_CUT.delay, aim, rad, spread, dmg: Math.round(dmg * ECHO_CUT.damage), kb };
+      const push = full ? 0.2 : 1;
+
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (cutDone.has(e.id) || !circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
@@ -2700,7 +2727,7 @@ export class GameSimulation {
           this.sfx.slice();
           this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
-          this.damageEnemy(e, dmg, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          this.damageEnemy(e, dmg, Math.cos(aim) * kb * push, Math.sin(aim) * kb * push, {
             melee: true,
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
             bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y,
@@ -3638,6 +3665,7 @@ export class GameSimulation {
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
+      if (p.echoCut && (p.echoCut.t -= dt) <= 0) this._echoCut();
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
         const before = this.chargeLevel();
