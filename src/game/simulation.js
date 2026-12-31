@@ -147,13 +147,12 @@ const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
 const TIP_SECONDS = 7;
 const POT_STEP = 3; // the nth new move adds n times this
-const POT_PAYS = [0, 0.5, 1, 1.6]; // by personas in the string: alone, a pair, all three
+const POT_PAYS = [0.5, 0.5, 1, 1.6, 2.4]; // by legs: one persona, AB, ABA or ABC, four and up
 const POT_REPEAT = 1;
 const POT_MAX = 150;
 export const POT_MIN_BANK = 10;
-// how many personas have had a hand in this string ('stage' props don't count)
-const potCast = (moves) => Math.max(1, new Set([...moves].map((m) => m.split(':')[0]).filter((who) => who !== 'stage')).size);
-export const potValue = (e) => (e.pot > 0 ? Math.round(e.pot * POT_PAYS[e.potCast || 1]) : 0);
+export const potTier = (e) => Math.min(4, e.potLegs || 0);
+export const potValue = (e) => (e.pot > 0 ? Math.round(e.pot * POT_PAYS[potTier(e)]) : 0);
 export const ULT_COOLDOWN = 20; // seconds after an ultimate ends before R works again
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
@@ -1306,22 +1305,24 @@ export class GameSimulation {
   }
 
   // The combo pot: every new move on a foe is worth more than the last and repeats almost nothing;
-  // the more personas in the string, the more it pays. A heavy hit banks it; getting hit loses it.
+  // the more legs the string has, the more it pays. A heavy hit banks it; getting hit loses it.
   _feedPot(e, dmg, opts) {
     if (!opts.move || !(dmg > 0)) return 0;
-    if (this.comboTimer <= 0 || !e.potMoves) { e.pot = 0; e.potMoves = new Set(); }
+    if (this.comboTimer <= 0 || !e.potMoves) { e.pot = 0; e.potMoves = new Set(); e.potLegs = 0; e.potWho = null; }
     let gain = POT_REPEAT;
     if (!e.potMoves.has(opts.move)) {
       e.potMoves.add(opts.move);
+      // a leg starts each time a fresh move changes hands: ABA is three, ABAB four
+      const who = opts.move.split(':')[0];
+      if (who !== 'stage' && who !== e.potWho) { e.potWho = who; e.potLegs++; }
       gain = POT_STEP * e.potMoves.size;
     }
     e.pot = Math.min(POT_MAX, e.pot + gain);
-    e.potCast = potCast(e.potMoves);
     const bonus = potValue(e);
     if (!opts.bank || bonus < POT_MIN_BANK) return 0;
     e.pot = 0;
     e.potMoves = null;
-    this.j.floatText(e.x, e.y - 30, `${['', 'SOLO', 'DUO', 'TRIO'][e.potCast]} +${bonus}`, '#7dffb0', 0.9, { kind: 'word' });
+    this.j.floatText(e.x, e.y - 30, `${['SOLO', 'SOLO', '2-PART', '3-PART', '4-PART'][potTier(e)]} +${bonus}`, '#7dffb0', 0.9, { kind: 'word' });
     this.j.addRing(e.x, e.y, 14 + bonus * 0.2, '#7dffb0', 0.3);
     if (bonus >= 40) { this.j.bump(4, 0.06); this.sfx.shatter(); }
     return bonus;
