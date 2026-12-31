@@ -2187,8 +2187,9 @@ export class GameSimulation {
       const type = via || (projectile ? shotType(projectile) : (foeKey ? (foeName(foeKey) || String(foeKey).toUpperCase()) : 'HAZARDS'));
       this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
       // a likeness for the run stats
-      const { motion, heavy, ghost, bomb, isCurtain, isSoloist } = projectile || {};
-      this.run.hitIcons[type] ||= via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
+      const { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } = projectile || {};
+      const likeness = via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
+      this.run.hitIcons[type] ||= likeness;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;
@@ -2197,7 +2198,10 @@ export class GameSimulation {
         const att = projectile ? projectile.att
           : via ? (boss?.bossId === 'playwright' ? 'fire' : 'trick:bomb')
             : attackerEnemy?.isBoss ? this.bossMove(attackerEnemy) : '';
-        this.run.deathBlow = { by, att, type, icon: this.run.hitIcons[type], phase: boss?.phase || 1, persona: p.personaIndex, maxHp: p.maxHp };
+        // the colour of what did it, so the advice cannot be about something else
+        const tone = projectile ? (heavy || isSoloist ? 'violet' : bomb ? 'orange' : soft ? 'white' : 'red')
+          : kind === 'beam' ? 'red' : kind === 'blast' ? 'orange' : null;
+        this.run.deathBlow = { by, att, type, tone, icon: likeness, phase: boss?.phase || 1, persona: p.personaIndex, maxHp: p.maxHp };
         this.dyingTimer = DEATH_SECONDS;
         this.dyingMax = DEATH_SECONDS;
         this.slugs = this.slugs.filter((s) => s.team !== 'e');

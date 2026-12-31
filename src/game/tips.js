@@ -1,7 +1,8 @@
 // Run-end coaching: how to beat whatever hurt you most, using only what you had unlocked.
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progression.js';
 
-// A tip is [text, ...needs]. Needs: persona ids, 'q' (the [Q] spells) or 'parry'.
+// A tip is [text, ...needs]. Needs: persona ids, 'q' (the [Q] spells) or 'parry'. A colour is not an
+// unlock: it marks a tip as being about that shot, so a death to another colour never shows it.
 const FOES = {
   usher: { name: 'BRASS USHER', why: 'The front rope shield blocks everything, and it turns to face you.', tips: [
     ['Break the shield from any side: drop a mine ([2:RIG] [K:RMB]), then punch it ([3:VON] [K:LMB]).', 'rig', 'von'],
@@ -25,9 +26,9 @@ const FOES = {
     ['Punch them into each other with [3:VON] [K:LMB].', 'von']
   ] },
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
-    ['Violet orbs: step around, [K:Shift] parry, or a full-charge [1:SNIP] cut.'],
-    ['Hold [1:SNIP] [K:LMB] to full charge, then cut the tickets back.', 'snip'],
-    ['Red tickets can only be dodged.'],
+    ['[K:Shift] sends violet tickets back.', 'violet', 'parry'],
+    ['Hold [1:SNIP] [K:LMB] to full charge, then cut violet tickets back.', 'violet', 'snip'],
+    ['Red tickets can only be dodged.', 'red'],
     ['Close the distance: it backs away but gets stuck on walls.']
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
@@ -53,13 +54,13 @@ const FOES = {
   ] },
   piano: { name: 'THE GRAND PIANO', why: 'Walls of notes, chords and a lunge.', tips: [
     ['The gap in each wall of notes moves one step the same way. Walk with it.'],
-    ['Violet notes: step around them, or cut with a full-charge [1:SNIP] swing.']
+    ['Violet notes: step around them, or cut with a full-charge [1:SNIP] swing.', 'violet', 'snip']
   ] },
   panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
     ['An overcharged mine blast tears pages: [2:RIG] [K:RMB], then [3:VON] [K:LMB].', 'rig', 'von'],
     ['Circle behind him with [K:Space] dash and hit where there is no paper.'],
     ['In Phase 2, vary your combos. Repeating one does half poise damage.'],
-    ['[K:Shift] his attacks to tear a page and leave him open.', 'parry']
+    ['[K:Shift] his swings to tear a page and leave him open.', 'parry']
   ] },
   misscue: { name: 'MISS CUE', why: 'She teleports: the lit X is where she goes next.', tips: [
     ['Put a [2:RIG] mine on the lit X. Arriving on it knocks her off book.', 'rig'],
@@ -68,22 +69,21 @@ const FOES = {
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
   playwright: { name: 'THE PLAYWRIGHT', why: 'Left click breaks white, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
-    ['White shots break to a left click, and nothing else. When there is no gap, click through one.'],
-    ['Orange blows up if you cut or punch it, and cannot be parried. RIG can shoot past it safely.'],
-    ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
+    ['White shots break to a left click, and nothing else. When there is no gap, click through one.', 'white'],
+    ['Orange blows up if you cut or punch it, and cannot be parried. RIG can shoot past it safely.', 'orange'],
+    ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'violet', 'snip'],
     ['Fire walls: move with them, and step out of the bomb circles.'],
-    ['Red walls can only be dodged. Green shield: only [2:RIG] hurts them.'],
+    ['Red walls can only be dodged. Green shield: only [2:RIG] hurts them.', 'red'],
     ['They learn whoever keeps hitting. Swap [K:F] to get full damage back.'],
     ['Shelves stop shots. Stand behind one when the red line points at you.'],
     ['When the shield is up, stop attacking. Walk round with the violet arms.'],
-    ['Violet: step around it, [K:Shift] parry, or a full-charge [1:SNIP] cut.', 'parry']
+    ['Violet: step around it, [K:Shift] parry, or a full-charge [1:SNIP] cut.', 'violet', 'parry']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
-    ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],
-    ['Red can only be dodged. [K:Shift] reflects violet, then cools down longer.', 'parry'],
-    ['[K:Space] dashes over white and orange only.'],
-    ['A full-charge [1:SNIP] [K:LMB] turns violet shots back.', 'snip'],
-    ['Hold [K:Space] dashes for the walls, not for moving around.']
+    ['Red can only be dodged.', 'red'],
+    ['[K:Shift] sends violet back, then cools down longer.', 'violet', 'parry'],
+    ['A full-charge [1:SNIP] [K:LMB] turns violet shots back.', 'violet', 'snip'],
+    ['[K:Space] passes through white and orange only.']
   ] },
   hazard: { name: 'STAGE HAZARD', why: 'The room itself is hitting you.', tips: [
     ['Watch the floor warnings before you commit to a combo.']
@@ -102,9 +102,9 @@ const MOVES = {
   curtain: { name: 'CURTAIN CALL', tips: [['Circle with the spiral and take the gaps.'], ['[K:Shift] the gleaming orb to end it at once.', 'parry']] },
   half: { name: 'HOUSE LIGHTS', tips: [['Half the stage burns. Cross to the other half as soon as it turns red.']] },
   return: { name: 'RETURN TO SENDER', tips: [
-    ['Cut them back with a full-charge [1:SNIP] swing.', 'snip'],
-    ['[K:Shift] reflects the ones around you.', 'parry']] },
-  review: { name: 'THE REVIEW', tips: [['Three volleys. Step out of the red fan, or far enough back to slip between shots.'], ['Red can only be dodged.']] },
+    ['Cut them back with a full-charge [1:SNIP] swing.', 'violet', 'snip'],
+    ['[K:Shift] reflects the ones around you.', 'violet', 'parry']] },
+  review: { name: 'THE REVIEW', tips: [['Three volleys. Step out of the red fan, or far enough back to slip between shots.'], ['Red can only be dodged.', 'red']] },
   monologue: { name: 'THE MONOLOGUE', tips: [['Put a pillar between you before the beam fires.']] },
   swat: { name: 'THE SWAT', tips: [['Back out of the circle before it fills.']] },
   lunge: { name: 'THE CHARGE', tips: [['Step sideways off the lane. Make him hit a wall and he crashes.']] },
@@ -115,15 +115,15 @@ const MOVES = {
   blank: { name: 'THE BLANK PAGE', tips: [['Find the white stretch in the ring and left click through it.']] },
   strokes: { name: 'QUILL STROKES', tips: [['Walk round with the arms, or left click the white one.']] },
   cover: { name: 'BETWEEN THE SHELVES', tips: [['Stand behind a shelf when the red line points at you.']] },
-  redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'snip'], ['[K:Shift] buys one wave.', 'parry']] },
+  redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'violet', 'snip'], ['[K:Shift] buys one wave.', 'violet', 'parry']] },
   fire: { name: 'FIRE WALLS', tips: [['Move with the walls, staying between two of them, and step out of the bomb circles.']] },
   fourthwall: { name: 'THE FOURTH WALL', tips: [['Only [2:RIG] can hurt them now. Stay far out and circle with the arms.', 'rig']] },
   margins: { name: 'THE MARGINS', tips: [['Keep off the edges and slip between the shots that peel inward. Never hit orange.']] },
   guard: { name: 'HOLD YOUR FIRE', tips: [['Stop attacking. Walk round with the violet arms, or sit behind a shelf.']] },
   'trick:curve': { name: 'CURVING SHOTS', tips: [['The pair crosses where you stood. Keep moving.']] },
   'trick:ghost': { name: 'GHOST SHOTS', tips: [['Pillars will not stop these. Sidestep them.']] },
-  'trick:homing': { name: 'HOMING SHOTS', tips: [['Outturn them.'], ['[K:Shift] parries them.', 'parry']] },
-  'trick:bomb': { name: 'BOMB BLASTS', tips: [['Dodge the orange ones. Never hit one up close. It cannot be parried.']] },
+  'trick:homing': { name: 'HOMING SHOTS', tips: [['Outturn them.'], ['[K:Shift] parries the violet ones.', 'violet', 'parry']] },
+  'trick:bomb': { name: 'BOMB BLASTS', tips: [['Dodge the orange ones. Never hit one up close. It cannot be parried.', 'orange']] },
   'trick:boomerang': { name: 'BOOMERANGS', tips: [['It comes back. Step aside, do not back away along its path.']] },
   'trick:accel': { name: 'SPEEDING SHOTS', tips: [['They start slow. Leave the lane early.']] },
   'trick:portal': { name: 'PORTAL SHOTS', tips: [['Watch where it comes out, not where it goes in.']] }
@@ -134,24 +134,44 @@ const FOE_MOVES = {
   prompter: 'SPOTLIGHT BEAM', choreographer: 'FLURRY', curtainPuller: 'BULLET WALL'
 };
 
+const TONES = ['red', 'violet', 'white', 'orange'];
+
+function canUse(need, prog) {
+  if (TONES.includes(need)) return true;
+  if (need === 'parry') return isCounterUnlocked(prog);
+  if (need === 'q') return isSlotUnlocked(prog, 'w');
+  return isPersonaUnlocked(prog, need);
+}
+
+// What that colour asks of you, when the attack has no tip of its own for it.
+function toneTip(tone, prog) {
+  if (tone === 'red') return 'Red can only be dodged: no dash through it, no parry.';
+  if (tone === 'white') return 'White: a left click breaks it, and a dash passes through.';
+  if (tone === 'orange') return canUse('parry', prog) ? 'Orange: [K:Space] dash clear of it. Never parry it.' : 'Orange: [K:Space] dash clear of it.';
+  const ways = [canUse('parry', prog) && '[K:Shift] parry', canUse('snip', prog) && 'a full-charge [1:SNIP] cut'].filter(Boolean);
+  return ways.length ? `Violet: ${ways.join(' or ')} sends it back. A dash will not pass it.` : 'Violet: step around it. A dash will not pass it.';
+}
+
 // What landed the last hit: who, which attack, and the advice for it that your cast can follow.
 export function describeBlow(blow, prog) {
   if (!blow || !FOES[blow.by]) return null;
-  const has = (need) => {
-    if (need === 'parry') return isCounterUnlocked(prog);
-    if (need === 'q') return isSlotUnlocked(prog, 'w');
-    return isPersonaUnlocked(prog, need);
-  };
   const foe = FOES[blow.by];
   const move = MOVES[blow.att];
-  const fits = (list) => list.filter(([, ...needs]) => needs.every(has));
-  let tips = move ? fits(move.tips) : [];
-  if (!tips.length) tips = fits(foe.tips);
+  const colours = (needs) => needs.filter((n) => TONES.includes(n));
+  // nothing about another colour, and the tips about this one first
+  const fits = (list) => {
+    const ok = list.filter(([, ...needs]) => needs.every((n) => canUse(n, prog)) && (!blow.tone || colours(needs).every((c) => c === blow.tone)));
+    return [...ok.filter(([, ...needs]) => colours(needs).length), ...ok.filter(([, ...needs]) => !colours(needs).length)];
+  };
+  let list = move ? fits(move.tips) : [];
+  if (!list.length) list = fits(foe.tips);
+  const tips = list.map(([text]) => text);
+  if (blow.tone && !list.some(([, ...needs]) => needs.includes(blow.tone))) tips.unshift(toneTip(blow.tone, prog));
   return {
     by: blow.by,
     foe: foe.name,
     attack: move ? move.name : (FOE_MOVES[blow.by] || blow.type || ''),
-    tips: tips.slice(0, 2).map(([text]) => text)
+    tips: tips.slice(0, 2)
   };
 }
 
@@ -163,17 +183,12 @@ export function getRunTips(run, prog) {
     if (!worst || taken[key] > taken[worst] || (taken[key] === taken[worst] && key === run.killerKey)) worst = key;
   }
   if (!worst) return null;
-  const has = (need) => {
-    if (need === 'parry') return isCounterUnlocked(prog);
-    if (need === 'q') return isSlotUnlocked(prog, 'w');
-    return isPersonaUnlocked(prog, need);
-  };
   const foe = FOES[worst];
   return {
     name: foe.name,
     why: foe.why,
     hearts: taken[worst],
-    tips: foe.tips.filter(([, ...needs]) => needs.every(has)).slice(0, 3).map(([text]) => text)
+    tips: foe.tips.filter(([, ...needs]) => needs.every((n) => canUse(n, prog))).slice(0, 3).map(([text]) => text)
   };
 }
 
