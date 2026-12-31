@@ -68,7 +68,7 @@ export const PERSONAS = {
     dash: { name: 'Brimstone Rush', speed: 165, duration: 0.16, forceDash: true, ramDmg: 6 },
     primary: {
       name: 'Haunted Fist',
-      style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',
+      style: 'Spam and set up: jab, jab, HAYMAKER. Hotter fists hit harder. The haymaker launches and dazes, ready for a partner.',
       cooldown: 0.11,
       finisherCooldown: 0.22,
       damages: [5, 5, 13],

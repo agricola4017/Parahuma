@@ -1803,6 +1803,7 @@ export class GameRenderer {
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
         pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
         if (p.overheated) pxRect(ctx, hx + Math.round(24 * HEAT_READY), hy - 1, 1, 6, '#f2e5c6');
+        else pxText(ctx, `X${sim.vonRamp().toFixed(1)}`, hx + 27, hy - 1, col);
       }
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const hay = step === 2;

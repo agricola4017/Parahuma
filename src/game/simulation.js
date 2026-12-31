@@ -117,6 +117,8 @@ export const RIG_RELOAD = 1.2;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
 export const RIG_WALL_ACTIVE_WIN = [0.30, 0.78];
 // VON overheat: about 2s of held punching from cold fills it. Cooling starts after a short rest.
+// VON's fists hit harder the hotter they are: cold to nearly overheating. Frenzy counts as hot.
+export const VON_RAMP = [0.65, 1.4];
 const HEAT_JAB = 0.045;
 const HEAT_HAYMAKER = 0.07;
 const HEAT_REST = 0.25;
@@ -1210,6 +1212,11 @@ export class GameSimulation {
     return Math.max(1, Math.round(dmg * (1 - (1 - REFLECT_FLOOR) * full)));
   }
 
+  vonRamp() {
+    const k = this.inFrenzy('von') ? 1 : clampVal(this.player.heat, 0, 1);
+    return VON_RAMP[0] + (VON_RAMP[1] - VON_RAMP[0]) * k;
+  }
+
   // White enemy shots are paper: any attack tears them. Returns how many went.
   _breakSoft(hit) {
     let n = 0;
@@ -1705,7 +1712,7 @@ export class GameSimulation {
         if (e.stunTimer > 0) {
           finalDmg = Math.max(1, Math.round(dmg * volleyMult));
         } else if (dmgClass === 'basic') {
-          finalDmg = opts.melee && !e.isBoss ? Math.max(1, Math.round(dmg * 0.5)) : 1;
+          finalDmg = opts.melee && !e.isBoss ? Math.max(1, Math.round(dmg * 0.5)) : (opts.basicDmg || 1);
         } else if (dmgClass === 'spell') {
           finalDmg = Math.max(1, Math.round(dmg * 0.5));
         } else {
@@ -2933,7 +2940,8 @@ export class GameSimulation {
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
       this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
-      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
+      const ramp = this.vonRamp();
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * ramp);
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
       p.vx += Math.cos(aim) * 20; p.vy += Math.sin(aim) * 20;
@@ -2967,6 +2975,7 @@ export class GameSimulation {
           crit: haymaker || didShatter || whiteHot, hitstop: didShatter || whiteHot, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
           dmgClass: didShatter ? 'payoff' : (haymaker ? 'spell' : 'basic'), // the haymaker counts on bosses
+          basicDmg: ramp >= 1.15 ? 2 : 1, // a hot jab is the one basic hit that does 2 to a boss
           payoff: didShatter ? 'shatter' : null,
           poise: didShatter && shatterBonus >= 14 ? 20 : (whiteHot ? 12 : (haymaker ? 4 : 0)),
           tearPage: (didShatter && shatterBonus >= 14) || whiteHot,
