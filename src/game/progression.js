@@ -68,7 +68,7 @@ export const PERSONA_LORE = {
   }
 };
 
-export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse'];
+export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse', 'ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins'];
 
 export const COMBO_CODEX = {
   boost: {
@@ -199,6 +199,71 @@ export const COMBO_CODEX = {
     effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
     spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
     accent: '#ff3d9a',
+    relicIds: []
+  },
+  ricochet: {
+    id: 'ricochet',
+    name: 'RICOCHET',
+    tier: 'core',
+    personas: ['snip', 'rig', 'von'],
+    formula: '[1:SNIP] [K:RMB] ▶ BOOST into the Pin',
+    diagram: 'bank',
+    how: 'Drop Pins, then punch a [2:RIG] bullet so the boosted shot hits one.',
+    effect: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
+    spiel: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
+    accent: '#ffcb47',
+    relicIds: []
+  },
+  confetti: {
+    id: 'confetti',
+    name: 'CONFETTI',
+    tier: 'core',
+    personas: ['snip', 'rig', 'von'],
+    formula: 'BOOST ▶ [1:SNIP] [K:Space]',
+    diagram: 'slice',
+    how: 'A boosted shot sticks where it ends. Dash through it as [1:SNIP].',
+    effect: 'It bursts into eight seeking, bleeding pieces.',
+    spiel: 'It bursts into eight seeking, bleeding pieces.',
+    accent: '#ff3d9a',
+    relicIds: []
+  },
+  shrapnel_bomb: {
+    id: 'shrapnel_bomb',
+    name: 'SHRAPNEL BOMB',
+    tier: 'core',
+    personas: ['snip', 'rig'],
+    formula: '[2:RIG] [K:RMB] ▶ SLICE into the mine',
+    diagram: 'cut_fuse',
+    how: 'Drop a mine, then slash a [2:RIG] bullet so the pieces fly into it.',
+    effect: 'The blast throws ten more pieces in every direction.',
+    spiel: 'The blast throws ten more pieces in every direction.',
+    accent: '#ff3d9a',
+    relicIds: []
+  },
+  loaded_blast: {
+    id: 'loaded_blast',
+    name: 'LOADED BLAST',
+    tier: 'core',
+    personas: ['rig', 'von'],
+    formula: '[2:RIG] [K:Q] ▶ BOOM beside the die',
+    diagram: 'jackpot',
+    how: 'Set off a mine next to a die. Then punch the loaded die.',
+    effect: 'The die is a sure jackpot, with a wider, harder blast.',
+    spiel: 'The die is a sure jackpot, with a wider, harder blast.',
+    accent: '#5ee0a8',
+    relicIds: []
+  },
+  house_wins: {
+    id: 'house_wins',
+    name: 'HOUSE WINS',
+    tier: 'core',
+    personas: ['rig', 'von'],
+    formula: 'JACKPOT ▶ [3:VON] [K:RMB]',
+    diagram: 'boom',
+    how: 'A jackpot leaves a gold mine. Clap on it.',
+    effect: 'A huge blast that wipes the bullets around it.',
+    spiel: 'A huge blast that wipes the bullets around it.',
+    accent: '#ffcb47',
     relicIds: []
   },
   cut_fuse: {

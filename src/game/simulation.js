@@ -33,6 +33,7 @@ import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodg
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
 import { showdown, startDeck, updateDeck } from './deck.js';
+import { dashThroughLodged, lodge, onMineBlast, shrapnelHitsMine, tryRicochet } from './combos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
@@ -55,6 +56,11 @@ const ENCORE_REWARDS = {
   cash_out: 10,
   jackpot: 12,
   counter: 12,
+  ricochet: 12,
+  confetti: 12,
+  shrapnel_bomb: 12,
+  loaded_blast: 10,
+  house_wins: 14,
   break: 25
 };
 
@@ -3484,6 +3490,7 @@ export class GameSimulation {
         this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(curPer.id, 'dash', p.animTime), p.flip, 0.17);
       }
       if (curPer.id === 'snip') {
+        dashThroughLodged(this);
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 4) {
             p.rushHitIds.add(e.id);
@@ -3837,6 +3844,7 @@ export class GameSimulation {
           if (distBetween(c.x, c.y, tr.x, tr.y) <= c.rad + 14) {
             const pt = pushPointOutOfBlocks(tr.x + (c.x - tr.x) * 0.65, tr.y + (c.y - tr.y) * 0.65, tr.r, ARENA.bounds, ARENA.pillars);
             tr.x = pt.x; tr.y = pt.y;
+            if (tr.house) { tr.houseWins = true; this.fx.queueTrapDetonation(tr, true, 0.1); }
           }
         }
         for (const s of this.slugs) {
@@ -3984,6 +3992,8 @@ export class GameSimulation {
           });
         }
       }
+      // a boosted shot splits off a Pin instead of being cut by it
+      if ((n.mode === 'pin' || n.mode === 'prism') && tryRicochet(this, n)) { this.needles.splice(i, 1); continue; }
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
@@ -4079,10 +4089,11 @@ export class GameSimulation {
             (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
             this.run.relics, this.slugs
           );
+          onMineBlast(this, tr);
           this.traps.splice(i, 1);
           continue;
         }
-      } else if (tr.armTimer <= 0) {
+      } else if (tr.armTimer <= 0 && !tr.house) {
         for (const e of this.enemies) {
           if (e.isDummy && Math.hypot(e.vx, e.vy) < 40) continue;
           if (distBetween(tr.x, tr.y, e.x, e.y) <= tr.r + e.r) {
@@ -4112,6 +4123,8 @@ export class GameSimulation {
       const s = slugSnap[i];
       if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
+      if (s.lodged) { if (s.life <= 0) this.slugs.splice(this.slugs.indexOf(s), 1); continue; }
+      if (shrapnelHitsMine(this, s)) { this.slugs.splice(this.slugs.indexOf(s), 1); continue; }
       if (s.bomb && s.team !== 'e') { this._popBomb(s); continue; }
       if (s.motion) {
         // A homing shot shrugs off the first deflect (stealing it still works).
@@ -4269,10 +4282,12 @@ export class GameSimulation {
             }
           }
         } else this.j.spark(s.x, s.y, s.col, 3, 38, 0.14);
+        if (lodge(this, s)) continue;
         const rmIdx = this.slugs.indexOf(s);
         if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
         continue;
       }
+      if (!stepRes.hitEntity && s.life <= 0 && lodge(this, s)) continue;
       if (stepRes.hitEntity || s.life <= 0) {
         const rmIdx = this.slugs.indexOf(s);
         if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);

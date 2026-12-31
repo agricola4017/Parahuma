@@ -230,7 +230,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
+      if (s.isShrapnel || s.lodged || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
       // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
       if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
@@ -729,18 +729,19 @@ export class InteractionSystem {
     die.cracked = true;
     const roll = forcedJackpot ? 6 : die.face;
     const baseA = die.lastAngle ?? 0;
-    const dmg = die.isSplit ? 10 : 16;
+    const dmg = die.loaded ? 24 : (die.isSplit ? 10 : 16);
+    const blast = die.loaded ? 60 : 42;
     const hrLv = getRelicLevel(relics, 'high_roller');
 
     if (roll >= 5 || forcedJackpot) {
       this.j.addBurst('mineExplosion', die.x, die.y, 0.36, 1.0);
-      this.j.addRing(die.x, die.y, 38, '#ffcb47', 0.3);
+      this.j.addRing(die.x, die.y, blast - 4, '#ffcb47', 0.3);
       this.j.floatText(die.x, die.y - 16, forcedJackpot ? 'FORCE JACKPOT!' : 'JACKPOT!', '#ffcb47', 0.85, { kind: 'word' });
       this.j.bump(3.6, 0.03);
       this.sfx.jackpot();
       let hitAny = false;
       for (const e of enemies) {
-        if (distBetween(die.x, die.y, e.x, e.y) <= 42 + e.r) {
+        if (distBetween(die.x, die.y, e.x, e.y) <= blast + e.r) {
           hitAny = true;
           const a = angleBetween(die.x, die.y, e.x, e.y);
           onDamageEnemy(e, dmg, Math.cos(a) * 165, Math.sin(a) * 165, {
@@ -773,9 +774,9 @@ export class InteractionSystem {
         }));
       }
       if (!die.noMine) {
-        traps.push(makeTrap({
-          x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped
-        }));
+        const gold = makeTrap({ x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped });
+        gold.house = true; // HOUSE WINS: see combos.js
+        traps.push(gold);
       }
       return true;
     }

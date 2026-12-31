@@ -11,6 +11,7 @@ import { drawHouseRule } from './houserules.js';
 import { drawFuryClone, drawFuryFists, drawFuryStage } from './fury.js';
 import { drawDeck } from './deck.js';
 import { drawPattern } from './pattern.js';
+import { drawComboReady } from './combos.js';
 import {
   drawPlaywright, drawPlaywrightCurtain, drawPlaywrightFloor, drawPlaywrightHud, drawPlaywrightLight
 } from './playwright.js';
@@ -220,6 +221,7 @@ export class GameRenderer {
     drawFuryFists(this, ctx, sim);
     drawDeck(ctx, sim);
     drawPattern(ctx, sim);
+    drawComboReady(ctx, sim);
     drawHouseRule(ctx, sim);
     this._drawEnemyBullets(ctx, sim);
 
@@ -2296,7 +2298,7 @@ export class GameRenderer {
     for (const fl of juice.floats) {
       ctx.globalAlpha = Math.min(1, (fl.life / fl.max) * 2);
       const isWord = fl.kind === 'word';
-      const size = isWord ? 12 : 11;
+      const size = fl.kind === 'combo' ? 22 : (isWord ? 12 : 11);
       rndHudText(ctx, fl.text, fl.x * RND_SCALE, fl.y * RND_SCALE - size * 0.5, fl.col, size, 'center', PAL.ink);
     }
     ctx.globalAlpha = 1;
