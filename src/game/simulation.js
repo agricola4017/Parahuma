@@ -44,7 +44,7 @@ import {
 } from './spellcombos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
-  makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
+  makePlaywright, marginPoint, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
 
 export const COUNTER_ACTIVE = 0.22;
@@ -2589,6 +2589,27 @@ export class GameSimulation {
       if (s.age < 2.6 && !(s.bounced && s.age < 0.25)) s.dir = simSteerToward(s.dir, angleBetween(s.x, s.y, p.x, p.y), (s.bounced ? 3.6 : 1.7) * dt);
     } else if (s.motion === 'boomerang') {
       speed = s.speed * Math.max(-1.15, 1 - s.age / s.back); // slows, stops, comes back
+    } else if (s.motion === 'wave') {
+      const side = s.amp * Math.cos(s.age * s.freq);
+      s.vx = Math.cos(s.dir) * speed - Math.sin(s.dir) * side;
+      s.vy = Math.sin(s.dir) * speed + Math.cos(s.dir) * side;
+      return;
+    } else if (s.motion === 'comma') {
+      // brakes to a stop, hangs there, then darts at where you are
+      speed = s.speed * Math.max(0, 1 - s.age / s.brake);
+      if (s.age >= s.wait) {
+        s.dir = angleBetween(s.x, s.y, p.x, p.y);
+        s.speed = speed = s.dart;
+        s.motion = null;
+      }
+    } else if (s.motion === 'orbit') {
+      // round the edge of the stage (the Playwright's margins); harmless while it fades in
+      if (s.warp > 0) s.warp -= dt;
+      s.d += speed * dt;
+      const at = marginPoint(s.d);
+      s.x = at.x; s.y = at.y; s.dir = at.dir;
+      s.vx = Math.cos(at.dir) * 0.01; s.vy = Math.sin(at.dir) * 0.01;
+      return;
     } else if (s.motion === 'accel') {
       s.speed = speed = Math.min(230, s.speed + 120 * dt);
     } else if (s.motion === 'portal') {
@@ -4477,7 +4498,7 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
-      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, (s.ghost && s.team === 'e') || (s.team === 'p' && (s.sender || s.returnId != null)) ? [] : ARENA.pillars, (proj) => {
+      const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, ((s.ghost || s.overPillars) && s.team === 'e') || (s.team === 'p' && (s.sender || s.returnId != null)) ? [] : ARENA.pillars, (proj) => {
         if (proj.boosted) {
           for (const tr of this.traps) {
             if (tr.detonateTimer < 0 && distBetween(proj.x, proj.y, tr.x, tr.y) <= proj.r + tr.r + 3) {

@@ -68,10 +68,11 @@ const FOES = {
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
-  playwright: { name: 'THE PLAYWRIGHT', why: 'Their stage light cannot be blocked, and their guard punishes attacks.', tips: [
+  playwright: { name: 'THE PLAYWRIGHT', why: 'Fast and slow shots on crossing paths, and a guard that punishes attacks.', tips: [
     ['When the shield is up, stop attacking. Dodge until the page turns.'],
-    ['Safe ring: stand in the gold and run with it. White arrows flash before it turns back.'],
-    ['Beam walls flash three times. Get to the gap before the wall moves; a dash will not save you.'],
+    ['Typewriter: stay in the gap and walk round with it. The gold dots show which way it goes.'],
+    ['Margins: stay off the edges and slip between the shots that come across.'],
+    ['A red dotted line means fast bolts next. Step off it.'],
     ['Violet: step around it, or cut it with a full-charge [1:SNIP] swing.']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [

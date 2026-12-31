@@ -2295,6 +2295,22 @@ export class GameRenderer {
           pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, tint, 2);
         }
       }
+      if (s.page) {
+        // a slow loose page, edged red so it reads as a shot
+        const w = 5 + Math.round(Math.abs(Math.sin(sim.time * 4 + s.id)) * 2);
+        pxRect(ctx, sx - Math.ceil(w / 2) - 1, sy - 6, w + 3, 12, '#e8432e');
+        pxRect(ctx, sx - Math.ceil(w / 2), sy - 5, w + 1, 10, '#fff6e5');
+        for (let k = -3; k <= 3; k += 3) pxRect(ctx, sx - Math.ceil(w / 2) + 1, sy + k, w - 1, 1, '#4a3577');
+        return;
+      }
+      if (s.bolt) {
+        // a fast quill bolt: long and thin
+        const a = Math.atan2(s.vy, s.vx);
+        pxLine(ctx, sx - Math.cos(a) * 14, sy - Math.sin(a) * 14, sx, sy, '#ff3b3b', 3);
+        pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx, sy, '#ffffff', 1);
+        return;
+      }
+      if (s.motion === 'orbit' && s.warp > 0 && Math.floor(sim.time * 10) % 2) return; // blinking in: harmless
       if (s.ghost) {
         // pale comet: goes through pillars
         const a = Math.atan2(s.vy, s.vx);
