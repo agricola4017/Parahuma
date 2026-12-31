@@ -3270,7 +3270,9 @@ export class GameSimulation {
         const gap = p.r + target.r + 5;
         const to = pushPointOutOfBlocks(anchor.x + Math.cos(a) * gap, anchor.y + Math.sin(a) * gap, mover.r, ARENA.bounds, ARENA.pillars);
         target.vx = 0; target.vy = 0;
-        this.web = { t: 0, e: target, heavy, sx: mover.x, sy: mover.y, tx: to.x, ty: to.y };
+        // a charge held through the pull lands full as the foe arrives
+        const charged = p.pendingSwing > 0 && this.input.isPrimaryHeld();
+        this.web = { t: 0, e: target, heavy, charged, sx: mover.x, sy: mover.y, tx: to.x, ty: to.y };
         if (heavy) p.iframes = Math.max(p.iframes, WEB_SHOOT + WEB_REEL + 0.15);
       } else {
         this.web = { t: 0, e: null, hx, hy };
@@ -3931,7 +3933,8 @@ export class GameSimulation {
           this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
           this.j.addRing(p.x, p.y, 20, '#ffffff', 0.18);
         }
-        if (p.chargeT >= prim.windup && !this.input.isPrimaryHeld()) {
+        // letting go mid-Yank waits for the foe to get there
+        if (p.chargeT >= prim.windup && !this.input.isPrimaryHeld() && !this.web?.charged) {
           const charge = this.chargeLevel();
           p.pendingSwing = 0;
           this.doPrimary(aim, true, charge);
@@ -4156,6 +4159,18 @@ export class GameSimulation {
           this.j.addRing(w.e.x, w.e.y, 16, '#ff3d9a', 0.2);
           this.j.bump(2.6, 0.03);
           this.sfx.punch();
+        }
+      }
+      const sp = this.player;
+      if (w.charged && sp.pendingSwing > 0) {
+        const prim = this.getActivePersona().primary;
+        const full = prim.windup + prim.chargeTime;
+        const was = this.chargeLevel();
+        sp.chargeT = Math.max(sp.chargeT, full * clampVal(w.t / (WEB_SHOOT + WEB_REEL), 0, 1));
+        if (w.t >= WEB_SHOOT + WEB_REEL) sp.chargeT = Math.max(sp.chargeT, full);
+        if (was < 1 && this.chargeLevel() >= 1) {
+          this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
+          this.j.addRing(sp.x, sp.y, 20, '#ffffff', 0.18);
         }
       }
       if (w.t >= WEB_SHOOT + WEB_REEL) this.web = null;
@@ -4723,6 +4738,7 @@ export class GameSimulation {
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
                 tearPage: !!(proj.lastRound || proj.tears),
+                ignorePaper: edge, // a perfectly spaced shot goes through guards
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05,
                 returnId: proj.sender ? proj.id : proj.returnId
               });
