@@ -1858,7 +1858,7 @@ export class GameSimulation {
     this.j.addBurst('counterFlash', p.x, p.y, 0.28, 1);
     this.j.spark(p.x, p.y, '#ffcb47', 14, 102, 0.32);
     this.j.spark(p.x, p.y, '#5ee0a8', 10, 88, 0.28);
-    this.j.floatText(p.x, p.y - 20, reflectedCount >= 2 ? 'COUNTER NOVA!' : 'COUNTER!', '#ffcb47', 0.88, { kind: 'word' });
+    this.j.floatText(p.x, p.y - 20, reflectedCount >= 2 ? 'PARRY NOVA!' : 'PARRY!', '#ffcb47', 0.88, { kind: 'word' });
     this.j.bump(3.8, 0.036);
     this.sfx.counter();
     this.barks.trigger(per.id, 'event', 'counter', this.sfx, { intense: true });

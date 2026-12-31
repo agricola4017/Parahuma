@@ -102,7 +102,7 @@ export const COMBO_CODEX = {
   },
   counter: {
     id: 'counter',
-    name: 'COUNTER',
+    name: 'PARRY',
     tier: 'core',
     personas: ['snip', 'rig', 'von'],
     formula: '[K:Shift] PARRY',
@@ -544,11 +544,11 @@ export function unlockCounterMilestone(prog) {
   return {
     kind: 'unlock',
     compact: true,
-    title: 'NEW SKILL — TIMING COUNTER',
-    sub: 'Deflect shots and stun attackers right before impact.',
+    title: 'NEW SKILL — PARRY',
+    sub: 'Parry right before impact to reflect shots and stun attackers.',
     items: [
       {
-        name: 'Timing Counter [K:Shift]',
+        name: 'Parry [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
         desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
@@ -597,7 +597,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
     return {
       unlockType: 'counter',
       badge: 'BONUS UNLOCK',
-      name: 'Timing Counter [K:Shift]',
+      name: 'Parry [K:Shift]',
       desc: 'Tap just before a hit. Violet orbs work too, at a long cooldown.',
       diagram: 'counter',
       accent: '#5ee0a8'

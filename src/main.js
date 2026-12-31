@@ -739,7 +739,7 @@ function bootParaphrenia() {
       ['[K:R]', 'Encore Overdrive (100)'],
       ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
       ['[K:Space]', 'Dash & Wall-Kick (X1.3/X1.6)'],
-      ['[K:Shift]', 'Timing Parry'],
+      ['[K:Shift]', 'Parry'],
       ['[K:C] / [K:Esc]', 'Playbill / Pause'],
       ['[K:I]', 'Loadout & Run Stats']
     ];
@@ -916,7 +916,7 @@ function bootParaphrenia() {
     });
     wrap.appendChild(cast);
     wrap.appendChild(makeRichEl('div', 'loadout-move' + (isCounterUnlocked(prog) ? '' : ' locked'),
-      isCounterUnlocked(prog) ? '[K:Shift] Timing Parry · [K:Space] Dash & Wall-Kick' : '[K:Space] Dash & Wall-Kick · Parry locked'));
+      isCounterUnlocked(prog) ? '[K:Shift] Parry · [K:Space] Dash & Wall-Kick' : '[K:Space] Dash & Wall-Kick · Parry locked'));
 
     section('RELICS');
     const relics = document.createElement('div');
@@ -1213,7 +1213,7 @@ function bootParaphrenia() {
         const hint = document.createElement('div');
         hint.className = 'codex-line';
         if (!hasPersonas) {
-          if (id === 'counter') renderRichText(hint, 'Clear Scene 1-1 to unlock Timing Counter ([K:Shift]).');
+          if (id === 'counter') renderRichText(hint, 'Clear Scene 1-1 to unlock Parry ([K:Shift]).');
           else {
             const needTokens = lockedPersonas.map((pid) => (PERSONA_LORE[pid] && PERSONA_LORE[pid].token) || pid.toUpperCase()).join(' / ');
             renderRichText(hint, `Defeat Lord Panning (Act 1) to unlock ${needTokens}.`);
