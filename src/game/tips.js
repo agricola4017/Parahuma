@@ -107,6 +107,6 @@ export const FIRST_TIPS = {
   ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Eight rounds to a clip. Press [K:X] in the gold band — or wall-kick mid-reload — for an Active Reload with Hot Rounds.' },
   overheat: { title: 'OVERHEATED', accent: '#e8432e', text: 'The fists are locked until they cool. Ease off sooner, or swap out: heat drains on anyone.' },
   frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 3s: [1:SNIP] charges twice as fast, [2:RIG] fires free, [3:VON] runs cold.' },
-  encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (PATTERN!, DECK! or FURY!). It spends the whole bar.' },
+  encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (PATTERN!, DECK! or FURY!). It spends the whole bar. It is weak on its own: use it right after RICOCHET or CONFETTI while the slot says NOW.' },
   disarm: { title: 'DISARMED', accent: '#c77dff', text: 'No attacks for now. Walk the gap in the violet rings. Survive it and the boss is winded.' }
 };

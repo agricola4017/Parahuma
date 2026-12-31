@@ -2700,7 +2700,13 @@ export class GameRenderer {
       }
 
       pxStrokeRect(ctx, sx, sy, sw, sh, ready ? (stealPulse ? PAL.magenta : per.accent) : PAL.wallTrim);
-      const txt = (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : (isUlt && p.ultHold > 0 ? `${Math.ceil(p.ultHold)}s` : sp.short);
+      // lit by a three-persona combo: use it or lose it
+      const lit = isUlt && ready && p.ultLit > 0;
+      if (lit) {
+        pxRect(ctx, sx + 1, sy + 1, sw - 2, sh - 2, Math.floor(sim.time * 10) % 2 ? '#7a5a12' : '#4a1c4a');
+        pxStrokeRect(ctx, sx - 1, sy - 1, sw + 2, sh + 2, '#ffffff');
+      }
+      const txt = lit ? `NOW! ${Math.ceil(p.ultLit)}` : (!isUlt && cd > 0) ? `${cd.toFixed(1)}s` : (isUlt && p.ultHold > 0 ? `${Math.ceil(p.ultHold)}s` : sp.short);
       const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
       const tx = Math.round(sx + (sw - tw) / 2);
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');

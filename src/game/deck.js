@@ -42,6 +42,7 @@ function deal(sim, angle, dmg, pierce) {
     r: 3, team: 'p', dmg, col: CARD_COL, life: 1.6, pierce
   });
   s.card = true; // dealt for you, so it never counts as a deliberate hit on a guard
+  s.ult = true;
   sim.slugs.push(s);
 }
 
@@ -81,7 +82,7 @@ export function updateDeck(sim, dt) {
     s.team = 'p';
     s.vx = Math.cos(a) * CARD_SPEED; s.vy = Math.sin(a) * CARD_SPEED;
     s.dmg = TURNED_DMG; s.col = CARD_COL; s.life = 1.6; s.heavy = false; s.motion = null; s.warp = 0;
-    s.hanging = false; s.hangPhase = 'none'; s.isCurtain = false; s.card = true;
+    s.hanging = false; s.hangPhase = 'none'; s.isCurtain = false; s.card = true; s.ult = true;
     s.hitIds.clear();
   }
 

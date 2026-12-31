@@ -10,6 +10,32 @@ import { isPersonaUnlocked } from './progression.js';
 import { ARENA } from './world.js';
 
 const RICOCHET_SPEED = 330;
+export const ULT_LIT_SECONDS = 3; // how long a three-persona combo keeps R lit
+// R's damage by persona: [on its own, while lit]. About 16 and 90 on one foe.
+const ULT_POWER = { snip: [0.45, 2.6], rig: [0.28, 1.6], von: [0.17, 1] };
+
+function lightUlt(sim) {
+  const p = sim.player;
+  p.ultLit = ULT_LIT_SECONDS;
+  if (p.encore >= p.maxEncore && !(p.ultHold > 0)) sim.j.floatText(p.x, p.y - 40, 'R IS LIT!', '#ffffff', 1.1, { kind: 'word' });
+}
+
+// Called as R is cast: fixes how hard this one hits.
+export function castUlt(sim) {
+  const p = sim.player;
+  const lit = p.ultLit > 0;
+  p.ultMult = ULT_POWER[sim.getActivePersona().id][lit ? 1 : 0];
+  p.ultLit = 0;
+  if (lit) comboName(sim, p.x, p.y, 'SHOWSTOPPER!', '#ffffff');
+}
+
+// Ultimate damage is scaled hit by hit, carrying fractions so small hits still add up right.
+export function ultDamage(sim, e, dmg) {
+  e.ultCarry = (e.ultCarry || 0) + dmg * (sim.player.ultMult ?? 1);
+  const out = Math.floor(e.ultCarry);
+  e.ultCarry -= out;
+  return out;
+}
 const LODGE_SECONDS = 2.4;
 const LOAD_RADIUS = 44;
 const HOUSE_RADIUS = 72;
@@ -57,6 +83,7 @@ export function tryRicochet(sim, pin) {
   }
   sim.slugs.splice(sim.slugs.indexOf(hit), 1);
   comboName(sim, pin.x, pin.y, 'RICOCHET!', '#ffcb47');
+  lightUlt(sim);
   sim.registerPayoff('ricochet', 'snip');
   return true;
 }
@@ -83,6 +110,7 @@ export function dashThroughLodged(sim) {
     sim.slugs.splice(i, 1);
     spray(sim, s.x, s.y, 8, 7);
     comboName(sim, s.x, s.y, 'CONFETTI!', '#ff3d9a');
+    lightUlt(sim);
     sim.registerPayoff('confetti', 'snip');
   }
 }

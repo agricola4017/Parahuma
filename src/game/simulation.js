@@ -33,7 +33,7 @@ import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodg
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
 import { showdown, startDeck, updateDeck } from './deck.js';
-import { dashThroughLodged, lodge, onMineBlast, shrapnelHitsMine, tryRicochet } from './combos.js';
+import { castUlt, dashThroughLodged, lodge, onMineBlast, shrapnelHitsMine, tryRicochet, ultDamage } from './combos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
@@ -581,7 +581,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
-    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; this.threadPoints = [];
+    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -1052,7 +1052,7 @@ export class GameSimulation {
       if (d > 76 + e.r) continue;
       const oa = angleBetween(p.x, p.y, e.x, e.y);
       this.damageEnemy(e, 32, Math.cos(oa) * 220, Math.sin(oa) * 220, {
-        col: '#ffcb47', crit: true, thrown: true, stun: 0.6, dmgClass: 'payoff', payoff: 'barrage', poise: 30, tearPage: true, srcX: p.x, srcY: p.y
+        ult: true, col: '#ffcb47', crit: true, thrown: true, stun: 0.6, dmgClass: 'payoff', payoff: 'barrage', poise: 30, tearPage: true, srcX: p.x, srcY: p.y
       });
     }
     for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.06);
@@ -1438,6 +1438,7 @@ export class GameSimulation {
     }
 
     if (!(e.ghostHp > e.hp) || this.comboTimer <= 0) e.ghostHp = e.hp;
+    if (opts.ult) finalDmg = ultDamage(this, e, finalDmg);
     const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
     if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
     if (this.comboTimer <= 0) { e.comboDmg = 0; e.comboHits = 0; }
@@ -3101,6 +3102,7 @@ export class GameSimulation {
     }
     const per = this.getActivePersona();
     if (!this.tryUseEncore()) return;
+    castUlt(this);
     const wk = this.consumeWallKickMomentum();
     const bonus = this.consumeUnhingedBonus() + (wk.active ? Math.round(6 * (wk.mult - 1) * 3) : 0);
     if (wk.active) this.j.addRing(p.x, p.y, 44, '#ffcb47', 0.34);
@@ -3403,7 +3405,7 @@ export class GameSimulation {
             const sb = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
             if (sb > 0) this.registerPayoff('shatter', 'snip');
             this.damageEnemy(e, (PERSONAS.von.spells.r.dmg || 6) + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
-              col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
+              ult: true, col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
               dmgClass: 'payoff', payoff: sb > 0 ? 'shatter' : 'barrage',
               poise: sb >= 14 ? 20 : 6, tearPage: sb >= 14, srcX: p.x, srcY: p.y
             });
@@ -4114,6 +4116,7 @@ export class GameSimulation {
     const pl = this.player;
     if (pl.deck > 0 || pl.pattern > 0 || pl.barrageTicks > 0) { pl.ultHold = ULT_COOLDOWN; pl.encore = 0; }
     else if (pl.ultHold > 0) pl.ultHold -= dt;
+    if (pl.ultLit > 0) pl.ultLit -= dt;
     this._trickShots(dt);
 
     // Update SLUG projectiles (with Double Booking bounce & hit-only payoff crediting!)
@@ -4231,7 +4234,7 @@ export class GameSimulation {
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
                 own: !!proj.aimed && !proj.boosted && !proj.preGuard,
-                col: proj.col, crit: proj.boosted || edge || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
+                ult: !!proj.ult, col: proj.col, crit: proj.boosted || edge || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
