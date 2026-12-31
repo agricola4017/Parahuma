@@ -3194,8 +3194,8 @@ export class GameSimulation {
         }
       }
       // Fixed: never yank enemies outside Garrote range! Leaves taut slice wire!
-      const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
-      const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
+      const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 114, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
+      const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 114, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
       const wire = this.hasComboUnlocked('clothesline') ? CLOTHESLINE_WIRE : 1.0;
       this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: wire, max: wire, activeWire: true, sliceIds: new Set() });
       if (getRelicLevel(this.run.relics, 'return_stitch') >= 2) {
