@@ -112,12 +112,12 @@ export function makeEnemy(kind, x, y) {
   const defs = {
     dummy: { hp: 999, r: 8, speed: 0, cd: 999 },
     turretDummy: { hp: 999, r: 8, speed: 0, cd: 1.5 },
-    imp: { hp: 20, r: 6.5, speed: 34, cd: 1.05 + Math.random() * 0.5 },
-    understudy: { hp: 12, r: 6.5, speed: 36, cd: 1.15 + Math.random() * 0.4 },
-    ticketTaker: { hp: 12, r: 6.5, speed: 38, cd: 1.0 + Math.random() * 0.4 },
+    imp: { hp: 36, r: 6.5, speed: 34, cd: 1.05 + Math.random() * 0.5 },
+    understudy: { hp: 28, r: 6.5, speed: 36, cd: 1.15 + Math.random() * 0.4 },
+    ticketTaker: { hp: 28, r: 6.5, speed: 38, cd: 1.0 + Math.random() * 0.4 },
     cueDouble: { hp: 1, r: 10, speed: 0, cd: 999 },
-    heckler: { hp: 22, r: 7, speed: 20, cd: 1.15 + Math.random() * 0.45 },
-    turret: { hp: 18, r: 6.5, speed: 18, cd: 1.2 + Math.random() * 0.5 },
+    heckler: { hp: 44, r: 7, speed: 20, cd: 1.15 + Math.random() * 0.45 },
+    turret: { hp: 34, r: 6.5, speed: 18, cd: 1.2 + Math.random() * 0.5 },
     usher: {
       hp: 48, r: 8.5, speed: 22, cd: 1.35 + Math.random() * 0.4,
       isElite: true, maxPoise: 50, hasShield: true, shieldArc: 1.05, turnRate: (100 * Math.PI) / 180, kbMult: 0.45
@@ -130,8 +130,8 @@ export function makeEnemy(kind, x, y) {
       hp: 70, r: 8.5, speed: 20, cd: 1.55 + Math.random() * 0.5,
       isElite: true, maxPoise: 60, kbMult: 0.45
     },
-    clerk: { hp: 36, r: 6.5, speed: 62, cd: 0.6, isClerk: true },
-    curtainPuller: { hp: 52, r: 7.5, speed: 18, cd: 1.4, isPuller: true },
+    clerk: { hp: 56, r: 6.5, speed: 62, cd: 0.6, isClerk: true },
+    curtainPuller: { hp: 72, r: 7.5, speed: 18, cd: 1.4, isPuller: true },
     choreographer: {
       hp: 82, r: 8, speed: 40, cd: 1.2,
       isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
