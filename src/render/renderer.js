@@ -2452,7 +2452,7 @@ export class GameRenderer {
       const slotKeys = ['q', 'w', 'e'];
       for (let s = 0; s < 3; s++) {
         const sk = slotKeys[s];
-        const tickCol = !isSlotUnlocked(sim.prog, sk) ? '#1e1620' : (sc[sk] <= 0 ? tab.accent : '#382a3b');
+        const tickCol = !isSlotUnlocked(sim.prog, sk, key) ? '#1e1620' : (sc[sk] <= 0 ? tab.accent : '#382a3b');
         pxRect(ctx, tx + 5 + s * 18, 30, 14, 2, tickCol);
       }
     });
@@ -2672,7 +2672,7 @@ export class GameRenderer {
       const sy = RND_HUD_H - 31;
       const sw = 114;
       const sh = 25;
-      const unlocked = isSlotUnlocked(sim.prog, sk);
+      const unlocked = isSlotUnlocked(sim.prog, sk, per.id);
       pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
       if (!unlocked) {
         pxStrokeRect(ctx, sx, sy, sw, sh, '#312333');
@@ -2763,8 +2763,8 @@ export class GameRenderer {
     // Start control hint strip
     if (!sim.started && !sim.dead && !sim.bossVictory) {
       const hintParts = ['WASD Move', 'LMB Attack'];
-      if (isSlotUnlocked(sim.prog, 'e')) hintParts.push('RMB/Q/E Spells');
-      else if (isSlotUnlocked(sim.prog, 'w')) hintParts.push('RMB/Q Spells');
+      if (isSlotUnlocked(sim.prog, 'e', per.id)) hintParts.push('RMB/Q/E Spells');
+      else if (isSlotUnlocked(sim.prog, 'w', per.id)) hintParts.push('RMB/Q Spells');
       else if (isSlotUnlocked(sim.prog, 'q')) hintParts.push('RMB Spell');
       if (isSlotUnlocked(sim.prog, 'r')) hintParts.push('R Encore');
       hintParts.push('F/1-3 Shift', 'Space Dash');

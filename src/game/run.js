@@ -1,4 +1,4 @@
-import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
+import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices, rollSpellCard } from './relics.js';
 import {
   PERSONA_LORE,
   makeBonusUnlockRibbon,
@@ -64,16 +64,17 @@ export function makeFootworkModal(runState, nextStep = 'scene_2_3') {
 
 export function makeForkModal(runState, prog, act) {
   if (act === 2) {
+    const spell = rollSpellCard(prog);
     const fw = rollFootworkChoices(runState.relics);
     const quick = fw.find((c) => c && c.id === 'quick_change');
     const stage = fw.find((c) => c && c.id === 'stage_left');
     const foundryRelic = (quick && stage) ? quick : (fw[0] || null);
-    const flyRelic = (quick && stage) ? stage : (fw[1] || fw[0] || null);
+    const flyRelic = spell || ((quick && stage) ? stage : (fw[1] || fw[0] || null));
     return {
       kind: 'fork',
       act: 2,
       title: 'PICK NEXT DOOR — SCENE 2-2',
-      sub: 'Choose your next room & Footwork step. The other door returns as Tech Rehearsal.',
+      sub: 'Choose your next room & reward. The other door returns as Tech Rehearsal.',
       doors: [
         {
           roomId: 'propFoundry',
@@ -96,8 +97,7 @@ export function makeForkModal(runState, prog, act) {
           relicChoice: flyRelic
         }
       ],
-      nextSceneIndex: 1,
-      bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.e)) ? null : makeBonusUnlockRibbon(prog, 'e')
+      nextSceneIndex: 1
     };
   }
 
@@ -137,7 +137,7 @@ export function makeForkModal(runState, prog, act) {
 }
 
 export function makeIntermissionModal(runState, prog = null) {
-  const bridges = rollBridgeChoices(runState.relics);
+  const bridges = rollBridgeChoices(runState.relics, prog);
   const b1 = bridges[0] || null;
   const b2 = bridges[1] || b1;
   const hijack = (prog && !prog.fullKit && prog.hijackPersona && (!prog.personas || !prog.personas[prog.hijackPersona]))
@@ -177,7 +177,7 @@ export function makeIntermissionModal(runState, prog = null) {
   let newRelic = null;
   if (!hasLv1) {
     const after = hijack ? { ...prog, personas: { ...prog.personas, [hijack.personaId]: true } } : prog;
-    newRelic = rollRelicChoices(runState.relics, false, { prog: after })
+    newRelic = rollRelicChoices(runState.relics, false, { prog: after, noSpells: true })
       .find((c) => c && !c.isFallback && !c.isRecast && !c.isUpgrade) || null;
   }
   if (b1 && b1.def && (hasLv1 || newRelic)) {
@@ -198,9 +198,9 @@ export function makeIntermissionModal(runState, prog = null) {
   return {
     kind: 'intermission',
     title: 'INTERMISSION — ACT 1 CLEARED',
-    sub: hijack
-      ? `${hijack.name} joins. Full heal and +1 max heart. Pick 1 deal.`
-      : 'Full heal and +1 max heart. Pick 1 deal.',
+    sub: (hijack ? `${hijack.name} joins. ` : '') +
+      (prog && !prog.fullKit ? 'R finishers unlocked. ' : '') +
+      'Full heal and +1 max heart. Pick 1 deal.',
     nextStep: 'act2_start',
     hijack,
     deals
@@ -248,6 +248,7 @@ export function getPostClearModal(runState, prog = null) {
         title,
         choices: rollRelicChoices(runState.relics, true, {
           preferPairs: hijackPairs,
+          favour: hijackId,
           allowRecast: true,
           maxChoices: 2,
           prog
@@ -262,8 +263,7 @@ export function getPostClearModal(runState, prog = null) {
         title: 'TECH REHEARSAL CLEARED — PICK 1 OF 2 (+1 HEART)',
         choices: rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog }),
         nextStep: 'scene_2_4',
-        healOnClose: true,
-        bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.r)) ? null : makeBonusUnlockRibbon(prog, 'r')
+        healOnClose: true
       };
     }
     return null;
@@ -277,11 +277,10 @@ export function getPostClearModal(runState, prog = null) {
     const roomName = (runState.pickedForkRoom === 'cloakroom') ? 'CLOAKROOM' : 'ORCHESTRA PIT';
     return {
       kind: 'relic',
-      title: `${roomName} CLEARED — PICK 1 OF 2 HOUSE RULES`,
+      title: `${roomName} CLEARED — PICK 1 REWARD`,
       choices: rollRelicChoices(runState.relics, false, { allowRecast: true, maxChoices: 2, prog }),
       nextStep: 'scene_1_3',
-      healOnClose: false,
-      bonusUnlock: (!prog || prog.fullKit || (prog.slots && prog.slots.w)) ? null : makeBonusUnlockRibbon(prog, 'w')
+      healOnClose: false
     };
   }
   if (idx === 2) {

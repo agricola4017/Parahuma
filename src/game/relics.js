@@ -1,7 +1,7 @@
 // 3-Persona-Pair Levelled Relics ("House Rules") + Footwork Relics
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
-import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progression.js';
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked, saveProgression } from './progression.js';
 
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
 export const DRAFT_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight'];
@@ -105,7 +105,7 @@ export const RELICS = {
     diagram: 'return_stitch',
     triggerTag: 'CARVE UPGRADE',
     unlocksCombo: 'carve',
-    requires: { personas: ['snip', 'von'] },
+    requires: { personas: ['snip', 'von'], spells: ['snip.w'] },
     accent: '#ff3d9a',
     desc1: '[3:VON] Pin lances stick in walls.',
     desc2: '[1:SNIP] [K:Q] reels them back to you.'
@@ -165,7 +165,7 @@ export const RELICS = {
     diagram: 'high_roller',
     triggerTag: 'DICE',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], slots: ['w'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#dfa43a',
     desc1: 'Punch a [2:RIG] die to launch it far.',
     desc2: 'Jackpot bullets fly back to [3:VON].'
@@ -180,7 +180,7 @@ export const RELICS = {
     diagram: 'table_flip',
     triggerTag: 'DECREE UPGRADE',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], slots: ['w'] },
+    requires: { personas: ['rig', 'von'], spells: ['von.w'] },
     accent: '#5ee0a8',
     desc1: '[3:VON] [K:Q] flings [2:RIG] mines outward.',
     desc2: 'Flung mines carry a foe with them.'
@@ -210,7 +210,7 @@ export const RELICS = {
     diagram: 'split_pot',
     triggerTag: 'DICE',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig'], slots: ['w'] },
+    requires: { personas: ['snip', 'rig'], spells: ['rig.w'] },
     accent: '#ff3d9a',
     desc1: 'Slash a [2:RIG] die to split it in two.',
     desc2: 'Split dice start at 4 or higher.'
@@ -355,7 +355,7 @@ export const RELICS = {
     diagram: 'side_bet',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: {},
+    requires: { spells: ['rig.w'] },
     accent: '#ffcb47',
     desc1: '[2:RIG] shots bounced off a Pin can set off dice.',
     desc2: ''
@@ -402,7 +402,7 @@ export const RELICS = {
     diagram: 'all_in_punch',
     triggerTag: 'STAKE UPGRADE',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], slots: ['e'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.e'] },
     accent: '#ffcb47',
     desc1: 'Punch a staked bullet to win the bet at once.',
     desc2: 'Winnings fly where you punched.'
@@ -432,7 +432,7 @@ export const RELICS = {
     diagram: 'loaded_odds',
     triggerTag: 'RIG SOLOIST',
     unlocksCombo: null,
-    requires: { personas: ['rig'], slots: ['w'] },
+    requires: { personas: ['rig'], spells: ['rig.w'] },
     accent: '#5ee0a8',
     desc1: 'Stop a die on 5 or 6 to get it back sooner.',
     desc2: 'Press [K:Q] again to crack it: fires 2 shots.'
@@ -507,7 +507,7 @@ export const RELICS = {
     diagram: 'heavy_crown',
     triggerTag: 'VON ABILITY',
     unlocksCombo: null,
-    requires: { personas: ['von'] },
+    requires: { personas: ['von'], spells: ['von.w'] },
     accent: '#dfa43a',
     desc1: '[3:VON] [K:RMB] and [K:Q] reach farther.',
     desc2: 'Both hit harder.'
@@ -580,10 +580,9 @@ function RLC_isRelicAllowed(def, prog) {
       if (!isPersonaUnlocked(prog, req.personas[i])) return false;
     }
   }
-  if (req.slots) {
-    for (let i = 0; i < req.slots.length; i++) {
-      if (!isSlotUnlocked(prog, req.slots[i])) return false;
-    }
+  for (const spell of req.spells || []) {
+    const [pid, slot] = spell.split('.');
+    if (!isSlotUnlocked(prog, slot, pid)) return false;
   }
   return true;
 }
@@ -674,7 +673,7 @@ export function upgradeFirstLv1Relic(state, prog = null) {
   return { upgraded: false };
 }
 
-export function rollBridgeChoices(state) {
+export function rollBridgeChoices(state, prog = null) {
   const slots = (state && state.slots) || {};
   const counts = Object.create(null);
   for (let i = 0; i < RELIC_PAIRS.length; i++) {
@@ -689,6 +688,7 @@ export function rollBridgeChoices(state) {
   const others = [];
   for (let i = 0; i < BRIDGE_IDS.length; i++) {
     const id = BRIDGE_IDS[i];
+    if (!RLC_isRelicAllowed(RELICS[id], prog)) continue;
     const sp = RELICS[id].sharedPersona;
     if ((counts[sp] || 0) >= 2) preferred.push(id);
     else others.push(id);
@@ -713,7 +713,63 @@ function RLC_replaceNonBias(choices, card, biasPair, maxChoices = 2) {
   choices[choices.length - 1] = card;
 }
 
+// The new buttons a draft can teach: each persona's Q and E.
+const SPELL_CARDS = {
+  snip: {
+    w: ['Silk Garrote', 'impale', 'New: SNIP hooks foes', 'Hook a foe and pull them in. Breaks front shields.'],
+    e: ['Cross-Stitch', 'unlock_e', 'New: SNIP dashes through', 'Dash through a foe, then snap back.']
+  },
+  rig: {
+    w: ['Loaded Dice', 'jackpot', 'New: RIG throws dice', 'Throw a die; press again to set the roll.'],
+    e: ['Double or Nothing', 'unlock_e', 'New: RIG bets bullets', 'Bet your floating bullets. Stay unhit and they double and seek.']
+  },
+  von: {
+    w: ['Royal Decree', 'table_flip', 'New: VON slams', 'Leap to your cursor and slam. Vents Heat.'],
+    e: ['Dismissed', 'unlock_e', 'New: VON throws', 'Grab and throw a foe, or your gauntlet.']
+  }
+};
+const SPELL_ACCENT = { snip: '#ff3d9a', rig: '#5ee0a8', von: '#dfa43a' };
+const SPELL_NUM = { snip: 1, rig: 2, von: 3 };
+
+// A spell not yet learned by anyone on stage, or null. `favour` is the newest persona.
+export function rollSpellCard(prog, favour = null) {
+  if (!prog || prog.fullKit) return null;
+  let open = [];
+  for (const pid of Object.keys(SPELL_CARDS)) {
+    if (!isPersonaUnlocked(prog, pid)) continue;
+    for (const slot of ['w', 'e']) if (!isSlotUnlocked(prog, slot, pid)) open.push([pid, slot]);
+  }
+  if (favour && open.some(([pid]) => pid === favour)) open = open.filter(([pid]) => pid === favour);
+  if (!open.length) return null;
+  const [pid, slot] = open[Math.floor(Math.random() * open.length)];
+  const [name, diagram, sign, desc] = SPELL_CARDS[pid][slot];
+  const id = `spell:${pid}:${slot}`;
+  const def = {
+    id, name, diagram, sign, accent: SPELL_ACCENT[pid], triggerTag: 'NEW SPELL',
+    desc1: `[${SPELL_NUM[pid]}:${pid.toUpperCase()}] [K:${slot === 'w' ? 'Q' : 'E'}]: ${desc}`
+  };
+  return { id, pair: pid, slot: 'spell', level: 1, isUpgrade: false, isSpell: true, unlocksCombo: null, def };
+}
+
+export function learnSpell(prog, cardId) {
+  const [kind, pid, slot] = String(cardId).split(':');
+  if (kind !== 'spell' || !prog || !prog.spells || !prog.spells[pid]) return false;
+  prog.spells[pid][slot] = true;
+  saveProgression(prog);
+  return true;
+}
+
+// While there are spells to learn, a draft is one new button against one stronger one.
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
+  const picks = rollRelicOnly(state, preferUpgrade, opts);
+  const spell = opts.noSpells ? null : rollSpellCard(opts.prog, opts.favour);
+  if (!spell) return picks;
+  const real = picks.filter((c) => !c.isFallback);
+  const keep = real.length ? real[Math.floor(Math.random() * real.length)] : picks[0];
+  return [keep, spell];
+}
+
+function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
   const maxChoices = Math.max(1, (opts && opts.maxChoices) || 2);
   const biasPair = opts && opts.biasPair && DRAFT_SLOTS.includes(opts.biasPair) ? opts.biasPair : null;
   const preferPairs = opts && Array.isArray(opts.preferPairs)

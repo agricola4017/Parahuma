@@ -202,11 +202,11 @@ function bootParaphrenia() {
     btnSfx.textContent = sfx.enabled ? 'SFX: ON' : 'SFX: OFF';
     btnSfx.classList.toggle('on', sfx.enabled);
 
-    const hasW = isSlotUnlocked(sim.prog, 'w');
-    const hasE = isSlotUnlocked(sim.prog, 'e');
+    const hasW = isSlotUnlocked(sim.prog, 'w', per.id);
+    const hasE = isSlotUnlocked(sim.prog, 'e', per.id);
     const hasR = isSlotUnlocked(sim.prog, 'r');
     const hasCtr = isCounterUnlocked(sim.prog);
-    const spellKeys = hasE ? 'RMB/Q/E' : (hasW ? 'RMB/Q' : 'RMB');
+    const spellKeys = ['RMB', hasW && 'Q', hasE && 'E'].filter(Boolean).join('/');
     let html =
       `<span><kbd>WASD</kbd> Move</span>` +
       `<span><kbd>LMB</kbd> ${per.primary.name}${per.id === 'snip' ? ' (hold to charge)' : ''}</span>` +
@@ -774,8 +774,8 @@ function bootParaphrenia() {
         [
           ['LMB', per.primary.name, true],
           ['RMB', per.spells.q.name, isSlotUnlocked(prog, 'q')],
-          ['Q', per.spells.w.name, isSlotUnlocked(prog, 'w')],
-          ['E', per.spells.e.name, isSlotUnlocked(prog, 'e')],
+          ['Q', per.spells.w.name, isSlotUnlocked(prog, 'w', pid)],
+          ['E', per.spells.e.name, isSlotUnlocked(prog, 'e', pid)],
           ['R', per.spells.r.name, isSlotUnlocked(prog, 'r')]
         ].forEach(([key, name, has]) => {
           const num = PERSONA_ORDER.indexOf(pid) + 1;
@@ -1206,7 +1206,7 @@ function bootParaphrenia() {
         ? `5th Bridge Slot: links cross-persona payoffs. Click or press ${pickRange}.`
         : (isFootwork
           ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
-          : `Max 1 relic per slot, up to Lv.2. Click or press ${pickRange}.`));
+          : `A new spell, or a stronger relic. Click or press ${pickRange}.`));
       renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');

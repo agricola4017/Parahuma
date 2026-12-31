@@ -20,9 +20,9 @@ export const PERSONA_LORE = {
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
     lmbDesc: 'Hold to charge: a full cut turns red and violet bullets.',
-    rmbQName: '[1:SNIP] [K:RMB] Pin Cushion & [K:Q] Garrote',
+    rmbQName: '[1:SNIP] [K:RMB] Pin Cushion',
     rmbQDiagram: 'impale',
-    rmbQDesc: 'Pins to punch or shoot. The hook breaks guards.'
+    rmbQDesc: 'Pins to punch or shoot.'
   },
   rig: {
     id: 'rig',
@@ -41,9 +41,9 @@ export const PERSONA_LORE = {
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
     lmbDesc: 'Deal slugs, then punch or slice.',
-    rmbQName: '[2:RIG] [K:RMB] House Chips & [K:Q] Dice',
+    rmbQName: '[2:RIG] [K:RMB] House Chips',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Mines and dice land at your cursor. Punch them to blow up.'
+    rmbQDesc: 'Mines land at your cursor. Punch them to blow up.'
   },
   von: {
     id: 'von',
@@ -62,9 +62,9 @@ export const PERSONA_LORE = {
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
     lmbDesc: 'Punches bullets, Pins and mines.',
-    rmbQName: '[3:VON] [K:RMB] Clap & Crush & [K:Q] Decree',
+    rmbQName: '[3:VON] [K:RMB] Clap & Crush',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Clap sweeps foes into a Clash; Decree leaps and splits the stage.'
+    rmbQDesc: 'Clap sweeps foes into a Clash.'
   }
 };
 
@@ -356,6 +356,8 @@ export function makeProgression(fullKit = false, lockedOverride = null) {
     startingPersonas,
     hijackPersona: locked,
     slots: { q: true, w: !!fullKit, e: !!fullKit, r: !!fullKit },
+    // Q and E are learned per persona, from the draft
+    spells: Object.fromEntries(PRG_ALL_PERSONAS.map((id) => [id, { w: !!fullKit, e: !!fullKit }])),
     counter: !!fullKit,
     discovered: mem.discovered,
     mutedCombos: mem.mutedCombos,
@@ -381,6 +383,7 @@ export function makeProgression(fullKit = false, lockedOverride = null) {
             prog.slots.r = !!saved.slots.r;
           }
           prog.counter = !!saved.counter;
+          if (saved.spells) for (const id of PRG_ALL_PERSONAS) Object.assign(prog.spells[id], saved.spells[id]);
           if (Array.isArray(saved.discovered)) {
             prog.discovered = new Set(saved.discovered.filter((k) => !!COMBO_CODEX[k]));
           }
@@ -400,6 +403,7 @@ export function saveProgression(prog) {
     localStorage.setItem(PRG_STORE_KEY, JSON.stringify({
       personas: prog.personas,
       slots: prog.slots,
+      spells: prog.spells,
       counter: prog.counter,
       discovered: Array.from(prog.discovered)
     }));
@@ -412,8 +416,14 @@ export function isPersonaUnlocked(prog, pid) {
   return !prog || prog.fullKit || !!(prog.personas && prog.personas[pid]);
 }
 
-export function isSlotUnlocked(prog, slotKey) {
-  return !prog || prog.fullKit || !!(prog.slots && prog.slots[slotKey]);
+// Q ('w') and E belong to a persona; with none named, asks whether anyone has one.
+export function isSlotUnlocked(prog, slotKey, personaId = null) {
+  if (!prog || prog.fullKit) return true;
+  if (slotKey === 'w' || slotKey === 'e') {
+    const ids = personaId ? [personaId] : PRG_ALL_PERSONAS;
+    return ids.some((id) => !!(prog.spells && prog.spells[id] && prog.spells[id][slotKey]));
+  }
+  return !!(prog.slots && prog.slots[slotKey]);
 }
 
 export function isCounterUnlocked(prog) {

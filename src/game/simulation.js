@@ -16,7 +16,7 @@ import {
   updateLordPanning
 } from './boss.js';
 import { foeName } from './tips.js';
-import { applyRelicChoice, getRelicLevel, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
+import { applyRelicChoice, getRelicLevel, learnSpell, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
 import { getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
 import {
   applyBonusUnlock, unlockHijackPersona,
@@ -333,7 +333,7 @@ export class GameSimulation {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
         this.player.encore = clampVal(this.player.encore + 50, 0, this.player.maxEncore);
       } else {
-        applyRelicChoice(this.run.relics, relic.id, { recast: !!relic.isRecast });
+        this._takeCard(relic.id, { recast: !!relic.isRecast });
       }
       if (this.onRelicChange) this.onRelicChange();
     }
@@ -344,7 +344,16 @@ export class GameSimulation {
     this.enterRoom(cfg.roomId, cfg);
   }
 
+  _takeCard(id, opts) {
+    if (!learnSpell(this.prog, id)) applyRelicChoice(this.run.relics, id, opts);
+  }
+
   _setPendingModal(modal) {
+    // the finishers arrive with the first boss down
+    if (modal && modal.kind === 'intermission' && this.prog && !this.prog.slots.r) {
+      this.prog.slots.r = true;
+      saveProgression(this.prog);
+    }
     if (modal && modal.kind === 'fork') {
       this.forkDoors = modal.doors;
       this.forkScene = modal.nextSceneIndex ?? 1;
@@ -619,7 +628,7 @@ export class GameSimulation {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
       this.player.encore = clampVal(this.player.encore + 50, 0, this.player.maxEncore);
     } else {
-      applyRelicChoice(this.run.relics, relicId, opts);
+      this._takeCard(relicId, opts);
     }
     if (m.healAmount) this.player.hp = Math.min(this.player.maxHp, this.player.hp + m.healAmount);
     else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
@@ -2835,7 +2844,7 @@ export class GameSimulation {
 
   doSpellW(aim) {
     const p = this.player;
-    if (!isSlotUnlocked(this.prog, 'w')) {
+    if (!isSlotUnlocked(this.prog, 'w', this.getActivePersona().id)) {
       this.j.floatText(p.x, p.y - 19, 'LOCKED', '#9c8899', 0.42, { kind: 'word' });
       this.sfx.whiff();
       return;
@@ -2942,7 +2951,7 @@ export class GameSimulation {
 
   doSpellE(aim) {
     const p = this.player;
-    if (!isSlotUnlocked(this.prog, 'e')) {
+    if (!isSlotUnlocked(this.prog, 'e', this.getActivePersona().id)) {
       this.j.floatText(p.x, p.y - 19, 'LOCKED', '#9c8899', 0.42, { kind: 'word' });
       this.sfx.whiff();
       return;
