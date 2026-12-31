@@ -7,7 +7,7 @@ import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
-import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
+import { ARENA, HUD_BAND, WORLD_H, WORLD_W } from '../game/world.js';
 import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
@@ -34,7 +34,7 @@ const SLASH_PIVOT_X = {
 
 const RND_SCALE = 2;
 const RND_HUD_W = WORLD_W * RND_SCALE;
-const RND_HUD_H = WORLD_H * RND_SCALE;
+const RND_HUD_H = (WORLD_H + HUD_BAND) * RND_SCALE;
 const RND_HUD_FONT = 'ui-monospace, Consolas, "Courier New", monospace';
 
 function rndHudText(ctx, str, x, y, fill = '#f2e5c6', size = 10, align = 'left', outline = '#0b0710') {
@@ -244,6 +244,8 @@ export class GameRenderer {
     // Unshaken native 640x384 floats & HUD drawn AFTER ctx.restore()!
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
+    pxRect(ctx, 0, WORLD_H * RND_SCALE, RND_HUD_W, HUD_BAND * RND_SCALE, PAL.ink);
+    pxRect(ctx, 0, WORLD_H * RND_SCALE, RND_HUD_W, 2, '#3a2335');
     this._drawComboDamage(ctx, sim);
     this._drawFloatsHiRes(ctx, juice, sim);
     this._drawHitFlash(ctx, sim);
@@ -2675,7 +2677,7 @@ export class GameRenderer {
       const jy = bark.glitch ? Math.round(Math.cos(sim.time * 52) * 1.4) : 0;
       const bw = rndHudTextWidth(ctx, bark.text, 10) + 18;
       const bx = 8 + jx;
-      const by = 64 + jy;
+      const by = RND_HUD_H - 56 + jy;
       pxRect(ctx, bx + 18, by - 6, 8, 6, bark.accent);
       pxRect(ctx, bx + 20, by - 4, 4, 6, PAL.hudBg);
       pxRect(ctx, bx, by, bw, 20, PAL.hudBg);
@@ -3067,9 +3069,9 @@ export class GameRenderer {
       const hint = hintParts.join(' · ');
       const hintW = rndHudTextWidth(ctx, hint, 10) + 24;
       const hintX = Math.round(RND_HUD_W / 2 - hintW / 2);
-      pxRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.ink);
-      pxStrokeRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.brass);
-      rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 54, PAL.brassLight, 10, 'center', null);
+      pxRect(ctx, hintX, RND_HUD_H - 58, hintW, 22, PAL.ink);
+      pxStrokeRect(ctx, hintX, RND_HUD_H - 58, hintW, 22, PAL.brass);
+      rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 52, PAL.brassLight, 10, 'center', null);
     }
 
     // Hi-res Wave Spawn countdown labels above active trapdoors

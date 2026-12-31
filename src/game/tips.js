@@ -1,7 +1,8 @@
 // Run-end coaching: how to beat whatever hurt you most, using only what you had unlocked.
 import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progression.js';
 
-// A tip is [text, ...needs]. Needs: persona ids, 'q' (the [Q] spells) or 'parry'.
+// A tip is [text, ...needs]. Needs: persona ids, 'q' (the [Q] spells) or 'parry'. A colour is not an
+// unlock: it marks a tip as being about that shot, so a death to another colour never shows it.
 const FOES = {
   usher: { name: 'BRASS USHER', why: 'The front rope shield blocks everything, and it turns to face you.', tips: [
     ['Break the shield from any side: drop a mine ([2:RIG] [K:RMB]), then punch it ([3:VON] [K:LMB]).', 'rig', 'von'],
@@ -54,13 +55,13 @@ const FOES = {
   ] },
   piano: { name: 'THE GRAND PIANO', why: 'Walls of notes, chords and a lunge.', tips: [
     ['The gap in each wall of notes moves one step the same way. Walk with it.'],
-    ['Violet notes: step around them, or cut with a full-charge [1:SNIP] swing.']
+    ['Violet notes: step around them, or cut with a full-charge [1:SNIP] swing.', 'violet', 'snip']
   ] },
   panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
     ['An overcharged mine blast tears pages: [2:RIG] [K:RMB], then [3:VON] [K:LMB].', 'rig', 'von'],
     ['Circle behind him with [K:Space] dash and hit where there is no paper.'],
     ['In Phase 2, vary your combos. Repeating one does half poise damage.'],
-    ['[K:Shift] his attacks to tear a page and leave him open.', 'parry']
+    ['[K:Shift] his swings to tear a page and leave him open.', 'parry']
   ] },
   misscue: { name: 'MISS CUE', why: 'She teleports: the lit X is where she goes next.', tips: [
     ['Put a [2:RIG] mine on the lit X. Arriving on it knocks her off book.', 'rig'],
@@ -98,17 +99,12 @@ export function getRunTips(run, prog) {
     if (!worst || taken[key] > taken[worst] || (taken[key] === taken[worst] && key === run.killerKey)) worst = key;
   }
   if (!worst) return null;
-  const has = (need) => {
-    if (need === 'parry') return isCounterUnlocked(prog);
-    if (need === 'q') return isSlotUnlocked(prog, 'w');
-    return isPersonaUnlocked(prog, need);
-  };
   const foe = FOES[worst];
   return {
     name: foe.name,
     why: foe.why,
     hearts: taken[worst],
-    tips: foe.tips.filter(([, ...needs]) => needs.every(has)).slice(0, 3).map(([text]) => text)
+    tips: foe.tips.filter(([, ...needs]) => needs.every((n) => canUse(n, prog))).slice(0, 3).map(([text]) => text)
   };
 }
 

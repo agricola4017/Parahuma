@@ -1,3 +1,5 @@
+// canvas below the floor, so the ability bar never covers the arena
+export const HUD_BAND = 20;
 export const WORLD_W = 500;
 export const WORLD_H = 300;
 

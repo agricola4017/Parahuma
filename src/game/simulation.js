@@ -2046,8 +2046,9 @@ export class GameSimulation {
       const type = via || (projectile ? shotType(projectile) : (foeKey ? (foeName(foeKey) || String(foeKey).toUpperCase()) : 'HAZARDS'));
       this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
       // a likeness for the run stats
-      const { motion, heavy, ghost, bomb, isCurtain, isSoloist } = projectile || {};
-      this.run.hitIcons[type] ||= via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
+      const { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } = projectile || {};
+      const likeness = via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
+      this.run.hitIcons[type] ||= likeness;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;

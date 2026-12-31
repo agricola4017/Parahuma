@@ -23,7 +23,7 @@ import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
 import { comboLesson, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
 import { RUN_STAGES } from './game/run.js';
-import { WORLD_H, WORLD_W } from './game/world.js';
+import { HUD_BAND, WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
 import { createSpriteBank } from './render/sprites.js';
@@ -132,7 +132,7 @@ function bootParaphrenia() {
   const sfx = new SoundFX();
   const juice = new JuiceSystem();
   const physics = new PhysicsEngine();
-  const input = new InputManager(canvas, WORLD_W, WORLD_H);
+  const input = new InputManager(canvas, WORLD_W, WORLD_H + HUD_BAND);
   const sprites = createSpriteBank();
   const sim = new GameSimulation(physics, juice, sfx, input);
   const renderer = new GameRenderer(canvas, sprites);
