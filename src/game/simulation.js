@@ -1212,6 +1212,12 @@ export class GameSimulation {
     return Math.max(1, Math.round(dmg * (1 - (1 - REFLECT_FLOOR) * full)));
   }
 
+  // [flame, hot core] for VON's current heat: amber cold, orange warm, blue at full ramp
+  vonFlame() {
+    const k = this.inFrenzy('von') ? 1 : this.player.heat;
+    return k >= 0.66 ? ['#3b8cff', '#aee6ff'] : k >= 0.35 ? ['#ff6a2a', '#ffcb47'] : ['#dfa43a', '#ffe3a0'];
+  }
+
   vonRamp() {
     const k = this.inFrenzy('von') ? 1 : clampVal(this.player.heat, 0, 1);
     return VON_RAMP[0] + (VON_RAMP[1] - VON_RAMP[0]) * k;
@@ -2945,7 +2951,13 @@ export class GameSimulation {
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
       p.vx += Math.cos(aim) * 20; p.vy += Math.sin(aim) * 20;
-      this.j.addSlash(p.x, p.y, aim, rad, spread, whiteHot ? '#fff0d2' : (mantleCount > 0 ? '#ff3d9a' : (haymaker ? '#ffcb47' : '#dfa43a')), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
+      const [flame, flameCore] = this.vonFlame();
+      this.j.addSlash(p.x, p.y, aim, rad, spread, whiteHot ? '#fff0d2' : (mantleCount > 0 ? '#ff3d9a' : flame), 0.19, false, mantleCount > 0 ? 'vonMantleFist' : 'vonFist', step === 1);
+      if (p.heat >= 0.66 || this.inFrenzy('von')) {
+        this.j.spark(p.x + Math.cos(aim) * rad * 0.8, p.y + Math.sin(aim) * rad * 0.8, flame, haymaker ? 14 : 7, haymaker ? 110 : 75, 0.3);
+        this.j.spark(p.x + Math.cos(aim) * rad * 0.8, p.y + Math.sin(aim) * rad * 0.8, flameCore, 4, 60, 0.22);
+        if (haymaker) this.j.addRing(p.x + Math.cos(aim) * rad * 0.8, p.y + Math.sin(aim) * rad * 0.8, 18, flame, 0.22);
+      }
       this.sfx.punch();
 
       for (let i = 0; i < this.enemies.length; i++) {
@@ -2971,7 +2983,7 @@ export class GameSimulation {
         }
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
           melee: true,
-          col: whiteHot ? '#fff0d2' : (didShatter ? '#ff3d9a' : '#dfa43a'),
+          col: whiteHot ? '#fff0d2' : (didShatter ? '#ff3d9a' : flame),
           crit: haymaker || didShatter || whiteHot, hitstop: didShatter || whiteHot, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
           dmgClass: didShatter ? 'payoff' : (haymaker ? 'spell' : 'basic'), // the haymaker counts on bosses

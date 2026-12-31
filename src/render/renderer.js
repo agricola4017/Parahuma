@@ -196,6 +196,7 @@ export class GameRenderer {
       draw: () => {
         this._drawNeedles(ctx, sim, 'mantleBack');
         this._drawPlayer(ctx, sim);
+        this._drawVonFlames(ctx, sim);
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
@@ -1798,7 +1799,7 @@ export class GameRenderer {
         const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.5 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
           ? '#fff0d2'
-          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47')));
+          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.85 && blink ? '#ffffff' : sim.vonFlame()[0])));
         pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
         pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
@@ -1808,6 +1809,28 @@ export class GameRenderer {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const hay = step === 2;
       arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);
+    }
+  }
+
+  _drawVonFlames(ctx, sim) {
+    const p = sim.player;
+    if (sim.dead || sim.getActivePersona().id !== 'von') return;
+    // his fists catch fire as the ramp climbs: amber, then orange, then blue
+    const heat = sim.inFrenzy('von') ? 1 : p.heat;
+    if (heat >= 0.15 && !p.overheated && !(sim.dyingTimer > 0)) {
+      const [outer, core] = sim.vonFlame();
+      const tall = 6 + Math.round(heat * 13);
+      for (const side of [-1, 1]) {
+        const fx = p.x + side * 11; // his two fists sit either side of him
+        const fy = p.y + 3;
+        for (let i = 0; i < tall; i++) {
+          const u = i / tall;
+          const w = Math.max(1, Math.round((1 - u) * (3 + heat * 6)));
+          const sway = Math.round(Math.sin(sim.time * 22 + i * 0.9 + side) * u * 2);
+          pxRect(ctx, fx - Math.floor(w / 2) + sway, fy - i, w, 1, u < 0.45 && w > 2 ? core : outer);
+          if (w > 3 && u < 0.3) pxRect(ctx, fx + sway, fy - i, 1, 1, '#ffffff');
+        }
+      }
     }
   }
 
@@ -2449,6 +2472,8 @@ export class GameRenderer {
         ctx.translate(Math.round(sl.x), Math.round(sl.y));
         ctx.rotate(sl.angle);
         if (sl.flipY) ctx.scale(1, -1);
+        // the fist art is painted orange: turn it blue when VON is running that hot
+        if (sl.col === '#3b8cff') ctx.filter = 'hue-rotate(195deg) saturate(1.4)';
         ctx.drawImage(f, -ox, -Math.round(f.height / 2));
         ctx.restore();
       } else {
