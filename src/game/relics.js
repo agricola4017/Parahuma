@@ -311,7 +311,7 @@ export const RELICS = {
     desc2: ''
   },
   lost_property: {
-    sign: 'Pin bounces keep the Pin',
+    sign: 'Bank shots hit harder',
     id: 'lost_property',
     pair: 'bridge',
     slot: 'bridge',
@@ -324,7 +324,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
     accent: '#ffcb47',
-    desc1: 'Bouncing shots off a Pin never uses it up.',
+    desc1: 'Bank shots hit much harder.',
     desc2: ''
   },
   standing_room: {
@@ -550,7 +550,7 @@ const BUFFS = {
   knife_fan: '[1:SNIP] CARVE', scatter_charge: 'BOOM', double_take: 'RICOCHET', loose_thread: '[1:SNIP] PINS', coat_check: '[1:SNIP] PINS',
   return_stitch: '[3:VON] PIN PUNCH', lined_coat: '[3:VON] BLADE SHIELD', double_booking: 'BOOST', weighted_die: 'LOADED BLAST', high_roller: '[2:RIG] DICE',
   table_flip: '[3:VON] [K:Q] SLAM', ticker_tape: 'CONFETTI', split_pot: '[2:RIG] DICE', powder_keg: 'SHRAPNEL BOMB', long_fuse: '[2:RIG] MINES',
-  quick_change: 'SWAPPING [K:F]', stage_left: 'WALL-KICKS [K:Space]', plus_one: 'PIN LANCES', trapdoor_clause: '[1:SNIP] PINS', lost_property: '[1:SNIP] PINS',
+  quick_change: 'SWAPPING [K:F]', stage_left: 'WALL-KICKS [K:Space]', plus_one: 'PIN LANCES', trapdoor_clause: '[1:SNIP] PINS', lost_property: 'BANK-SHOT',
   standing_room: 'HOUSE WINS', curtain_call: 'ENCORE [K:R]', refund_window: 'BOOM', paper_cut: 'SLICE', all_in_punch: '[2:RIG] [K:E] BET',
   sixth_chamber: '[2:RIG] GUN [K:LMB]', loaded_odds: '[2:RIG] DICE [K:Q]', white_hot: '[3:VON] PUNCH [K:LMB]', final_cut: '[1:SNIP] CHARGED CUT [K:LMB]',
   extra_pins: '[1:SNIP] PINS [K:RMB]', stacked_deck: '[2:RIG] MINES [K:RMB]', heavy_crown: '[3:VON] CLAP + SLAM', violet_encore: 'PARRY [K:Shift]',

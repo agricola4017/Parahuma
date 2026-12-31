@@ -302,7 +302,6 @@ export function makeNeedle(opts) {
     pierce: opts.pierce ?? 2,
     dmg: opts.dmg ?? 4,
     zipUsed: false,
-    ricochetCharges: opts.ricochetCharges ?? 2,
     shieldCharges: 1,
     fromLooseThread: !!opts.fromLooseThread,
     comped: !!opts.comped,

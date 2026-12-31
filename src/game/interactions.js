@@ -457,7 +457,6 @@ export class InteractionSystem {
           n.mode = 'prism';
           n.life = Math.max(n.life, 5.5);
           n.maxLife = 5.5;
-          n.ricochetCharges = 2;
           prismCount++;
         }
       } else {
@@ -486,28 +485,21 @@ export class InteractionSystem {
   // and snaps straight into a Chip-Mine (BANK-BOOM!) or enemy (BANK-SHOT!)
   triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onPayoff = null, relics = null) {
     const hopRange = 165;
-    const keepPins = getRelicLevel(relics, 'lost_property') >= 1;
+    const heavier = getRelicLevel(relics, 'lost_property') >= 1;
     const visited = new Set([hitNeedle.id]);
     const chain = [hitNeedle];
-    const spendPrism = (n) => {
-      if (keepPins) return; // Lost Property relic
-      n.ricochetCharges = Math.max(0, (n.ricochetCharges ?? 2) - 1);
-      if (n.ricochetCharges <= 0) n.life = 0;
-    };
-    spendPrism(hitNeedle);
 
     let cur = hitNeedle;
     for (let hop = 0; hop < 2; hop++) {
       let best = null;
       let bestD = hopRange;
       for (const n of allNeedles) {
-        if (n.mode !== 'prism' || visited.has(n.id) || (n.ricochetCharges ?? 1) <= 0 || n.life <= 0) continue;
+        if (n.mode !== 'prism' || visited.has(n.id) || n.life <= 0) continue;
         const d = distBetween(cur.x, cur.y, n.x, n.y);
         if (d < bestD) { bestD = d; best = n; }
       }
       if (!best) break;
       visited.add(best.id);
-      spendPrism(best);
       chain.push(best);
       cur = best;
     }
@@ -547,7 +539,7 @@ export class InteractionSystem {
       if (d < bestEnemyD) { bestEnemyD = d; bestEnemy = e; }
     }
     if (bestEnemy) {
-      const dmg = 12 + extraHops * 4;
+      const dmg = 12 + extraHops * 4 + (heavier ? 8 : 0); // Lost Property
       const a = angleBetween(end.x, end.y, bestEnemy.x, bestEnemy.y);
       this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.24);
       onDamageEnemy(bestEnemy, dmg, Math.cos(a) * 95, Math.sin(a) * 95, {

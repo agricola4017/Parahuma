@@ -1503,8 +1503,6 @@ export class GameRenderer {
         const f = sets.pin[Math.floor(sim.time * 8 + n.id) % sets.pin.length];
         pxEllipseRing(ctx, n.x, n.y, 10 + Math.round(Math.sin(sim.time * 7)), 8, PAL.mint, 2, Math.floor(sim.time * 10));
         ctx.drawImage(f, Math.round(n.x - f.width / 2), Math.round(n.y - f.height / 2));
-        const ch = n.ricochetCharges ?? 2;
-        for (let k = 0; k < ch; k++) pxRect(ctx, n.x - 3 + k * 4, n.y + 9, 2, 2, PAL.mintHi);
       } else {
         const f = sets.pin[Math.floor(sim.time * 10 + n.id) % sets.pin.length];
         if (!n.zipUsed) {
