@@ -267,23 +267,6 @@ function DGM_render(g, id, accent) {
       DGM_prism(g, 41, 19);
       DGM_enemy(g, 54, 10, true);
       break;
-    case 'house_edge':
-      DGM_beam(g, 8, 14, 24, 10, DGM_PAL.rig);
-      DGM_prism(g, 24, 10);
-      DGM_beam(g, 24, 10, 44, 10, DGM_PAL.gold);
-      DGM_enemy(g, 47, 10, true);
-      DGM_arrow(g, 47, 15, 47, 22, DGM_PAL.rig);
-      DGM_slug(g, 36, 22, DGM_PAL.rig, false);
-      break;
-    case 'marked_deck':
-      DGM_card(g, 11, 14, DGM_PAL.rig);
-      DGM_beam(g, 16, 14, 30, 8, DGM_PAL.rig);
-      DGM_prism(g, 30, 8);
-      DGM_enemy(g, 34, 20, false);
-      DGM_beam(g, 30, 8, 50, 14, DGM_PAL.gold);
-      DGM_enemy(g, 51, 14, true);
-      pxEllipseRing(g, 51, 14, 7, 7, DGM_PAL.rigHi, 2, 0);
-      break;
     case 'mantle':
       pxEllipseRing(g, 32, 14, 16, 9, DGM_PAL.snip, 2, 1);
       DGM_cloak(g, 32, 14, DGM_PAL.von);
@@ -376,15 +359,6 @@ function DGM_render(g, id, accent) {
       DGM_beam(g, 48, 13, 21, 21, DGM_PAL.rigHi);
       DGM_enemy(g, 17, 21, true);
       break;
-    case 'chain_letter':
-      DGM_blast(g, 14, 14, 7, DGM_PAL.red);
-      DGM_mine(g, 14, 14, true);
-      DGM_arrow(g, 21, 14, 27, 14, DGM_PAL.gold);
-      DGM_blast(g, 33, 14, 6, DGM_PAL.gold);
-      DGM_mine(g, 33, 14, true);
-      DGM_arrow(g, 39, 14, 46, 14, DGM_PAL.rig);
-      DGM_slug(g, 51, 14, DGM_PAL.rig, true);
-      break;
     case 'table_flip':
       pxEllipseRing(g, 32, 14, 8, 6, DGM_PAL.von, 0, 0);
       DGM_fist(g, 32, 14, DGM_PAL.von);
@@ -403,7 +377,7 @@ function DGM_render(g, id, accent) {
       break;
     case 'stage_left':
       DGM_wall(g, 5, 3, 7, 22);
-      DGM_arrow(g, 14, 14, 30, 14, DGM_PAL.parch);
+      DGM_fist(g, 22, 14, DGM_PAL.von);
       DGM_slug(g, 36, 8, DGM_PAL.rig, false);
       DGM_pin(g, 44, 14, DGM_PAL.snip, false);
       DGM_mine(g, 38, 20, false);
@@ -428,19 +402,59 @@ function DGM_render(g, id, accent) {
       DGM_pin(g, 47, 14, DGM_PAL.snip, false);
       pxEllipseRing(g, 47, 14, 7, 7, DGM_PAL.snipHi, 2, 0);
       break;
-    case 'coat_tails':
-      DGM_slash(g, 17, 14, 8, DGM_PAL.snip, false);
-      DGM_enemy(g, 27, 14, true);
-      DGM_thread(g, 31, 10, 49, 10, DGM_PAL.gold);
-      DGM_arrow(g, 44, 10, 50, 15, DGM_PAL.gold);
-      DGM_pin(g, 50, 20, DGM_PAL.snip, false);
+    case 'scatter_charge':
+      DGM_mine(g, 14, 14, true);
+      DGM_blast(g, 14, 14, 9, DGM_PAL.gold);
+      DGM_arrow(g, 23, 10, 35, 7, DGM_PAL.rig);
+      DGM_arrow(g, 23, 18, 35, 21, DGM_PAL.rig);
+      DGM_slug(g, 40, 7, DGM_PAL.rig, false);
+      DGM_slug(g, 40, 21, DGM_PAL.rig, false);
+      DGM_fist(g, 53, 14, DGM_PAL.von);
       break;
-    case 'side_bet':
-      DGM_beam(g, 8, 19, 25, 9, DGM_PAL.rig);
-      DGM_prism(g, 25, 9);
-      DGM_beam(g, 25, 9, 44, 14, DGM_PAL.gold);
-      DGM_blast(g, 47, 14, 8, DGM_PAL.gold);
-      DGM_die(g, 47, 14, 6);
+    case 'double_take':
+      DGM_beam(g, 7, 14, 24, 14, DGM_PAL.gold);
+      DGM_pin(g, 29, 14, DGM_PAL.snip, false);
+      pxEllipseRing(g, 29, 14, 7, 7, DGM_PAL.snipHi, 2, 0);
+      DGM_beam(g, 34, 11, 55, 5, DGM_PAL.gold);
+      DGM_beam(g, 36, 14, 56, 14, DGM_PAL.gold);
+      DGM_beam(g, 34, 17, 55, 23, DGM_PAL.gold);
+      break;
+    case 'ticker_tape':
+      DGM_slug(g, 26, 14, DGM_PAL.gold, true);
+      DGM_arrow(g, 7, 14, 21, 14, DGM_PAL.snip);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        pxRect(g, Math.round(42 + Math.cos(a) * 12), Math.round(14 + Math.sin(a) * 10), 2, 2, i % 2 ? DGM_PAL.snip : DGM_PAL.snipHi);
+      }
+      break;
+    case 'powder_keg':
+      DGM_slash(g, 9, 14, 7, DGM_PAL.snip, false);
+      DGM_arrow(g, 15, 14, 24, 14, DGM_PAL.snipHi);
+      DGM_blast(g, 33, 14, 9, DGM_PAL.red);
+      DGM_arrow(g, 43, 14, 50, 14, DGM_PAL.gold);
+      DGM_mine(g, 55, 14, true);
+      break;
+    case 'weighted_die':
+      DGM_blast(g, 11, 14, 7, DGM_PAL.gold);
+      DGM_die(g, 23, 14, 6);
+      DGM_arrow(g, 29, 10, 42, 10, DGM_PAL.rig);
+      DGM_enemy(g, 49, 16, true);
+      DGM_die(g, 49, 8, 6);
+      break;
+    case 'standing_room':
+      DGM_mine(g, 32, 14, true);
+      pxEllipseRing(g, 32, 14, 17, 11, DGM_PAL.gold, 0, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        DGM_slug(g, Math.round(32 + Math.cos(a) * 24), Math.round(14 + Math.sin(a) * 9), DGM_PAL.gold, false);
+      }
+      break;
+    case 'curtain_call':
+      DGM_slug(g, 9, 14, DGM_PAL.gold, true);
+      DGM_arrow(g, 14, 14, 26, 14, DGM_PAL.gold);
+      DGM_blast(g, 41, 14, 10, DGM_PAL.snip);
+      pxRect(g, 28, 24, 30, 2, DGM_PAL.ink);
+      pxRect(g, 28, 24, 30, 2, DGM_PAL.white);
       break;
     case 'refund_window':
       DGM_blast(g, 24, 14, 10, DGM_PAL.gold);
@@ -746,6 +760,7 @@ function DGM_render(g, id, accent) {
       pxRect(g, 12, 21, 12, 3, DGM_PAL.rigHi);
       DGM_arrow(g, 28, 14, 38, 14, DGM_PAL.gold);
       DGM_blast(g, 48, 14, 9, DGM_PAL.rigHi);
+      DGM_cloak(g, 18, 12, DGM_PAL.gold);
       break;
     default: {
       const col = accent || DGM_PAL.gold;

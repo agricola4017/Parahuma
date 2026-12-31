@@ -7,7 +7,7 @@ export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
 export const DRAFT_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight'];
 export const ALL_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight', 'footwork', 'bridge'];
 export const FOOTWORK_IDS = ['quick_change', 'stage_left'];
-export const BRIDGE_IDS = ['plus_one', 'trapdoor_clause', 'lost_property', 'coat_tails', 'side_bet', 'refund_window'];
+export const BRIDGE_IDS = ['plus_one', 'trapdoor_clause', 'lost_property', 'standing_room', 'curtain_call', 'refund_window'];
 
 export const PAIR_META = {
   snip_von: { label: 'SNIP × VON', colors: ['#ff3d9a', '#dfa43a'] },
@@ -36,34 +36,34 @@ export const RELICS = {
     desc2: 'Carve throws 5 Pins.'
   },
   scatter_charge: {
-    sign: 'Booms spray chips',
+    sign: 'Booms leave bullets',
     id: 'scatter_charge',
     pair: 'rig_von',
     slot: 'rig_von',
     name: 'Scatter Charge',
     icon: 'dice',
-    diagram: 'chain_letter',
+    diagram: 'scatter_charge',
     triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
-    desc1: 'Big mine blasts spray 4 bullets.',
-    desc2: 'Big mine blasts spray 8 bullets.'
+    desc1: 'Big mine blasts leave 2 floating bullets.',
+    desc2: 'They leave 4.'
   },
-  hooked_line: {
-    sign: 'Bank-shots drag foes in',
-    id: 'hooked_line',
+  double_take: {
+    sign: 'Ricochet keeps the Pin',
+    id: 'double_take',
     pair: 'snip_rig',
     slot: 'snip_rig',
-    name: 'Hooked Line',
-    icon: 'needle',
-    diagram: 'long_fuse',
-    triggerTag: 'PIN SHOTS',
+    name: 'Double Take',
+    icon: 'ricochet',
+    diagram: 'double_take',
+    triggerTag: 'RICOCHET',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig'] },
-    accent: '#ff6cb4',
-    desc1: 'Shots bounced off a Pin pull foes together.',
-    desc2: 'Leaves a Pin there too.'
+    requires: { personas: ['snip', 'rig', 'von'] },
+    accent: '#ffcb47',
+    desc1: 'Ricochet leaves its Pin for a second go.',
+    desc2: 'Ricochet fires 5 shots.'
   },
   loose_thread: {
     sign: 'Wall slams drop a Pin',
@@ -81,7 +81,7 @@ export const RELICS = {
     desc2: 'Those Pins last longer and hit harder.'
   },
   coat_check: {
-    sign: 'Swapping off VON flings Pins',
+    sign: 'Swapping off VON fires Pins',
     id: 'coat_check',
     pair: 'snip_von',
     slot: 'snip_von',
@@ -92,8 +92,8 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Swap off [3:VON] to fling your worn Pins.',
-    desc2: 'Flung Pins bleed foes and drag in bullets.'
+    desc1: 'Swap off [3:VON] to fire your worn Pins as lances.',
+    desc2: 'Those lances hit harder.'
   },
   return_stitch: {
     sign: 'Lances stick in walls as Pins',
@@ -123,7 +123,7 @@ export const RELICS = {
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
     desc1: 'Worn Pins that block a bullet drop to the floor.',
-    desc2: 'They drop closer to the shooter.'
+    desc2: 'Instead, they fire back at the shooter.'
   },
   double_booking: {
     sign: 'Punched bullets bounce',
@@ -140,20 +140,20 @@ export const RELICS = {
     desc1: '[2:RIG] bullets you punch bounce off walls once.',
     desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
-  chain_letter: {
-    sign: 'Mine chains drop a bullet',
-    id: 'chain_letter',
+  weighted_die: {
+    sign: 'Loaded dice hop to foes',
+    id: 'weighted_die',
     pair: 'rig_von',
     slot: 'rig_von',
-    name: 'Chain Letter',
-    icon: 'mine',
-    diagram: 'chain_letter',
-    triggerTag: 'MINE BLASTS',
+    name: 'Weighted Die',
+    icon: 'dice',
+    diagram: 'weighted_die',
+    triggerTag: 'LOADED BLAST',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'] },
-    accent: '#dfa43a',
-    desc1: 'Chained mine blasts leave a floating bullet.',
-    desc2: 'Blasts push other mines toward foes.'
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
+    accent: '#5ee0a8',
+    desc1: 'A Loaded Blast die hops to the nearest foe.',
+    desc2: 'Its jackpot blasts much wider.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -168,7 +168,7 @@ export const RELICS = {
     requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#dfa43a',
     desc1: 'Punch a [2:RIG] die to launch it far.',
-    desc2: 'Jackpot bullets fly back to [3:VON].'
+    desc2: 'Launched dice blast wider.'
   },
   table_flip: {
     sign: 'Decree flings your mines',
@@ -185,20 +185,20 @@ export const RELICS = {
     desc1: '[3:VON] [K:Q] flings [2:RIG] mines outward.',
     desc2: 'Flung mines carry a foe with them.'
   },
-  house_edge: {
-    sign: 'Pin prisms spawn a bullet',
-    id: 'house_edge',
+  ticker_tape: {
+    sign: 'Bigger Confetti',
+    id: 'ticker_tape',
     pair: 'snip_rig',
     slot: 'snip_rig',
-    name: 'House Edge',
-    icon: 'prism',
-    diagram: 'house_edge',
-    triggerTag: 'PIN SHOTS',
-    unlocksCombo: 'bank',
-    requires: { personas: ['snip', 'rig'] },
-    accent: '#5ee0a8',
-    desc1: 'Shooting a Pin with [2:RIG] makes an extra bullet.',
-    desc2: 'Bullets jump farther between Pins.'
+    name: 'Ticker Tape',
+    icon: 'needle',
+    diagram: 'ticker_tape',
+    triggerTag: 'CONFETTI',
+    unlocksCombo: null,
+    requires: { personas: ['snip', 'rig', 'von'] },
+    accent: '#ff3d9a',
+    desc1: 'Confetti throws 12 pieces, not 8.',
+    desc2: 'Confetti also refills your Dash.'
   },
   split_pot: {
     sign: 'Slashed dice split in two',
@@ -215,20 +215,20 @@ export const RELICS = {
     desc1: 'Slash a [2:RIG] die to split it in two.',
     desc2: 'Split dice start at 4 or higher.'
   },
-  marked_deck: {
-    sign: 'Card hits mark for homing',
-    id: 'marked_deck',
+  powder_keg: {
+    sign: 'Shrapnel Bomb re-arms',
+    id: 'powder_keg',
     pair: 'snip_rig',
     slot: 'snip_rig',
-    name: 'Marked Deck',
-    icon: 'prism',
-    diagram: 'marked_deck',
-    triggerTag: 'PIN SHOTS',
-    unlocksCombo: 'bank',
+    name: 'Powder Keg',
+    icon: 'mine',
+    diagram: 'powder_keg',
+    triggerTag: 'SHRAPNEL BOMB',
+    unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
-    accent: '#5ee0a8',
-    desc1: '[2:RIG] card swipes mark foes. Bounced shots seek marks.',
-    desc2: 'A bounced shot stops a marked foe turning.'
+    accent: '#ff3d9a',
+    desc1: 'Shrapnel Bomb leaves a fresh mine.',
+    desc2: 'It throws 14 pieces, not 10.'
   },
   long_fuse: {
     sign: 'Slash mines into snares',
@@ -261,7 +261,7 @@ export const RELICS = {
     desc2: 'Dashing through a bullet steals it too.'
   },
   stage_left: {
-    sign: 'Wall-kicks shove everything',
+    sign: 'Wall-kicks punch nearby',
     id: 'stage_left',
     pair: 'footwork',
     slot: 'footwork',
@@ -272,11 +272,11 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#f2e5c6',
-    desc1: 'Wall-kicks shove nearby bullets, Pins and mines.',
-    desc2: 'Shoved things last 1s longer.'
+    desc1: 'Wall-kicks punch nearby bullets, Pins and mines.',
+    desc2: 'They also hit nearby foes.'
   },
   plus_one: {
-    sign: 'Lances boost a bullet',
+    sign: 'Lances boost bullets',
     id: 'plus_one',
     pair: 'bridge',
     slot: 'bridge',
@@ -289,7 +289,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig', 'von'] },
     accent: '#ffcb47',
-    desc1: '[3:VON] Pin lances power up [2:RIG] bullets they cross.',
+    desc1: 'Pin lances boost every bullet of yours they cross.',
     desc2: ''
   },
   trapdoor_clause: {
@@ -310,7 +310,7 @@ export const RELICS = {
     desc2: ''
   },
   lost_property: {
-    sign: 'Used prisms become Pins',
+    sign: 'Pin bounces keep the Pin',
     id: 'lost_property',
     pair: 'bridge',
     slot: 'bridge',
@@ -323,41 +323,41 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
     accent: '#ffcb47',
-    desc1: 'After a shot bounces off a Pin, the Pin stays.',
+    desc1: 'Bouncing shots off a Pin never uses it up.',
     desc2: ''
   },
-  coat_tails: {
-    sign: 'Shatter leaves a needle',
-    id: 'coat_tails',
-    pair: 'bridge',
-    slot: 'bridge',
-    sharedPersona: 'snip',
-    maxLevel: 1,
-    name: 'Coat Tails',
-    icon: 'cloak',
-    diagram: 'coat_tails',
-    triggerTag: 'BRIDGE',
-    unlocksCombo: null,
-    requires: { personas: ['snip', 'von'] },
-    accent: '#ffcb47',
-    desc1: '[3:VON] shattering a worn Pin drops it behind the foe.',
-    desc2: ''
-  },
-  side_bet: {
-    sign: 'Bank-shots can hit dice',
-    id: 'side_bet',
+  standing_room: {
+    sign: 'Bigger House Wins',
+    id: 'standing_room',
     pair: 'bridge',
     slot: 'bridge',
     sharedPersona: 'rig',
     maxLevel: 1,
-    name: 'Side Bet',
-    icon: 'dice',
-    diagram: 'side_bet',
-    triggerTag: 'BRIDGE',
+    name: 'Standing Room',
+    icon: 'mine',
+    diagram: 'standing_room',
+    triggerTag: 'HOUSE WINS',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig'], spells: ['rig.w'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#ffcb47',
-    desc1: '[2:RIG] shots bounced off a Pin can set off dice.',
+    desc1: 'House Wins is wider and leaves 6 bullets.',
+    desc2: ''
+  },
+  curtain_call: {
+    sign: 'Combos keep R lit longer',
+    id: 'curtain_call',
+    pair: 'bridge',
+    slot: 'bridge',
+    sharedPersona: 'snip',
+    maxLevel: 1,
+    name: 'Curtain Call',
+    icon: 'prism',
+    diagram: 'curtain_call',
+    triggerTag: 'ULTIMATE',
+    unlocksCombo: null,
+    requires: { personas: ['snip', 'rig', 'von'] },
+    accent: '#ffcb47',
+    desc1: 'Ricochet and Confetti keep [K:R] lit for 6s.',
     desc2: ''
   },
   refund_window: {
@@ -390,7 +390,7 @@ export const RELICS = {
     requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
     desc1: 'Slashed [2:RIG] bullets break into seeking, bleeding bits.',
-    desc2: 'Bits from punched bullets also mark foes.'
+    desc2: 'The bits hit harder.'
   },
   all_in_punch: {
     sign: 'Punch staked shots to pay out',
@@ -468,7 +468,7 @@ export const RELICS = {
     desc2: 'It also cuts red bullets along the way.'
   },
   extra_pins: {
-    sign: 'Pin Cushion drops +1 longer Pin',
+    sign: 'Pin Cushion drops +2 Pins',
     id: 'extra_pins',
     pair: 'soloist',
     slot: 'soloist',
@@ -479,7 +479,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: '[1:SNIP] [K:RMB]: 1 more Pin, and Pins last longer.',
+    desc1: '[1:SNIP] [K:RMB]: 2 more Pins that last longer.',
     desc2: 'Those Pins hit harder.'
   },
   stacked_deck: {
@@ -528,26 +528,26 @@ export const RELICS = {
     desc2: 'Combos bring Parry back sooner.'
   },
   second_wind: {
-    sign: 'Stay on 1 persona 4s to empower spells',
+    sign: 'Big combos boost a spell',
     id: 'second_wind',
     pair: 'spotlight',
     slot: 'spotlight',
     name: 'Second Wind',
     icon: 'cloak',
     diagram: 'second_wind',
-    triggerTag: 'PACING SPOTLIGHT',
+    triggerTag: 'COMBO SPOTLIGHT',
     unlocksCombo: null,
     requires: {},
     accent: '#7df9ff',
-    desc1: 'Stay 4s on one persona to boost your next spell.',
-    desc2: 'Only 1.5s while a boss stops your swaps.'
+    desc1: 'A big combo boosts your next spell.',
+    desc2: 'Slice, boost and bank-shots count too.'
   }
 };
 
 const RLC_BY_SLOT = {
   snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat', 'knife_fan'],
-  rig_von: ['double_booking', 'chain_letter', 'high_roller', 'table_flip', 'scatter_charge', 'all_in_punch'],
-  snip_rig: ['house_edge', 'split_pot', 'marked_deck', 'long_fuse', 'hooked_line', 'paper_cut'],
+  rig_von: ['double_booking', 'weighted_die', 'high_roller', 'table_flip', 'scatter_charge', 'all_in_punch'],
+  snip_rig: ['ticker_tape', 'split_pot', 'powder_keg', 'long_fuse', 'double_take', 'paper_cut'],
   soloist: ['sixth_chamber', 'loaded_odds', 'white_hot', 'final_cut', 'extra_pins', 'stacked_deck', 'heavy_crown'],
   spotlight: ['violet_encore', 'second_wind']
 };

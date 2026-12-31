@@ -1481,10 +1481,6 @@ export class GameRenderer {
     if (p.barrageTicks > 0) buffs.push(['FURY!', p.barrageTicks / (p.barrageMaxTicks || 14), '#ffcb47']);
     if (p.whiteHotCoolTimer > 0) buffs.push(['WHITE HOT', p.whiteHotCoolTimer / 1.0, '#fff0d2']);
     if (p.secondWindReady) buffs.push(['SECOND WIND', 1, '#7df9ff']);
-    else if (getRelicLevel(sim.run.relics, 'second_wind') >= 1 && p.stageHoldTimer > 0.5) {
-      const need = (getRelicLevel(sim.run.relics, 'second_wind') >= 2 && p.swapLocked) ? 1.5 : 4.0;
-      buffs.push(['WIND', Math.min(1, p.stageHoldTimer / need), '#7df9ff']);
-    }
     if (sim.getActivePersona().id === 'rig' && p.hotRounds > 0) buffs.push([`HOT x${p.hotRounds}`, Math.min(1, p.hotRounds / 3), '#ffcb47']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
     if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);

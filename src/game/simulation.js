@@ -131,6 +131,9 @@ const COMBO_REFUND = {
   carve: 'dash', counter: 'dash',
   bank: 'cds', slice: 'cds', cut_fuse: 'cds'
 };
+const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter'];
+const SMALL_COMBOS = ['slice', 'boost', 'bank'];
+const STAGE_LEFT_RADIUS = 40;
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
 const TAG_WINDOW = 1.5;
@@ -580,7 +583,7 @@ export class GameSimulation {
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
-    p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.stageHoldTimer = 0; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
+    p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
@@ -872,12 +875,11 @@ export class GameSimulation {
 
   // Effects that relics hang on one particular combo, at whoever was hit last.
   _comboRelics(kind) {
+    this._secondWind(kind);
     const hit = this.lastHit;
     if (!hit) return;
     const relics = this.run.relics;
     const fan = getRelicLevel(relics, 'knife_fan');
-    const spray = getRelicLevel(relics, 'scatter_charge');
-    const hook = getRelicLevel(relics, 'hooked_line');
     if (kind === 'carve' && fan) {
       const n = fan >= 2 ? 5 : 3;
       const aim = angleBetween(this.player.x, this.player.y, hit.x, hit.y);
@@ -886,23 +888,18 @@ export class GameSimulation {
         const pt = pushPointOutOfBlocks(hit.x + Math.cos(a) * 30, hit.y + Math.sin(a) * 30, 6, ARENA.bounds, ARENA.pillars);
         this._spawnPin(pt.x, pt.y, a, 3.5, false);
       }
-    } else if (kind === 'boom' && spray) {
-      const n = spray >= 2 ? 8 : 4;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + 0.4;
-        const s = makeSlug({ x: hit.x, y: hit.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, team: 'p', dmg: 6, col: '#5ee0a8', life: 0.55, comped: true });
-        s.hitIds.add(hit.id);
-        this.slugs.push(s);
-      }
-    } else if (kind === 'bank' && hook) {
-      for (const e of this.enemies) {
-        if (e.id === hit.id || e.isBoss || distBetween(e.x, e.y, hit.x, hit.y) > 80) continue;
-        const a = angleBetween(e.x, e.y, hit.x, hit.y);
-        e.vx += Math.cos(a) * 190; e.vy += Math.sin(a) * 190;
-      }
-      this.j.addRing(hit.x, hit.y, 40, '#ff6cb4', 0.25);
-      if (hook >= 2) this._spawnPin(hit.x, hit.y, 0, 4, false);
     }
+  }
+
+  // Second Wind relic: a big combo boosts the next spell, whoever casts it.
+  _secondWind(kind) {
+    const lv = getRelicLevel(this.run.relics, 'second_wind');
+    const p = this.player;
+    if (!lv || p.secondWindReady) return;
+    if (!BIG_COMBOS.includes(kind) && !(lv >= 2 && SMALL_COMBOS.includes(kind))) return;
+    p.secondWindReady = true;
+    this.j.addRing(p.x, p.y, 20, '#7df9ff', 0.25);
+    this.sfx.playTone(587, 880, 0.08, 'triangle', 0.06);
   }
 
   _comboRefund(kind) {
@@ -1033,7 +1030,6 @@ export class GameSimulation {
     const p = this.player;
     if (!p.secondWindReady) return false;
     p.secondWindReady = false;
-    p.stageHoldTimer = 0;
     this.j.addRing(p.x, p.y, 24, '#7df9ff', 0.28);
     this.j.spark(p.x, p.y, '#7df9ff', 8, 62, 0.24);
     this.j.floatText(p.x, p.y - 26, 'SECOND WIND!', '#7df9ff', 0.7, { kind: 'word' });
@@ -1175,7 +1171,7 @@ export class GameSimulation {
           die, true, this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-          this.splitSeen, p, this.run.relics
+          this.splitSeen, this.run.relics
         );
         if (isJackpot) this.barks.trigger(this.getActivePersona().id, 'event', 'jackpot', this.sfx, { intense: true });
         this.dice.splice(i, 1);
@@ -1748,9 +1744,14 @@ export class GameSimulation {
         const n = this.needles[i];
         if (n.mode === 'mantle' && n.shieldCharges > 0) {
           n.shieldCharges--;
-          if (lcLv >= 1) {
+          if (lcLv >= 2) {
             const ang = angleBetween(p.x, p.y, sx, sy);
-            const dropDist = lcLv >= 2 ? 30 : 18;
+            n.x = p.x + Math.cos(ang) * 12; n.y = p.y + Math.sin(ang) * 12;
+            n.comped = true;
+            this.fx.launchNeedleLance(n, ang, 1, true);
+          } else if (lcLv >= 1) {
+            const ang = angleBetween(p.x, p.y, sx, sy);
+            const dropDist = 18;
             const pt = pushPointOutOfBlocks(p.x + Math.cos(ang) * dropDist, p.y + Math.sin(ang) * dropDist, 8, ARENA.bounds, ARENA.pillars);
             n.mode = 'pin';
             n.x = pt.x; n.y = pt.y;
@@ -1763,7 +1764,7 @@ export class GameSimulation {
             n.life = 0;
           }
           this.j.spark(p.x, p.y, '#ff3d9a', 8, 65, 0.25);
-          this.j.floatText(p.x, p.y - 16, lcLv >= 1 ? 'PIN DROPPED!' : 'SHREDDED!', '#ff3d9a', 0.55, { kind: 'word' });
+          this.j.floatText(p.x, p.y - 16, lcLv >= 2 ? 'RETURNED!' : (lcLv >= 1 ? 'PIN DROPPED!' : 'SHREDDED!'), '#ff3d9a', 0.55, { kind: 'word' });
           this.sfx.slice();
           return true;
         }
@@ -1860,8 +1861,6 @@ export class GameSimulation {
     p.tagT = this.enemies.some((e) => e.hitBy === oldPer.id && this.time - e.hitAt < TAG_SETUP_AGE) ? TAG_WINDOW : 0;
     p.prevPersonaId = oldPer.id;
     p.frenzyTimer = 0; p.frenzy = 0; // frenzy belongs to whoever earned it
-    p.stageHoldTimer = 0;
-    p.secondWindReady = false;
     p.decreeLeap = null;
     if (oldPer.id === 'von' && p.barrageTicks > 0) {
       p.barrageTicks = 0;
@@ -1885,7 +1884,7 @@ export class GameSimulation {
     p.atkPortraitTimer = 0.36;
     const allowMantle = this.hasComboUnlocked('mantle');
     const allowPrism = this.hasComboUnlocked('bank');
-    const wrappedNeedles = this.fx.handleNeedlesOnShift(this.needles, p, per.id, this.run.relics, this.enemies, this.slugs, allowMantle, allowPrism);
+    const wrappedNeedles = this.fx.handleNeedlesOnShift(this.needles, p, per.id, this.run.relics, allowMantle, allowPrism);
     if (per.id === 'von' && wrappedNeedles > 0) this._notifyDiscovery('mantle');
     this.j.addRing(p.x, p.y, 20, per.accent, 0.24);
     this.j.addBurst('shiftBurst', p.x, p.y, 0.3, 1.0);
@@ -2049,7 +2048,7 @@ export class GameSimulation {
           die, true, this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-          this.splitSeen, this.player, this.run.relics
+          this.splitSeen, this.run.relics
         );
         if (isJackpot) this.barks.trigger(this.getActivePersona().id, 'event', 'jackpot', this.sfx, { intense: true });
         this.dice.splice(i, 1);
@@ -2549,15 +2548,10 @@ export class GameSimulation {
       const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo === 1;
       if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
       p.cardFlip = !p.cardFlip;
-      const mdLv = getRelicLevel(this.run.relics, 'marked_deck');
       this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, per.primary.cardRange, 0.72)) {
-          if (mdLv >= 1) {
-            e.cardMarkedTimer = 5.0;
-            this.j.floatText(e.x, e.y - 18, 'MARKED', '#5ee0a8', 0.48, { kind: 'word' });
-          }
           this.damageEnemy(e, per.primary.cardDmg + (p.dashTimer > 0 ? 1 : 0), Math.cos(aim) * 45, Math.sin(aim) * 45, {
             own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
@@ -2678,7 +2672,7 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const epLv = getRelicLevel(this.run.relics, 'extra_pins');
-      const count = (1 + (wk.active ? wk.stacks : 0)) * 2 + 1 + (epLv >= 1 ? 1 : 0) + (sw ? 2 : 0);
+      const count = (1 + (wk.active ? wk.stacks : 0)) * 2 + 1 + (epLv >= 1 ? 2 : 0) + (sw ? 2 : 0);
       const stepAng = wk.active ? 0.24 : 0.28;
       const pinLife = 4.5 + (epLv >= 1 ? 1.5 : 0);
       const pinDmg = Math.round((4 + bonus + (epLv >= 2 ? 2 : 0)) * wk.mult);
@@ -3334,22 +3328,6 @@ export class GameSimulation {
     p.flash = Math.max(0, p.flash - dt);
     const prevCtrActive = p.ctrActive;
     p.whiteHotCoolTimer = Math.max(0, (p.whiteHotCoolTimer || 0) - dt);
-    if (this.started && this.enemies.length > 0 && !this.stageTransition) {
-      const swLv = getRelicLevel(this.run.relics, 'second_wind');
-      if (swLv >= 1 && !p.secondWindReady) {
-        const need = (swLv >= 2 && p.swapLocked) ? 1.5 : 4.0;
-        p.stageHoldTimer = (p.stageHoldTimer || 0) + dt;
-        if (p.stageHoldTimer >= need) {
-          p.secondWindReady = true;
-          this.j.addRing(p.x, p.y, 20, '#7df9ff', 0.25);
-          this.j.floatText(p.x, p.y - 26, 'SECOND WIND!', '#7df9ff', 0.65, { kind: 'word' });
-          this.sfx.playTone(587, 880, 0.08, 'triangle', 0.06);
-        }
-      } else if (swLv < 1) {
-        p.stageHoldTimer = 0;
-        p.secondWindReady = false;
-      }
-    }
     p.ctrActive = Math.max(0, p.ctrActive - dt);
     if (prevCtrActive > 0 && p.ctrActive <= 0 && p.ctrMissedCue) {
       p.ctrMissedCue = false;
@@ -3651,20 +3629,18 @@ export class GameSimulation {
       if (curPer.id === 'rig' && p.reload > 0) this.tryActiveReload('wall');
       const slLv = getRelicLevel(this.run.relics, 'stage_left');
       if (slLv >= 1) {
-        const kx = p.dashDx * 50;
-        const ky = p.dashDy * 50;
-        const shove = (obj) => {
-          const pt = pushPointOutOfBlocks(obj.x + kx, obj.y + ky, 8, ARENA.bounds, ARENA.pillars);
-          obj.x = pt.x; obj.y = pt.y;
-          if (slLv >= 2 && !obj.shovedOnce) {
-            obj.shovedOnce = true;
-            obj.life += 1.0;
-            if (obj.hangTimer > 0) obj.hangTimer += 1.0;
+        const ang = Math.atan2(p.dashDy, p.dashDx);
+        this._applyForce(p.x, p.y, ang, STAGE_LEFT_RADIUS, Math.PI);
+        this._triggerForceToys(p.x, p.y, ang, STAGE_LEFT_RADIUS, Math.PI);
+        this._checkForceCrackDice(p.x, p.y, ang, STAGE_LEFT_RADIUS, Math.PI);
+        if (slLv >= 2) {
+          for (const e of this.enemies.slice()) {
+            if (distBetween(p.x, p.y, e.x, e.y) > STAGE_LEFT_RADIUS + e.r) continue;
+            const a = angleBetween(p.x, p.y, e.x, e.y);
+            this.damageEnemy(e, 8, Math.cos(a) * 170, Math.sin(a) * 170, { col: '#f2e5c6', crit: true, thrown: true, dmgClass: 'spell', srcX: p.x, srcY: p.y });
           }
-        };
-        for (const s of this.slugs) if (s.team === 'p' && !s.isShrapnel && distBetween(p.x, p.y, s.x, s.y) <= 40) shove(s);
-        for (const n of this.needles) if ((n.mode === 'pin' || n.mode === 'prism') && distBetween(p.x, p.y, n.x, n.y) <= 40) shove(n);
-        for (const tr of this.traps) if (tr.detonateTimer < 0 && distBetween(p.x, p.y, tr.x, tr.y) <= 40) shove(tr);
+        }
+        this.j.addRing(p.x, p.y, STAGE_LEFT_RADIUS, '#f2e5c6', 0.24);
         this.j.floatText(p.x, p.y - 26, 'STAGE LEFT!', '#5ee0a8', 0.5, { kind: 'word' });
       }
     }
@@ -3735,12 +3711,12 @@ export class GameSimulation {
         if (die.life <= 0) { this.j.spark(die.x, die.y, '#8a7a8a', 6, 40, 0.25); this.dice.splice(i, 1); } // never set: it just fizzles
         continue;
       }
-      if (die.sideBetTrigger || (die.highRoller && (hitBody || bounced)) || die.life <= 0 || (!die.parked && (die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18))) {
+      if ((die.highRoller && (hitBody || bounced)) || die.life <= 0 || (!die.parked && (die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18))) {
         const jp = this.fx.crackLoadedDie(
-          die, !!(die.highRoller || die.sideBetTrigger), this.enemies, this.slugs, this.traps,
+          die, !!die.highRoller, this.enemies, this.slugs, this.traps,
           (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-          this.splitSeen, this.player, this.run.relics
+          this.splitSeen, this.run.relics
         );
         if (jp) this.barks.trigger('rig', 'event', 'jackpot', this.sfx);
         this.dice.splice(i, 1);
@@ -3916,14 +3892,11 @@ export class GameSimulation {
               this._detonateFlashPot(toy, false);
             }
           }
-          if (!proj.fromBridge && this.run.relics && (this.run.relics.bridgeCd || 0) <= 0 && getRelicLevel(this.run.relics, 'plus_one') >= 1) {
+          if (getRelicLevel(this.run.relics, 'plus_one') >= 1) {
             for (const sl of this.slugs) {
-              if (sl.team === 'p' && sl.hanging && sl.hangPhase === 'hover' && !sl.boosted && distBetween(proj.x, proj.y, sl.x, sl.y) <= proj.r + sl.r + 5) {
-                this.fx.hyperBoostSlug(sl, Math.atan2(proj.vy, proj.vx), 0.625, true);
-                sl.dmg = 10; sl.comped = true; sl.fromBridge = true; sl.bouncedOnce = true;
-                this.run.relics.bridgeCd = 1.5;
+              if (sl.team === 'p' && !sl.boosted && !sl.isShrapnel && !sl.lodged && !sl.heavy && distBetween(proj.x, proj.y, sl.x, sl.y) <= proj.r + sl.r + 6) {
+                this.fx.hyperBoostSlug(sl, Math.atan2(proj.vy, proj.vx), 1, true);
                 this.j.floatText(sl.x, sl.y - 12, 'PLUS ONE!', '#ffcb47', 0.56, { kind: 'word' });
-                break;
               }
             }
           }
@@ -3995,7 +3968,11 @@ export class GameSimulation {
         }
       }
       // a boosted shot splits off a Pin instead of being cut by it
-      if ((n.mode === 'pin' || n.mode === 'prism') && tryRicochet(this, n)) { this.needles.splice(i, 1); continue; }
+      if (n.mode === 'pin' || n.mode === 'prism') {
+        const rico = tryRicochet(this, n);
+        if (rico === true) this.needles.splice(i, 1);
+        if (rico) continue;
+      }
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
@@ -4005,7 +3982,7 @@ export class GameSimulation {
               s, n, this.needles, this.enemies, this.traps,
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
               (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
-              this.run.relics, this.slugs, this.dice
+              this.run.relics
             );
             this.barks.trigger('rig', 'event', 'bankShot', this.sfx);
             const rmIdx = this.slugs.indexOf(s);
@@ -4016,7 +3993,7 @@ export class GameSimulation {
       } else if (n.mode === 'pin') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (!s || s.isShrapnel || s.isSoloist) continue;
+          if (!s || s.isShrapnel || s.isSoloist || s.ricocheted) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
             if (s.heavy && s.team === 'e') continue; // violet passes straight through a pin
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
@@ -4222,9 +4199,6 @@ export class GameSimulation {
                   this.j.floatText(p.x, p.y - 28, 'LAST RELOAD!', '#ffcb47', 0.68, { kind: 'word' });
                   this.sfx.playTone(660, 1046, 0.09, 'triangle', 0.09);
                 }
-              }
-              if (proj.markOnHit > 0) {
-                e.cardMarkedTimer = Math.max(e.cardMarkedTimer || 0, proj.markOnHit);
               }
               const isPayoff = proj.boosted || proj.isShrapnel || proj.countered;
               if (proj.boosted && !proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('boost', 'rig', { comped: !!proj.comped }); }

@@ -41,7 +41,6 @@ export function makePlayer(x, y) {
     heatHold: 0,
     whiteHotCoolTimer: 0,
     violetParryLock: false,
-    stageHoldTimer: 0,
     secondWindReady: false,
     decreeLeap: null,
     tagT: 0, // tag-in: swap right after a partner's hit and the first strike is stronger
@@ -269,8 +268,7 @@ export function makeSlug(opts) {
     isSoloist: !!opts.isSoloist,
     lastRound: !!opts.lastRound,
     reloadedClip: false,
-    seekBleed: !!opts.seekBleed,
-    markOnHit: opts.markOnHit ?? 0
+    seekBleed: !!opts.seekBleed
   };
 }
 

@@ -5,8 +5,10 @@
 //   LOADED BLAST  a BOOM beside a die loads it: a guaranteed, bigger jackpot
 //   HOUSE WINS    the gold mine a jackpot leaves, set off by VON's Clap
 import { angleBetween, clampVal, distBetween } from '../engine/math.js';
-import { makeSlug } from './entities.js';
+import { pushPointOutOfBlocks } from '../engine/physics.js';
+import { makeSlug, makeTrap } from './entities.js';
 import { isPersonaUnlocked } from './progression.js';
+import { getRelicLevel } from './relics.js';
 import { ARENA } from './world.js';
 
 const RICOCHET_SPEED = 330;
@@ -16,7 +18,7 @@ const ULT_POWER = { snip: [0.45, 2.6], rig: [0.28, 1.6], von: [0.17, 1] };
 
 function lightUlt(sim) {
   const p = sim.player;
-  p.ultLit = ULT_LIT_SECONDS;
+  p.ultLit = getRelicLevel(sim.run.relics, 'curtain_call') ? 6 : ULT_LIT_SECONDS;
   if (p.encore >= p.maxEncore && !(p.ultHold > 0)) sim.j.floatText(p.x, p.y - 40, 'R IS LIT!', '#ffffff', 1.1, { kind: 'word' });
 }
 
@@ -68,7 +70,9 @@ export function tryRicochet(sim, pin) {
   const near = sim.enemies.filter((e) => e.hp > 0 && !e.hidden)
     .sort((a, b) => distBetween(pin.x, pin.y, a.x, a.y) - distBetween(pin.x, pin.y, b.x, b.y)).slice(0, 3);
   const ahead = Math.atan2(hit.vy, hit.vx);
-  for (let k = 0; k < 3; k++) {
+  const take = getRelicLevel(sim.run.relics, 'double_take'); // relic: the Pin survives once
+  const count = take >= 2 ? 5 : 3;
+  for (let k = 0; k < count; k++) {
     const e = near.length ? near[k % near.length] : null;
     const spread = k < near.length ? 0 : (k - 1) * 0.35;
     const a = (e ? angleBetween(pin.x, pin.y, e.x, e.y) : ahead) + spread;
@@ -85,6 +89,12 @@ export function tryRicochet(sim, pin) {
   comboName(sim, pin.x, pin.y, 'RICOCHET!', '#ffcb47');
   lightUlt(sim);
   sim.registerPayoff('ricochet', 'snip');
+  if (take && !pin.doubleTake) {
+    pin.doubleTake = true;
+    pin.life = Math.max(pin.life, 3);
+    sim.j.addRing(pin.x, pin.y, 14, '#ffcb47', 0.4);
+    return 'kept';
+  }
   return true;
 }
 
@@ -108,7 +118,9 @@ export function dashThroughLodged(sim) {
     const s = sim.slugs[i];
     if (!s.lodged || distBetween(p.x, p.y, s.x, s.y) > p.r + s.r + 7) continue;
     sim.slugs.splice(i, 1);
-    spray(sim, s.x, s.y, 8, 7);
+    const tape = getRelicLevel(sim.run.relics, 'ticker_tape');
+    spray(sim, s.x, s.y, tape ? 12 : 8, 7);
+    if (tape >= 2) { p.dashCharges = 1; p.dashRecharge = 0; }
     comboName(sim, s.x, s.y, 'CONFETTI!', '#ff3d9a');
     lightUlt(sim);
     sim.registerPayoff('confetti', 'snip');
@@ -124,23 +136,51 @@ export function shrapnelHitsMine(sim, s) {
   return true;
 }
 
+// Weighted Die relic: the loaded die jumps onto the nearest foe.
+function hopToFoe(sim, die) {
+  let best = null;
+  let bestD = 170;
+  for (const e of sim.enemies) {
+    const d = distBetween(die.x, die.y, e.x, e.y);
+    if (e.hp > 0 && !e.hidden && d < bestD) { best = e; bestD = d; }
+  }
+  if (!best) return;
+  const pt = pushPointOutOfBlocks(best.x, best.y, die.r, ARENA.bounds, ARENA.pillars);
+  sim.j.addBeam(die.x, die.y, pt.x, pt.y, '#5ee0a8', 0.3);
+  die.x = pt.x; die.y = pt.y;
+}
+
 // What else a mine does as it goes off.
 export function onMineBlast(sim, mine) {
   if (mine.shrapnel) {
-    spray(sim, mine.x, mine.y, 10, 6);
+    const keg = getRelicLevel(sim.run.relics, 'powder_keg');
+    spray(sim, mine.x, mine.y, keg >= 2 ? 14 : 10, 6);
+    // the pieces that set this off can't set off the fresh one (fromCombo)
+    if (keg) sim.traps.push(makeTrap({ x: mine.x, y: mine.y, armTimer: 0.5, life: 8.5, comped: true }));
     comboName(sim, mine.x, mine.y, 'SHRAPNEL BOMB!', '#ff3d9a');
     sim.registerPayoff('shrapnel_bomb', 'snip');
   }
   if (mine.houseWins) {
+    const room = getRelicLevel(sim.run.relics, 'standing_room');
+    const radius = room ? HOUSE_RADIUS + 36 : HOUSE_RADIUS;
+    if (room) {
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const pt = pushPointOutOfBlocks(mine.x + Math.cos(a) * 24, mine.y + Math.sin(a) * 24, 6, ARENA.bounds, ARENA.pillars);
+        const s = makeSlug({ x: pt.x, y: pt.y, vx: 0, vy: 0, team: 'p', dmg: 6, col: '#ffcb47', hanging: true, life: 3.4, comped: true });
+        Object.assign(s, { hangPhase: 'hover', hangTimer: 1.8, baseAngle: a });
+        sim.slugs.push(s);
+      }
+    }
     for (const e of sim.enemies.slice()) {
-      if (distBetween(mine.x, mine.y, e.x, e.y) > HOUSE_RADIUS + e.r) continue;
+      if (distBetween(mine.x, mine.y, e.x, e.y) > radius + e.r) continue;
       const a = angleBetween(mine.x, mine.y, e.x, e.y);
       sim.damageEnemy(e, HOUSE_DMG, Math.cos(a) * 200, Math.sin(a) * 200, {
         col: '#ffcb47', crit: true, thrown: true, dmgClass: 'payoff', poise: 30, tearPage: true, direct: true
       });
     }
-    sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.isSoloist || distBetween(mine.x, mine.y, s.x, s.y) > HOUSE_RADIUS + 16);
-    sim.j.addRing(mine.x, mine.y, HOUSE_RADIUS, '#ffcb47', 0.45);
+    sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.isSoloist || distBetween(mine.x, mine.y, s.x, s.y) > radius + 16);
+    sim.j.addRing(mine.x, mine.y, radius, '#ffcb47', 0.45);
     comboName(sim, mine.x, mine.y, 'HOUSE WINS!', '#ffcb47');
     sim.registerPayoff('house_wins', 'von');
   }
@@ -148,6 +188,7 @@ export function onMineBlast(sim, mine) {
   for (const die of sim.dice) {
     if (die.cracked || die.loaded || distBetween(mine.x, mine.y, die.x, die.y) > LOAD_RADIUS + die.r) continue;
     Object.assign(die, { loaded: true, set: true, locked: true, parked: true, face: 6, flight: 0, vx: 0, vy: 0, life: 3.5 });
+    if (getRelicLevel(sim.run.relics, 'weighted_die')) hopToFoe(sim, die);
     comboName(sim, die.x, die.y, 'LOADED BLAST!', '#5ee0a8');
     sim.registerPayoff('loaded_blast', 'rig');
   }
