@@ -1523,7 +1523,7 @@ function bootParaphrenia() {
       const cell = (text, css = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = css; table.appendChild(d); };
       for (const [col, name, how, dash] of [
         ['#e8432e', 'RED', 'Dodge it. Nothing stops it.', false],
-        ['#a855f7', 'VIOLET', 'Parry [Shift] or SNIP full charge sends it back.', true],
+        ['#a855f7', 'VIOLET', 'Parry [Shift] or SNIP full charge sends it back.', false],
         ['#fff6e5', 'WHITE', 'Left click breaks it.', true],
         ['#ff9d2e', 'ORANGE', 'Leave it. It explodes if cut or parried.', true]
       ]) {

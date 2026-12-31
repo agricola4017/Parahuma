@@ -68,7 +68,7 @@ export function makePlayer(x, y) {
     dashDx: 1,
     dashDy: 0,
     iframes: 0,
-    dashGuard: 0, // the dash itself: covers everything but red shots
+    dashGuard: 0, // the dash itself: covers blows, white and orange
     flash: 0,
     atkCd: 0,
     comboStep: 0,

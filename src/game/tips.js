@@ -81,7 +81,7 @@ const FOES = {
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
     ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],
     ['Red can only be dodged. [K:Shift] reflects violet, then cools down longer.', 'parry'],
-    ['[K:Space] dashes over white, orange and violet. Never red.'],
+    ['[K:Space] dashes over white and orange only.'],
     ['A full-charge [1:SNIP] [K:LMB] turns violet shots back.', 'snip'],
     ['Hold [K:Space] dashes for the walls, not for moving around.']
   ] },

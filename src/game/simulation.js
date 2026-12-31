@@ -2146,9 +2146,8 @@ export class GameSimulation {
     }
 
     if (p.iframes > 0) return false;
-    // a dash goes over white, orange and violet. A red shot catches you mid-dash
-    const redShot = projectile && !(projectile.heavy || projectile.soft || projectile.bomb || projectile.isSoloist);
-    if (p.dashGuard > 0 && !redShot) return false;
+    // the only shots a dash goes over are white and orange. Red, violet and the gold orb catch you mid-dash
+    if (p.dashGuard > 0 && !(projectile && !projectile.soft && !projectile.bomb)) return false;
     p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
