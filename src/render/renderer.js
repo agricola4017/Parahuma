@@ -1,6 +1,7 @@
 import { cardHeadline } from '../game/relics.js';
 import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
+import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
 import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
@@ -940,14 +941,13 @@ export class GameRenderer {
     const snip = '#ff3d9a'; const rig = '#5ee0a8'; const von = '#dfa43a';
     const can = (key) => sim.hasComboUnlocked(key);
     // Q and E follow-ups, first so they win the spot
-    for (const die of sim.dice) if (die.cradle && can('cats_cradle')) show(die, 'Q', '3', von, die.cradle.t);
     for (const e of sim.enemies) {
       if (can('return_sender') && !e.isBoss && e.yankedUntil > sim.time) show(e, 'E', '3', von, e.yankedUntil - sim.time);
     }
     const loose = sim.enemies.filter((e) => e.launchedUntil > sim.time);
     if (loose.length >= 2 && can('sewn_shut') && sim.player.cds.snip.e <= 1) show(loose[0], 'E', '1', snip, loose[0].launchedUntil - sim.time);
     for (const die of sim.dice) {
-      if (!die.parked || die.cradle || die.drag) continue;
+      if (!die.parked || die.drag) continue;
       const [word, col] = die.face >= 5 ? ['JACKPOT', '#ffcb47'] : die.face >= 3 ? ['3 CHIPS', rig] : ['MINE', '#dfa43a'];
       if (die.set) pxEllipseRing(ctx, die.x * RND_SCALE, die.y * RND_SCALE, 17, 17, '#ffcb47');
       const x = die.x * RND_SCALE; const y = die.y * RND_SCALE + 24;
@@ -1550,6 +1550,32 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  // A small pill over the spell strip: which combo, how far in, what to press and how long you have
+  _drawStringHint(ctx, sim, h, on) {
+    const who = PERSONA_ORDER.indexOf(h.persona);
+    const slot = ['q', 'w', 'e'].indexOf(h.slot);
+    const label = ['RMB', 'Q', 'E'][slot];
+    const num = String(who + 1);
+    const wait = sim.player.cds[h.persona][h.slot];
+    if (who === sim.player.personaIndex) pxStrokeRect(ctx, RND_HUD_W / 2 - 236 + slot * 118, RND_HUD_H - 33, 118, 29, on);
+    const pips = h.len * 7;
+    const nameW = rndHudTextWidth(ctx, h.name, 9);
+    const keyW = rndKeyCapWidth(ctx, num, label);
+    const w = nameW + pips + keyW + 28 + (wait > 0 ? 30 : 0);
+    const x = Math.round(RND_HUD_W / 2 - w / 2);
+    const y = RND_HUD_H - 56;
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    pxRect(ctx, x, y, w, 21, PAL.ink);
+    rndHudText(ctx, h.name, x + 6, y + 5, '#c9b6c6', 9, 'left', null);
+    for (let i = 0; i < h.len; i++) pxRect(ctx, x + nameW + 12 + i * 7, y + 8, 5, 5, i < h.i ? '#ffcb47' : '#4a3548');
+    const kx = x + nameW + pips + 18;
+    rndKeyCap(ctx, kx, y + 2, num, label, wait > 0 ? '#6b576d' : ['#ff3d9a', '#5ee0a8', '#dfa43a'][who]);
+    if (wait > 0) rndHudText(ctx, `${wait.toFixed(1)}s`, kx + keyW + 5, y + 5, '#9c8899', 9, 'left', null);
+    pxRect(ctx, x, y + 19, Math.round(w * Math.max(0, h.frac)), 2, h.frac < 0.35 ? '#e8432e' : '#ffcb47');
+    ctx.restore();
+  }
+
   _drawGauntlet(ctx, frame, x, y, aimAngle) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
@@ -2137,7 +2163,7 @@ export class GameRenderer {
     for (const s of sim.slugs) {
       if (s.team === 'e') continue; // Drawn LAST in _drawEnemyBullets!
 
-      if (s.born === 'e' && !s.card) {
+      if (s.born === 'e' && !s.card && !s.isShrapnel) {
         const x = Math.round(s.x);
         const y = Math.round(s.y);
         const r = s.boosted ? 6 : 5;
@@ -2873,6 +2899,15 @@ export class GameRenderer {
       tagY += 16;
     }
 
+    // Next step of a string you're in the middle of: a gold frame on the key (or the tab to swap to)
+    const hint = stringHint(sim);
+    const hintOn = Math.floor(sim.time * 8) % 2 ? '#ffcb47' : '#ffffff';
+    if (hint && PERSONA_ORDER.indexOf(hint.persona) !== p.personaIndex) {
+      const tx = RND_HUD_W / 2 - 320 + 222 + PERSONA_ORDER.indexOf(hint.persona) * 68;
+      pxStrokeRect(ctx, tx - 2, 11, 66, 19, hintOn);
+      pxStrokeRect(ctx, tx - 3, 10, 68, 21, '#ffcb47');
+    }
+
     // Bottom-center RMB / Q / E / R Spell Strip (native 640x384, crisp & legible!)
     const slotKeys = ['q', 'w', 'e', 'r'];
     const labels = ['RMB', 'Q', 'E', 'R'];
@@ -2923,6 +2958,8 @@ export class GameRenderer {
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');
       rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
+
+    if (hint) this._drawStringHint(ctx, sim, hint, hintOn);
 
     // RIG's reload button, at the end of the strip: click it or press X.
     let reloadBtn = null;

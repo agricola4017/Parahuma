@@ -6,8 +6,7 @@
 //   ALL IN           VON's gauntlet scoops RIG's bullets and bursts them where it lands
 //   SEWN SHUT        SNIP stitches slammed foes together: hurt one, hurt all
 //   HEMLINE          RIG stakes along SNIP's stitch: enemy shots there join the bet
-//   CAT'S CRADLE     SNIP yanks a die round the room, VON's slam sets it off, double size
-import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
+import { angleBetween, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { makeSlug } from './entities.js';
 import { comboName, lightUlt } from './combos.js';
@@ -31,10 +30,6 @@ const HEM_REACH = 22;
 export const HEM_DMG = 18;
 export const HEM_CAP = 12; // bullets the doubled bet may hold (6 without)
 const HEM_MOST = 6; // enemy shots one bet can take in
-const CRADLE_SECONDS = 3;
-const CRADLE_SPEED = 330;
-const CRADLE_DMG = 44;
-const CRADLE_RADIUS = 84; // twice a jackpot's 42
 
 function segDist(px, py, x0, y0, x1, y1) {
   const dx = x1 - x0;
@@ -54,7 +49,7 @@ function strike(sim, e, dmg, angle, kb, payoff, extra = {}) {
 }
 
 // A round blast; true if it caught anyone.
-function blast(sim, x, y, radius, dmg, payoff) {
+export function blast(sim, x, y, radius, dmg, payoff) {
   let hit = false;
   for (const e of sim.enemies.slice()) {
     if (!alive(e) || distBetween(x, y, e.x, e.y) > radius + e.r) continue;
@@ -70,11 +65,8 @@ function blast(sim, x, y, radius, dmg, payoff) {
 
 export function onSlam(sim, dl, rad, x1, y1) {
   const p = sim.player;
-  if (sim.hasComboUnlocked('cats_cradle')) {
-    for (const die of sim.dice.filter((d) => d.cradle && !d.cracked)) cradleBlast(sim, die);
-  }
   if (sim.hasComboUnlocked('snake_eyes')) {
-    const on = sim.dice.filter((d) => !d.cracked && !d.cradle && !d.drag &&
+    const on = sim.dice.filter((d) => !d.cracked && !d.drag &&
       (distBetween(p.x, p.y, d.x, d.y) <= rad + d.r || segDist(d.x, d.y, p.x, p.y, x1, y1) <= d.r + 14));
     for (const die of on) snakeEyes(sim, die, dl.aim);
   }
@@ -131,40 +123,12 @@ function snakeEyes(sim, die, aim) {
   }
 }
 
-function cradleBlast(sim, die) {
-  sim.dice.splice(sim.dice.indexOf(die), 1);
-  die.cracked = true;
-  blast(sim, die.x, die.y, CRADLE_RADIUS, CRADLE_DMG, 'cats_cradle');
-  sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.isSoloist || distBetween(die.x, die.y, s.x, s.y) > CRADLE_RADIUS);
-  sim.j.addRing(die.x, die.y, CRADLE_RADIUS - 18, '#ff3d9a', 0.45);
-  sim.j.bump(5, 0.06);
-  comboName(sim, die.x, die.y, "CAT'S CRADLE!", '#ffffff');
-  lightUlt(sim);
-  sim.registerPayoff('cats_cradle', 'rig');
-}
-
 // Whoever the slam threw is loose enough to be sewn.
 export function markLaunched(sim, foes) {
   for (const e of foes) e.launchedUntil = sim.time + LAUNCH_WINDOW;
 }
 
 // ---- SNIP -------------------------------------------------------------------
-
-// Q: a die in the Garrote's cone is what gets hooked, if the aim is at least as close to it as to a foe.
-export function yankDie(sim, aim, range, target) {
-  if (!sim.hasComboUnlocked('cats_cradle')) return null;
-  const p = sim.player;
-  const off = (o) => Math.abs(Math.atan2(Math.sin(angleBetween(p.x, p.y, o.x, o.y) - aim), Math.cos(angleBetween(p.x, p.y, o.x, o.y) - aim)));
-  const most = target ? off(target) + 0.05 : Infinity;
-  const die = sim.dice.find((d) => !d.cracked && !d.cradle && off(d) <= most &&
-    circleHitsArc(d.x, d.y, d.r + 10, p.x, p.y, aim, range, 0.72));
-  if (!die) return null;
-  const a = aim + 2.2;
-  die.cradle = { t: CRADLE_SECONDS, vx: Math.cos(a) * CRADLE_SPEED, vy: Math.sin(a) * CRADLE_SPEED, trail: [{ x: die.x, y: die.y }] };
-  Object.assign(die, { drag: null, parked: true, flight: 0, vx: 0, vy: 0, highRoller: false, life: CRADLE_SECONDS });
-  sim.j.floatText(die.x, die.y - 18, 'WHIPPED!', '#ff3d9a', 0.6, { kind: 'word' });
-  return die;
-}
 
 export function markYanked(sim, e) {
   e.yankedUntil = sim.time + YANK_WINDOW;
@@ -174,7 +138,7 @@ export function markYanked(sim, e) {
 export function tumbleDice(sim, x0, y0, x1, y1) {
   if (!sim.hasComboUnlocked('tumbler')) return;
   for (const die of sim.dice) {
-    if (die.cracked || die.cradle || segDist(die.x, die.y, x0, y0, x1, y1) > die.r + 18) continue;
+    if (die.cracked || segDist(die.x, die.y, x0, y0, x1, y1) > die.r + 18) continue;
     die.drag = { t: TUMBLE_SECONDS, hit: new Set() };
     Object.assign(die, { parked: true, flight: 0, vx: 0, vy: 0, highRoller: false, life: TUMBLE_SECONDS + 1 });
   }
@@ -307,7 +271,6 @@ export function updateSpellCombos(sim, dt) {
 
   for (const die of sim.dice) {
     if (die.drag) drag(sim, die, dt);
-    else if (die.cradle) whip(sim, die, dt);
   }
 
   for (const e of sim.enemies.slice()) {
@@ -360,29 +323,3 @@ function drag(sim, die, dt) {
   if (d.t <= 0) { die.drag = null; die.life = 3; } // left where she dropped it
 }
 
-function whip(sim, die, dt) {
-  const c = die.cradle;
-  c.t -= dt;
-  const b = ARENA.bounds;
-  die.x += c.vx * dt; die.y += c.vy * dt;
-  let turned = false;
-  if (die.x - die.r < b.x || die.x + die.r > b.x + b.w) { die.x = clampVal(die.x, b.x + die.r, b.x + b.w - die.r); c.vx *= -1; turned = true; }
-  if (die.y - die.r < b.y || die.y + die.r > b.y + b.h) { die.y = clampVal(die.y, b.y + die.r, b.y + b.h - die.r); c.vy *= -1; turned = true; }
-  for (const box of ARENA.pillars) {
-    const vx = die.vx = c.vx;
-    const vy = die.vy = c.vy;
-    if (sim.physics.resolveCircleAABB(die, box, false)) {
-      // turn away off whichever face it met
-      if (die.x < box.x || die.x > box.x + box.w) c.vx = -vx; else c.vy = -vy;
-      turned = true;
-    }
-  }
-  die.vx = 0; die.vy = 0;
-  if (turned) {
-    c.trail.push({ x: die.x, y: die.y });
-    if (c.trail.length > 5) c.trail.shift();
-    sim.sfx.dice(1);
-  }
-  die.life = c.t + 0.1;
-  if (c.t <= 0) { die.cradle = null; die.life = 3; }
-}

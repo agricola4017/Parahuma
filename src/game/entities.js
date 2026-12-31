@@ -52,6 +52,8 @@ export function makePlayer(x, y) {
     dashFromY: 0,
     frenzyArmed: {}, // per persona, re-armed by leaving them, so frenzy takes a real handoff
     frenzyReadyAt: {},
+    strings: {}, // big-combo progress (strings.js)
+    stringFinish: null,
     frenzyWho: null,
     dashRecharge: 0,
     dashTimer: 0,
@@ -250,7 +252,7 @@ export function makeSlug(opts) {
     r: opts.r ?? (opts.heavy ? 4.5 : 3.5),
     heavy: !!opts.heavy, // violet: no slash, punch or steal; dodge it or Shift-parry it
     team: opts.team || 'p',
-    born: opts.team || 'p', // 'e' on a player shot means it was turned: drawn differently, no trio combos
+    born: opts.born || opts.team || 'p', // 'e' on a player shot means it was reflected: it hurts, but nothing combos off it
     dmg: opts.dmg ?? 6,
     col: opts.col || '#5ee0a8',
     life: (opts.life ?? 2.8) * (opts.team === 'e' ? ENEMY_SHOT_REACH : 1),

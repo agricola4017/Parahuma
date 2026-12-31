@@ -1,4 +1,5 @@
 import { pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect } from './pixels.js';
+import { STRINGS } from '../game/strings.js';
 
 const DGM_PAL = {
   bg: '#0d0912',
@@ -832,6 +833,23 @@ function DGM_render(g, id, accent) {
   }
 }
 
+// A big combo: one key block per step, a row per persona, then the finisher.
+function DGM_string(g, steps, accent) {
+  const row = { snip: 5, rig: 12, von: 19 };
+  const gap = Math.floor(46 / steps.length);
+  let from = null;
+  steps.forEach((step, i) => {
+    const who = step.split('.')[0];
+    const x = 3 + i * gap;
+    const y = row[who];
+    if (from) pxLine(g, from.x, from.y, x + 2, y + 2, DGM_PAL.wall, 1);
+    from = { x: x + 2, y: y + 2 };
+    pxRect(g, x, y, 5, 5, DGM_PAL.ink);
+    pxRect(g, x + 1, y + 1, 3, 3, DGM_PAL[who]);
+  });
+  DGM_blast(g, 55, 14, 8, accent);
+}
+
 export function drawDiagramCanvas(diagramId, accent = '#ffcb47', w = 64, h = 28) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -845,7 +863,8 @@ export function drawDiagramCanvas(diagramId, accent = '#ffcb47', w = 64, h = 28)
   if (w !== 64 || h !== 28) {
     g.scale(w / 64, h / 28);
   }
-  DGM_render(g, diagramId, accent);
+  if (STRINGS[diagramId]) DGM_string(g, STRINGS[diagramId], accent);
+  else DGM_render(g, diagramId, accent);
   g.restore();
   pxStrokeRect(g, 0, 0, w, h, DGM_PAL.border);
   return c;

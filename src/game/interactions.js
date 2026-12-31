@@ -39,7 +39,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy) continue;
+      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || (s.team === 'p' && s.born === 'e')) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
@@ -202,7 +202,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.lodged || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
+      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
       // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
       if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
@@ -233,6 +233,7 @@ export class InteractionSystem {
           pierce: 1,
           isShrapnel: true,
           comped: !!s.comped,
+          born: s.born,
           seekBleed
         }));
         if (s.sender) newSlugs[newSlugs.length - 1].returnId = s.id;
@@ -251,7 +252,7 @@ export class InteractionSystem {
 
   // Hovering blade needle touches a slug
   sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null) {
-    if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH) return false;
+    if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH || (slug.team === 'p' && slug.born === 'e')) return false;
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const isSuper = slug.boosted || slug.sliced >= 1;
     const seekBleed = pcLv >= 1 && slug.team === 'p';
@@ -274,6 +275,7 @@ export class InteractionSystem {
         pierce: 1,
         isShrapnel: true,
         comped: !!slug.comped,
+        born: slug.born,
         seekBleed
       }));
       if (slug.sender) outNewSlugs[outNewSlugs.length - 1].returnId = slug.id;
@@ -644,7 +646,6 @@ export class InteractionSystem {
       }
       if (!die.noMine) {
         const gold = makeTrap({ x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped });
-        gold.house = !this.can || this.can('house_wins'); // HOUSE WINS: see combos.js
         traps.push(gold);
       }
       return true;

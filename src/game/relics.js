@@ -52,7 +52,7 @@ export const RELICS = {
     desc2: 'They leave 4.'
   },
   double_take: {
-    sign: 'Ricochet keeps the Pin',
+    sign: 'Ricochet bounces more',
     id: 'double_take',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -63,8 +63,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig', 'von'], combos: ['ricochet'] },
     accent: '#ffcb47',
-    desc1: 'Ricochet leaves its Pin for a second go.',
-    desc2: 'Ricochet fires 5 shots.'
+    desc1: 'Ricochet bounces 2 more times.',
+    desc2: 'And 2 more.'
   },
   loose_thread: {
     sign: 'Wall slams drop a Pin',
@@ -142,7 +142,7 @@ export const RELICS = {
     desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
   weighted_die: {
-    sign: 'Loaded dice hop to foes',
+    sign: 'Bigger Loaded Blast',
     id: 'weighted_die',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -153,8 +153,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['loaded_blast'] },
     accent: '#5ee0a8',
-    desc1: 'A Loaded Blast die hops to the nearest foe.',
-    desc2: 'Its jackpot blasts much wider.'
+    desc1: 'Loaded Blast is wider.',
+    desc2: 'And hits harder.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -198,7 +198,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig', 'von'], combos: ['confetti'] },
     accent: '#ff3d9a',
-    desc1: 'Confetti throws 12 pieces, not 8.',
+    desc1: 'Confetti throws 22 pieces, not 16.',
     desc2: 'Confetti also refills your Dash.'
   },
   split_pot: {
@@ -798,7 +798,7 @@ export function rollComboCard(state, prog) {
       && COMBO_CODEX[key].personas.every((id) => isPersonaUnlocked(prog, id))
       && (need.spells || []).every((spell) => { const [pid, slot] = spell.split('.'); return isSlotUnlocked(prog, slot, pid); });
   });
-  if (!knows('ricochet') && !knows('confetti') && !knows('cats_cradle')) {
+  if (!['ricochet', 'confetti', 'shrapnel_bomb', 'cats_cradle', 'loaded_blast', 'house_wins'].some(knows)) {
     const trio = open.filter((key) => COMBO_CODEX[key].personas.length === 3);
     if (trio.length) open = trio;
   }

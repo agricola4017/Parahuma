@@ -1,5 +1,8 @@
 // Rehearsal: a short hands-on tutorial. Each step ticks off when you actually do the thing.
 // `want` is an event the simulation reports (see GameSimulation.note).
+import { COMBO_CODEX } from './progression.js';
+import { STRINGS } from './strings.js';
+
 export const LESSONS = [
   {
     id: 'snip', title: 'SNIP', persona: 0,
@@ -56,12 +59,12 @@ export function markRehearsed() {
 }
 
 // Who opens each combo you can draft: [persona index, ...]
-const OPENER = { carve: 2, bank: 0, cash_out: 0, boom: 1, ricochet: 0, confetti: 1, shrapnel_bomb: 1, jackpot: 1, loaded_blast: 1, house_wins: 1,
+const OPENER = { carve: 2, bank: 0, cash_out: 0, boom: 1, ricochet: 0, confetti: 1, shrapnel_bomb: 1, jackpot: 1, loaded_blast: 0, house_wins: 0,
   clothesline: 0, snake_eyes: 1, return_sender: 0, tumbler: 1, all_in: 1, sewn_shut: 2, hemline: 0, cats_cradle: 1 };
 
 // A one-step lesson for a combo you just picked up
 export function comboLesson(key, name, how) {
-  return { id: `practice:${key}`, title: name, persona: OPENER[key] ?? 1, practice: true, steps: [{ want: `combo:${key}`, times: 2, text: `${how} [K:F] swaps.` }] };
+  return { id: `practice:${key}`, title: name, persona: OPENER[key] ?? 1, practice: true, steps: [{ want: `combo:${key}`, times: 2, text: STRINGS[key] ? `${COMBO_CODEX[key].formula}, within 2.5s of each other. [K:F] swaps.` : `${how} [K:F] swaps.` }] };
 }
 
 export function makeTutorial(lessons = LESSONS) {
