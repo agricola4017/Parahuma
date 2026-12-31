@@ -167,7 +167,6 @@ export function makeMissCue() {
     strikesLeft: 0,
     strikeX: mx(200),
     strikeY: my(125),
-    monteHp: 0,
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
@@ -202,8 +201,7 @@ export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
     return 'spell_armor';
   }
 
-  // caught mid shell game: no card can save her
-  if (boss.state === 'monte' || boss.state === 'half_wind' || boss.state === 'half_fire') return 'hit';
+  if (boss.state === 'half_wind' || boss.state === 'half_fire') return 'hit';
 
   if (boss.cards > 0 && boss.stunTimer <= 0 && boss.exposedTimer <= 0) {
     const canDodge = opts.spendsCueCard ||
@@ -377,7 +375,7 @@ export function updateMissCue(boss, sim, dt) {
     boss.stateTimer -= dt;
     // the last attack's shots clear the stage before the next one is called
     if (boss.stateTimer > 0 || (boss.stateTimer > -1.5 && sim.slugs.filter((s) => s.team === 'e').length > 4)) return;
-    const cycle = boss.phase === 1 ? ['strike', 'lines', 'monte'] : ['strike', 'curtain', 'lines', 'monte'];
+    const cycle = boss.phase === 1 ? ['strike', 'lines'] : ['strike', 'curtain', 'lines'];
     if (boss.only ? boss.only === 'half' : boss.blinks >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
       // HOUSE LIGHTS: she takes the far side from you and burns the half you are standing in
       const mid = ARENA.bounds.x + ARENA.bounds.w / 2;
@@ -395,7 +393,7 @@ export function updateMissCue(boss, sim, dt) {
       return;
     }
     // rehearsal drills one attack; a house rule or the like is drilled by waiting for it
-    if (boss.only && !['strike', 'curtain', 'lines', 'monte'].includes(boss.only)) { boss.stateTimer = 0.5; return; }
+    if (boss.only && !['strike', 'curtain', 'lines'].includes(boss.only)) { boss.stateTimer = 0.5; return; }
     const move = boss.only || cycle[boss.cycleStep % cycle.length];
     boss.cycleStep++;
     if (move === 'strike') {
@@ -409,11 +407,6 @@ export function updateMissCue(boss, sim, dt) {
       boss.subCount = boss.phase === 1 ? 4 : 7;
       boss.subTimer = 0;
       boss.state = 'lines_set';
-    } else if (move === 'monte') {
-      boss.spellTitle = 'WHICH MARK?';
-      mcVanish(boss, sim);
-      boss.state = 'monte_wind';
-      boss.stateTimer = 0.45;
     } else {
       boss.spellTitle = 'CURTAIN CALL';
       boss.danmakuActive = true;
@@ -478,8 +471,8 @@ export function updateMissCue(boss, sim, dt) {
     } else {
       // out of breath: the opening for your combo
       boss.state = 'exposed';
-      boss.stateTimer = 0.9;
-      boss.exposedTimer = 0.9;
+      boss.stateTimer = 1.6;
+      boss.exposedTimer = 1.6;
       boss.spellTitle = null;
     }
     return;
@@ -525,60 +518,6 @@ export function updateMissCue(boss, sim, dt) {
     const dy = line.y1 - line.y0;
     const k = Math.max(0, Math.min(1, ((p.x - line.x0) * dx + (p.y - line.y0) * dy) / (dx * dx + dy * dy)));
     if (distBetween(p.x, p.y, line.x0 + dx * k, line.y0 + dy * k) <= p.r + 3) sim.hurtPlayer(1, line.x0, line.y0, boss, null, null, 'beam');
-    return;
-  }
-
-  // WHICH MARK?: three of her, one real. Only the real one is in the light.
-  if (boss.state === 'monte_wind') {
-    mcVanish(boss, sim);
-    boss.stateTimer -= dt;
-    if (boss.stateTimer > 0) return;
-    const spots = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, 3).map((i) => boss.marks[i]);
-    mcAppear(boss, sim, spots[0][0], spots[0][1]);
-    boss.doubles = spots.slice(1).map(([x, y]) => {
-      const d = makeEnemy('cueDouble', x, y);
-      sim.enemies.push(d);
-      mcPuff(sim, x, y);
-      return d;
-    });
-    boss.monteHp = boss.hp;
-    boss.state = 'monte';
-    boss.stateTimer = boss.phase === 1 ? 1.2 : 0.95;
-    return;
-  }
-
-  if (boss.state === 'monte') {
-    boss.stateTimer -= dt;
-    if (boss.hp < boss.monteHp) {
-      mcClearTricks(boss, sim);
-      boss.state = 'exposed';
-      boss.stateTimer = 1.8;
-      boss.exposedTimer = 1.8;
-      boss.spellTitle = null;
-      sim.j.floatText(boss.x, boss.y - 22, 'CAUGHT!', '#ffcb47', 0.9, { kind: 'word' });
-      sim.sfx.bossBreak();
-      return;
-    }
-    // hit a fake and it bursts
-    boss.doubles = boss.doubles.filter((d) => {
-      if (d.hp > 0) return true;
-      mcRing(sim, d.x, d.y, 10, Math.random(), 70);
-      return false;
-    });
-    if (boss.stateTimer > 0) return;
-    for (const from of [boss, ...boss.doubles]) {
-      const aim = angleBetween(from.x, from.y, p.x, p.y);
-      for (let i = -1; i <= 1; i++) {
-        sim.slugs.push(makeSlug({
-          x: from.x + Math.cos(aim) * 12, y: from.y + Math.sin(aim) * 12,
-          vx: Math.cos(aim + i * 0.3) * 105, vy: Math.sin(aim + i * 0.3) * 105,
-          team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: boss.phase === 2 && i === 0
-        }));
-      }
-    }
-    sim.sfx.shot();
-    mcClearTricks(boss, sim);
-    mcRest(boss, 0.45);
     return;
   }
 

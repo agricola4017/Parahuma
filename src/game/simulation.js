@@ -45,7 +45,7 @@ import {
 } from './spellcombos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
-  makePlaywright, marginPoint, playwrightGuardHit, playwrightLapHit, playwrightRead, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
+  makePlaywright, playwrightGuardHit, playwrightLapHit, playwrightRead, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
 
 export const COUNTER_ACTIVE = 0.22;
@@ -2598,7 +2598,7 @@ export class GameSimulation {
       p.disarmed = false;
       if (this.stageTransition || !this.started || this.curse || this.houseRule) return; // one meddling at a time
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.bossId === 'playwright' || boss.bossId === 'misscue' || boss.invulnTimer > 0 ||boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
+      if (!boss || boss.bossId === 'playwright' || boss.bossId === 'misscue' || boss.invulnTimer > 0 ||boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|curtain|half)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
       if (boss.disarmCd > 0) return;
       const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
@@ -2774,14 +2774,6 @@ export class GameSimulation {
         s.speed = speed = s.dart;
         s.motion = null;
       }
-    } else if (s.motion === 'orbit') {
-      // round the edge of the stage (the Playwright's margins); harmless while it fades in
-      if (s.warp > 0) s.warp -= dt;
-      s.d += speed * dt;
-      const at = marginPoint(s.d);
-      s.x = at.x; s.y = at.y; s.dir = at.dir;
-      s.vx = Math.cos(at.dir) * 0.01; s.vy = Math.sin(at.dir) * 0.01;
-      return;
     } else if (s.motion === 'accel') {
       s.speed = speed = Math.min(230, s.speed + 120 * dt);
     } else if (s.motion === 'portal') {
@@ -3644,10 +3636,9 @@ export class GameSimulation {
     const s = String(boss.state || '');
     if (boss.bossId === 'playwright') {
       if (boss.guarding) return 'guard';
-      if (boss.margins) return 'margins';
       return ['rest', 'stunned', 'act_break', 'intro'].includes(s) ? boss.lastPattern || '' : s;
     }
-    const m = s.match(/^(strike|lines|monte|curtain|half|review|monologue|swat|lunge)/);
+    const m = s.match(/^(strike|lines|curtain|half|review|monologue|swat|lunge)/);
     return m ? m[1] : '';
   }
 

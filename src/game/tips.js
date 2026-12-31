@@ -64,7 +64,6 @@ const FOES = {
   ] },
   misscue: { name: 'MISS CUE', why: 'She teleports: the lit X is where she goes next.', tips: [
     ['Put a [2:RIG] mine on the lit X. Arriving on it knocks her off book.', 'rig'],
-    ['In WHICH MARK?, only the real one stands in a spotlight. Hit that one.'],
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
@@ -98,7 +97,6 @@ export function foeName(key) {
 const MOVES = {
   strike: { name: 'ON YOUR MARK', tips: [['The circle fills where she will land. Leave it, then keep going: a ring follows.'], ['[K:Shift] as she lands to stagger her.', 'parry']] },
   lines: { name: 'CUE LINES', tips: [['The lines fire in the order drawn. Step off the oldest one first.']] },
-  monte: { name: 'WHICH MARK?', tips: [['Only the real one stands in a spotlight. Hit that one.']] },
   curtain: { name: 'CURTAIN CALL', tips: [['Circle with the spiral and take the gaps.'], ['[K:Shift] the gleaming orb to end it at once.', 'parry']] },
   half: { name: 'HOUSE LIGHTS', tips: [['Half the stage burns. Cross to the other half as soon as it turns red.']] },
   return: { name: 'RETURN TO SENDER', tips: [
@@ -113,12 +111,10 @@ const MOVES = {
     ['[2:RIG] has no blade: three shots into the red print open it.', 'rig']] },
   disarm: { name: 'PROPS DOWN', tips: [['You cannot attack. Walk with the gap in the violet rings.']] },
   blank: { name: 'THE BLANK PAGE', tips: [['Find the white stretch in the ring and left click through it.']] },
-  strokes: { name: 'QUILL STROKES', tips: [['Walk round with the arms, or left click the white one.']] },
   cover: { name: 'BETWEEN THE SHELVES', tips: [['Stand behind a shelf when the red line points at you.']] },
   redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'violet', 'snip'], ['[K:Shift] buys one wave.', 'violet', 'parry']] },
   fire: { name: 'FIRE WALLS', tips: [['Move with the walls, staying between two of them, and step out of the bomb circles.']] },
   fourthwall: { name: 'THE FOURTH WALL', tips: [['Only [2:RIG] can hurt them now. Stay far out and circle with the arms.', 'rig']] },
-  margins: { name: 'THE MARGINS', tips: [['Keep off the edges and slip between the shots that peel inward. Never hit orange.']] },
   guard: { name: 'HOLD YOUR FIRE', tips: [['Stop attacking. Walk round with the violet arms, or sit behind a shelf.']] },
   'trick:curve': { name: 'CURVING SHOTS', tips: [['The pair crosses where you stood. Keep moving.']] },
   'trick:ghost': { name: 'GHOST SHOTS', tips: [['Pillars will not stop these. Sidestep them.']] },

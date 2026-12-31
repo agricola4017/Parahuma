@@ -12,6 +12,8 @@ export const PW_HOME = [mx(200), my(130)];
 // Bombs lobbed during FIRE WALLS: a circle fills on the floor, then it goes off.
 export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 75 }; // lead: px ahead of you, round the circle the way the walls turn
 // FIRE WALLS: each arm drops `skip` shots in every `of`, a narrow slot to squeeze through
+// the first time you meet a scene its opening is slowed, so the rule can be read before it bites
+const PW_FIRST = { speed: 0.7, turn: 0.55, secs: 2.5 };
 const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
 export const PW_READ_CAP = 140; // damage by one character before they are fully read
 export const PW_READ_CUT = 0.5; // damage lost when fully read
@@ -23,15 +25,13 @@ export const PW_LAP = 8;
 export const PW_ACT_BREAK = 2.8;
 // Every few scenes the author loses the thread: nothing fires and everything lands in full.
 export const PW_STAGGER = { after: 3, secs: 5 };
-// THE MARGINS: a frame of shots racing round the edge of the stage, peeling inward.
-export const PW_MARGIN = { inset: 7, count: 66, speed: 115, grace: 1.1, live: [10, 12], every: [1.0, 0.75], peel: [50, 62] };
 // Cover, raised for the scenes that need it.
 export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]].map(([x, y]) => [mx(x), my(y)]);
 const PW_GUARD_SHELVES = [[118, 130], [282, 130]].map(([x, y]) => [mx(x), my(y)]);
 
 const PW_CYCLE = [
-  ['blank', 'redacted', 'strokes', 'fire', 'fourthwall', 'cover', 'margins'],
-  ['fire', 'blank', 'fourthwall', 'margins', 'redacted', 'strokes', 'cover']
+  ['blank', 'redacted', 'fire', 'fourthwall', 'cover'],
+  ['fire', 'blank', 'fourthwall', 'redacted', 'cover']
 ];
 const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING.', 'NOT ONE MORE LINE!'];
 const RED = '#e8432e';
@@ -61,7 +61,7 @@ export function makePlaywright() {
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
     cycleStep: 0, spin: 0, scenes: 0, winded: false,
-    margins: null, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
+    met: {}, first: false, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
     seen: {},
@@ -121,66 +121,11 @@ function pwRingShots(sim, boss, count, offset, speed, tone = () => 'orange', dmg
   sim.sfx.shot();
 }
 
-/* ---------------------------------------------------------------- the margins */
-
-// A point `d` px clockwise round the inside edge of the stage, and which side it is on.
-export function marginPoint(d) {
-  const b = ARENA.bounds;
-  const m = PW_MARGIN.inset;
-  const w = b.w - m * 2;
-  const h = b.h - m * 2;
-  let u = ((d % (2 * (w + h))) + 2 * (w + h)) % (2 * (w + h));
-  if (u < w) return { x: b.x + m + u, y: b.y + m, side: 0, dir: 0 };
-  u -= w;
-  if (u < h) return { x: b.x + m + w, y: b.y + m + u, side: 1, dir: Math.PI / 2 };
-  u -= h;
-  if (u < w) return { x: b.x + m + w - u, y: b.y + m + h, side: 2, dir: Math.PI };
-  return { x: b.x + m, y: b.y + m + h - (u - w), side: 3, dir: -Math.PI / 2 };
-}
-
-function pwStartMargins(boss, sim) {
-  const c = PW_MARGIN;
-  const b = ARENA.bounds;
-  const round = 2 * (b.w + b.h - c.inset * 4);
-  const i = boss.phase - 1;
-  const shots = [];
-  for (let k = 0; k < c.count; k++) {
-    const d = (k / c.count) * round;
-    const at = marginPoint(d);
-    shots.push(pwShot(sim, at.x, at.y, at.dir, c.speed, 'orange', 3.2, 1, 'orbit', { at: true, d, warp: c.grace, life: c.live[i], overPillars: true }));
-  }
-  boss.margins = { shots, t: c.live[i], beat: c.grace + 0.3, n: 0 };
-  pwTeach(boss, sim, 'margins', 'THE MARGINS', 'STAY OFF THE EDGES. NEVER HIT ORANGE', '#ff3b3b');
-  sim.sfx.playTone(220, 440, 0.3, 'square', 0.06);
-}
-
-// Every beat, one side sends every third shot straight across. The frame itself stays whole.
-function pwUpdateMargins(boss, sim, dt) {
-  const m = boss.margins;
-  if (!m) return;
-  if ((m.t -= dt) <= 0) { boss.margins = null; return; }
-  if ((m.beat -= dt) > 0 || m.t < 1.5) return;
-  const i = boss.phase - 1;
-  m.beat = PW_MARGIN.every[i];
-  const side = (m.n * 3) % 4; // top, left, bottom, right
-  const comb = m.n % 3;
-  m.n++;
-  const inward = [Math.PI / 2, Math.PI, -Math.PI / 2, 0];
-  let k = 0;
-  for (const s of m.shots) {
-    if (s.team !== 'e' || !sim.slugs.includes(s)) continue;
-    if (marginPoint(s.d).side !== side || k++ % 3 !== comb) continue;
-    pwShot(sim, s.x, s.y, inward[side], PW_MARGIN.peel[i], k % 4 === 1 ? 'white' : 'orange', 3.2, 1, null, { at: true, life: 9 });
-  }
-  sim.sfx.shot();
-}
-
 /* ---------------------------------------------------------------- guard */
 
 function pwStartGuard(boss, sim) {
   boss.sinceGuard = 0;
   boss.guarding = true;
-  boss.margins = null;
   boss.tell = null;
   boss.burst = null;
   boss.bombs = [];
@@ -261,7 +206,6 @@ function pwRest(boss, seconds) {
 
 function pwClear(boss, sim) {
   dropBlocks();
-  boss.margins = null;
   boss.tell = null;
   boss.burst = null;
   boss.bombs = [];
@@ -359,20 +303,16 @@ function pwBegin(boss, sim, name) {
   boss.scenes++;
   boss.sub = 0;
   boss.subTimer = 0.6;
+  boss.first = !boss.met[name];
+  boss.met[name] = true;
   if (name === 'blank') {
     boss.sub = two ? 7 : 5;
     boss.spellTitle = 'THE BLANK PAGE';
     pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'FIND THE WHITE GAP. NEVER HIT ORANGE', WHITE);
-  } else if (name === 'strokes') {
-    boss.stateTimer = two ? 7 : 6;
-    boss.way = Math.random() < 0.5 ? -1 : 1;
-    boss.turned = false;
-    boss.spellTitle = 'QUILL STROKES';
-    pwTeach(boss, sim, 'strokes', 'QUILL STROKES', 'WALK WITH THE SPIN, OR LEFT CLICK THE WHITE ARM', '#ffcb47');
   } else if (name === 'cover') {
     boss.sub = two ? 7 : 5;
     boss.volley = 0;
-    boss.subTimer = 1.0;
+    boss.subTimer = boss.first ? 1.8 : 1.0;
     boss.spellTitle = 'BETWEEN THE SHELVES';
     raiseBlocks(PW_SHELVES);
     for (const [x, y] of PW_SHELVES) sim.j.addRing(x, y, 18, '#ffcb47', 0.5);
@@ -390,7 +330,8 @@ function pwBegin(boss, sim, name) {
     boss.stateTimer = two ? 9 : 8;
     boss.way = Math.random() < 0.5 ? -1 : 1;
     boss.turned = false;
-    boss.bombIn = 1.6;
+    boss.bombIn = boss.first ? 3 : 1.6;
+    boss.opening = boss.first ? PW_FIRST.secs : 0;
     boss.spin = pwAim(boss, sim) + Math.PI / 3; // never start on top of the player
     boss.spellTitle = 'FIRE WALLS';
     pwTeach(boss, sim, 'fire', 'FIRE WALLS', 'STAY BETWEEN THE WALLS. MIND THE BOMBS', '#ff9d2e');
@@ -401,12 +342,10 @@ function pwBegin(boss, sim, name) {
     boss.way = Math.random() < 0.5 ? -1 : 1;
     boss.subTimer = 0.8;
     boss.ringIn = 1.4;
+    boss.opening = boss.first ? PW_FIRST.secs : 0;
     boss.spellTitle = 'FOURTH WALL - RIG';
     pwBanner(sim, 'THE FOURTH WALL', 'ONLY RIG [2] CAN REACH THEM. KEEP YOUR DISTANCE', '#5ee0a8', 1.8);
-  } else if (name === 'margins') {
-    boss.subTimer = 2;
-    boss.spellTitle = 'THE MARGINS';
-    pwStartMargins(boss, sim);
+
   }
 }
 
@@ -418,10 +357,12 @@ function pwUpdatePattern(boss, sim, dt) {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
     boss.sub--;
-    boss.subTimer = two ? 0.85 : 1.05;
+    const slow = boss.first;
+    boss.first = false;
+    boss.subTimer = slow ? 3 : two ? 0.85 : 1.05;
     boss.spin += 0.55;
     const n = 44;
-    pwRingShots(sim, boss, n, boss.spin, two ? 62 : 54, (i) => (i % (n / 2) < 7 ? 'white' : (i % (n / 2) >= 14 && i % (n / 2) < 17 ? 'red' : 'orange')));
+    pwRingShots(sim, boss, n, boss.spin, (two ? 62 : 54) * (slow ? PW_FIRST.speed : 1), (i) => (i % (n / 2) < 7 ? 'white' : (i % (n / 2) >= 14 && i % (n / 2) < 17 ? 'red' : 'orange')));
   } else if (boss.state === 'redacted') {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
@@ -429,12 +370,12 @@ function pwUpdatePattern(boss, sim, dt) {
     {
       // each wave swirls the other way, so the whole thing churns
       const way = (boss.sub + (boss.half ? 1 : 0)) % 2 ? 1 : -1;
-      for (let i = 0; i < 72; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / 72) * Math.PI * 2, two ? 110 : 98, 'violet', 3.2, 1, 'curve', { turn: way * 0.75, bend: 9 });
+      for (let i = 0; i < 72; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / 72) * Math.PI * 2, (two ? 110 : 98) * (boss.first ? PW_FIRST.speed : 1), 'violet', 3.2, 1, 'curve', { turn: way * 0.75, bend: 9 });
       sim.sfx.shot();
     }
     boss.half = !boss.half;
-    boss.subTimer = boss.half ? 0.34 : (two ? 0.95 : 1.1);
-    if (!boss.half) boss.sub--;
+    boss.subTimer = boss.half ? 0.34 : (boss.first ? 2.2 : two ? 0.95 : 1.1);
+    if (!boss.half) { boss.sub--; boss.first = false; }
   } else if (boss.state === 'fire') {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.4); return; }
     if ((boss.bombIn -= dt) <= 0) {
@@ -455,7 +396,7 @@ function pwUpdatePattern(boss, sim, dt) {
     }
     if (boss.subTimer > 0) return;
     boss.subTimer = 0.045; // turns about as fast as you can walk and dash
-    boss.spin += (two ? 0.083 : 0.09) * boss.way;
+    boss.spin += (two ? 0.083 : 0.09) * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     boss.sub++;
     const walls = two ? 4 : 3;
     for (let i = 0; i < walls; i++) {
@@ -463,32 +404,15 @@ function pwUpdatePattern(boss, sim, dt) {
       pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
     }
     if (boss.sub % 3 === 0) sim.sfx.shot();
-  } else if (boss.state === 'strokes') {
-    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.2); return; }
-    // half way through: a breath, then the arms wind back the other way
-    if (!boss.turned && boss.stateTimer < (two ? 3.5 : 3)) {
-      boss.turned = true;
-      boss.way = -boss.way;
-      boss.subTimer = 1.1;
-    }
-    if (boss.subTimer > 0) return;
-    boss.subTimer = 0.062;
-    boss.spin += (two ? 0.136 : 0.13) * boss.way;
-    boss.sub++;
-    const arms = two ? 6 : 4;
-    for (let i = 0; i < arms; i++) {
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, two ? 74 : 66, i === 0 ? 'white' : 'orange', 3.2, 1, 'curve', { turn: boss.way * 0.7, bend: 1.7 });
-    }
-    if (boss.sub % 2 === 0) sim.sfx.shot();
   } else if (boss.state === 'cover') {
     // a line is drawn at you, then a heavy burst follows it. Shelves stop all of it.
     if (boss.volley > 0) {
       if ((boss.volleyWait -= dt) > 0) return;
       boss.volleyWait = 0.12;
       boss.volley--;
-      for (let i = -3; i <= 3; i++) pwShot(sim, boss.x, boss.y, boss.volleyAng + i * 0.12, two ? 185 : 160);
+      for (let i = -3; i <= 3; i++) pwShot(sim, boss.x, boss.y, boss.volleyAng + i * 0.12, (two ? 185 : 160) * (boss.first ? PW_FIRST.speed : 1));
       sim.sfx.shot();
-      if (!boss.volley) boss.tell = null;
+      if (!boss.volley) { boss.tell = null; boss.first = false; }
       return;
     }
     if (boss.subTimer > 0.55) return;
@@ -511,17 +435,11 @@ function pwUpdatePattern(boss, sim, dt) {
     }
     if (boss.subTimer > 0) return;
     boss.subTimer = 0.06;
-    boss.spin += 0.1 * boss.way;
+    boss.spin += 0.1 * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     boss.sub++;
     for (let i = 0; i < 2; i++) pwShot(sim, boss.x, boss.y, boss.spin + i * Math.PI, 60, 'orange', 3.4);
     if (boss.sub % 3 === 0) sim.sfx.shot();
-  } else if (boss.state === 'margins') {
-    // the frame is the attack: only a loose white ring comes from the author
-    if (!boss.margins) { pwRest(boss, 1.2); return; }
-    if (boss.subTimer > 0) return;
-    boss.subTimer = two ? 1.8 : 2.4;
-    boss.spin += 0.3;
-    pwRingShots(sim, boss, 18, boss.spin, 40, pwGap(9, 3));
+
   }
 }
 
@@ -577,7 +495,6 @@ export function updatePlaywright(boss, sim, dt) {
 
   pwUpdateBurst(boss, sim, dt);
   pwUpdateBombs(boss, sim, dt);
-  pwUpdateMargins(boss, sim, dt);
   if (boss.tell && boss.state !== 'cover') boss.tell = null;
 
   if (boss.stunTimer > 0) {

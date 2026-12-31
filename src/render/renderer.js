@@ -1217,21 +1217,6 @@ export class GameRenderer {
       const broken = boss.stunTimer > 0 || boss.exposedTimer > 0;
       const flash = boss.flash > 0;
       if (!boss.isDouble) {
-        if (boss.state === 'monte' && (boss.phase === 1 || boss.stateTimer > 0.55)) { // later she lets the light die: remember who had it
-          // Dramatic overhead golden spotlight cone distinguishing the real Miss Cue
-          ctx.save();
-          ctx.fillStyle = 'rgba(255,224,150,0.16)';
-          ctx.beginPath();
-          ctx.moveTo(bx - 7, ARENA.bounds.y);
-          ctx.lineTo(bx + 7, ARENA.bounds.y);
-          ctx.lineTo(bx + 20, boss.y + 11);
-          ctx.lineTo(bx - 20, boss.y + 11);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-          pxEllipse(ctx, boss.x, boss.y + 11, 19, 8, 'rgba(255,224,150,0.34)');
-          pxEllipseRing(ctx, boss.x, boss.y + 11, 19, 8, '#ffe08a');
-        }
         pxEllipse(ctx, boss.x, boss.y + 12, 12, 4, 'rgba(6,3,12,0.58)');
         pxEllipseRing(ctx, boss.x, boss.y + 12, 10 + (Math.floor(sim.time * 6) % 2), 3, '#5fd6f2', 2, Math.floor(sim.time * 10));
       }
@@ -2293,7 +2278,7 @@ export class GameRenderer {
         ctx.globalAlpha = 1;
       } else if (s.motion === 'portal') {
         pxEllipseRing(ctx, sx, sy, 8, 8, col, 2, Math.floor(sim.time * 24));
-      } else if (s.motion && s.motion !== 'orbit' && v > 1) {
+      } else if (s.motion && v > 1) {
         // a trail: longer the faster it goes; bent for curves
         const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
         for (let t = 1; t <= n; t++) {
@@ -2310,7 +2295,6 @@ export class GameRenderer {
         // second pass: an outer flashing lock, this one can be killed
         if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
       }
-      if (s.motion === 'orbit' && s.warp > 0 && Math.floor(sim.time * 10) % 2) return; // blinking in: harmless
       if (s.ghost) {
         // comet: goes through pillars
         const a = Math.atan2(s.vy, s.vx);
@@ -2334,11 +2318,10 @@ export class GameRenderer {
         pxEllipseRing(ctx, sx, sy, 8, 8, col, 3, Math.floor(sim.time * 16));
         return;
       }
-      if (s.motion === 'curve' || s.motion === 'wave' || s.motion === 'comma') {
+      if (s.bomb) {
+        round(5, PAL.ink); round(4, col);
+      } else if (s.motion === 'curve' || s.motion === 'wave' || s.motion === 'comma') {
         round(4, PAL.ink); round(3, col);
-      } else if (s.motion === 'orbit') {
-        pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
-        pxStrokeRect(ctx, sx - 3, sy - 3, 6, 6, col);
       } else if (s.motion === 'boomerang') {
         const a = sim.time * 16;
         pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, col, 2);
@@ -2347,11 +2330,11 @@ export class GameRenderer {
         pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
         pxRect(ctx, sx - 3, sy - 3, 6, 6, col);
       }
-      if (s.motion !== 'orbit') pxRect(ctx, sx - 1, sy - 1, 2, 2, s.soft ? '#9c93b4' : '#ffffff');
+      pxRect(ctx, sx - 1, sy - 1, 2, 2, s.soft ? '#9c93b4' : '#ffffff');
       if (s.bomb && s.fromPattern) {
         // a lit fuse, so orange reads without the colour
-        pxRect(ctx, sx + 3, sy - 6, 2, 2, Math.floor(sim.time * 10 + s.id) % 2 ? '#ffffff' : '#ffcb47');
-        pxRect(ctx, sx + 2, sy - 4, 1, 1, '#f2e5c6');
+        pxLine(ctx, sx + 2, sy - 3, sx + 4, sy - 6, '#f2e5c6', 1);
+        pxRect(ctx, sx + 3, sy - 8, 3, 3, Math.floor(sim.time * 10 + s.id) % 2 ? '#ffffff' : '#ffcb47');
       }
       if (violet) {
         // violet also sparks, so it reads without the colour
