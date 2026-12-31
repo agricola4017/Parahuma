@@ -3,7 +3,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN, REFLECT_CAP, REFLECT_FLOOR } from '../game/simulation.js';
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -2871,6 +2871,18 @@ export class GameRenderer {
         pxRect(ctx, px, tagY + 2, pipW, pipH, col);
       }
       tagY += 14;
+    }
+
+    // fills as reflected shots do damage; the fuller it is, the less the next one does
+    if (p.reflected > 0) {
+      const k = Math.min(1, p.reflected / REFLECT_CAP);
+      const cut = Math.round((1 - REFLECT_FLOOR) * k * 100);
+      const col = k > 0.66 ? PAL.vermilion : (PAL.payoffGold || PAL.brassLight);
+      pxRect(ctx, RND_HUD_W - 116, tagY, 108, 18, PAL.hudBg);
+      rndHudText(ctx, `REFLECT -${cut}%`, RND_HUD_W - 62, tagY + 2, col, 9, 'center', PAL.ink);
+      pxRect(ctx, RND_HUD_W - 112, tagY + 13, 100, 3, '#2b2029');
+      pxRect(ctx, RND_HUD_W - 112, tagY + 13, Math.round(100 * k), 3, col);
+      tagY += 22;
     }
 
     if (sim.run && sim.run.criticCurse) {

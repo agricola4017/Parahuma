@@ -107,6 +107,10 @@ export const BOSS_THROES = 1.8;
 export const BOSS_CURTAIN = 3.0;
 export const BOMB_BLAST = 40;
 export const DASH_COOLDOWN = 1.1;
+// Reflected shots hit for less the more they have done lately. The meter is the damage they dealt.
+export const REFLECT_CAP = 32;
+const REFLECT_DECAY = 12; // meter per second
+export const REFLECT_FLOOR = 0.25; // damage left when the meter is full
 const DASH_REACH = 2.1; // an aimed dash covers, without skid, what the old dash did with it
 export const RIG_CLIP = 8;
 export const RIG_RELOAD = 1.2;
@@ -708,7 +712,7 @@ export class GameSimulation {
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.secondWindReady = false; p.decreeLeap = null; p.strings = {}; p.stringFinish = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
-    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
+    p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.reflected = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
     this.roomStats = { kinds: new Set(), hits: 0 };
@@ -1196,6 +1200,14 @@ export class GameSimulation {
       if (aipLv >= 1) this._payOutStake(angle, aipLv >= 2, true);
     }
     return res;
+  }
+
+  // What a reflected hit is worth now, and count it against the meter.
+  _reflectDamage(dmg) {
+    const p = this.player;
+    const full = Math.min(1, (p.reflected || 0) / REFLECT_CAP);
+    p.reflected = Math.min(REFLECT_CAP, (p.reflected || 0) + dmg);
+    return Math.max(1, Math.round(dmg * (1 - (1 - REFLECT_FLOOR) * full)));
   }
 
   // White enemy shots are paper: any attack tears them. Returns how many went.
@@ -2942,7 +2954,7 @@ export class GameSimulation {
           col: whiteHot ? '#fff0d2' : (didShatter ? '#ff3d9a' : '#dfa43a'),
           crit: haymaker || didShatter || whiteHot, hitstop: didShatter || whiteHot, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
-          dmgClass: didShatter ? 'payoff' : 'basic',
+          dmgClass: didShatter ? 'payoff' : (haymaker ? 'spell' : 'basic'), // the haymaker counts on bosses
           payoff: didShatter ? 'shatter' : null,
           poise: didShatter && shatterBonus >= 14 ? 20 : (whiteHot ? 12 : (haymaker ? 4 : 0)),
           tearPage: (didShatter && shatterBonus >= 14) || whiteHot,
@@ -3658,6 +3670,7 @@ export class GameSimulation {
     p.flash = Math.max(0, p.flash - dt);
     const prevCtrActive = p.ctrActive;
     p.whiteHotCoolTimer = Math.max(0, (p.whiteHotCoolTimer || 0) - dt);
+    p.reflected = Math.max(0, (p.reflected || 0) - REFLECT_DECAY * dt);
     p.ctrActive = Math.max(0, p.ctrActive - dt);
     if (prevCtrActive > 0 && p.ctrActive <= 0 && p.ctrMissedCue) {
       p.ctrMissedCue = false;
@@ -4550,7 +4563,7 @@ export class GameSimulation {
               let givePoise = proj.boosted ? (!proj.poiseCredited ? 10 : 0) : (proj.isShrapnel ? 4 : 0);
               if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
-              this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
+              this.damageEnemy(e, proj.born === 'e' ? this._reflectDamage(hitDmg) : hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
                 own: !!proj.aimed && !proj.boosted && !proj.preGuard,
                 ult: !!proj.ult, col: proj.col, crit: proj.boosted || edge || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),

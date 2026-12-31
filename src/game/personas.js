@@ -71,15 +71,15 @@ export const PERSONAS = {
       style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',
       cooldown: 0.11,
       finisherCooldown: 0.22,
-      damages: [3, 3, 7],
+      damages: [5, 5, 13],
       radii: [25, 25, 31],
       halfSpreads: [1.1, 1.1, 1.3],
       knockback: [22, 26, 200],
       stepWindow: 0.55
     },
     spells: {
-      q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
-      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9, leapDist: 52, crackLen: 88 },
+      q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 10 },
+      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 12, leapDist: 52, crackLen: 88 },
       e: { name: 'Dismissed', short: 'DISMISS', cd: 6.0, grabRange: 50, throwSpeed: 280, boomRange: 90 },
       r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 14, dmg: 6 }
     }
