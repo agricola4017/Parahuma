@@ -68,12 +68,12 @@ const FOES = {
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
-  playwright: { name: 'THE PLAYWRIGHT', why: 'Fast and slow shots on crossing paths, and a guard that punishes attacks.', tips: [
-    ['When the shield is up, stop attacking. Dodge until the page turns.'],
-    ['Typewriter: stay in the gap and walk round with it. The gold dots show which way it goes.'],
+  playwright: { name: 'THE PLAYWRIGHT', why: 'Colour coded scenes: white breaks, violet parries, red you dodge.', tips: [
+    ['White shots break to any attack. When there is no gap, punch one.'],
+    ['Shelves stop shots. Stand behind one when the red line points at you.'],
+    ['When the shield is up, stop attacking. Walk round with the violet arms.'],
     ['Margins: stay off the edges and slip between the shots that come across.'],
-    ['A red dotted line means fast bolts next. Step off it.'],
-    ['Violet: step around it, or cut it with a full-charge [1:SNIP] swing.']
+    ['Violet: step around it, [K:Shift] parry, or a full-charge [1:SNIP] cut.', 'parry']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
     ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],

@@ -1,9 +1,10 @@
 // THE PLAYWRIGHT: the author who wrote SNIP, RIG and VON. The last boss.
-// A bullet fight: fast and slow shots on different paths, and a frame of them around the stage.
+// A bullet fight in set scenes, one idea each. Shots are colour coded: WHITE breaks to any
+// attack (cut your own path), VIOLET is parried or walked around, RED is dodged.
 // GUARD: they raise a shield and you hold your attacks, or the script punishes you.
 // Act Break at half health; at zero they fall and you get a victory lap.
 import { angleBetween, distBetween } from '../engine/math.js';
-import { ARENA } from './world.js';
+import { ARENA, raiseBlocks, dropBlocks } from './world.js';
 import { makeSlug } from './entities.js';
 
 export const PW_HOME = [200, 130];
@@ -14,16 +15,18 @@ export const PW_LAP = 8;
 export const PW_ACT_BREAK = 2.8;
 // THE MARGINS: a frame of shots racing round the edge of the stage, peeling inward.
 export const PW_MARGIN = { inset: 7, count: 52, speed: 115, grace: 1.1, live: [10, 12], every: [1.0, 0.75], peel: [50, 62] };
-// TYPEWRITER: fast rings with one gap that walks round. Keep up with it.
-export const PW_TYPE = { every: 0.24, count: 22, speed: 105, half: 0.44, omega: [1.05, 1.3], windup: 0.8, live: [3.6, 4.6] };
+// Cover, raised for the scenes that need it.
+export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]];
+const PW_GUARD_SHELVES = [[118, 130], [282, 130]];
 
 const PW_CYCLE = [
-  ['ink', 'margins', 'strokes', 'commas', 'typewriter', 'margins', 'waves', 'revision'],
-  ['margins', 'typewriter', 'strokes', 'margins', 'commas', 'waves', 'revision', 'ink']
+  ['blank', 'strokes', 'cover', 'waves', 'margins'],
+  ['cover', 'blank', 'margins', 'strokes', 'waves']
 ];
 const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING.', 'NOT ONE MORE LINE!'];
 const RED = '#e8432e';
 const VIOLET = '#a855f7';
+const WHITE = '#fff6e5';
 
 const pwClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pwWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -47,7 +50,7 @@ export function makePlaywright() {
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
     cycleStep: 0, spin: 0,
-    margins: null, tell: null, gap: null, burst: null,
+    margins: null, tell: null, burst: null,
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
     seen: {},
@@ -71,26 +74,26 @@ function pwTeach(boss, sim, key, text, sub, col) {
   pwBanner(sim, text, sub, col, 2.2);
 }
 
-// One shot. `kind` is how it moves (see _steerShot); none flies straight.
-function pwShot(sim, x, y, angle, speed, violet = false, r = 3.2, dmg = 1, kind = null, extra = null) {
+// One shot. `kind` is how it moves (see _steerShot). `tone` is 'red', 'white' or 'violet'.
+function pwShot(sim, x, y, angle, speed, tone = 'red', r = 3.2, dmg = 1, kind = null, extra = null) {
   const off = extra?.at ? 0 : 14;
+  const violet = tone === 'violet';
   const s = makeSlug({
     x: x + Math.cos(angle) * off, y: y + Math.sin(angle) * off,
     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-    r, team: 'e', dmg, col: violet ? VIOLET : RED, isCurtain: true, heavy: violet
+    r, team: 'e', dmg, col: violet ? VIOLET : tone === 'white' ? WHITE : RED, isCurtain: true, heavy: violet
   });
+  s.soft = tone === 'white';
   s.life = s.maxLife = extra?.life || 6;
-  s.overPillars = true; // the pattern is the obstacle; furniture doesn't eat it
   if (kind) Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: 0, bend: 0, back: 0, warp: 0, bounced: false });
   if (extra) Object.assign(s, extra);
   sim.slugs.push(s);
   return s;
 }
 
-function pwRingShots(sim, boss, count, offset, speed, violetEvery = 0, dmg = 1) {
-  for (let i = 0; i < count; i++) {
-    pwShot(sim, boss.x, boss.y, offset + (i / count) * Math.PI * 2, speed, violetEvery > 0 && i % violetEvery === 0, 3.2, dmg);
-  }
+// An even ring. `tone(i)` picks each shot's colour.
+function pwRingShots(sim, boss, count, offset, speed, tone = () => 'red', dmg = 1) {
+  for (let i = 0; i < count; i++) pwShot(sim, boss.x, boss.y, offset + (i / count) * Math.PI * 2, speed, tone(i), 3.2, dmg);
   sim.sfx.shot();
 }
 
@@ -120,10 +123,10 @@ function pwStartMargins(boss, sim) {
   for (let k = 0; k < c.count; k++) {
     const d = (k / c.count) * round;
     const at = marginPoint(d);
-    shots.push(pwShot(sim, at.x, at.y, at.dir, c.speed, false, 3.2, 1, 'orbit', { at: true, d, warp: c.grace, life: c.live[i] }));
+    shots.push(pwShot(sim, at.x, at.y, at.dir, c.speed, 'red', 3.2, 1, 'orbit', { at: true, d, warp: c.grace, life: c.live[i], overPillars: true }));
   }
   boss.margins = { shots, t: c.live[i], beat: c.grace + 0.3, n: 0 };
-  pwTeach(boss, sim, 'margins', 'THE MARGINS', 'STAY OFF THE EDGES', '#ff3b3b');
+  pwTeach(boss, sim, 'margins', 'THE MARGINS', 'STAY OFF THE EDGES. BREAK THE WHITE ONES', '#ff3b3b');
   sim.sfx.playTone(220, 440, 0.3, 'square', 0.06);
 }
 
@@ -143,7 +146,7 @@ function pwUpdateMargins(boss, sim, dt) {
   for (const s of m.shots) {
     if (s.team !== 'e' || !sim.slugs.includes(s)) continue;
     if (marginPoint(s.d).side !== side || k++ % 3 !== comb) continue;
-    pwShot(sim, s.x, s.y, inward[side], PW_MARGIN.peel[i], false, 3.2, 1, null, { at: true, life: 9 });
+    pwShot(sim, s.x, s.y, inward[side], PW_MARGIN.peel[i], k % 2 ? 'white' : 'red', 3.2, 1, null, { at: true, life: 9 });
   }
   sim.sfx.shot();
 }
@@ -155,8 +158,9 @@ function pwStartGuard(boss, sim) {
   boss.guarding = true;
   boss.margins = null;
   boss.tell = null;
-  boss.gap = null;
   boss.burst = null;
+  dropBlocks();
+  raiseBlocks(PW_GUARD_SHELVES);
   boss.state = 'shout';
   boss.stateTimer = PW_SHOUT;
   boss.spellTitle = 'HOLD YOUR FIRE';
@@ -203,7 +207,7 @@ function pwUpdateBurst(boss, sim, dt) {
   if (!bu) return;
   if ((bu.wait -= dt) > 0) return;
   bu.wait = 0.4;
-  pwRingShots(sim, boss, 20, bu.angle + bu.waves * (Math.PI / 20), 75, 1, 2);
+  pwRingShots(sim, boss, 20, bu.angle + bu.waves * (Math.PI / 20), 75, () => 'violet', 2);
   if (--bu.waves <= 0) boss.burst = null;
 }
 
@@ -216,9 +220,9 @@ function pwRest(boss, seconds) {
 }
 
 function pwClear(boss, sim) {
+  dropBlocks();
   boss.margins = null;
   boss.tell = null;
-  boss.gap = null;
   boss.burst = null;
   boss.guarding = false;
   boss.spellTitle = null;
@@ -304,132 +308,114 @@ function pwAim(boss, sim) {
 
 function pwBegin(boss, sim, name) {
   const two = boss.phase === 2;
+  dropBlocks();
   boss.state = name;
   boss.sub = 0;
-  boss.subTimer = 0.45;
-  boss.spellTitle = null;
-  if (name === 'ink') {
-    boss.sub = two ? 10 : 8; // slow pages and fast bolts, turn about
-    boss.spellTitle = 'SPILLED INK';
+  boss.subTimer = 0.6;
+  if (name === 'blank') {
+    boss.sub = two ? 7 : 5;
+    boss.spellTitle = 'THE BLANK PAGE';
+    pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'NO GAPS. BREAK THE WHITE SHOTS', WHITE);
   } else if (name === 'strokes') {
-    boss.stateTimer = two ? 4.4 : 3.6;
+    boss.stateTimer = two ? 7 : 6;
+    boss.way = Math.random() < 0.5 ? -1 : 1;
+    boss.turned = false;
     boss.spellTitle = 'QUILL STROKES';
-  } else if (name === 'commas') {
-    boss.sub = two ? 4 : 3;
-    boss.spellTitle = 'COMMA, PAUSE';
+    pwTeach(boss, sim, 'strokes', 'QUILL STROKES', 'WALK WITH THE SPIN, OR BREAK A WHITE ARM', '#ffcb47');
+  } else if (name === 'cover') {
+    boss.sub = two ? 7 : 5;
+    boss.volley = 0;
+    boss.subTimer = 1.0;
+    boss.spellTitle = 'BETWEEN THE SHELVES';
+    raiseBlocks(PW_SHELVES);
+    for (const [x, y] of PW_SHELVES) sim.j.addRing(x, y, 18, '#ffcb47', 0.5);
+    sim.sfx.slam();
+    pwTeach(boss, sim, 'cover', 'BETWEEN THE SHELVES', 'HIDE BEHIND THEM', '#ffcb47');
   } else if (name === 'waves') {
-    boss.stateTimer = two ? 3.8 : 3.0;
+    boss.stateTimer = two ? 5 : 4.2;
     boss.waveAim = pwAim(boss, sim);
-    boss.spellTitle = 'RUNNING LINES';
-  } else if (name === 'revision') {
-    boss.sub = two ? 4 : 3;
-    boss.spellTitle = 'REVISIONS';
-  } else if (name === 'typewriter') {
-    const i = boss.phase - 1;
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    boss.gap = { ang: pwAim(boss, sim), dir, wait: PW_TYPE.windup, t: PW_TYPE.live[i], turn: two ? PW_TYPE.live[i] / 2 : -1 };
-    boss.subTimer = 0;
-    boss.spellTitle = 'TYPEWRITER';
-    pwTeach(boss, sim, 'type', 'TYPEWRITER', 'KEEP UP WITH THE GAP', '#ffcb47');
+    boss.spellTitle = 'RED PEN';
+    pwTeach(boss, sim, 'waves', 'RED PEN', 'PARRY THE VIOLET, BREAK THROUGH THE WHITE', '#c77dff');
   } else if (name === 'margins') {
-    // the frame stays up while the next attacks play inside it
+    boss.subTimer = 2;
+    boss.spellTitle = 'THE MARGINS';
     pwStartMargins(boss, sim);
-    pwRest(boss, 1.0);
   }
 }
 
 function pwUpdatePattern(boss, sim, dt) {
   const two = boss.phase === 2;
   boss.subTimer -= dt;
-  if (boss.state === 'ink') {
+  if (boss.state === 'blank') {
+    // rings too tight to slip through: punch a hole. Two violet arcs that you have to step past.
     if (boss.subTimer > 0) return;
-    if (boss.sub <= 0) { pwRest(boss, two ? 0.6 : 0.9); return; }
+    if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
     boss.sub--;
-    const aim = pwAim(boss, sim);
-    if (boss.sub % 2) {
-      // slow, fat pages that hang about
-      boss.subTimer = two ? 0.3 : 0.4;
-      for (let i = -3; i <= 3; i++) pwShot(sim, boss.x, boss.y, aim + i * 0.34, 40, false, 4.6, 1, null, { page: true, life: 7 });
-      boss.tell = { ang: aim, t: 0.4 };
-    } else {
-      // then fast bolts down the line that was just drawn
-      boss.subTimer = two ? 0.4 : 0.55;
-      const at = boss.tell ? boss.tell.ang : aim;
-      for (const off of two ? [-0.12, 0, 0.12] : [0]) pwShot(sim, boss.x, boss.y, at + off, two ? 205 : 180, false, 2.4, 1, null, { bolt: true });
-      boss.tell = null;
-    }
-    sim.sfx.shot();
+    boss.subTimer = two ? 0.85 : 1.05;
+    boss.spin += 0.55;
+    const n = 44;
+    pwRingShots(sim, boss, n, boss.spin, two ? 62 : 54, (i) => (i % (n / 2) < 4 ? 'violet' : 'white'));
   } else if (boss.state === 'strokes') {
-    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, two ? 0.7 : 1.0); return; }
+    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.2); return; }
+    // half way through: a breath, then the arms wind back the other way
+    if (!boss.turned && boss.stateTimer < (two ? 3.5 : 3)) {
+      boss.turned = true;
+      boss.way = -boss.way;
+      boss.subTimer = 1.1;
+    }
     if (boss.subTimer > 0) return;
-    boss.subTimer = two ? 0.14 : 0.17;
-    boss.spin += 0.21;
+    boss.subTimer = 0.17;
+    boss.spin += (two ? 0.11 : 0.1) * boss.way;
     boss.sub++;
-    const arms = two ? 4 : 3;
+    const arms = two ? 6 : 4;
     for (let i = 0; i < arms; i++) {
-      // two sets of arms bending opposite ways cross into a lattice
-      const a = (i / arms) * Math.PI * 2;
-      const way = boss.sub % 2 ? 1 : -1;
-      pwShot(sim, boss.x, boss.y, a + boss.spin * way, two ? 78 : 68, boss.sub % 7 === 0, 3.2, 1, 'curve', { turn: way * 0.95, bend: 1.7 });
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, two ? 74 : 66, i % 2 ? 'white' : 'red', 3.2, 1, 'curve', { turn: boss.way * 0.7, bend: 1.7 });
     }
     if (boss.sub % 2 === 0) sim.sfx.shot();
-  } else if (boss.state === 'commas') {
-    if (boss.subTimer > 0) return;
-    if (boss.sub <= 0) { pwRest(boss, two ? 1.4 : 1.8); return; }
-    boss.sub--;
-    boss.subTimer = two ? 0.95 : 1.2;
-    boss.spin += 0.37;
-    const n = two ? 11 : 9;
-    for (let i = 0; i < n; i++) {
-      // shoot out, stop, then dart at you one after another
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / n) * Math.PI * 2, i % 2 ? 150 : 100, false, 3.4, 1, 'comma', { brake: 0.7, wait: 1.1 + i * 0.09, dart: two ? 175 : 150 });
+  } else if (boss.state === 'cover') {
+    // a line is drawn at you, then a heavy burst follows it. Shelves stop all of it.
+    if (boss.volley > 0) {
+      if ((boss.volleyWait -= dt) > 0) return;
+      boss.volleyWait = 0.12;
+      boss.volley--;
+      for (let i = -3; i <= 3; i++) pwShot(sim, boss.x, boss.y, boss.volleyAng + i * 0.12, two ? 185 : 160);
+      sim.sfx.shot();
+      if (!boss.volley) boss.tell = null;
+      return;
     }
-    sim.sfx.shot();
+    if (boss.subTimer > 0.55) return;
+    if (!boss.tell && boss.sub > 0) boss.tell = { ang: pwAim(boss, sim) };
+    if (boss.subTimer > 0) return;
+    if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
+    boss.sub--;
+    boss.subTimer = two ? 1.35 : 1.7;
+    boss.volleyAng = boss.tell.ang;
+    boss.volley = two ? 4 : 3;
+    boss.volleyWait = 0;
+    // a slow white ring drifts out between bursts
+    if (boss.sub % 2) pwRingShots(sim, boss, 24, boss.sub * 0.2, 42, () => 'white');
   } else if (boss.state === 'waves') {
-    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, two ? 0.7 : 1.0); return; }
+    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.2); return; }
     if (boss.subTimer > 0) return;
     boss.subTimer = 0.14;
     boss.sub++;
-    // the lines swing after you, slowly
+    // two white lines that swing after you, with violet orbs thrown down the middle
     const want = pwAim(boss, sim);
     boss.waveAim += pwClamp(pwWrap(want - boss.waveAim), -0.07, 0.07);
-    for (const side of [-1, 1]) pwShot(sim, boss.x, boss.y, boss.waveAim + side * 0.3, two ? 100 : 88, false, 3.2, 1, 'wave', { amp: side * (two ? 80 : 68), freq: 4.6 });
-    if (boss.sub % 6 === 0) pwShot(sim, boss.x, boss.y, want, 46, true, 4.6);
+    for (const side of [-1, 1]) pwShot(sim, boss.x, boss.y, boss.waveAim + side * 0.34, two ? 100 : 88, 'white', 3.2, 1, 'wave', { amp: side * (two ? 70 : 58), freq: 4.6 });
+    if (boss.sub % (two ? 5 : 7) === 0) pwShot(sim, boss.x, boss.y, want, two ? 62 : 52, 'violet', 4.4);
     if (boss.sub % 2 === 0) sim.sfx.shot();
-  } else if (boss.state === 'revision') {
+  } else if (boss.state === 'margins') {
+    // the frame is the attack: only a loose white ring comes from the author
+    if (!boss.margins) { pwRest(boss, 1.2); return; }
     if (boss.subTimer > 0) return;
-    if (boss.sub <= 0) { pwRest(boss, two ? 1.3 : 1.7); return; }
-    boss.sub--;
-    boss.subTimer = two ? 0.6 : 0.8;
-    boss.spin += 0.16;
-    const n = two ? 20 : 16;
-    for (let i = 0; i < n; i++) {
-      // out fast, then back through you
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / n) * Math.PI * 2, 135, i % 5 === 0, 3.2, 1, 'boomerang', { back: 0.95, life: 3.6 });
-    }
-    sim.sfx.shot();
-  } else if (boss.state === 'typewriter') {
-    const g = boss.gap;
-    if (!g) { pwRest(boss, two ? 0.7 : 1.0); return; }
-    if (g.wait > 0) { g.wait -= dt; return; }
-    if ((g.t -= dt) <= 0) { boss.gap = null; return; }
-    if (g.turn > 0 && g.t <= g.turn) {
-      g.turn = -1;
-      g.dir = -g.dir;
-      sim.j.floatText(boss.x, boss.y - 28, 'BACKSPACE!', '#ffffff', 0.8, { kind: 'word' });
-    }
-    g.ang = pwWrap(g.ang + g.dir * PW_TYPE.omega[boss.phase - 1] * dt);
-    if (boss.subTimer > 0) return;
-    boss.subTimer = PW_TYPE.every;
-    boss.spin += 0.13;
-    for (let i = 0; i < PW_TYPE.count; i++) {
-      const a = boss.spin + (i / PW_TYPE.count) * Math.PI * 2;
-      if (Math.abs(pwWrap(a - g.ang)) > PW_TYPE.half) pwShot(sim, boss.x, boss.y, a, PW_TYPE.speed);
-    }
-    sim.sfx.shot();
+    boss.subTimer = two ? 1.8 : 2.4;
+    boss.spin += 0.3;
+    pwRingShots(sim, boss, 18, boss.spin, 40, () => 'white');
   }
 }
 
+// Slow violet arms that all turn the same way: walk round with them, or sit behind a shelf.
 function pwUpdateGuard(boss, sim, dt) {
   const two = boss.phase === 2;
   boss.stateTimer -= dt;
@@ -441,13 +427,12 @@ function pwUpdateGuard(boss, sim, dt) {
     return;
   }
   if ((boss.subTimer -= dt) <= 0) {
-    boss.subTimer = two ? 0.6 : 0.8;
-    boss.spin += 0.31;
+    boss.subTimer = 0.14;
+    boss.spin += (two ? 0.084 : 0.07) * (boss.guardCount % 2 ? 1 : -1);
     boss.sub++;
-    // violet only, so nothing here wants a swing: slow curls, one way then the other
-    const n = two ? 11 : 9;
-    for (let i = 0; i < n; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / n) * Math.PI * 2, 56, true, 3.6, 1, 'curve', { turn: boss.sub % 2 ? 0.6 : -0.6, bend: 2.2 });
-    sim.sfx.shot();
+    const arms = two ? 4 : 3;
+    for (let i = 0; i < arms; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, 68, 'violet', 3.4);
+    if (boss.sub % 3 === 0) sim.sfx.shot();
   }
   if (boss.stateTimer <= 0) pwEndGuard(boss, sim);
 }
@@ -465,12 +450,12 @@ export function updatePlaywright(boss, sim, dt) {
 
   pwUpdateBurst(boss, sim, dt);
   pwUpdateMargins(boss, sim, dt);
-  if (boss.tell && boss.state !== 'ink') boss.tell = null;
+  if (boss.tell && boss.state !== 'cover') boss.tell = null;
 
   if (boss.stunTimer > 0) {
     if (boss.state !== 'stunned') {
       boss.state = 'stunned';
-      boss.gap = null;
+      boss.volley = 0;
       boss.tell = null;
       boss.spellTitle = null;
     }
@@ -489,7 +474,7 @@ export function updatePlaywright(boss, sim, dt) {
   if (boss.state === 'intro') {
     if (!boss.seen.intro) {
       boss.seen.intro = true;
-      pwBanner(sim, 'THE PLAYWRIGHT', 'I WROTE ALL THREE OF YOU', '#c77dff', 2.2);
+      pwBanner(sim, 'THE PLAYWRIGHT', 'WHITE BREAKS. VIOLET PARRIES. RED YOU DODGE', '#c77dff', 2.2);
     }
     if ((boss.stateTimer -= dt) <= 0) pwRest(boss, 0.2);
     return;
@@ -497,7 +482,9 @@ export function updatePlaywright(boss, sim, dt) {
   // a chunk of damage and the shield goes up
   if (boss.sinceGuard >= PW_GUARD_CHUNK) { pwStartGuard(boss, sim); return; }
   if (boss.state === 'rest') {
-    if ((boss.stateTimer -= dt) > 0) return;
+    boss.stateTimer -= dt;
+    // the next scene waits for the last one's shots to leave the stage
+    if (boss.stateTimer > 0 || (boss.stateTimer > -2.5 && sim.slugs.filter((q) => q.team === 'e').length > 8)) return;
     const list = PW_CYCLE[boss.phase - 1];
     pwBegin(boss, sim, list[boss.cycleStep++ % list.length]);
     return;

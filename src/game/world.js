@@ -201,3 +201,12 @@ export function clearPillars() {
   ARENA = { ...ARENA, pillars: ARENA.pillars.filter((b) => b.kind !== 'pillar') };
   return gone;
 }
+
+// Cover the Playwright raises mid-fight. It blocks shots from both sides.
+export function raiseBlocks(spots) {
+  ARENA = { ...ARENA, pillars: [...ARENA.pillars.filter((b) => !b.raised), ...spots.map(([x, y]) => ({ ...makePillar(x - 8, y - 11), raised: true }))] };
+}
+
+export function dropBlocks() {
+  if (ARENA.pillars.some((b) => b.raised)) ARENA = { ...ARENA, pillars: ARENA.pillars.filter((b) => !b.raised) };
+}

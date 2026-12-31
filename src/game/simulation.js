@@ -566,7 +566,6 @@ export class GameSimulation {
     this.exits = [];
     this.dpsLog = [];
     this.roses = [];
-    this.carvePreview = null;
     this.actCleared = false;
     this.bossVictory = false;
     this.bossFall = null;
@@ -596,7 +595,6 @@ export class GameSimulation {
     this.exits = [];
     this.dpsLog = [];
     this.roses = [];
-    this.carvePreview = null;
     this.needles = [];
     this.traps = [];
     this.dice = [];
@@ -678,7 +676,6 @@ export class GameSimulation {
     this.drop = null; this.drill = null;
     this.dpsLog = [];
     this.roses = [];
-    this.carvePreview = null;
     this.needles = [];
     this.traps = [];
     this.dice = [];
@@ -1191,12 +1188,27 @@ export class GameSimulation {
   }
 
   _applyForce(ox, oy, angle, radius, spread, dmgMult = 1) {
+    this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, ox, oy, angle, radius + 4, spread + 0.15));
     const res = this.fx.applyForceArc(ox, oy, angle, radius, spread, this.slugs, this.traps, this.needles, dmgMult);
     if (res.boostedStaked && this.player.stakeState) {
       const aipLv = getRelicLevel(this.run.relics, 'all_in_punch');
       if (aipLv >= 1) this._payOutStake(angle, aipLv >= 2, true);
     }
     return res;
+  }
+
+  // White enemy shots are paper: any attack tears them. Returns how many went.
+  _breakSoft(hit) {
+    let n = 0;
+    for (let i = this.slugs.length - 1; i >= 0; i--) {
+      const q = this.slugs[i];
+      if (!q.soft || q.team !== 'e' || !hit(q)) continue;
+      this.slugs.splice(i, 1);
+      this.j.spark(q.x, q.y, '#fff6e5', 4, 40, 0.18);
+      n++;
+    }
+    if (n) this.sfx.slice();
+    return n;
   }
 
   _payOutStake(aimOverride = null, launchAlongAim = false, fromPunch = false) {
@@ -2501,7 +2513,7 @@ export class GameSimulation {
         this.run[seen] = true;
         this.stageBanner = kind === 'ghost'
           ? { text: 'GHOST SHOT!', sub: 'PILLARS WILL NOT SAVE YOU', timer: 2.2, max: 2.2, col: '#bdf4ff' }
-          : { text: 'ORANGE BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
+          : { text: 'BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
       }
     }
   }
@@ -2641,26 +2653,6 @@ export class GameSimulation {
     return clampVal(distBetween(p.x, p.y, inp.mouseX, inp.mouseY), 14, RIG_RANGE);
   }
 
-  // The primed foe a SNIP swing would lunge to, and where the lunge would end.
-  findCarveTarget(aim) {
-    if (!this.hasComboUnlocked('carve')) return null;
-    const p = this.player;
-    let target = null;
-    let best = 64.001;
-    for (const e of this.enemies) {
-      const primed = e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2;
-      if (!primed || e.carveCd > 0) continue;
-      const d = distBetween(p.x, p.y, e.x, e.y);
-      if (d > 64 || d >= best) continue;
-      if (Math.abs(simWrapAngle(angleBetween(p.x, p.y, e.x, e.y) - aim)) <= 1.25) { best = d; target = e; }
-    }
-    if (!target) return null;
-    const la = angleBetween(p.x, p.y, target.x, target.y);
-    const stepDist = Math.min(44, Math.max(0, best - (target.r + p.r + 2)));
-    const pt = pushPointOutOfBlocks(p.x + Math.cos(la) * stepDist, p.y + Math.sin(la) * stepDist, p.r, ARENA.bounds, ARENA.pillars);
-    return { e: target, d: best, la, x: pt.x, y: pt.y };
-  }
-
   // 0 = a tap, 1 = fully charged.
   chargeLevel() {
     const p = this.player;
@@ -2737,21 +2729,6 @@ export class GameSimulation {
         this.j.addRing(p.x, p.y, rad + 8, '#ffffff', 0.22);
         this.j.floatText(p.x, p.y - 24, 'SHEAR!', '#ffffff', 0.55, { kind: 'word' });
         this.sfx.slice();
-      }
-
-      // CARVE lunge: the preview reticle shows this target before you click.
-      const carve = this.findCarveTarget(aim);
-      if (carve && carve.d > rad) {
-        const oldX = p.x;
-        const oldY = p.y;
-        p.x = carve.x; p.y = carve.y;
-        p.lungeFx = { dx: oldX - p.x, dy: oldY - p.y, t: 0.14, max: 0.14 };
-        p.iframes = Math.max(p.iframes, 0.14);
-        this.j.addBeam(oldX, oldY, p.x, p.y, '#ff3d9a', 0.35);
-        this.j.spark(oldX, oldY, '#ff3d9a', 6, 48, 0.2);
-        aim = carve.la;
-        p.aim = aim;
-        p.flip = Math.cos(aim) < 0;
       }
 
       p.vx += Math.cos(aim) * (step === 2 ? 96 : 58);
@@ -2907,6 +2884,7 @@ export class GameSimulation {
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
+      const heatBefore = p.heat;
       if (!this.inFrenzy('von') && !(p.whiteHotCoolTimer > 0) && !(p.barrageTicks > 0)) {
         p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
       }
@@ -2919,6 +2897,10 @@ export class GameSimulation {
       let landed = false;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
+      if (this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15))) {
+        p.heat = heatBefore;
+        p.overheated = false;
+      }
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
@@ -3768,8 +3750,6 @@ export class GameSimulation {
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
       if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') { this.startReload(); this.note('reload'); }
-      this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
-      if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
       if (p.echoCut && (p.echoCut.t -= dt) <= 0) this._echoCut();
       updateStrings(this, dt);
@@ -4498,6 +4478,8 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
+      // your moving shots tear straight through white ones
+      if (s.team === 'p' && !s.hanging) this._breakSoft((q) => distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 4);
       const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, ((s.ghost || s.overPillars) && s.team === 'e') || (s.team === 'p' && (s.sender || s.returnId != null)) ? [] : ARENA.pillars, (proj) => {
         if (proj.boosted) {
           for (const tr of this.traps) {

@@ -195,14 +195,7 @@ export class GameRenderer {
       y: sim.player.y + 8,
       draw: () => {
         this._drawNeedles(ctx, sim, 'mantleBack');
-        const lunge = sim.player.lungeFx;
-        ctx.save();
-        if (lunge) { // glide from the start of a lunge instead of popping to the end
-          const k = lunge.t / lunge.max;
-          ctx.translate(Math.round(lunge.dx * k), Math.round(lunge.dy * k));
-        }
         this._drawPlayer(ctx, sim);
-        ctx.restore();
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
@@ -1815,33 +1808,6 @@ export class GameRenderer {
       const hay = step === 2;
       arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);
     }
-    // SNIP: whenever something is primed for CARVE, show the lunge reach and who is just outside it.
-    if (per.id === 'snip' && sim.hasComboUnlocked('carve')) {
-      const primed = sim.enemies.filter((e) => e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2);
-      if (primed.length) {
-        arc(64, 1.25, '#ff6cb4', 0.6);
-        for (const e of primed) {
-          if (sim.carvePreview && sim.carvePreview.e === e) continue;
-          ctx.globalAlpha = 0.45;
-          rndCornerBrackets(ctx, e.x, e.y, e.r + 5, '#ff6cb4', false);
-          ctx.globalAlpha = 1;
-        }
-      }
-    }
-    const c = sim.carvePreview;
-    if (c && sim.enemies.includes(c.e)) {
-      const e = c.e;
-      const r = e.r + 5 + (Math.floor(sim.time * 8) % 2);
-      rndCornerBrackets(ctx, e.x, e.y, r, '#ff3d9a', true);
-      if (c.d > 30) {
-        pxLine(ctx, p.x, p.y, c.x, c.y, '#ff3d9a', 1);
-        pxEllipseRing(ctx, c.x, c.y + 6, 7, 3, '#ff3d9a');
-      }
-      ctx.save();
-      ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
-      rndKeyCap(ctx, Math.round(e.x * RND_SCALE - 11), Math.round((e.y - r - 11) * RND_SCALE), '1', 'LMB', '#ff6cb4');
-      ctx.restore();
-    }
   }
 
   _drawPlayer(ctx, sim) {
@@ -2260,101 +2226,79 @@ export class GameRenderer {
   _drawEnemyShot(ctx, sim, s) {
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
-      // Trick shots carry a tell for how they will move.
-      if (s.motion) {
-        const tint = s.heavy ? '#c77dff' : '#ff8a5c';
-        const v = Math.hypot(s.vx, s.vy);
-        if (s.motion === 'portal' && s.warp > 0) {
-          const k = s.warp / 0.8;
-          pxEllipseRing(ctx, sx, sy, 11, 13, '#ff8a5c', 3, Math.floor(sim.time * 30));
-          pxEllipseRing(ctx, sx, sy, Math.round(3 + 14 * k), Math.round(3 + 16 * k), '#ffffff', 2, -Math.floor(sim.time * 24));
-          ctx.globalAlpha = 0.45;
-          pxLine(ctx, sx, sy, sim.player.x, sim.player.y, '#ff8a5c', 1);
-          ctx.globalAlpha = 1;
-        } else if (s.motion === 'portal') {
-          pxEllipseRing(ctx, sx, sy, 8, 8, tint, 2, Math.floor(sim.time * 24));
-        } else if (v > 1) {
-          // a trail: longer the faster it goes; bent for curves
-          const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
-          for (let t = 1; t <= n; t++) {
-            const back = s.dir - (s.motion === 'curve' ? s.turn * t * 0.06 : 0);
-            const sign = s.motion === 'boomerang' && s.age > s.back ? -1 : 1;
-            ctx.globalAlpha = 0.75 * (1 - t / (n + 1));
-            pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, tint);
-          }
-          ctx.globalAlpha = 1;
+      // COLOUR says what you can do, everywhere in the game: red dodge, violet parry, white break.
+      // SHAPE says how it moves: square straight, dot bends, hollow box rides the edge, bar comes back.
+      const violet = s.heavy || s.isSoloist;
+      const col = violet ? '#a855f7' : s.soft ? '#fff6e5' : PAL.vermilion;
+      const v = Math.hypot(s.vx, s.vy);
+      if (s.motion === 'portal' && s.warp > 0) {
+        const k = s.warp / 0.8;
+        pxEllipseRing(ctx, sx, sy, 11, 13, col, 3, Math.floor(sim.time * 30));
+        pxEllipseRing(ctx, sx, sy, Math.round(3 + 14 * k), Math.round(3 + 16 * k), '#ffffff', 2, -Math.floor(sim.time * 24));
+        ctx.globalAlpha = 0.45;
+        pxLine(ctx, sx, sy, sim.player.x, sim.player.y, col, 1);
+        ctx.globalAlpha = 1;
+      } else if (s.motion === 'portal') {
+        pxEllipseRing(ctx, sx, sy, 8, 8, col, 2, Math.floor(sim.time * 24));
+      } else if (s.motion && s.motion !== 'orbit' && v > 1) {
+        // a trail: longer the faster it goes; bent for curves
+        const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
+        for (let t = 1; t <= n; t++) {
+          const back = s.dir - (s.motion === 'curve' ? s.turn * t * 0.06 : 0);
+          const sign = s.motion === 'boomerang' && s.age > s.back ? -1 : 1;
+          ctx.globalAlpha = 0.6 * (1 - t / (n + 1));
+          pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, col);
         }
-        if (s.motion === 'homing' && s.age < 2.6) {
-          // a lock-on reticle while it is still steering
-          rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), tint, false);
-          // second pass: an outer flashing lock, this one can be killed
-          if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
-        }
-        if (s.motion === 'boomerang') {
-          const a = sim.time * 16;
-          pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, tint, 2);
-        }
+        ctx.globalAlpha = 1;
       }
-      if (s.page) {
-        // a slow loose page, edged red so it reads as a shot
-        const w = 5 + Math.round(Math.abs(Math.sin(sim.time * 4 + s.id)) * 2);
-        pxRect(ctx, sx - Math.ceil(w / 2) - 1, sy - 6, w + 3, 12, '#e8432e');
-        pxRect(ctx, sx - Math.ceil(w / 2), sy - 5, w + 1, 10, '#fff6e5');
-        for (let k = -3; k <= 3; k += 3) pxRect(ctx, sx - Math.ceil(w / 2) + 1, sy + k, w - 1, 1, '#4a3577');
-        return;
-      }
-      if (s.bolt) {
-        // a fast quill bolt: long and thin
-        const a = Math.atan2(s.vy, s.vx);
-        pxLine(ctx, sx - Math.cos(a) * 14, sy - Math.sin(a) * 14, sx, sy, '#ff3b3b', 3);
-        pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx, sy, '#ffffff', 1);
-        return;
+      if (s.motion === 'homing' && s.age < 2.6) {
+        // a lock-on reticle while it is still steering
+        rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), col, false);
+        // second pass: an outer flashing lock, this one can be killed
+        if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
       }
       if (s.motion === 'orbit' && s.warp > 0 && Math.floor(sim.time * 10) % 2) return; // blinking in: harmless
       if (s.ghost) {
-        // pale comet: goes through pillars
+        // comet: goes through pillars
         const a = Math.atan2(s.vy, s.vx);
         for (let t = 5; t >= 1; t--) {
           ctx.globalAlpha = 0.7 * (1 - t / 6);
-          pxRect(ctx, sx - Math.cos(a) * t * 3 - 2, sy - Math.sin(a) * t * 3 - 2, 4, 4, '#bdf4ff');
+          pxRect(ctx, sx - Math.cos(a) * t * 3 - 2, sy - Math.sin(a) * t * 3 - 2, 4, 4, col);
         }
         ctx.globalAlpha = 1;
-        pxEllipseRing(ctx, sx, sy, 5, 5, '#bdf4ff', 1, 0);
-        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#ffffff');
-        return;
+        pxEllipseRing(ctx, sx, sy, 5, 5, col, 1, 0);
       }
+      const round = (rad, c) => {
+        for (let row = -rad; row <= rad; row++) { const w = Math.round(Math.sqrt(rad * rad + rad - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, c); }
+      };
       if (s.bomb) {
-        // round orange bomb with a sparking fuse and a warning ring
+        // big round bomb with a sparking fuse and a warning ring
         const blink = Math.floor(sim.time * 8) % 2;
-        for (let row = -5; row <= 5; row++) { const w = Math.round(Math.sqrt(30 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, PAL.ink); }
-        for (let row = -4; row <= 4; row++) { const w = Math.round(Math.sqrt(18 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, '#ff9d2e'); }
+        round(5, PAL.ink); round(4, col);
         pxRect(ctx, sx - 1, sy - 1, 3, 3, blink ? '#ffffff' : '#7a2a0a');
         pxLine(ctx, sx + 3, sy - 4, sx + 6, sy - 8, '#f2e5c6', 1);
         pxRect(ctx, sx + 5, sy - 10, 3, 3, blink ? '#ffcb47' : '#ffffff');
-        pxEllipseRing(ctx, sx, sy, 8, 8, '#ff9d2e', 3, Math.floor(sim.time * 16));
+        pxEllipseRing(ctx, sx, sy, 8, 8, col, 3, Math.floor(sim.time * 16));
         return;
       }
-      if (s.heavy) {
-        // Violet spiked diamond: no slash or punch. Different shape as well as colour.
-        const spin = Math.floor(sim.time * 10 + s.id) % 2;
-        for (let row = -5; row <= 5; row++) pxRect(ctx, sx - (5 - Math.abs(row)) - 1, sy + row, (5 - Math.abs(row)) * 2 + 3, 1, PAL.ink);
-        for (let row = -4; row <= 4; row++) pxRect(ctx, sx - (4 - Math.abs(row)), sy + row, (4 - Math.abs(row)) * 2 + 1, 1, '#a855f7');
-        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#1a0726');
-        const spikes = spin ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-4, -4], [4, -4], [-4, 4], [4, 4]];
-        for (const [dx, dy] of spikes) pxRect(ctx, sx + dx, sy + dy, 1, 1, '#e9b8ff');
-      } else if (s.isSoloist) {
-        // Gleaming parry orb — counter to shatter Curtain Call!
-        pxRect(ctx, sx - 5, sy - 5, 10, 10, PAL.ink);
-        pxRect(ctx, sx - 3, sy - 3, 6, 6, Math.floor(sim.time * 18) % 2 === 0 ? PAL.brassLight : PAL.mintHi);
-        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
-      } else if (s.isCurtain) {
-        pxRect(ctx, sx - 3, sy - 3, 6, 6, PAL.ink);
-        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
-        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      if (s.motion === 'curve' || s.motion === 'wave' || s.motion === 'comma') {
+        round(4, PAL.ink); round(3, col);
+      } else if (s.motion === 'orbit') {
+        pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
+        pxStrokeRect(ctx, sx - 3, sy - 3, 6, 6, col);
+      } else if (s.motion === 'boomerang') {
+        const a = sim.time * 16;
+        pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, col, 2);
+        round(2, col);
       } else {
         pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
-        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
-        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+        pxRect(ctx, sx - 3, sy - 3, 6, 6, col);
+      }
+      if (s.motion !== 'orbit') pxRect(ctx, sx - 1, sy - 1, 2, 2, s.soft ? '#9c93b4' : '#ffffff');
+      if (violet) {
+        // violet also sparks, so it reads without the colour
+        const spikes = Math.floor(sim.time * 10 + s.id) % 2 ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-5, -5], [5, -5], [-5, 5], [5, 5]];
+        for (const [dx, dy] of spikes) pxRect(ctx, sx + dx, sy + dy, 2, 2, '#e9b8ff');
       }
   }
 

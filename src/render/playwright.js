@@ -1,5 +1,5 @@
 // The Playwright's art: the author, their desk things, and the tells for their attacks.
-import { PW_HOME, PW_TYPE } from '../game/playwright.js';
+import { PW_HOME } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
 
@@ -121,19 +121,12 @@ export function drawPlaywright(ctx, sim, boss) {
   if (broken) {
     for (let i = 0; i < 3; i++) {
       const g = t * 6 + i * 2.1;
-      pwPage(ctx, x + Math.cos(g) * 14, y - 24 + Math.sin(g) * 4, g);
+      pxRect(ctx, x + Math.cos(g) * 14, y - 24 + Math.sin(g) * 4, 2, 2, PAL.brassLight);
     }
     return;
   }
-  // pages circle them; on guard they close into a shield
-  const up = boss.guarding;
-  const count = up ? 10 : 4;
-  const rad = up ? 21 : 19;
-  for (let i = 0; i < count; i++) {
-    const g = t * (up ? 2.2 : 0.9) + (i / count) * Math.PI * 2;
-    pwPage(ctx, x + Math.cos(g) * rad, y - 6 + Math.sin(g) * rad * 0.8, up ? 0 : g * 2);
-  }
-  if (up) {
+  // on guard, a shield ring goes up (no loose pages: they read as shots)
+  if (boss.guarding) {
     const live = boss.state === 'guard';
     const col = boss.punishCd > 0 ? '#ff3b3b' : PAL.brassLight;
     pxEllipseRing(ctx, x, y - 6, 27, 23, col, live ? 0 : 2, Math.floor(t * 14));
@@ -147,14 +140,6 @@ export function drawPlaywrightFloor(ctx, sim) {
   if (!boss || boss.bossId !== 'playwright') return;
   const [x, y] = PW_HOME;
   pxEllipseRing(ctx, x, y + 4, 34, 24, '#5a4a6e', 3, 0);
-  for (let i = 0; i < 9; i++) {
-    const g = i * 2.39;
-    const px = x + Math.cos(g) * (50 + (i % 3) * 26);
-    const py = y + Math.sin(g) * (34 + (i % 2) * 24);
-    pxRect(ctx, px, py, 7, 5, '#8c7457');
-    pxRect(ctx, px + 1, py + 1, 5, 1, '#4f3f36');
-    pxRect(ctx, px + 1, py + 3, 4, 1, '#4f3f36');
-  }
 }
 
 // Thin tells only: nothing here covers the floor or hides a shot.
@@ -163,17 +148,8 @@ export function drawPlaywrightLight(ctx, sim) {
   if (!boss || boss.bossId !== 'playwright') return;
   const blink = Math.floor(sim.time * 14) % 2;
   if (boss.tell) {
-    // the line the fast bolts will take
+    // the line the next burst will take
     for (let d = 22; d < 230; d += 9) pxRect(ctx, boss.x + Math.cos(boss.tell.ang) * d, boss.y + Math.sin(boss.tell.ang) * d, 2, 2, blink ? '#ffffff' : '#ff5a4a');
-  }
-  if (boss.gap) {
-    // where the gap in the rings is, and which way it walks
-    const g = boss.gap;
-    for (const edge of [-PW_TYPE.half, PW_TYPE.half]) {
-      for (let d = 24; d < 92; d += 8) pxRect(ctx, boss.x + Math.cos(g.ang + edge) * d, boss.y + Math.sin(g.ang + edge) * d, 2, 2, '#ffcb47');
-    }
-    const at = g.ang + g.dir * (PW_TYPE.half + 0.25);
-    for (const r of [34, 42]) pxRect(ctx, boss.x + Math.cos(at) * r, boss.y + Math.sin(at) * r, 3, 3, blink ? '#ffffff' : '#ffcb47');
   }
   if (boss.burst) pxEllipseRing(ctx, boss.x, boss.y, 16 + Math.floor(sim.time * 30) % 6, 16 + Math.floor(sim.time * 30) % 6, '#ff3b3b', 0, 0);
 }
