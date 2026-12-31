@@ -106,7 +106,7 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const FRENZY_AGAIN = 6; // seconds before the same character can earn it again
+const FRENZY_AGAIN = 15; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
 const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
 export const FRENZY_SECONDS = 3;
@@ -4782,7 +4782,7 @@ export class GameSimulation {
   _startFrenzy(who) {
     const p = this.player;
     p.frenzyArmed[who] = false;
-    p.frenzyReadyAt[who] = this.time + FRENZY_AGAIN;
+    for (const id of PERSONA_ORDER) p.frenzyReadyAt[id] = this.time + FRENZY_AGAIN;
     p.frenzyWho = who;
     p.frenzyTimer = FRENZY_SECONDS;
     if (who === 'von') { p.frenzy = 6; p.heat = 0; p.overheated = false; }
