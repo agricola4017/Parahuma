@@ -161,6 +161,7 @@ export class GameRenderer {
 
     this._drawArena(ctx, sim.time);
     this._drawExits(ctx, sim);
+    this._drawDrop(ctx, sim);
     this._drawEffectsUnder(ctx, sim, juice);
     drawPlaywrightFloor(ctx, sim);
     this._drawToysUnder(ctx, sim);
@@ -1523,6 +1524,23 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  // The cleared room's reward, waiting to be walked over
+  _drawDrop(ctx, sim) {
+    const d = sim.drop;
+    if (!d) return;
+    const x = Math.round(d.x);
+    const y = Math.round(d.y + Math.sin(sim.time * 4) * 2);
+    pxEllipse(ctx, x, d.y + 9, 9, 3, 'rgba(6,3,12,0.55)');
+    pxEllipseRing(ctx, x, y, 13 + (Math.floor(sim.time * 6) % 2), 13, '#ffcb47', 3, Math.floor(sim.time * 10));
+    pxRect(ctx, x - 7, y - 8, 14, 16, PAL.ink);
+    pxRect(ctx, x - 5, y - 6, 10, 12, '#ffcb47');
+    for (let i = 0; i < 3; i++) pxRect(ctx, x - 3, y - 3 + i * 3, 6, 1, PAL.ink);
+    ctx.save();
+    ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+    rndHudText(ctx, 'REWARD', x * RND_SCALE, (y - 22) * RND_SCALE, '#ffcb47', 11, 'center', PAL.ink);
+    ctx.restore();
+  }
+
   // Fork hallways: each one has a sign showing the reward and the room beyond.
   _drawExits(ctx, sim) {
     const icons = this._signIcons || (this._signIcons = new Map());
@@ -1705,7 +1723,7 @@ export class GameRenderer {
         const hx = Math.round(p.x - 12);
         const hy = Math.round(p.y - 34);
         const blink = Math.floor(sim.time * 8) % 2;
-        const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.7 && !p.overheated;
+        const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.5 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
           ? '#fff0d2'
           : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47')));

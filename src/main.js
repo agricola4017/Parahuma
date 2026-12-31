@@ -148,11 +148,11 @@ function bootParaphrenia() {
   let modalUnlockAt = 0;
   let discoveryQueue = [];
 
-  function startTutorial(lesson = null) {
-    if (!lesson) markRehearsed();
+  function startTutorial() {
+    markRehearsed();
     discoveryQueue = [];
     returnToPause = false;
-    sim.startPractice(lesson);
+    sim.startPractice();
     closeModal();
     syncRelicBar();
     canvas.focus({ preventScroll: true });
@@ -442,14 +442,14 @@ function bootParaphrenia() {
       const tabs = row('tut-row');
       t.lessons.forEach((l, i) => button(tabs, l.title, i === t.lesson && !t.finished ? 'accent' : '', () => sim.setLesson(i)));
     }
-    const back = sim._saved?.props.started ? 'BACK TO YOUR RUN' : '';
+    const back = sim.drill ? 'NEXT ROOM' : (sim._saved?.props.started ? 'BACK TO YOUR RUN' : '');
     const step = currentStep(t);
     const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
     elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `${lesson.practice ? `PRACTICE: ${lesson.title}` : `STEP ${t.step + 1} OF ${lesson.steps.length}`}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
     elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? (lesson.practice ? 'You have it.' : 'More combos come from relics during a run. Come back any time with the Tutorial button.') : step.text));
     const actions = row('tut-row');
     if (!t.finished && !lesson.practice) button(actions, 'Skip step', '', () => sim.skipStep());
-    button(actions, back || (t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', leaveTutorial);
+    button(actions, back || (t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', sim.drill ? () => sim.endDrill() : leaveTutorial);
     elTut.classList.toggle('done', t.wait > 0 || t.finished);
   }
 
@@ -1290,7 +1290,7 @@ function bootParaphrenia() {
     if (modal.kind === 'practice') {
       const entry = COMBO_CODEX[modal.combo];
       elModalTitle.textContent = `NEW COMBO: ${entry.name}`;
-      elModalSub.textContent = 'Try it on dummies first? Your run waits right here.';
+      elModalSub.textContent = 'Try it on dummies first? They drop in right here.';
       const how = makeRichEl('div', 'intro-goal', entry.formula);
       how.style.gridColumn = '1 / -1';
       elModalCards.appendChild(how);
@@ -1305,8 +1305,7 @@ function bootParaphrenia() {
         elModalActions.appendChild(b);
       };
       offer('[Space] KEEP GOING', 'accent', () => sim.dismissPractice());
-      // dismiss first, so coming back lands you in the room
-      offer('[2] PRACTISE IT', '', () => { sim.dismissPractice(); startTutorial(comboLesson(modal.combo, entry.name, entry.how)); });
+      offer('[2] PRACTISE IT', '', () => { sim.beginDrill(comboLesson(modal.combo, entry.name, entry.how)); canvas.focus({ preventScroll: true }); });
       elModal.classList.add('show');
     } else if (modal.kind === 'intro') {
       elModalTitle.textContent = modal.title || 'PARAPHRENIA — OPENING NIGHT';

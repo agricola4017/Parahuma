@@ -450,7 +450,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['von'] },
     accent: '#dfa43a',
-    desc1: 'Above 70% heat, your 3rd punch breaks shields.',
+    desc1: 'Above 50% heat, your 3rd punch breaks shields.',
     desc2: 'Landing it also pauses heat.'
   },
   final_cut: {

@@ -138,7 +138,7 @@ const COMBO_REFUND = {
 const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter'];
 const SMALL_COMBOS = ['slice', 'boost', 'bank'];
 const CHEERED = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'cash_out', 'shatter'];
-const STAGE_LEFT_RADIUS = 40;
+const STAGE_LEFT_RADIUS = 56;
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
 const TAG_WINDOW = 1.5;
@@ -504,6 +504,7 @@ export class GameSimulation {
   // Write this run's per-persona time and depth into the lifetime record, once.
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
+    this._restoreDrill(); // quitting mid-practice files the run as it stood
     this._filed = true;
     const run = this.run;
     this.comparison = fileRun(this.charTime, {
@@ -582,6 +583,7 @@ export class GameSimulation {
     this.wave2Triggered = false;
     this.pendingSpawns = [];
     this.lateEpics = [];
+    this.drop = null; this.drill = null;
     this.pullerWallCd = 0;
     this.stageBanner = null;
     this.stageTransition = null;
@@ -631,6 +633,7 @@ export class GameSimulation {
     this.enemies = [];
     this.slugs = [];
     this.exits = [];
+    this.drop = null; this.drill = null;
     this.dpsLog = [];
     this.roses = [];
     this.carvePreview = null;
@@ -726,13 +729,67 @@ export class GameSimulation {
     else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
     this._setPendingModal(null);
-    this._advanceRunStep(next);
     const combo = relicId.startsWith('combo:') ? relicId.slice(6) : null;
-    if (combo && this.mode === 'run' && !this.run.pendingModal) this._setPendingModal({ kind: 'practice', combo });
+    if (combo && this.mode === 'run') this._setPendingModal({ kind: 'practice', combo, next });
+    else this._advanceRunStep(next);
   }
 
   dismissPractice() {
-    if (this.run.pendingModal?.kind === 'practice') this._setPendingModal(null);
+    const m = this.run.pendingModal;
+    if (m?.kind !== 'practice') return;
+    this._setPendingModal(null);
+    this._advanceRunStep(m.next);
+  }
+
+  // Try a new combo on dummies in the room you just cleared. Nothing done here counts:
+  // the run's numbers and your own state are set aside and put back.
+  beginDrill(lesson) {
+    const m = this.run.pendingModal;
+    if (m?.kind !== 'practice') return;
+    this._setPendingModal(null);
+    this.drill = {
+      next: m.next, run: this.run, player: this.player, charTime: this.charTime, time: this.time,
+      roomStats: this.roomStats, script: this.script, payoffKinds: this.bossPayoffKinds, combo: this.combo, comboTimer: this.comboTimer
+    };
+    this.run = {
+      ...this.run, comboCounts: Object.create(null), damageBy: Object.create(null), hitTypes: Object.create(null), hitIcons: Object.create(null),
+      byPersona: structuredClone(this.run.byPersona)
+    };
+    this.player = structuredClone(this.player);
+    this.charTime = { ...this.charTime };
+    this.roomStats = null; this.script = null; this.bossPayoffKinds = new Set();
+    for (const [x, y] of [[176, 132], [240, 92]]) {
+      const pt = pushPointOutOfBlocks(x, y, 10, ARENA.bounds, ARENA.pillars);
+      this.enemies.push(makeEnemy('dummy', pt.x, pt.y));
+    }
+    this.tutorial = makeTutorial([lesson]);
+    this._stageLesson();
+  }
+
+  _restoreDrill() {
+    const d = this.drill;
+    if (!d) return null;
+    this.drill = null; this.tutorial = null;
+    this.run = d.run; this.player = d.player; this.charTime = d.charTime; this.time = d.time;
+    this.roomStats = d.roomStats; this.script = d.script; this.bossPayoffKinds = d.payoffKinds;
+    this.combo = d.combo; this.comboTimer = d.comboTimer;
+    this.enemies = []; this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.dpsLog = [];
+    return d;
+  }
+
+  endDrill() {
+    const d = this._restoreDrill();
+    if (d) this._advanceRunStep(d.next);
+  }
+
+  // A cleared room leaves its reward on the floor
+  _dropReward(modal) {
+    const b = ARENA.bounds;
+    let x = b.x + b.w / 2;
+    if (Math.abs(this.player.x - x) < 40 && Math.abs(this.player.y - 102) < 40) x += 56; // not underfoot
+    const pt = pushPointOutOfBlocks(x, 102, 10, b, ARENA.pillars);
+    this.drop = { x: pt.x, y: pt.y, arm: 0.6, modal };
+    this.sfx.spawnPortal?.();
   }
 
   chooseIntermission(dealIdx) {
@@ -1837,6 +1894,7 @@ export class GameSimulation {
 
   // Run totals, plus the share of whoever is on stage (a mine going off after a swap counts for them).
   creditDamage(amount) {
+    if (this.drill) return;
     this.run.dmgDealt = (this.run.dmgDealt || 0) + amount;
     this.run.byPersona[this.getActivePersona().id].dealt += amount;
   }
@@ -2702,7 +2760,7 @@ export class GameSimulation {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const haymaker = step === 2;
       const whLv = getRelicLevel(this.run.relics, 'white_hot');
-      const whiteHot = whLv >= 1 && haymaker && p.heat >= 0.7 && !p.overheated;
+      const whiteHot = whLv >= 1 && haymaker && p.heat >= 0.5 && !p.overheated;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
@@ -3757,7 +3815,7 @@ export class GameSimulation {
           for (const e of this.enemies.slice()) {
             if (distBetween(p.x, p.y, e.x, e.y) > STAGE_LEFT_RADIUS + e.r) continue;
             const a = angleBetween(p.x, p.y, e.x, e.y);
-            this.damageEnemy(e, 8, Math.cos(a) * 170, Math.sin(a) * 170, { col: '#f2e5c6', crit: true, thrown: true, dmgClass: 'spell', srcX: p.x, srcY: p.y });
+            this.damageEnemy(e, 12, Math.cos(a) * 170, Math.sin(a) * 170, { col: '#f2e5c6', crit: true, thrown: true, dmgClass: 'spell', srcX: p.x, srcY: p.y });
           }
         }
         this.j.addRing(p.x, p.y, STAGE_LEFT_RADIUS, '#f2e5c6', 0.24);
@@ -4576,13 +4634,19 @@ export class GameSimulation {
       this.j.floatText(bh.victim.x, bh.victim.y - 18, 'STRIKE!', '#ffcb47', 0.6, { kind: 'word' });
     }
 
+    if (this.drop) {
+      const d = this.drop;
+      d.arm = Math.max(0, d.arm - dt);
+      if (d.arm <= 0 && distBetween(this.player.x, this.player.y, d.x, d.y) <= 13) { this.drop = null; this.sfx.card(); this._setPendingModal(d.modal); }
+    }
+
     // 2-Wave reinforcement trigger + Room-clear progression in Run & Combat modes
     for (const door of this.exits) {
       door.arm = Math.max(0, door.arm - dt);
       if (door.arm <= 0 && distBetween(this.player.x, this.player.y, door.x, door.y) <= 13) { this.takeExit(door); break; }
     }
 
-    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0) {
+    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0 && !this.drop && !this.drill) {
       const late = this.lateEpics || [];
       const downed = this.stageTotal - this.foesLeft();
       const quiet = this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Triggered || !this.wave2Spawns.length);
@@ -4609,7 +4673,7 @@ export class GameSimulation {
           if (!this.fallenBoss && getPostClearModal(this.run, this.prog)) {
             this.stageBanner = { text: 'ROOM CLEARED', sub: this.mode === 'run' ? `GRADE ${this.gradeRoom()}` : '', timer: 1.1, max: 1.1, col: this.gradeRoom() === 'S' ? '#ff3d9a' : undefined };
           }
-        } else if ((this.clearTimer -= dt) <= 0) {
+        } else if (this.clearTimer !== -Infinity && (this.clearTimer -= dt) <= 0) {
           this.clearTimer = -Infinity; // once per room
           if (this.fallenBoss) {
             const boss = this.fallenBoss;
@@ -4632,7 +4696,8 @@ export class GameSimulation {
                 if (extra) { post.choices = [...post.choices, extra]; post.title = `S GRADE! ${post.title}`; }
               } else this.player.encore = this.player.maxEncore;
             }
-            if (post) this._setPendingModal(post);
+            if (post?.kind === 'relic' && this.mode === 'run') this._dropReward(post);
+            else if (post) this._setPendingModal(post);
           }
         }
       }
