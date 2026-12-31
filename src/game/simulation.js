@@ -106,6 +106,7 @@ export const HEAT_READY = 0.25; // once overheated, locked until it cools to thi
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
 const FRENZY_AGAIN = 6; // seconds before the same character can earn it again
 const SNIP_FRENZY_CHARGE = 2;
+const RIG_FRENZY_FIRE = 0.6; // shot cooldown in Frenzy: about 1.7x the fire rate
 export const FRENZY_SECONDS = 3;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
@@ -2544,7 +2545,7 @@ export class GameSimulation {
         for (const ns of res.newSlugs) this.slugs.push(ns);
       }
     } else if (per.id === 'rig') {
-      p.atkCd = per.primary.cooldown;
+      p.atkCd = per.primary.cooldown * (this.inFrenzy('rig') ? RIG_FRENZY_FIRE : 1);
       const isHot = (p.hotRounds || 0) > 0;
       if (isHot) p.hotRounds--;
       const hotMult = isHot ? 1.3 : 1;
