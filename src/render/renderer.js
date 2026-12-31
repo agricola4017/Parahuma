@@ -1545,25 +1545,28 @@ export class GameRenderer {
       ctx.save();
       ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
       const w = 262;
-      const h = 72;
+      const h = 88;
       const sx = Math.round(x0 * RND_SCALE - w - 8);
       const sy = Math.round(d.y * RND_SCALE - h / 2);
       pxRect(ctx, sx, sy, w, h, 'rgba(14,9,18,0.94)');
       pxStrokeRect(ctx, sx, sy, w, h, d.accent);
+      // reward first (yours on entering), then the room you have to fight
       if (def) {
+        rndHudText(ctx, 'WALK IN, GET THIS NOW:', sx + 7, sy + 5, '#c9b6c6', 9);
         const key = def.diagram || relic.id;
         if (!icons.has(key)) icons.set(key, drawDiagramCanvas(key, def.accent || d.accent));
-        ctx.drawImage(icons.get(key), sx + 6, sy + 22);
-        rndHudText(ctx, def.name, sx + 7, sy + 5, def.accent || '#ffcb47', 13);
+        ctx.drawImage(icons.get(key), sx + 6, sy + 36);
+        rndHudText(ctx, def.name, sx + 7, sy + 18, def.accent || '#ffcb47', 13);
         const lines = [''];
         for (const word of String(def.sign || '').split(' ')) {
           const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
           if (lines[lines.length - 1] && rndHudTextWidth(ctx, next, 11) > w - 82) lines.push(word);
           else lines[lines.length - 1] = next;
         }
-        lines.slice(0, 2).forEach((line, i) => rndHudText(ctx, line, sx + 76, sy + 23 + i * 14, '#fff6e5', 11));
+        lines.slice(0, 2).forEach((line, i) => rndHudText(ctx, line, sx + 76, sy + 37 + i * 14, '#fff6e5', 11));
       }
-      rndHudText(ctx, `${d.title} · ${d.tag}`, sx + 7, sy + h - 15, d.accent, 9);
+      pxRect(ctx, sx + 6, sy + h - 20, w - 12, 1, '#6b4c24');
+      rndHudText(ctx, `THEN FIGHT: ${d.title} · ${d.tag}`, sx + 7, sy + h - 15, d.accent, 9);
       ctx.restore();
     }
   }
@@ -2876,7 +2879,7 @@ export class GameRenderer {
         const bw = textW + 36;
         const bh = bSub ? 46 : 30;
         const bx = Math.round(RND_HUD_W / 2 - bw / 2);
-        const by = 88;
+        const by = (sim.exits || []).length ? 58 : 88; // above the hallway signs
         ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
         pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
         pxStrokeRect(ctx, bx, by, bw, bh, bCol);

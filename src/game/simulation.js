@@ -371,7 +371,7 @@ export class GameSimulation {
       x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.8, relic: d.relicChoice,
       roomId: d.roomId, otherRoomId: d.otherRoomId, title: d.title, tag: d.hazardTag, accent: d.accent
     }));
-    this.stageBanner = { text: 'PICK A HALLWAY', sub: 'ITS SIGN IS YOUR REWARD', timer: 2.2, max: 2.2 };
+    this.stageBanner = { text: 'PICK A HALLWAY', sub: 'TAKE ITS REWARD, THEN FIGHT ITS ROOM', timer: 2.2, max: 2.2 };
     if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
   }
 
@@ -391,6 +391,9 @@ export class GameSimulation {
     this.run.sceneIndex = this.forkScene;
     const cfg = getSceneConfig(this.run);
     this.enterRoom(cfg.roomId, cfg);
+    // say what the hallway just handed over
+    // (floated over the player: the room's own banners would overwrite it)
+    if (relic?.def) this.j.floatText(this.player.x, this.player.y - 30, `GOT ${relic.def.name.toUpperCase()}!`, relic.def.accent || '#ffcb47', 2.2, { kind: 'word' });
   }
 
   _takeCard(id, opts) {
