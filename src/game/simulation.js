@@ -2829,11 +2829,6 @@ export class GameSimulation {
         melee: true, col: '#ff3d9a', crit: true, hitstop: true, poise: 8, dmgClass: 'basic', srcX: p.x, srcY: p.y
       });
     }
-    const res = this.fx.applyBladeArc(p.x, p.y, c.aim, c.rad + 4, c.spread, this.slugs, this.run.relics, { enemyShots: true, violet: true, paper: true });
-    if (res.removeIds.size > 0) {
-      this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
-      for (const ns of res.newSlugs) this.slugs.push(ns);
-    }
   }
 
   doPrimary(aim, released = false, charge = 0) {
