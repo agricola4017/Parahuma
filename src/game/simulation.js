@@ -1487,7 +1487,7 @@ export class GameSimulation {
       }
       this._triggerBladeToys(p.x, p.y, aim, rad, spread);
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics);
-      if (res.slicedCount > 0) {
+      if (res.removeIds.size > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) { ns.comped = true; this.slugs.push(ns); }
       }
@@ -2721,7 +2721,7 @@ export class GameSimulation {
       });
     }
     const res = this.fx.applyBladeArc(p.x, p.y, c.aim, c.rad + 4, c.spread, this.slugs, this.run.relics, { enemyShots: true, violet: true });
-    if (res.slicedCount > 0) {
+    if (res.removeIds.size > 0) {
       this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
       for (const ns of res.newSlugs) this.slugs.push(ns);
     }
@@ -2867,7 +2867,7 @@ export class GameSimulation {
       this.fx.splitLoadedDice(p.x, p.y, aim, rad, spread, this.dice, this.run.relics);
       this._setDiceInArc(p.x, p.y, aim, rad, spread);
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics, { enemyShots: full, violet: full });
-      if (res.slicedCount > 0) {
+      if (res.removeIds.size > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) this.slugs.push(ns);
       }
@@ -3329,7 +3329,7 @@ export class GameSimulation {
       tumbleDice(this, sx, sy, pt.x, pt.y);
       sewLaunched(this, sx, sy, pt.x, pt.y);
       const res = this.fx.applyBladeArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.slugs, this.run.relics);
-      if (res.slicedCount > 0) {
+      if (res.removeIds.size > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
         for (const ns of res.newSlugs) this.slugs.push(ns);
       }
@@ -4101,7 +4101,7 @@ export class GameSimulation {
           }
         }
         const res = this.fx.applyBladeArc(h.x, h.y, aim, 52, Math.PI, this.slugs, this.run.relics);
-        if (res.slicedCount > 0) {
+        if (res.removeIds.size > 0) {
           this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
           for (const ns of res.newSlugs) this.slugs.push(ns);
         }
@@ -4514,8 +4514,9 @@ export class GameSimulation {
           s.vx = Math.cos(s.baseAngle) * 240; s.vy = Math.sin(s.baseAngle) * 240;
         }
       }
-      // your moving shots tear straight through white ones
-      if (s.team === 'p' && !s.hanging) this._breakSoft((q) => distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 4);
+      // your moving shots tear straight through white ones (RIG's rounds count as hanging while they fly,
+      // so go by speed: only a parked one does nothing)
+      if (s.team === 'p' && Math.hypot(s.vx, s.vy) > 30) this._breakSoft((q) => distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 4);
       const stepRes = this.physics.stepProjectile(s, dt, ARENA.bounds, ((s.ghost || s.overPillars) && s.team === 'e') || (s.team === 'p' && (s.sender || s.returnId != null)) ? [] : ARENA.pillars, (proj) => {
         if (proj.boosted) {
           for (const tr of this.traps) {

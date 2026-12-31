@@ -73,7 +73,7 @@ const FOES = {
     ['Orange blows up if you punch, cut or parry it. RIG can shoot past it safely.'],
     ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
     ['Fire walls: move with them, and step out of the bomb circles.'],
-    ['Red walls: [3:VON] punches them back. Green shield: only [2:RIG] can hurt them.'],
+    ['Red walls: [3:VON] punches them back, or [1:SNIP] charged cut. Green shield: only [2:RIG] hurts them.'],
     ['They learn whoever keeps hitting. Swap [K:F] to get full damage back.'],
     ['Shelves stop shots. Stand behind one when the red line points at you.'],
     ['When the shield is up, stop attacking. Walk round with the violet arms.'],

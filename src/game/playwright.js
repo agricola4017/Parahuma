@@ -371,12 +371,13 @@ function pwBegin(boss, sim, name) {
     sim.sfx.slam();
     pwTeach(boss, sim, 'cover', 'BETWEEN THE SHELVES', 'HIDE BEHIND THEM', '#ffcb47');
   } else if (name === 'redacted') {
-    // solid violet, in pairs: one parry and one dash will not cover it. SNIP's charged cut will.
-    boss.sub = two ? 5 : 4;
+    // a violet storm, swirling out in pairs: one parry and one dash will not cover it. SNIP's charged
+    // cut will.
+    boss.sub = two ? 7 : 5;
     boss.half = false;
     boss.subTimer = 1.6;
-    boss.spellTitle = 'REDACTED - SNIP';
-    pwBanner(sim, 'REDACTED', 'SNIP [1]: HOLD CLICK AND CUT THE VIOLET', '#c77dff', 1.8);
+    boss.spellTitle = 'VIOLET STORM - SNIP';
+    pwBanner(sim, 'VIOLET STORM', 'SNIP [1]: HOLD CLICK TO REFLECT YOUR WAY OUT', '#c77dff', 1.8);
   } else if (name === 'fire') {
     boss.stateTimer = two ? 9 : 8;
     boss.way = Math.random() < 0.5 ? -1 : 1;
@@ -386,11 +387,12 @@ function pwBegin(boss, sim, name) {
     boss.spellTitle = 'FIRE WALLS';
     pwTeach(boss, sim, 'fire', 'FIRE WALLS', 'STAY BETWEEN THE WALLS. MIND THE BOMBS', '#ff9d2e');
   } else if (name === 'talkback') {
-    // solid red walls, one after another: only VON punches fast enough to send them all back
-    boss.sub = two ? 10 : 8;
+    // solid red walls in pairs: VON punches them back, or SNIP cuts them with a charged slash
+    boss.sub = two ? 5 : 4;
+    boss.half = false;
     boss.subTimer = 1.6;
-    boss.spellTitle = 'TALK BACK - VON';
-    pwBanner(sim, 'TALK BACK', 'VON [3]: PUNCH THE RED BACK AT THEM', '#dfa43a', 1.8);
+    boss.spellTitle = 'TALK BACK - VON / SNIP';
+    pwBanner(sim, 'TALK BACK', 'PUNCH IT BACK [3], OR CHARGED CUT IT [1]', '#dfa43a', 1.8);
   } else if (name === 'fourthwall') {
     // they close the fourth wall: only RIG's shots reach them
     boss.stateTimer = two ? 8 : 7;
@@ -423,7 +425,12 @@ function pwUpdatePattern(boss, sim, dt) {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
     boss.spin += 0.06;
-    pwRingShots(sim, boss, 72, boss.spin, two ? 110 : 98, () => 'violet');
+    {
+      // each wave swirls the other way, so the whole thing churns
+      const way = (boss.sub + (boss.half ? 1 : 0)) % 2 ? 1 : -1;
+      for (let i = 0; i < 72; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / 72) * Math.PI * 2, two ? 110 : 98, 'violet', 3.2, 1, 'curve', { turn: way * 0.75, bend: 9 });
+      sim.sfx.shot();
+    }
     boss.half = !boss.half;
     boss.subTimer = boss.half ? 0.34 : (two ? 0.95 : 1.1);
     if (!boss.half) boss.sub--;
@@ -490,10 +497,11 @@ function pwUpdatePattern(boss, sim, dt) {
   } else if (boss.state === 'talkback') {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.4); return; }
-    boss.sub--;
-    boss.subTimer = two ? 0.42 : 0.48;
     boss.spin += 0.04;
-    pwRingShots(sim, boss, 72, boss.spin, two ? 112 : 100, () => 'red');
+    pwRingShots(sim, boss, 72, boss.spin, two ? 110 : 98, () => 'red');
+    boss.half = !boss.half;
+    boss.subTimer = boss.half ? 0.34 : (two ? 0.95 : 1.1);
+    if (!boss.half) boss.sub--;
   } else if (boss.state === 'fourthwall') {
     if ((boss.stateTimer -= dt) <= 0) { boss.antiMelee = false; pwRest(boss, 1.2); return; }
     // slow turning arms and a loose ring keep the fight at arm's length
