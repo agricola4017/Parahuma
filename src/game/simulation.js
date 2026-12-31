@@ -1576,6 +1576,14 @@ export class GameSimulation {
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
     if (e.guarding) { playwrightGuardHit(e, this, opts); return; }
+    if (e.antiMelee && this.getActivePersona().id !== 'rig') {
+      if (!(e.wallAt > this.time - 0.4)) {
+        e.wallAt = this.time;
+        this.j.floatText(e.x, e.y - 18, 'ONLY RIG!', '#5ee0a8', 0.6, { kind: 'word' });
+        this.sfx.whiff();
+      }
+      return;
+    }
     if (this.getActivePersona().id !== 'von') e.partnerHitAt = this.time;
     if (!opts.silent) {
       const who = this.getActivePersona().id;

@@ -71,10 +71,12 @@ const FOES = {
   playwright: { name: 'THE PLAYWRIGHT', why: 'White breaks, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
     ['White shots break to any attack. When there is no gap, punch one.'],
     ['Orange blows up if you punch, cut or parry it. RIG can shoot past it safely.'],
+    ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
+    ['Fire walls: move with them, and step out of the bomb circles.'],
+    ['Red walls: [3:VON] punches them back. Green shield: only [2:RIG] can hurt them.'],
     ['They learn whoever keeps hitting. Swap [K:F] to get full damage back.'],
     ['Shelves stop shots. Stand behind one when the red line points at you.'],
     ['When the shield is up, stop attacking. Walk round with the violet arms.'],
-    ['Margins: stay off the edges and slip between the shots that come across.'],
     ['Violet: step around it, [K:Shift] parry, or a full-charge [1:SNIP] cut.', 'parry']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [

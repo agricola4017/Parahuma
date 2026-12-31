@@ -1,5 +1,5 @@
 // The Playwright's art: the author, their desk things, and the tells for their attacks.
-import { PW_HOME, PW_READ_CUT } from '../game/playwright.js';
+import { PW_HOME, PW_READ_CUT, PW_BOMB } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
 
@@ -125,6 +125,7 @@ export function drawPlaywright(ctx, sim, boss) {
     }
     return;
   }
+  if (boss.antiMelee) pxEllipseRing(ctx, x, y - 6, 30, 26, '#5ee0a8', 3, Math.floor(t * 12));
   // on guard, a shield ring goes up (no loose pages: they read as shots)
   if (boss.guarding) {
     const live = boss.state === 'guard';
@@ -150,6 +151,14 @@ export function drawPlaywrightLight(ctx, sim) {
   if (boss.tell) {
     // the line the next burst will take
     for (let d = 22; d < 230; d += 9) pxRect(ctx, boss.x + Math.cos(boss.tell.ang) * d, boss.y + Math.sin(boss.tell.ang) * d, 2, 2, blink ? '#ffffff' : '#ff5a4a');
+  }
+  for (const b of boss.bombs) {
+    // the edge is the blast; the inner ring closes in on it as the fuse burns
+    const k = 1 - b.t / PW_BOMB.fuse;
+    pxEllipseRing(ctx, b.x, b.y, PW_BOMB.r, PW_BOMB.r, '#ff9d2e', 0, 0);
+    pxEllipseRing(ctx, b.x, b.y, Math.max(2, Math.round(PW_BOMB.r * k)), Math.max(2, Math.round(PW_BOMB.r * k)), k > 0.7 && blink ? '#ffffff' : '#ffcb47', 0, 0);
+    pxRect(ctx, b.x - 3, b.y - 3, 6, 6, '#1b1230');
+    pxRect(ctx, b.x - 2, b.y - 2, 4, 4, '#ff9d2e');
   }
   if (boss.burst) pxEllipseRing(ctx, boss.x, boss.y, 16 + Math.floor(sim.time * 30) % 6, 16 + Math.floor(sim.time * 30) % 6, '#ff3b3b', 0, 0);
 }
