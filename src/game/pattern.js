@@ -101,7 +101,7 @@ export function snapPattern(sim, loop = null) {
     const dmg = (hits ? LINE_DMG : 0) + (cutOut ? CUT_OUT_DMG : 0) + (p.patternBonus || 0);
     if (cutOut) sim.j.floatText(e.x, e.y - 26, 'CUT OUT!', '#ffcb47', 0.9, { kind: 'word' });
     sim.damageEnemy(e, dmg, 0, 0, {
-      col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: cutOut ? 30 : 15, ignorePaper: true, tearPage: true, direct: true
+      move: 'snip:pattern', col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: cutOut ? 30 : 15, ignorePaper: true, tearPage: true, direct: true
     });
   }
 

@@ -18,7 +18,7 @@ export function drawDeck(ctx, sim) {
   if (p.deck < 1 && Math.floor(sim.time * 12) % 2) return; // flickers as it runs out
   pxEllipseRing(ctx, p.x, p.y, DECK_RADIUS, DECK_RADIUS, '#5ee0a8', 3, Math.floor(sim.time * 30));
   // the pot, one chip per bullet caught
-  if (p.deckPot > 0) pxText(ctx, `POT ${p.deckPot}`, p.x, p.y - DECK_RADIUS - 12, p.deckPot >= 6 ? '#ffcb47' : '#f2e5c6', PAL.ink, 'center');
+  if (p.deckPot > 0) pxText(ctx, `CAUGHT ${p.deckPot}`, p.x, p.y - DECK_RADIUS - 12, p.deckPot >= 6 ? '#ffcb47' : '#f2e5c6', PAL.ink, 'center');
   const grow = Math.min(1, (DECK_SECONDS - p.deck) * 6);
   for (let i = 0; i < DECK_CARDS; i++) {
     const a = sim.time * 7 + (i / DECK_CARDS) * Math.PI * 2;

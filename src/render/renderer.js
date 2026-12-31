@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, POT_MIN_BANK, potValue } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -2281,7 +2281,15 @@ export class GameRenderer {
   _drawComboDamage(ctx, sim) {
     if (sim.comboTimer <= 0) return;
     for (const e of sim.enemies) {
-      if (e.hidden || e.hp <= 0 || !(e.comboHits > 1)) continue;
+      if (e.hidden || e.hp <= 0) continue;
+      ctx.globalAlpha = Math.min(1, sim.comboTimer / 0.6);
+      const pot = potValue(e);
+      if (pot >= POT_MIN_BANK) {
+        const ps = Math.round(12 + Math.min(10, pot / 10));
+        const hot = pot >= 40 && Math.floor(sim.time * 8) % 2 === 0;
+        rndHudText(ctx, `${e.potCast > 1 ? `x${e.potCast} ` : ''}POT ${pot}`, e.x * RND_SCALE, (e.y - e.r - 29) * RND_SCALE - ps * 0.5, hot ? '#ffffff' : '#7dffb0', ps, 'center', PAL.ink);
+      }
+      if (!(e.comboHits > 1)) continue;
       const n = Math.round(e.comboDmg);
       const pop = Math.max(0, 1 - (sim.time - e.comboAt) / 0.18);
       const size = Math.round(13 + Math.min(9, n / 14) + pop * 6);

@@ -75,7 +75,7 @@ function twinSwing(sim) {
   for (const e of sim.enemies.slice()) {
     if (!circleHitsArc(e.x, e.y, e.r, c.x, c.y, c.angle, 38, 1.4)) continue;
     sim.damageEnemy(e, FURY_CLONE_DMG, Math.cos(c.angle) * 150, Math.sin(c.angle) * 150, {
-      col: '#c77dff', thrown: p.barrageTicks === 0, dmgClass: 'payoff', payoff: 'barrage', poise: 4, srcX: c.x, srcY: c.y
+      move: 'von:fury', col: '#c77dff', thrown: p.barrageTicks === 0, dmgClass: 'payoff', payoff: 'barrage', poise: 4, srcX: c.x, srcY: c.y
     });
   }
 }

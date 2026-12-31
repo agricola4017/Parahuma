@@ -146,6 +146,14 @@ const FIST_BACK_SPEED = 520;
 const FIST_HANG = 0.09;
 const BOSS_HEAL = 2;
 const TIP_SECONDS = 7;
+const POT_STEP = 3; // the nth new move adds n times this
+const POT_PAYS = [0, 0.5, 1, 1.6]; // by personas in the string: alone, a pair, all three
+const POT_REPEAT = 1;
+const POT_MAX = 150;
+export const POT_MIN_BANK = 10;
+// how many personas have had a hand in this string ('stage' props don't count)
+const potCast = (moves) => Math.max(1, new Set([...moves].map((m) => m.split(':')[0]).filter((who) => who !== 'stage')).size);
+export const potValue = (e) => (e.pot > 0 ? Math.round(e.pot * POT_PAYS[e.potCast || 1]) : 0);
 export const ULT_COOLDOWN = 20; // seconds after an ultimate ends before R works again
 export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
@@ -397,6 +405,7 @@ export class GameSimulation {
     const p = this.player;
     const who = this.getActivePersona().id;
     const now = {
+      pot: this.enemies.some((e) => potValue(e) >= POT_MIN_BANK),
       charge: who === 'snip' && p.pendingSwing > 0,
       ammo: who === 'rig' && p.reload > 0,
       overheat: p.overheated,
@@ -1046,7 +1055,7 @@ export class GameSimulation {
       if (d > 76 + e.r) continue;
       const oa = angleBetween(p.x, p.y, e.x, e.y);
       this.damageEnemy(e, 32, Math.cos(oa) * 220, Math.sin(oa) * 220, {
-        col: '#ffcb47', crit: true, thrown: true, stun: 0.6, dmgClass: 'payoff', payoff: 'barrage', poise: 30, tearPage: true, srcX: p.x, srcY: p.y
+        move: 'von:slam', col: '#ffcb47', crit: true, thrown: true, stun: 0.6, dmgClass: 'payoff', payoff: 'barrage', poise: 30, tearPage: true, srcX: p.x, srcY: p.y
       });
     }
     for (const tr of this.traps) if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0.06);
@@ -1073,7 +1082,7 @@ export class GameSimulation {
         const shatterBonus = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
         if (shatterBonus > 0) this.registerPayoff('shatter', 'snip');
         this.damageEnemy(e, dl.dmg + shatterBonus, Math.cos(oa) * 210 * dl.mult, Math.sin(oa) * 210 * dl.mult, {
-          col: '#ffcb47', crit: true, thrown: true, stun: 0.35, direct: true,
+          move: 'von:slam', col: '#ffcb47', crit: true, thrown: true, stun: 0.35, direct: true,
           dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
           payoff: shatterBonus > 0 ? 'shatter' : null,
           poise: shatterBonus >= 14 ? 20 : 0, tearPage: shatterBonus >= 14,
@@ -1118,11 +1127,11 @@ export class GameSimulation {
       }
       if (radialHitIds.has(e.id)) {
         this.damageEnemy(e, Math.max(4, crackBonus), 0, 0, {
-          col: crackCol, crit: true, direct: true, tearPage: true, poise: passPoise, dmgClass: 'payoff', srcX: p.x, srcY: p.y
+          move: 'von:slam', col: crackCol, crit: true, direct: true, tearPage: true, poise: passPoise, dmgClass: 'payoff', srcX: p.x, srcY: p.y
         });
       } else {
         this.damageEnemy(e, dl.dmg + crackBonus, Math.cos(dl.aim) * 190 * dl.mult, Math.sin(dl.aim) * 190 * dl.mult, {
-          col: crackCol, crit: true, thrown: true, stun: 0.45, direct: true, tearPage: true, poise: passPoise, dmgClass: 'spell', srcX: p.x, srcY: p.y
+          move: 'von:slam', col: crackCol, crit: true, thrown: true, stun: 0.45, direct: true, tearPage: true, poise: passPoise, dmgClass: 'spell', srcX: p.x, srcY: p.y
         });
       }
     }
@@ -1167,7 +1176,7 @@ export class GameSimulation {
       } else {
         const isJackpot = this.fx.crackLoadedDie(
           die, true, this.enemies, this.slugs, this.traps,
-          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, { move: 'rig:dice', ...o }),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
           this.splitSeen, p, this.run.relics
         );
@@ -1198,7 +1207,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) {
           this.damageEnemy(e, (stealPer.id === 'snip' ? 5 : 8), Math.cos(aim) * 55, Math.sin(aim) * 55, {
-            col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y
+            move: 'snip:tag', col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
@@ -1224,7 +1233,7 @@ export class GameSimulation {
         }
         if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, stealPer.primary.cardRange, 0.72)) {
           this.damageEnemy(e, stealPer.primary.cardDmg, Math.cos(aim) * 45, Math.sin(aim) * 45, {
-            col: '#dfa43a', dmgClass: 'basic', srcX: p.x, srcY: p.y
+            move: 'rig:tag', col: '#dfa43a', dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
@@ -1246,7 +1255,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad + 2, spread)) {
           this.damageEnemy(e, (stealPer.id === 'snip' ? 5 : 8), Math.cos(aim) * 120, Math.sin(aim) * 120, {
-            col: '#dfa43a', dmgClass: 'basic', srcX: p.x, srcY: p.y
+            move: 'von:tag', col: '#dfa43a', dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
@@ -1294,6 +1303,28 @@ export class GameSimulation {
       return true;
     }
     return false;
+  }
+
+  // The combo pot: every new move on a foe is worth more than the last and repeats almost nothing;
+  // the more personas in the string, the more it pays. A heavy hit banks it; getting hit loses it.
+  _feedPot(e, dmg, opts) {
+    if (!opts.move || !(dmg > 0)) return 0;
+    if (this.comboTimer <= 0 || !e.potMoves) { e.pot = 0; e.potMoves = new Set(); }
+    let gain = POT_REPEAT;
+    if (!e.potMoves.has(opts.move)) {
+      e.potMoves.add(opts.move);
+      gain = POT_STEP * e.potMoves.size;
+    }
+    e.pot = Math.min(POT_MAX, e.pot + gain);
+    e.potCast = potCast(e.potMoves);
+    const bonus = potValue(e);
+    if (!opts.bank || bonus < POT_MIN_BANK) return 0;
+    e.pot = 0;
+    e.potMoves = null;
+    this.j.floatText(e.x, e.y - 30, `${['', 'SOLO', 'DUO', 'TRIO'][e.potCast]} +${bonus}`, '#7dffb0', 0.9, { kind: 'word' });
+    this.j.addRing(e.x, e.y, 14 + bonus * 0.2, '#7dffb0', 0.3);
+    if (bonus >= 40) { this.j.bump(4, 0.06); this.sfx.shatter(); }
+    return bonus;
   }
 
   damageEnemy(e, dmg, kx = 0, ky = 0, opts = {}) {
@@ -1432,6 +1463,7 @@ export class GameSimulation {
     }
 
     if (!(e.ghostHp > e.hp) || this.comboTimer <= 0) e.ghostHp = e.hp;
+    finalDmg += this._feedPot(e, finalDmg, opts);
     const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
     if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
     if (this.comboTimer <= 0) { e.comboDmg = 0; e.comboHits = 0; }
@@ -1793,7 +1825,8 @@ export class GameSimulation {
       }
     }
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
-    for (const e of this.enemies) { e.comboDmg = 0; e.comboHits = 0; }
+    if (this.enemies.some((e) => potValue(e) >= POT_MIN_BANK)) this.j.floatText(p.x, p.y - 30, 'POT LOST', '#ff6a5a', 0.8, { kind: 'word' });
+    for (const e of this.enemies) { e.comboDmg = 0; e.comboHits = 0; e.pot = 0; e.potMoves = null; }
     p.hitFx = 0.45; p.hitDmg = dmg;
     p.phraseTimer = 0; // getting hit drops the phrase
     this.j.addRing(p.x, p.y, 30, '#ffffff', 0.22);
@@ -1992,7 +2025,7 @@ export class GameSimulation {
       if (distBetween(toy.x, toy.y, e.x, e.y) <= rad + e.r) {
         const ka = angleBetween(toy.x, toy.y, e.x, e.y);
         this.damageEnemy(e, enemyLit ? 14 : 18, Math.cos(ka) * 165, Math.sin(ka) * 165, {
-          col: '#ffcb47', crit: true, thrown: true, dmgClass: 'payoff', poise: enemyLit ? 0 : 20, tearPage: !enemyLit, srcX: toy.x, srcY: toy.y
+          move: 'stage:prop', col: '#ffcb47', crit: true, thrown: true, dmgClass: 'payoff', poise: enemyLit ? 0 : 20, tearPage: !enemyLit, srcX: toy.x, srcY: toy.y
         });
       }
     }
@@ -2040,7 +2073,7 @@ export class GameSimulation {
         }
         const isJackpot = this.fx.crackLoadedDie(
           die, true, this.enemies, this.slugs, this.traps,
-          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, { move: 'rig:dice', ...o }),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
           this.splitSeen, this.player, this.run.relics
         );
@@ -2291,7 +2324,7 @@ export class GameSimulation {
     for (const e of this.enemies) {
       if (distBetween(s.x, s.y, e.x, e.y) > BOMB_BLAST + e.r) continue;
       const a = angleBetween(s.x, s.y, e.x, e.y);
-      this.damageEnemy(e, 10, Math.cos(a) * 90, Math.sin(a) * 90, { col: '#ff9d2e', dmgClass: 'payoff', srcX: s.x, srcY: s.y });
+      this.damageEnemy(e, 10, Math.cos(a) * 90, Math.sin(a) * 90, { move: 'stage:bomb', col: '#ff9d2e', dmgClass: 'payoff', srcX: s.x, srcY: s.y });
     }
     if (distBetween(s.x, s.y, p.x, p.y) <= BOMB_BLAST + p.r) {
       p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
@@ -2455,7 +2488,7 @@ export class GameSimulation {
           if (simPointToSegDist(e.x, e.y, p.dashFromX, p.dashFromY, p.x, p.y) > e.r + 14) continue;
           cutDone.add(e.id);
           this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5, p.dashDy * kb * 0.5, {
-            melee: true, col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 16, tearPage: full,
+            move: 'snip:drawcut', bank: full, melee: true, col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 16, tearPage: full,
             dmgClass: 'payoff', payoff: 'carve', srcX: p.dashFromX, srcY: p.dashFromY
           });
         }
@@ -2492,7 +2525,7 @@ export class GameSimulation {
         if (canCarve) {
           e.carveCd = 1.0;
           this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
-            melee: true,
+            move: 'snip:carve', bank: full, melee: true,
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 12,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
           });
@@ -2502,7 +2535,7 @@ export class GameSimulation {
           this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
           this.damageEnemy(e, dmg, Math.cos(aim) * kb, Math.sin(aim) * kb, {
-            melee: true,
+            move: full ? 'snip:charge' : 'snip:cut', bank: full, melee: true,
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
             bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y,
             crit: step === 2 || full, hitstop: true, poise: full ? 24 : (step === 2 ? 14 : 4), tearPage: step === 2 || full
@@ -2552,7 +2585,7 @@ export class GameSimulation {
             this.j.floatText(e.x, e.y - 18, 'MARKED', '#5ee0a8', 0.48, { kind: 'word' });
           }
           this.damageEnemy(e, per.primary.cardDmg + (p.dashTimer > 0 ? 1 : 0), Math.cos(aim) * 45, Math.sin(aim) * 45, {
-            own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
+            move: 'rig:card', own: true, col: '#dfa43a', bleed: mantleBonus, dmgClass: 'basic', srcX: p.x, srcY: p.y
           });
         }
       }
@@ -2575,7 +2608,7 @@ export class GameSimulation {
         team: 'p', dmg: Math.round((per.primary.slugDmg + (p.dashTimer > 0 ? 2 : 0)) * wk.mult * hotMult),
         col: (isHot || wk.active || isLast) ? '#ffcb47' : '#5ee0a8',
         hanging: true, life: 3.0,
-        pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 3.5, lastRound: isLast
+        pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 3.5, lastRound: isLast, potBank: !this.inFrenzy('rig') && p.ammo === 1
       });
       rSlug.hangTimer = slugHang;
       rSlug.aimed = true;
@@ -2636,7 +2669,7 @@ export class GameSimulation {
           }
         }
         this.damageEnemy(e, total, Math.cos(aim) * kb, Math.sin(aim) * kb, {
-          melee: true,
+          move: haymaker ? 'von:haymaker' : 'von:jab', bank: haymaker, melee: true,
           col: whiteHot ? '#fff0d2' : (didShatter ? '#ff3d9a' : '#dfa43a'),
           crit: haymaker || didShatter || whiteHot, hitstop: didShatter || whiteHot, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
@@ -2723,7 +2756,7 @@ export class GameSimulation {
         this.j.addBurst('mineExplosion', ex, ey, 0.34, 1.0);
         this.j.floatText(ex, ey - 20, `CASH OUT! ${cashDmg}!`, '#ffcb47', 0.85, { kind: 'word' });
         this.sfx.jackpot();
-        const hitOpts = { col: '#ffcb47', crit: true, dmgClass: 'payoff', payoff: 'cash_out', poise: 18, tearPage: true, srcX: p.x, srcY: p.y };
+        const hitOpts = { move: 'rig:cashout', col: '#ffcb47', crit: true, dmgClass: 'payoff', payoff: 'cash_out', poise: 18, tearPage: true, srcX: p.x, srcY: p.y };
         this.damageEnemy(cashTarget, cashDmg, 0, 0, hitOpts);
         const splashDmg = Math.round(cashDmg * 0.6);
         for (const other of this.enemies) {
@@ -2889,7 +2922,7 @@ export class GameSimulation {
         }
         const heavy = !!(target.isBoss || target.isElite || target.kind === 'brute');
         this.damageEnemy(target, Math.round((per.spells.w.dmg + bonus + (sw ? 4 : 0)) * wk.mult), 0, 0, {
-          col: '#ff3d9a', bleed: 2, stun: WEB_SHOOT + WEB_REEL + 0.45, dmgClass: 'spell', direct: true,
+          move: 'snip:yank', col: '#ff3d9a', bleed: 2, stun: WEB_SHOOT + WEB_REEL + 0.45, dmgClass: 'spell', direct: true,
           spendsCueCard: target.bossId === 'misscue',
           ignorePaper: target.bossId === 'panning' || target.hasShield,
           srcX: p.x, srcY: p.y
@@ -2969,7 +3002,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (simPointToSegDist(e.x, e.y, sx, sy, pt.x, pt.y) <= e.r + 14) {
           this.damageEnemy(e, 6, Math.cos(backA) * 70, Math.sin(backA) * 70, {
-            col: '#ff3d9a', bleed: 1, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
+            move: 'snip:stitch', col: '#ff3d9a', bleed: 1, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
           });
         }
       }
@@ -3002,7 +3035,7 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
           this.damageEnemy(e, Math.round((per.spells.e.dmg + bonus) * wk.mult), Math.cos(aim) * 90 * wk.mult, Math.sin(aim) * 90 * wk.mult, {
-            col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
+            move: 'snip:stitch', col: '#ff3d9a', crit: true, bleed: 2, dmgClass: 'spell', direct: true, srcX: sx, srcY: sy
           });
         }
       }
@@ -3066,7 +3099,7 @@ export class GameSimulation {
         const sp = per.spells.e.throwSpeed * wk.mult * swMult;
         if (target.kind === 'enemy') {
           this.damageEnemy(target.ref, Math.round((10 + bonus) * wk.mult * swMult), Math.cos(aim) * sp, Math.sin(aim) * sp, {
-            col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
+            move: 'von:dismiss', col: '#ffcb47', crit: true, thrown: true, stun: 0.65, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
           });
         } else {
           target.ref.vx = Math.cos(aim) * sp; target.ref.vy = Math.sin(aim) * sp; target.ref.overcharged = true;
@@ -3288,7 +3321,7 @@ export class GameSimulation {
             // out: blows them away; back: drags them in for the follow-up
             const force = bm.phase === 'back' ? 190 : 240;
             this.damageEnemy(e, Math.round(7 * (bm.dmgMult || 1)), Math.cos(bm.angle) * force, Math.sin(bm.angle) * force, {
-              col: '#ffcb47', crit: true, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
+              move: 'von:dismiss', col: '#ffcb47', crit: true, dmgClass: 'spell', direct: true, srcX: p.x, srcY: p.y
             });
             this.j.addRing(e.x, e.y, 18, '#ffcb47', 0.2);
             this.j.spark(e.x, e.y, '#f2e5c6', 10, 100, 0.26);
@@ -3405,7 +3438,7 @@ export class GameSimulation {
             const sb = this.fx.tryBladeShatter(e, this.needles, this.run.relics, p);
             if (sb > 0) this.registerPayoff('shatter', 'snip');
             this.damageEnemy(e, (PERSONAS.von.spells.r.dmg || 6) + sb, Math.cos(a) * 150, Math.sin(a) * 150, {
-              col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
+              move: 'von:fury', col: sb > 0 ? '#ff3d9a' : '#ffcb47', crit: true, thrown: p.barrageTicks === 0,
               dmgClass: 'payoff', payoff: sb > 0 ? 'shatter' : 'barrage',
               poise: sb >= 14 ? 20 : 6, tearPage: sb >= 14, srcX: p.x, srcY: p.y
             });
@@ -3495,7 +3528,7 @@ export class GameSimulation {
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 4) {
             p.rushHitIds.add(e.id);
-            this.damageEnemy(e, curPer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, { col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y });
+            this.damageEnemy(e, curPer.dash.passDmg, p.dashDx * 40, p.dashDy * 40, { move: 'snip:dash', col: '#ff3d9a', bleed: 1, dmgClass: 'basic', srcX: p.x, srcY: p.y });
           }
         }
         for (const n of this.needles) {
@@ -3547,7 +3580,7 @@ export class GameSimulation {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 5) {
             p.rushHitIds.add(e.id);
             this.damageEnemy(e, curPer.dash.ramDmg, p.dashDx * 175, p.dashDy * 175, {
-              col: '#dfa43a', thrown: true, stun: 0.25, dmgClass: 'basic', srcX: p.x, srcY: p.y
+              move: 'von:dash', col: '#dfa43a', thrown: true, stun: 0.25, dmgClass: 'basic', srcX: p.x, srcY: p.y
             });
           }
         }
@@ -3724,7 +3757,7 @@ export class GameSimulation {
           if (distBetween(die.x, die.y, e.x, e.y) <= die.r + e.r + 2) {
             hitBody = true;
             // a die thrown into someone hits like a chip
-            if (!die.highRoller && die.set) this.damageEnemy(e, this.getActivePersona().primary.slugDmg || 13, die.vx * 0.15, die.vy * 0.15, { col: '#5ee0a8' });
+            if (!die.highRoller && die.set) this.damageEnemy(e, this.getActivePersona().primary.slugDmg || 13, die.vx * 0.15, die.vy * 0.15, { move: 'rig:dice', col: '#5ee0a8' });
             break;
           }
         }
@@ -3737,7 +3770,7 @@ export class GameSimulation {
       if (die.sideBetTrigger || (die.highRoller && (hitBody || bounced)) || die.life <= 0 || (!die.parked && (die.bounces >= die.maxBounces || Math.hypot(die.vx, die.vy) < 18))) {
         const jp = this.fx.crackLoadedDie(
           die, !!(die.highRoller || die.sideBetTrigger), this.enemies, this.slugs, this.traps,
-          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+          (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, { move: 'rig:dice', ...o }),
           (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
           this.splitSeen, this.player, this.run.relics
         );
@@ -3757,7 +3790,7 @@ export class GameSimulation {
         for (const e of this.enemies) {
           if (distBetween(h.x, h.y, e.x, e.y) <= 46 + e.r) {
             this.damageEnemy(e, 14 + h.bonus, 0, 0, {
-              col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: 15, ignorePaper: true, direct: true
+              move: 'snip:hemline', col: '#ff3d9a', crit: true, bleed: 3, dmgClass: 'payoff', payoff: 'overdrive', poise: 15, ignorePaper: true, direct: true
             });
           }
         }
@@ -3831,7 +3864,7 @@ export class GameSimulation {
             passPoise = 0;
           }
           this.damageEnemy(e, c.dmg + clashDmgBonus + shatterBonus, Math.cos(pa) * (e.isBoss ? 140 * c.mult : 60), Math.sin(pa) * (e.isBoss ? 140 * c.mult : 60), {
-            col: isClash ? '#ffcb47' : (shatterBonus > 0 ? '#ff3d9a' : '#dfa43a'),
+            move: 'von:clap', col: isClash ? '#ffcb47' : (shatterBonus > 0 ? '#ff3d9a' : '#dfa43a'),
             crit: isClash || shatterBonus > 0,
             stun: e.isElite ? 0.5 : 0.95, direct: true,
             dmgClass: shatterBonus > 0 ? 'payoff' : 'spell',
@@ -3941,7 +3974,7 @@ export class GameSimulation {
               }
               if (!e.isBoss) e.impaledByLance = true;
               this.damageEnemy(e, proj.dmg, (proj.vx / sp) * 245, (proj.vy / sp) * 245, {
-                col: '#ff3d9a', crit: true, thrown: true, bleed: 2,
+                move: 'snip:lance', col: '#ff3d9a', crit: true, thrown: true, bleed: 2,
                 dmgClass: 'payoff', payoff: 'impale', poise: 15, ignorePaper: true
               });
               proj.pierce--;
@@ -3988,7 +4021,7 @@ export class GameSimulation {
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
           n.hitCooldown.set(e.id, 0.45);
           this.damageEnemy(e, (e.isBoss || e.isElite) ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
-            col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
+            move: 'snip:pin', col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
           });
         }
       }
@@ -3999,7 +4032,7 @@ export class GameSimulation {
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r + 5) {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
-              (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+              (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, { move: 'snip:pin', ...o }),
               (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
               this.run.relics, this.slugs, this.dice
             );
@@ -4083,7 +4116,7 @@ export class GameSimulation {
         if (tr.detonateTimer <= 0) {
           this.fx.detonateTrap(
             tr, this.enemies, this.traps,
-            (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
+            (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, { move: 'rig:mine', ...o }),
             (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
             this.run.relics, this.slugs
           );
@@ -4225,7 +4258,7 @@ export class GameSimulation {
               if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
               this.damageEnemy(e, hitDmg, (proj.vx / speed) * kb, (proj.vy / speed) * kb, {
-                own: !!proj.aimed && !proj.boosted && !proj.preGuard,
+                move: proj.boosted ? 'von:boost' : (proj.isShrapnel ? 'snip:slice' : 'rig:shot'), bank: !!proj.potBank, own: !!proj.aimed && !proj.boosted && !proj.preGuard,
                 col: proj.col, crit: proj.boosted || edge || proj.lastRound, thrown: proj.boosted, bleed: proj.bleedOnHit,
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
@@ -4272,7 +4305,7 @@ export class GameSimulation {
             if (distBetween(s.x, s.y, e.x, e.y) <= 26 + e.r) {
               const ka = angleBetween(s.x, s.y, e.x, e.y);
               this.damageEnemy(e, 6, Math.cos(ka) * 110, Math.sin(ka) * 110, {
-                col: '#ffcb47', dmgClass: 'payoff', payoff: 'boost', srcX: s.x, srcY: s.y
+                move: 'rig:blast', col: '#ffcb47', dmgClass: 'payoff', payoff: 'boost', srcX: s.x, srcY: s.y
               });
             }
           }
@@ -4312,7 +4345,7 @@ export class GameSimulation {
             for (const e of this.enemies) {
               if (distBetween(toy.x, toy.y, e.x, e.y) <= 30 + e.r) {
                 const ka = angleBetween(toy.x, toy.y, e.x, e.y);
-                this.damageEnemy(e, 14, Math.cos(ka) * 140, Math.sin(ka) * 140, { col: '#dfa43a', crit: true, dmgClass: 'payoff', poise: 20, srcX: toy.x, srcY: toy.y });
+                this.damageEnemy(e, 14, Math.cos(ka) * 140, Math.sin(ka) * 140, { move: 'stage:prop', col: '#dfa43a', crit: true, dmgClass: 'payoff', poise: 20, srcX: toy.x, srcY: toy.y });
               }
             }
             if (distBetween(toy.x, toy.y, p.x, p.y) <= 30 + p.r) this.hurtPlayer(1, toy.x, toy.y, null, null);
@@ -4325,7 +4358,7 @@ export class GameSimulation {
             if (!toy.hitIds.has(e.id) && distBetween(toy.x, toy.y, e.x, e.y) <= toy.r + e.r + 4) {
               toy.hitIds.add(e.id);
               const ka = Math.atan2(toy.swingVy, toy.swingVx);
-              this.damageEnemy(e, 10, Math.cos(ka) * 170, Math.sin(ka) * 170, { col: '#dfa43a', thrown: true, dmgClass: 'payoff', srcX: toy.x, srcY: toy.y });
+              this.damageEnemy(e, 10, Math.cos(ka) * 170, Math.sin(ka) * 170, { move: 'stage:prop', col: '#dfa43a', thrown: true, dmgClass: 'payoff', srcX: toy.x, srcY: toy.y });
             }
           }
           if (toy.timer <= 0) { toy.state = 'reset'; toy.resetTimer = 8.0; }
@@ -4445,11 +4478,11 @@ export class GameSimulation {
           this.run.relics.bridgeCd = 1.5;
           this.j.floatText(mp.x, mp.y - 12, 'TRAPDOOR!', '#ffcb47', 0.56, { kind: 'word' });
         }
-        this.damageEnemy(ev.body, 6, 0, 0, { col: '#ff3d9a', crit: true, silent: true, dmgClass: 'payoff', ignorePaper: true });
+        this.damageEnemy(ev.body, 6, 0, 0, { move: 'stage:wall', col: '#ff3d9a', crit: true, silent: true, dmgClass: 'payoff', ignorePaper: true });
       } else {
         this.j.floatText(ev.body.x, ev.body.y - 14, 'SPLAT!', '#ffcb47', 0.72, { kind: 'word' });
         this.sfx.splat();
-        this.damageEnemy(ev.body, 6, ev.nx * 55, ev.ny * 55, { col: '#ffcb47', stun: 0.45, crit: true, silent: true, dmgClass: 'payoff', ignorePaper: true });
+        this.damageEnemy(ev.body, 6, ev.nx * 55, ev.ny * 55, { move: 'stage:wall', col: '#ffcb47', stun: 0.45, crit: true, silent: true, dmgClass: 'payoff', ignorePaper: true });
       }
       this.j.bump(3.0, 0.03);
     }
@@ -4458,13 +4491,13 @@ export class GameSimulation {
       bh.victim.hitByBowling.add(bh.thrower.id);
       if (bh.victim.isBoss) {
         this.damageEnemy(bh.victim, 12, bh.nx * 60, bh.ny * 60, {
-          col: '#ffcb47', crit: true, dmgClass: 'payoff', payoff: 'bowl', poise: 25, tearPage: true,
+          move: 'stage:bowl', col: '#ffcb47', crit: true, dmgClass: 'payoff', payoff: 'bowl', poise: 25, tearPage: true,
           srcX: bh.thrower.x, srcY: bh.thrower.y
         });
         this.registerPayoff('bowl', 'von');
       } else {
         this.damageEnemy(bh.victim, 7, bh.nx * 145, bh.ny * 145, {
-          col: '#dfa43a', stun: 0.35, thrown: true, crit: true, dmgClass: 'payoff', poise: bh.victim.maxPoise > 0 ? 25 : 0
+          move: 'stage:bowl', col: '#dfa43a', stun: 0.35, thrown: true, crit: true, dmgClass: 'payoff', poise: bh.victim.maxPoise > 0 ? 25 : 0
         });
       }
       this.j.floatText(bh.victim.x, bh.victim.y - 18, 'STRIKE!', '#ffcb47', 0.6, { kind: 'word' });
