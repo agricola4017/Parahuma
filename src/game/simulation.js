@@ -167,6 +167,12 @@ const RIG_EDGE_MULT = 1.5;
 
 const LAST_CHAMBER = 3; // how many rounds at the bottom of the clip the Last Chamber loads
 const QUICK_CHANGE_REACH = 18; // how far past your body a swap grabs a bullet
+// boss modes: relic picks made, cast size, R unlocked, and act 1's extra heart
+const ARRIVAL_KITS = {
+  boss: { picks: 4, cast: 2 },
+  misscue: { picks: 9, cast: 3, finisher: true, extraHeart: true },
+  playwright: { picks: 11, cast: 3, finisher: true, extraHeart: true }
+};
 const EPIC_AFTER = 2; // foes downed before a big one walks in
 
 // What a shot is called in the run stats
@@ -229,7 +235,7 @@ export class GameSimulation {
   }
 
   hasComboUnlocked(comboKey) {
-    if (!this.prog || this.prog.fullKit || this.mode !== 'run') return true;
+    if (!this.prog || this.prog.fullKit) return true;
     const entry = COMBO_CODEX[comboKey];
     if (DRAFT_COMBOS[comboKey]) return getRelicLevel(this.run.relics, `combo:${comboKey}`) > 0;
     if (!entry || !entry.relicIds || entry.relicIds.length === 0) return true;
@@ -530,7 +536,9 @@ export class GameSimulation {
     this.barks.reset();
     this.input.clearTransient();
     this.run = makeRunState();
-    this.prog = makeProgression(this.fullKitPref || this.mode !== 'run');
+    const arrival = ARRIVAL_KITS[this.mode];
+    this.prog = makeProgression(this.fullKitPref || (this.mode !== 'run' && !arrival));
+    if (arrival && !this.prog.fullKit) this._giveArrivalKit(arrival);
     this.started = false;
     this.dead = false;
     this.dyingTimer = 0;
@@ -561,6 +569,7 @@ export class GameSimulation {
       this.player.personaIndex = idx;
       this.player.prevPersonaId = PERSONA_ORDER[idx];
     }
+    if (arrival?.extraHeart && !this.prog.fullKit) { this.player.maxHp += 1; this.player.hp = this.player.maxHp; }
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
@@ -594,6 +603,18 @@ export class GameSimulation {
       this._setPendingModal(intro);
     } else {
       this._setPendingModal(null);
+    }
+  }
+
+  // A boss picked from the mode button starts with about what a run would bring to it
+  _giveArrivalKit({ picks, cast, finisher }) {
+    const prog = this.prog;
+    prog.counter = true;
+    prog.slots.r = !!finisher;
+    if (cast === 3 && prog.hijackPersona) prog.personas[prog.hijackPersona] = true;
+    for (let i = 0; i < picks; i++) {
+      const cards = rollRelicChoices(this.run.relics, true, { maxChoices: 2, prog }).filter((c) => !c.isFallback);
+      if (cards.length) this._takeCard(cards[Math.floor(Math.random() * cards.length)].id);
     }
   }
 
