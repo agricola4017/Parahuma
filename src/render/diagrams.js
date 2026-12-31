@@ -239,8 +239,8 @@ function DGM_render(g, id, accent) {
       DGM_enemy(g, 53, 14, true);
       break;
     case 'counter':
-      DGM_slug(g, 11, 10, DGM_PAL.red, false);
-      DGM_arrow(g, 14, 11, 24, 14, DGM_PAL.red);
+      DGM_slug(g, 11, 10, DGM_PAL.plum, false);
+      DGM_arrow(g, 14, 11, 24, 14, DGM_PAL.plum);
       DGM_parryRing(g, 31, 14, 8, DGM_PAL.gold);
       DGM_arrow(g, 39, 14, 54, 11, DGM_PAL.rigHi);
       DGM_slug(g, 55, 11, DGM_PAL.rig, true);

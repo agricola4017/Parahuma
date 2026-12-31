@@ -459,7 +459,7 @@ export function updateLordPanning(boss, sim, dt) {
     };
     if (boss.stateTimer <= 0) {
       sim.j.addBeam(boss.x, boss.y, los.x, los.y, los.blocked ? '#5ee0a8' : '#e8432e', 0.28);
-      if (!los.blocked) sim.hurtPlayer(2, boss.x, boss.y, boss, null);
+      if (!los.blocked) sim.hurtPlayer(2, boss.x, boss.y, boss, null, null, 'beam');
       else sim.j.floatText(p.x, p.y - 18, 'LOS BLOCKED!', '#5ee0a8', 0.65, { kind: 'word' });
       if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       boss.state = 'reading';

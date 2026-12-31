@@ -1517,20 +1517,31 @@ function bootParaphrenia() {
     } else if (modal.kind === 'primer') {
       modalUnlockAt = performance.now() + 500;
       elModalTitle.textContent = 'READ THE SHOTS';
-      elModalSub.textContent = 'What each colour lets you do.';
+      elModalSub.textContent = 'Can you use it on this colour? Characters mean their left click (SNIP: charged for violet and orange).';
       const table = document.createElement('div');
-      table.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:auto auto 1fr auto;gap:12px 14px;align-items:center;font-size:14px;';
-      const cell = (text, css = '') => { const d = document.createElement('div'); d.textContent = text; d.style.cssText = css; table.appendChild(d); };
-      for (const [col, name, how, dash] of [
-        ['#e8432e', 'RED', 'Dodge it. Parrying it locks your parry.', false],
-        ['#a855f7', 'VIOLET', 'Parry [Shift] or SNIP full charge sends it back.', false],
-        ['#fff6e5', 'WHITE', 'Left click breaks it.', true],
-        ['#ff9d2e', 'ORANGE', 'Leave it. It explodes if cut. Can\'t be parried.', true]
+      table.style.cssText = 'grid-column:1/-1;display:grid;grid-template-columns:auto repeat(5,1fr);gap:6px;align-items:stretch;font-size:13.5px;';
+      const cell = (text, css = '') => {
+        const d = document.createElement('div');
+        d.textContent = text;
+        d.style.cssText = `display:flex;align-items:center;justify-content:center;padding:9px 8px;text-align:center;font-weight:700;${css}`;
+        table.appendChild(d);
+      };
+      const head = 'font-size:12px;letter-spacing:1px;border-bottom:1px solid #6b183c;';
+      cell('SHOT', head + 'color:#9c8899;');
+      cell('DASH [Space]', head + 'color:#d8c3d8;');
+      cell('PARRY [Shift]', head + 'color:#d8c3d8;');
+      for (const id of ['snip', 'rig', 'von']) cell(PERSONAS[id].name, head + `color:${({ snip: '#ff3d9a', rig: '#5ee0a8', von: '#dfa43a' })[id]};`);
+      // [words, tone]: y works, n does nothing, x punishes you
+      const tone = { y: 'color:#5ee0a8;background:rgba(94,224,168,0.12);', n: 'color:#6f6275;', x: 'color:#ff8f7d;background:rgba(232,67,46,0.14);' };
+      const no = ['NO', 'n'];
+      for (const [col, name, ...cells] of [
+        ['#e8432e', 'RED', ['NO', 'x'], ['NO: LOCKS IT', 'x'], no, no, no],
+        ['#a855f7', 'VIOLET', ['NO', 'x'], ['YES: SENDS BACK', 'y'], ['YES: CHARGED', 'y'], no, no],
+        ['#fff6e5', 'WHITE', ['YES', 'y'], no, ['YES: BREAKS', 'y'], ['YES: BREAKS', 'y'], ['YES: BREAKS', 'y']],
+        ['#ff9d2e', 'ORANGE', ['YES', 'y'], ['NO: LOCKS IT', 'x'], ['YES: EXPLODES', 'x'], no, ['YES: EXPLODES', 'x']]
       ]) {
-        cell('', `width:14px;height:14px;border-radius:50%;background:${col};box-shadow:0 0 8px ${col};`);
-        cell(name, `color:${col};font-weight:700;`);
-        cell(how);
-        cell(dash ? 'DASH THROUGH' : 'NO DASH', `color:${dash ? '#5ee0a8' : '#ff8f7d'};font-weight:700;white-space:nowrap;`);
+        cell(`● ${name}`, `justify-content:flex-start;color:${col};`);
+        for (const [text, t] of cells) cell(text, tone[t]);
       }
       elModalCards.appendChild(table);
       const go = document.createElement('button');

@@ -69,7 +69,7 @@ const FOES = {
   ] },
   playwright: { name: 'THE PLAYWRIGHT', why: 'Left click breaks white, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
     ['White shots break to a left click, and nothing else. When there is no gap, click through one.'],
-    ['Orange blows up if you cut it, and cannot be parried. RIG can shoot past it safely.'],
+    ['Orange blows up if you cut or punch it, and cannot be parried. RIG can shoot past it safely.'],
     ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
     ['Fire walls: move with them, and step out of the bomb circles.'],
     ['Red walls can only be dodged. Green shield: only [2:RIG] hurts them.'],
@@ -115,7 +115,7 @@ const MOVES = {
   blank: { name: 'THE BLANK PAGE', tips: [['Find the white stretch in the ring and left click through it.']] },
   strokes: { name: 'QUILL STROKES', tips: [['Walk round with the arms, or left click the white one.']] },
   cover: { name: 'BETWEEN THE SHELVES', tips: [['Stand behind a shelf when the red line points at you.']] },
-  redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'snip'], ['[K:Shift] and [K:Space] buy one wave each.']] },
+  redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'snip'], ['[K:Shift] buys one wave.', 'parry']] },
   fire: { name: 'FIRE WALLS', tips: [['Move with the walls, staying between two of them, and step out of the bomb circles.']] },
   fourthwall: { name: 'THE FOURTH WALL', tips: [['Only [2:RIG] can hurt them now. Stay far out and circle with the arms.', 'rig']] },
   margins: { name: 'THE MARGINS', tips: [['Keep off the edges and slip between the shots that peel inward. Never hit orange.']] },

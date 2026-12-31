@@ -10,7 +10,7 @@ import { makeSlug } from './entities.js';
 
 export const PW_HOME = [mx(200), my(130)];
 // Bombs lobbed during FIRE WALLS: a circle fills on the floor, then it goes off.
-export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 0.6 }; // lead: how much of the fuse they aim ahead
+export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 75 }; // lead: px ahead of you, round the circle the way the walls turn
 // FIRE WALLS: each arm drops `skip` shots in every `of`, a narrow slot to squeeze through
 const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
 export const PW_READ_CAP = 140; // damage by one character before they are fully read
@@ -439,9 +439,11 @@ function pwUpdatePattern(boss, sim, dt) {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.4); return; }
     if ((boss.bombIn -= dt) <= 0) {
       boss.bombIn = PW_BOMB.every[boss.phase - 1];
-      // thrown where you are heading, not where you were
-      const p = sim.player, b = ARENA.bounds, t = PW_BOMB.fuse * PW_BOMB.lead;
-      boss.bombs.push({ x: pwClamp(p.x + (p.moveVx || 0) * t, b.x + 8, b.x + b.w - 8), y: pwClamp(p.y + (p.moveVy || 0) * t, b.y + 8, b.y + b.h - 8), t: PW_BOMB.fuse });
+      // thrown into your path: you have to circle with the walls, so it lands ahead of you that way
+      const p = sim.player, b = ARENA.bounds;
+      const r = distBetween(boss.x, boss.y, p.x, p.y);
+      const at = angleBetween(boss.x, boss.y, p.x, p.y) + boss.way * Math.min(2, PW_BOMB.lead / Math.max(1, r));
+      boss.bombs.push({ x: pwClamp(boss.x + Math.cos(at) * r, b.x + 8, b.x + b.w - 8), y: pwClamp(boss.y + Math.sin(at) * r, b.y + 8, b.y + b.h - 8), t: PW_BOMB.fuse });
       sim.sfx.playTone(520, 260, 0.12, 'square', 0.05);
     }
     // half way: the walls stop, then come round the other way
@@ -545,11 +547,24 @@ function pwUpdateGuard(boss, sim, dt) {
   if (boss.stateTimer <= 0) pwEndGuard(boss, sim);
 }
 
+// His body is solid: shots are born just outside it, so standing inside him would be a safe spot.
+// A dash still crosses him.
+function pwShove(boss, sim) {
+  const p = sim.player;
+  if (p.dashTimer > 0) return;
+  const min = Math.max(18, boss.r + p.r);
+  const d = distBetween(boss.x, boss.y, p.x, p.y);
+  if (d >= min) return;
+  const a = d > 0.1 ? angleBetween(boss.x, boss.y, p.x, p.y) : Math.PI / 2;
+  p.x = boss.x + Math.cos(a) * min; p.y = boss.y + Math.sin(a) * min;
+}
+
 export function updatePlaywright(boss, sim, dt) {
   boss.vx = 0; boss.vy = 0;
   [boss.x, boss.y] = PW_HOME;
   boss.facing = angleBetween(boss.x, boss.y, sim.player.x, sim.player.y);
   if (boss.lap) { pwUpdateLap(boss, sim, dt); return; }
+  pwShove(boss, sim);
 
   boss.punishCd = Math.max(0, boss.punishCd - dt);
   boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);

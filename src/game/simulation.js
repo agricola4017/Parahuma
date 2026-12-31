@@ -130,7 +130,7 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.8, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
+const SHEARS = { range: 170, spread: 18, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.8, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
 const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
 const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
@@ -982,12 +982,15 @@ export class GameSimulation {
     const reach = clampVal(want, SHEARS.minRange, SHEARS.range);
     const b = ARENA.bounds;
     for (let i = 0; i < count; i++) {
-      const a = aim + (i - (count - 1) / 2) * 0.42;
+      const side = (i - (count - 1) / 2) * SHEARS.spread;
+      const tx = p.x + Math.cos(aim) * reach - Math.sin(aim) * side;
+      const ty = p.y + Math.sin(aim) * reach + Math.cos(aim) * side;
+      const a = angleBetween(p.x, p.y, tx, ty);
       const n = makeNeedle({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, angle: a, spin: 18, life: 6, dmg: SHEARS.lance });
       Object.assign(n, {
         shears: true, phase: 'out', hang: SHEARS.hang, hit: dmg, r: SHEARS.radius, zipUsed: true, lanceBonusDmg: lanceBonus,
-        tx: clampVal(p.x + Math.cos(a) * reach, b.x + 8, b.x + b.w - 8),
-        ty: clampVal(p.y + Math.sin(a) * reach, b.y + 8, b.y + b.h - 8)
+        tx: clampVal(tx, b.x + 8, b.x + b.w - 8),
+        ty: clampVal(ty, b.y + 8, b.y + b.h - 8)
       });
       this.needles.push(n);
     }
@@ -1988,11 +1991,7 @@ export class GameSimulation {
     // of their shots, a parry answers only violet and the gold orb. Trying it on red or orange costs you
     // the parry for a while, and the shot hits as normal
     if (projectile && !(projectile.heavy || projectile.isSoloist)) {
-      if (!projectile.soft) {
-        p.ctrActive = 0; p.ctrCd = VIOLET_COUNTER_COOLDOWN;
-        this.j.floatText(p.x, p.y - 26, "CAN'T PARRY THAT!", '#ff3b3b', 0.8, { kind: 'word' });
-        this.sfx.whiff();
-      }
+      if (!projectile.soft) this._refuseParry();
       return false;
     }
     if (attackerEnemy && attackerEnemy.kind === 'brute') {
@@ -2108,6 +2107,15 @@ export class GameSimulation {
     return true;
   }
 
+  // parrying something red or orange: the parry is gone for a while
+  _refuseParry() {
+    const p = this.player;
+    if (p.ctrActive <= 0) return;
+    p.ctrActive = 0; p.ctrCd = VIOLET_COUNTER_COOLDOWN;
+    this.j.floatText(p.x, p.y - 26, "CAN'T PARRY THAT!", '#ff3b3b', 0.8, { kind: 'word' });
+    this.sfx.whiff();
+  }
+
   // Run totals, plus the share of whoever is on stage (a mine going off after a swap counts for them).
   creditDamage(amount) {
     if (this.drill) return;
@@ -2115,12 +2123,15 @@ export class GameSimulation {
     this.run.byPersona[this.getActivePersona().id].dealt += amount;
   }
 
-  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null, via = null) {
+  // `kind` marks a hit that is not a blow and not a bullet: a 'beam' is red (dodge it, nothing else),
+  // a 'blast' is orange going off (a dash clears it, a parry does not)
+  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null, via = null, kind = via ? 'blast' : null) {
     const p = this.player;
     if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
-    if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
+    if (kind) this._refuseParry();
+    else if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    if (!projectile && attackerEnemy && this.getActivePersona().id === 'von') { // worn pins stop blows, never shots
+    if (!kind && !projectile && attackerEnemy && this.getActivePersona().id === 'von') { // worn pins stop blows, never shots
       const lcLv = getRelicLevel(this.run.relics, 'lined_coat');
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
@@ -2155,8 +2166,8 @@ export class GameSimulation {
 
     if (p.iframes > 0) return false;
     // the only shots a dash goes over are white and orange. Red, violet and the gold orb catch you mid-dash
-    if (p.dashGuard > 0 && !(projectile && !projectile.soft && !projectile.bomb)) return false;
-    if (p.parryGuard > 0 && (!projectile || projectile.heavy || projectile.isSoloist)) return false;
+    if (p.dashGuard > 0 && kind !== 'beam' && !(projectile && !projectile.soft && !projectile.bomb)) return false;
+    if (p.parryGuard > 0 && !kind && (!projectile || projectile.heavy || projectile.isSoloist)) return false;
     p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
@@ -2413,7 +2424,7 @@ export class GameSimulation {
       }
     }
     if (enemyLit && distBetween(toy.x, toy.y, this.player.x, this.player.y) <= rad + this.player.r) {
-      this.hurtPlayer(1, toy.x, toy.y, null, null);
+      this.hurtPlayer(1, toy.x, toy.y, null, null, null, 'blast');
     }
   }
 
@@ -3038,6 +3049,9 @@ export class GameSimulation {
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0) + (this.tuned('long_arms') ? 8 : 0);
       const spread = per.primary.halfSpreads[step];
       this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
+      for (const q of this.slugs) { // a punch sets orange off
+        if (q.bomb && q.team === 'e' && circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15)) q.team = 'p';
+      }
       const ramp = this.vonRamp();
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * ramp * (haymaker && this.tuned('heavy_third') ? 1.35 : 1));
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
@@ -4852,7 +4866,7 @@ export class GameSimulation {
                 this.damageEnemy(e, 14, Math.cos(ka) * 140, Math.sin(ka) * 140, { col: '#dfa43a', crit: true, dmgClass: 'payoff', poise: 20, srcX: toy.x, srcY: toy.y });
               }
             }
-            if (distBetween(toy.x, toy.y, p.x, p.y) <= 30 + p.r) this.hurtPlayer(1, toy.x, toy.y, null, null);
+            if (distBetween(toy.x, toy.y, p.x, p.y) <= 30 + p.r) this.hurtPlayer(1, toy.x, toy.y, null, null, null, 'blast');
           }
         } else if (toy.state === 'swinging') {
           toy.timer -= dt;
@@ -5219,7 +5233,7 @@ export class GameSimulation {
         } else e.blockedTimer = 0;
         if (e.stateTimer <= 0) {
           this.j.addBeam(e.x, e.y, los.x, los.y, los.blocked ? '#5ee0a8' : '#e8432e', 0.24);
-          if (!los.blocked) this.hurtPlayer(1, e.x, e.y, e, null);
+          if (!los.blocked) this.hurtPlayer(1, e.x, e.y, e, null, null, 'beam');
           e.state = 'idle'; e.cd = 2.0; e.telegraph = null;
         }
         return;

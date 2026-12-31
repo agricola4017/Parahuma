@@ -444,7 +444,7 @@ export function updateMissCue(boss, sim, dt) {
       sim.sfx.overdrive();
       return;
     }
-    if (p.x > x && p.x < x + w) sim.hurtPlayer(1, boss.x, boss.y, boss, null);
+    if (p.x > x && p.x < x + w) sim.hurtPlayer(1, boss.x, boss.y, boss, null, null, 'beam');
     if (boss.state === 'half_fire' && boss.stateTimer <= 0) mcRest(boss, 0.6);
     return;
   }
@@ -524,7 +524,7 @@ export function updateMissCue(boss, sim, dt) {
     const dx = line.x1 - line.x0;
     const dy = line.y1 - line.y0;
     const k = Math.max(0, Math.min(1, ((p.x - line.x0) * dx + (p.y - line.y0) * dy) / (dx * dx + dy * dy)));
-    if (distBetween(p.x, p.y, line.x0 + dx * k, line.y0 + dy * k) <= p.r + 3) sim.hurtPlayer(1, line.x0, line.y0, boss, null);
+    if (distBetween(p.x, p.y, line.x0 + dx * k, line.y0 + dy * k) <= p.r + 3) sim.hurtPlayer(1, line.x0, line.y0, boss, null, null, 'beam');
     return;
   }
 
