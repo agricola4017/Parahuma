@@ -410,15 +410,19 @@ function bootParaphrenia() {
     return box;
   }
 
+  // tips and rehearsal notes sit under the stage, never over the arena
+  const elCoach = document.createElement('div');
+  elCoach.className = 'coach';
+  canvas.parentElement.after(elCoach);
   const elTip = document.createElement('div');
   elTip.className = 'tip-card';
   elTip.hidden = true;
-  canvas.parentElement.appendChild(elTip);
+  elCoach.appendChild(elTip);
   let shownTip = null;
   const elTut = document.createElement('div');
   elTut.className = 'tut-card';
   elTut.hidden = true;
-  canvas.parentElement.appendChild(elTut);
+  elCoach.appendChild(elTut);
   let shownTut = '';
   function syncTutorial() {
     const t = modalOpen ? null : sim.tutorial;
