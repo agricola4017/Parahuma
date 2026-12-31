@@ -63,7 +63,7 @@ function rndHudTextWidth(ctx, str, size = 10) {
 
 // The same "2Q" keycap as the menus, for the canvas HUD. Returns its width.
 function rndKeyCapWidth(ctx, num, key) {
-  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' || key === 'LMB' ? 9 : rndHudTextWidth(ctx, key, 11)) + 9;
+  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' || key === 'LMB' ? 11 + rndHudTextWidth(ctx, key[0], 11) : rndHudTextWidth(ctx, key, 11)) + 9;
 }
 
 function rndKeyCap(ctx, x, y, num, key, col) {
@@ -74,14 +74,15 @@ function rndKeyCap(ctx, x, y, num, key, col) {
   rndHudText(ctx, num, x + 4, y + 2, col, 11, 'left', null);
   const kx = x + 5 + rndHudTextWidth(ctx, num, 11);
   if (key === 'RMB' || key === 'LMB') {
-    // a mouse with rounded shoulders and its right button filled
+    // a mouse with the pressed button lit white, then L or R so the two never look alike
     pxRect(ctx, kx + 2, y + 2, 5, 1, col); pxRect(ctx, kx + 2, y + 13, 5, 1, col);
     pxRect(ctx, kx, y + 4, 1, 8, col); pxRect(ctx, kx + 8, y + 4, 1, 8, col);
     pxRect(ctx, kx + 1, y + 3, 1, 1, col); pxRect(ctx, kx + 7, y + 3, 1, 1, col);
     pxRect(ctx, kx + 1, y + 12, 1, 1, col); pxRect(ctx, kx + 7, y + 12, 1, 1, col);
-    if (key === 'RMB') { pxRect(ctx, kx + 4, y + 3, 3, 5, col); pxRect(ctx, kx + 7, y + 4, 1, 4, col); }
-    else { pxRect(ctx, kx + 2, y + 3, 3, 5, col); pxRect(ctx, kx + 1, y + 4, 1, 4, col); }
+    if (key === 'RMB') { pxRect(ctx, kx + 4, y + 3, 3, 5, '#ffffff'); pxRect(ctx, kx + 7, y + 4, 1, 4, '#ffffff'); }
+    else { pxRect(ctx, kx + 2, y + 3, 3, 5, '#ffffff'); pxRect(ctx, kx + 1, y + 4, 1, 4, '#ffffff'); }
     pxRect(ctx, kx + 1, y + 7, 7, 1, col);
+    rndHudText(ctx, key[0], kx + 11, y + 2, col, 11, 'left', null);
   } else {
     rndHudText(ctx, key, kx, y + 2, col, 11, 'left', null);
   }

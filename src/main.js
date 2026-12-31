@@ -62,6 +62,7 @@ function makeKeyCap(key, num) {
   if (key === 'LMB' || key === 'RMB') {
     cap.title = cap.title || (key === 'LMB' ? 'Left click' : 'Right click');
     cap.appendChild(mouseIcon(key));
+    cap.appendChild(document.createTextNode(key[0]));
   } else {
     cap.appendChild(document.createTextNode(key));
   }
@@ -968,7 +969,7 @@ function bootParaphrenia() {
       relics.appendChild(card);
     }
     wrap.appendChild(relics);
-    section('COMBOS LEARNED');
+    section('COMBOS YOU CAN USE');
     const learned = document.createElement('div');
     learned.className = 'sum-combos';
     for (const id of COMBO_ORDER) {
@@ -1079,7 +1080,7 @@ function bootParaphrenia() {
     }
 
     elModalTitle.textContent = 'COMBO PLAYBILL';
-    elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos discovered · Scroll to browse · [C] or [Esc] to close.`;
+    elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos landed so far · Scroll to browse · [C] or [Esc] to close.`;
 
     const filterDefs = [
       { id: 'all', label: 'ALL' },
