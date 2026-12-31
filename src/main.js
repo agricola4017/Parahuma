@@ -19,6 +19,7 @@ import {
 import { castChange, loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
 import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/prologue.js';
 import { FIRST_TIPS } from './game/tips.js';
+import { INTRO_SLOW_RATE } from './game/shotintro.js';
 import { ALL_SLOTS, PAIR_META, RELICS, cardHeadline } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { describeBlow, getRunTips } from './game/tips.js';
@@ -482,8 +483,42 @@ function bootParaphrenia() {
     elTut.classList.toggle('done', t.wait > 0 || t.finished);
   }
 
+  const elShot = document.createElement('div');
+  elShot.className = 'shot-card';
+  elShot.hidden = true;
+  elCoach.appendChild(elShot);
+  let shownShot = null;
+  function resumeShot() {
+    sim.resumeShotIntro();
+    canvas.focus({ preventScroll: true });
+  }
+  function syncShotIntro() {
+    const intro = modalOpen ? null : sim.shotIntro;
+    if (intro === shownShot) return;
+    shownShot = intro;
+    elShot.hidden = !intro;
+    if (!intro) return;
+    elShot.innerHTML = '';
+    elShot.style.borderColor = intro.accent;
+    const title = makeRichEl('div', 'tip-title', intro.title);
+    title.style.color = intro.accent;
+    elShot.appendChild(title);
+    for (const line of intro.options) elShot.appendChild(makeRichEl('div', 'tip-text shot-option', line));
+    const go = makeRichEl('button', 'accent', 'GOT IT  [K:Enter]');
+    go.type = 'button';
+    go.addEventListener('click', resumeShot);
+    elShot.appendChild(go);
+    elShot.scrollIntoView?.({ block: 'nearest' });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (modalOpen || !sim.shotIntro || (e.code !== 'Enter' && e.code !== 'NumpadEnter')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (!e.repeat) resumeShot();
+  }, true);
+
   function syncTip() {
-    const id = sim.tip && !modalOpen ? sim.tip.id : null;
+    const id = sim.tip && !modalOpen && !sim.shotIntro ? sim.tip.id : null;
     if (id === shownTip) return;
     shownTip = id;
     elTip.hidden = !id;
@@ -2075,14 +2110,16 @@ function bootParaphrenia() {
     const elapsed = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    if (!modalOpen) {
+    if (!modalOpen && !sim.shotIntro) {
       if (juice.hitstopCd > 0) juice.hitstopCd = Math.max(0, juice.hitstopCd - elapsed);
       if (juice.hitstop > 0) {
         juice.hitstop -= elapsed;
         accumulator = Math.min(accumulator, FIXED_DT);
         juice.update(elapsed * 0.25);
       } else {
-        accumulator += elapsed;
+        const slow = sim.shotSlow > 0;
+        if (slow) sim.shotSlow -= elapsed;
+        accumulator += slow ? elapsed * INTRO_SLOW_RATE : elapsed;
         while (accumulator >= FIXED_DT) {
           sim.step(FIXED_DT, sprites);
           juice.update(FIXED_DT);
@@ -2092,6 +2129,7 @@ function bootParaphrenia() {
     }
 
     syncTip();
+    syncShotIntro();
     syncTutorial();
     if (!modalOpen && discoveryQueue.length > 0 && sim.isCalm()) openNextDiscovery();
     const endNow = sim.dead || sim.bossVictory;

@@ -3,6 +3,7 @@ import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA, setArena, clearPillars, restoreArena, mx, my } from './world.js';
 import { updateEpic, EPIC_NAMES } from './epics.js';
 import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
+import { findShotIntro, INTRO_SLOW_SECONDS } from './shotintro.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
@@ -558,6 +559,13 @@ export class GameSimulation {
   }
 
   // First-time tooltips: queue each the moment it first matters, show one at a time.
+  resumeShotIntro() {
+    if (!this.shotIntro) return;
+    this.shotIntro = null;
+    this.shotSlow = INTRO_SLOW_SECONDS;
+    this.input.clearTransient();
+  }
+
   _updateTips(dt) {
     if (this.tip && (this.tip.t -= dt) <= 0) this.tip = null;
     if (this.mode !== 'run' || !this.started || this.dead || this.run.pendingModal) return;
@@ -605,6 +613,8 @@ export class GameSimulation {
     this.fileRunRecord(); // a restart still counts what was played
     this.tip = null;
     this.tipQueue = [];
+    this.shotIntro = null;
+    this.shotSlow = 0;
     this.curse = null;
     if (modeOverride) this.mode = modeOverride;
     if (modeOverride && modeOverride !== 'rehearse') this.rehearsal = null;
@@ -3697,7 +3707,7 @@ export class GameSimulation {
 
   step(dt, sprites) {
     const t0 = performance.now();
-    if (this.run.pendingModal) { this.lastSimMs = performance.now() - t0; return; }
+    if (this.run.pendingModal || this.shotIntro) { this.lastSimMs = performance.now() - t0; return; }
     this.time += dt;
     this._sampleDps(dt);
     this.input.tick(dt);
@@ -3748,6 +3758,13 @@ export class GameSimulation {
     if (this.cheer && (this.cheer.t += dt) > 3) this.cheer = null;
     if (this.tutorial) this._updateTutorial(dt);
     this._updateTips(dt);
+    this.shotIntro = findShotIntro(this);
+    if (this.shotIntro) {
+      // the card says it better than the banner would
+      if (this.shotIntro.tone === 'violet') this.run.heavySeen = true;
+      this.lastSimMs = performance.now() - t0;
+      return;
+    }
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;

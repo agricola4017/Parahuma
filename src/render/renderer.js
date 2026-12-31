@@ -249,6 +249,48 @@ export class GameRenderer {
     this._drawStatus(ctx, sim);
     this._drawCheer(ctx, sim);
     this._drawShotsOnTop(ctx, sim);
+    if (sim.shotIntro && !paused) this._drawShotIntro(ctx, sim);
+  }
+
+  // Everything dims except you and the shot being explained, with its path drawn to where it is headed.
+  _drawShotIntro(ctx, sim) {
+    const { shot: s, accent, label } = sim.shotIntro;
+    const p = sim.player;
+    const pulse = Math.floor(performance.now() / 260) % 2;
+    ctx.save();
+    ctx.scale(RND_SCALE, RND_SCALE);
+    ctx.fillStyle = 'rgba(6, 3, 10, 0.68)';
+    ctx.beginPath();
+    ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.moveTo(s.x + 17, s.y);
+    ctx.arc(s.x, s.y, 17, 0, Math.PI * 2);
+    ctx.moveTo(p.x + 18, p.y - 4);
+    ctx.arc(p.x, p.y - 4, 18, 0, Math.PI * 2);
+    ctx.fill('evenodd');
+    const d = Math.hypot(s.vx, s.vy) || 1;
+    const reach = Math.hypot(p.x - s.x, p.y - s.y);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(s.x + (s.vx / d) * reach, s.y + (s.vy / d) * reach);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, pulse ? 13 : 10, 0, Math.PI * 2);
+    ctx.stroke();
+    this._drawEnemyShot(ctx, sim, s);
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0e0912';
+    const ly = s.y < 34 ? s.y + 27 : s.y - 19;
+    ctx.strokeText(label, s.x, ly);
+    ctx.fillStyle = accent;
+    ctx.fillText(label, s.x, ly);
+    ctx.restore();
   }
 
   // Frenzy and locked swaps change how you should play right now, so they get said loudly:
