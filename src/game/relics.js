@@ -247,7 +247,7 @@ export const RELICS = {
     desc2: 'Slash the wire again to detonate.'
   },
   quick_change: {
-    sign: 'Swap through bullets to steal',
+    sign: 'Swap near a bullet to steal it',
     id: 'quick_change',
     pair: 'footwork',
     slot: 'footwork',
@@ -258,7 +258,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#5ee0a8',
-    desc1: 'Swap through a bullet to steal it.',
+    desc1: 'Swap near a red bullet to steal it.',
     desc2: 'Dashing through a bullet steals it too.'
   },
   stage_left: {
@@ -424,7 +424,7 @@ export const RELICS = {
     desc2: 'An edge crit with one of them reloads at once.'
   },
   loaded_odds: {
-    sign: 'Setting 5-6 refunds Dice CD',
+    sign: 'Setting 4-6 refunds Dice CD',
     id: 'loaded_odds',
     pair: 'soloist',
     slot: 'soloist',
@@ -435,7 +435,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'], spells: ['rig.w'] },
     accent: '#5ee0a8',
-    desc1: 'Stop a die on 5 or 6 to get it back sooner.',
+    desc1: 'Stop a die on 4, 5 or 6 to get it back sooner.',
     desc2: 'Press [K:Q] again to crack it: fires 2 shots.'
   },
   white_hot: {

@@ -166,6 +166,7 @@ export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be an
 const RIG_EDGE_MULT = 1.5;
 
 const LAST_CHAMBER = 4; // how many rounds at the bottom of the clip the Last Chamber loads
+const QUICK_CHANGE_REACH = 18; // how far past your body a swap grabs a bullet
 const EPIC_AFTER = 2; // foes downed before a big one walks in
 
 // What a shot is called in the run stats
@@ -2898,7 +2899,7 @@ export class GameSimulation {
     die.set = true;
     die.locked = true;
     die.life = DIE_SET_SECONDS;
-    if (getRelicLevel(this.run.relics, 'loaded_odds') >= 1 && die.face >= 5 && !die.oddsRefunded) {
+    if (getRelicLevel(this.run.relics, 'loaded_odds') >= 1 && die.face >= 4 && !die.oddsRefunded) {
       die.oddsRefunded = true;
       this.player.cds.rig.w = Math.max(0, this.player.cds.rig.w - 2.5);
       this.j.floatText(die.x, die.y - 26, 'ODDS -2.5s!', '#5ee0a8', 0.65, { kind: 'word' });
@@ -3684,7 +3685,7 @@ export class GameSimulation {
         const cap = qcLv >= 2 ? 2 : 1;
         for (const s of this.slugs) {
           if (s.team !== 'e' || s.isSoloist || s.heavy) continue;
-          if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + 4) {
+          if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + QUICK_CHANGE_REACH) {
             if (inShift || stolenLive < cap) {
               s.team = 'p';
               s.hanging = true;
