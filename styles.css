@@ -1475,7 +1475,10 @@ kbd {
 .combo-toast-keys { display: flex; align-items: center; gap: 3px; font-size: 10px; }
 @keyframes toast-in { from { transform: translateY(-8px); opacity: 0; } }
 
-.modal-panel.end-panel { max-width: 620px; }
+.modal-panel.end-panel { max-width: 1240px; }
+.end-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.end-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (max-width: 1000px) { .end-cols { grid-template-columns: minmax(0, 1fr); } }
 .end-panel #modal-title { font-size: 30px; letter-spacing: 0.28em; }
 .end-panel.lost #modal-title { color: #ff5a4a; text-shadow: 0 3px 0 #4a0f14; }
 .end-panel #modal-sub { display: none; }

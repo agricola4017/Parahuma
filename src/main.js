@@ -1634,6 +1634,8 @@ function bootParaphrenia() {
         }
       }
 
+      const head = summary.children.length; // above this spans both columns
+
       // the comparison carries the headline numbers; without one, show them large
       const extras = [`${run.counters || 0} parries`, `${run.wallKicks || 0} wall-kicks`, `best phrase ${run.bestPhrase || 0}`];
       if (sim.mode === 'run' && sim.comparison) {
@@ -1700,6 +1702,7 @@ function bootParaphrenia() {
         el('end-next-keys', next.formula, info);
       }
 
+      const split = summary.children.length; // from here on: the right column
       const series = run.dpsSeries || [];
       if (series.length > 1) {
         el('end-eyebrow', `DAMAGE PER SECOND · PEAK ${Math.round(run.peakDps || 0)}`);
@@ -1713,6 +1716,10 @@ function bootParaphrenia() {
         el('end-eyebrow', recordLine());
         summary.appendChild(makeCastRecord());
       }
+      const parts = [...summary.children];
+      const cols = el('end-cols');
+      el('end-col', '', cols).append(...parts.slice(head, split));
+      el('end-col', '', cols).append(...parts.slice(split));
       elModalCards.appendChild(summary);
 
       const retry = document.createElement('button');
