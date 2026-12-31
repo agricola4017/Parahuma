@@ -134,7 +134,11 @@ export function makeEnemy(kind, x, y) {
     choreographer: {
       hp: 82, r: 8, speed: 40, cd: 1.2,
       isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
-    }
+    },
+    // epic foes (epics.js): no poise, barely pushed
+    chandelier: { hp: 320, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
+    trunk: { hp: 460, r: 15, speed: 16, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
+    piano: { hp: 620, r: 17, speed: 10, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 }
   };
   const d = defs[kind] || defs.imp;
   return {
@@ -149,6 +153,7 @@ export function makeEnemy(kind, x, y) {
     maxPoise: d.maxPoise ?? 0,
     poiseRegenDelay: 0,
     isElite: !!d.isElite,
+    isEpic: !!d.isEpic,
     hasShield: !!d.hasShield,
     shieldUp: !!d.hasShield,
     shieldArc: d.shieldArc ?? 1.05,

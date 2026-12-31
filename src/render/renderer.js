@@ -1,5 +1,6 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
+import { drawEpic } from './epics.js';
 import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -997,6 +998,11 @@ export class GameRenderer {
     }
     if (e.isBoss) {
       this._drawBoss(ctx, sim, e);
+      return;
+    }
+
+    if (e.isEpic) {
+      drawEpic(ctx, sim, e);
       return;
     }
 

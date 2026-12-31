@@ -325,7 +325,7 @@ export function getSceneConfig(runState) {
         : [['brute', 262, 80], ['choreographer', 246, 120], ['prompter', 238, 60]],
       wave2: first
         ? [['curtainPuller', 278, 102], ['brute', 260, 134], ['ticketTaker', 200, 70]]
-        : [['curtainPuller', 278, 138], ['usher', 238, 102], ['clerk', 232, 64]]
+        : [['piano', 250, 102], ['usher', 214, 140]]
     };
   }
 
@@ -442,7 +442,7 @@ export function getSceneConfig(runState) {
         shortLabel: '2-5 PREVIEW',
         roomId: 'propFoundry',
         spawns: [['choreographer', 246, 98], ['usher', 238, 132], ['curtainPuller', 278, 72]],
-        wave2: RUN_withCurseWave2([['clerk', 232, 128], ['heckler', 256, 62], ['ticketTaker', 200, 142]], act, idx, runState)
+        wave2: RUN_withCurseWave2([['trunk', 240, 102], ['ticketTaker', 200, 142]], act, idx, runState)
       };
     }
     return {
@@ -575,7 +575,7 @@ export function getSceneConfig(runState) {
       shortLabel: '1-5 HALF',
       roomId: 'orchestraPit',
       spawns: [['prompter', 224, 102], ['usher', 246, 102], ['heckler', 258, 60]],
-      wave2: [['brute', 262, 120], ['ticketTaker', 180, 142], ['ticketTaker', 238, 102]]
+      wave2: [['chandelier', 244, 102], ['ticketTaker', 180, 142]]
     };
   }
   return {

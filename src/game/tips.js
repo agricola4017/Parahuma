@@ -44,6 +44,18 @@ const FOES = {
     ['Find the two open lanes as the warning appears.'],
     ['Kill the Puller first: it hugs the east wall.']
   ] },
+  chandelier: { name: 'THE CHANDELIER', why: 'Turning arms of flame, then a drop on your head.', tips: [
+    ['Circle with the arms as they turn, staying between two of them.'],
+    ['It drops where you stood: keep walking, then leave through the gap in the ring.']
+  ] },
+  trunk: { name: 'THE COSTUME TRUNK', why: 'Fans of props, hops and a charge.', tips: [
+    ['Stand between two spokes of the fan, farther out where they spread.'],
+    ['The dashed lane is its charge. Step across it, not along it.']
+  ] },
+  piano: { name: 'THE GRAND PIANO', why: 'Walls of notes, chords and a lunge.', tips: [
+    ['The gap in each wall of notes moves one step the same way. Walk with it.'],
+    ['Violet notes: step around them, or cut with a full-charge [1:SNIP] swing.']
+  ] },
   panning: { name: 'LORD PANNING', why: 'The newspaper blocks from the front.', tips: [
     ['An overcharged mine blast tears pages: [2:RIG] [K:RMB], then [3:VON] [K:LMB].', 'rig', 'von'],
     ['Circle behind him with [K:Space] dash and hit where there is no paper.'],

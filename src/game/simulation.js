@@ -1,6 +1,7 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA, setArena, clearPillars } from './world.js';
+import { updateEpic } from './epics.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
 import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
@@ -565,7 +566,7 @@ export class GameSimulation {
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
     this.wave2Spawns = sceneCfg.wave2 ? sceneCfg.wave2.slice() : [];
     this.clearTimer = null;
-    this.fallenBoss = null; this.bossFall = null; this.cheer = null;
+    this.fallenBoss = null; this.bossFall = null; this.cheer = null; this.roomHadEpic = false;
     this.stageTotal = sceneCfg.isBossScene ? 0 : sceneCfg.spawns.length + (sceneCfg.wave2 || []).length;
     this.wave2Triggered = false;
     this.pendingSpawns = [];
@@ -4392,6 +4393,8 @@ export class GameSimulation {
           if (ltLv >= 1) this._spawnPin(e.x, e.y, e.facing + Math.PI, 4.5, true);
         }
       } else {
+        // nothing holds an epic still
+        if (e.isEpic) { e.stunTimer = 0; e.pinTimer = 0; e.recoverTimer = 0; e.isThrown = false; }
         if (e.pinTimer > 0) {
           // held stationary
         } else if (e.stunTimer > 0) {
@@ -4490,6 +4493,12 @@ export class GameSimulation {
             this._startBossFall(boss, true, BOSS_THROES); // it already came apart
           } else {
             this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
+            // beating an epic foe earns a heart back
+            if (this.roomHadEpic && p.hp < p.maxHp) {
+              p.hp += 1;
+              this.j.floatText(p.x, p.y - 34, '+1 HEART', '#ff6b6b', 1.4, { kind: 'word' });
+            }
+            this.roomHadEpic = false;
             const post = getPostClearModal(this.run, this.prog);
             // an S room earns a third card, or a full Encore bar where the reward is a hallway
             if (post && this.mode === 'run' && this.gradeRoom() === 'S') {
@@ -4610,6 +4619,7 @@ export class GameSimulation {
     const a = angleBetween(e.x, e.y, p.x, p.y);
     e.telegraph = null;
 
+    if (e.isEpic) { updateEpic(this, e, dt); return; }
     if (e.kind === 'dummy' || e.kind === 'cueDouble') return;
     if (e.kind === 'turretDummy') {
       e.cd -= dt;
