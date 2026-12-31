@@ -1,6 +1,6 @@
 // The Playwright's art: the author, their desk things, and the tells for their attacks.
-import { WORLD_W, WORLD_H } from '../game/world.js';
-import { PW_HOME, PW_READ_CUT, PW_BOMB } from '../game/playwright.js';
+import { ARENA, WORLD_W, WORLD_H } from '../game/world.js';
+import { PW_HOME, PW_READ_CUT, PW_BOMB, pwWarning, pwWarnPaths, pwWarnPoint } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
 
@@ -144,6 +144,43 @@ export function drawPlaywrightFloor(ctx, sim) {
   pxEllipseRing(ctx, x, y + 4, 34, 24, '#5a4a6e', 3, 0);
 }
 
+// Before the fire walls and the violet storm: dots run out along the paths the first shots will take,
+// and a ring closes on the author. The shots fly when it lands.
+function drawWarning(ctx, sim, boss) {
+  const scene = pwWarning(boss);
+  if (!scene) return;
+  const fire = scene === 'fire';
+  const col = fire ? '#ff9d2e' : '#a855f7';
+  const hi = fire ? '#ffcb47' : '#e9b8ff';
+  const left = boss.warn / boss.warnMax;
+  const last = boss.warn < 0.5 && Math.floor(sim.time * 14) % 2;
+  const b = ARENA.bounds;
+  const onFloor = (q) => q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h;
+  const reach = Math.min(1, (1 - left) * 3) * 3.6; // the lines are fully drawn a third of the way in
+  const run = Math.floor(sim.time * 12);
+  for (let i = 0; i < pwWarnPaths(boss); i++) {
+    for (let k = 1; k * 0.1 < reach; k++) {
+      const q = pwWarnPoint(boss, i, k * 0.1);
+      if (!onFloor(q)) continue;
+      const lit = (k - run) % 5 === 0;
+      pxRect(ctx, q.x - 1, q.y - 1, fire || lit ? 3 : 2, fire || lit ? 3 : 2, last ? '#ffffff' : lit ? hi : col);
+    }
+    if (!fire) continue;
+    // arrows sweep off each line the way the walls will turn
+    for (const t of [0.8, 1.7, 2.6]) {
+      const q = pwWarnPoint(boss, i, t);
+      const r = Math.hypot(q.x - boss.x, q.y - boss.y);
+      const a = Math.atan2(q.y - boss.y, q.x - boss.x) + boss.way * (10 + (sim.time * 40) % 26) / r;
+      const tip = { x: boss.x + Math.cos(a) * r, y: boss.y + Math.sin(a) * r };
+      if (!onFloor(tip)) continue;
+      const to = a + boss.way * Math.PI / 2;
+      for (const wing of [2.4, -2.4]) pxLine(ctx, tip.x, tip.y, tip.x + Math.cos(to + wing) * 7, tip.y + Math.sin(to + wing) * 7, hi, 2);
+    }
+  }
+  const ring = Math.round(16 + 44 * left);
+  pxEllipseRing(ctx, boss.x, boss.y, ring, ring, last ? '#ffffff' : hi, 0, 0);
+}
+
 // Thin tells only: nothing here covers the floor or hides a shot.
 export function drawPlaywrightLight(ctx, sim) {
   const boss = sim.getBoss();
@@ -153,6 +190,7 @@ export function drawPlaywrightLight(ctx, sim) {
     // the line the next burst will take
     for (let d = 22; d < 230; d += 9) pxRect(ctx, boss.x + Math.cos(boss.tell.ang) * d, boss.y + Math.sin(boss.tell.ang) * d, 2, 2, blink ? '#ffffff' : '#ff5a4a');
   }
+  drawWarning(ctx, sim, boss);
   for (const b of boss.bombs) {
     // the edge is the blast; the inner ring closes in on it as the fuse burns
     const k = 1 - b.t / PW_BOMB.fuse;

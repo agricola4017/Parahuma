@@ -12,6 +12,13 @@ export const PW_HOME = [mx(200), my(130)];
 // Bombs lobbed during FIRE WALLS: a circle fills on the floor, then it goes off.
 export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 75 }; // lead: px ahead of you, round the circle the way the walls turn
 // FIRE WALLS: each arm drops `skip` shots in every `of`, a narrow slot to squeeze through
+// The walls ripple: every shot sways `sway` px either side of its lane as it flies out. They all sway
+// alike, so the lanes between two walls bend but never narrow.
+const PW_WALL = { speed: 72, sway: 9, freq: 5.5 };
+const PW_STORM = { count: 72, speed: [98, 110], turn: 0.75 };
+// Seconds of warning before the first shot of these scenes; [first meeting, after that]. The paths the
+// opening shots will take are drawn on the floor meanwhile (see pwWarnPoint).
+const PW_WARN = { fire: [2.8, 2.0], redacted: [3.0, 2.2] };
 // the first time you meet a scene its opening is slowed, so the rule can be read before it bites
 const PW_FIRST = { speed: 0.7, turn: 0.55, secs: 2.5 };
 const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
@@ -61,7 +68,7 @@ export function makePlaywright() {
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
     cycleStep: 0, spin: 0, scenes: 0, winded: false,
-    met: {}, first: false, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
+    met: {}, first: false, warn: 0, warnMax: 0, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
     seen: {},
@@ -294,6 +301,46 @@ function pwAim(boss, sim) {
   return angleBetween(boss.x, boss.y, sim.player.x, sim.player.y);
 }
 
+const pwWalls = (boss) => (boss.phase === 2 ? 4 : 3);
+const pwStormSpeed = (boss) => PW_STORM.speed[boss.phase - 1] * (boss.first ? PW_FIRST.speed : 1);
+const pwStormWay = (boss) => ((boss.sub + (boss.half ? 1 : 0)) % 2 ? 1 : -1);
+
+// The scene being warned about right now, or null. A guard or a stagger changes the state, which ends it.
+export function pwWarning(boss) {
+  return boss.warn > 0 && PW_WARN[boss.state] ? boss.state : null;
+}
+
+// How many opening paths to draw: every wall, but only some of the storm's shots.
+export const pwWarnPaths = (boss) => (boss.state === 'fire' ? pwWalls(boss) : PW_STORM.count / 6);
+
+// Where the opening shot on path `i` will be `t` seconds after it is fired.
+export function pwWarnPoint(boss, i, t) {
+  const a = boss.spin + (i / pwWarnPaths(boss)) * Math.PI * 2;
+  let out, side;
+  if (boss.state === 'fire') {
+    out = 14 + PW_WALL.speed * t;
+    side = PW_WALL.sway * Math.sin(PW_WALL.freq * t);
+  } else {
+    const turn = pwStormWay(boss) * PW_STORM.turn;
+    const round = pwStormSpeed(boss) / turn; // it flies along a circle this wide
+    out = 14 + round * Math.sin(turn * t);
+    side = round * (1 - Math.cos(turn * t));
+  }
+  return { x: boss.x + Math.cos(a) * out - Math.sin(a) * side, y: boss.y + Math.sin(a) * out + Math.cos(a) * side };
+}
+
+// Counts the warning down with a rising tick; true while it still holds the scene back.
+function pwUpdateWarning(boss, sim, dt) {
+  if (!pwWarning(boss)) return false;
+  const beat = Math.ceil(boss.warn / 0.5);
+  boss.warn -= dt;
+  if (Math.ceil(boss.warn / 0.5) < beat) {
+    const f = 300 + 520 * (1 - Math.max(0, boss.warn) / boss.warnMax);
+    sim.sfx.playTone(f, f * 1.2, 0.09, 'square', 0.045);
+  }
+  return boss.warn > 0;
+}
+
 function pwBegin(boss, sim, name) {
   const two = boss.phase === 2;
   dropBlocks();
@@ -305,6 +352,7 @@ function pwBegin(boss, sim, name) {
   boss.subTimer = 0.6;
   boss.first = !boss.met[name];
   boss.met[name] = true;
+  boss.warn = boss.warnMax = PW_WARN[name] ? PW_WARN[name][boss.first ? 0 : 1] : 0;
   if (name === 'blank') {
     boss.sub = two ? 7 : 5;
     boss.spellTitle = 'THE BLANK PAGE';
@@ -323,18 +371,19 @@ function pwBegin(boss, sim, name) {
     // cut will.
     boss.sub = two ? 7 : 5;
     boss.half = false;
-    boss.subTimer = 1.6;
+    boss.subTimer = 0;
     boss.spellTitle = 'VIOLET STORM - SNIP';
-    pwBanner(sim, 'VIOLET STORM', 'SNIP [1]: HOLD CLICK TO REFLECT YOUR WAY OUT', '#c77dff', 1.8);
+    pwBanner(sim, 'VIOLET STORM', 'BACK AWAY. SNIP [1]: HOLD CLICK TO REFLECT YOUR WAY OUT', '#c77dff', boss.warn);
   } else if (name === 'fire') {
     boss.stateTimer = two ? 9 : 8;
     boss.way = Math.random() < 0.5 ? -1 : 1;
     boss.turned = false;
+    boss.subTimer = 0;
     boss.bombIn = boss.first ? 3 : 1.6;
     boss.opening = boss.first ? PW_FIRST.secs : 0;
     boss.spin = pwAim(boss, sim) + Math.PI / 3; // never start on top of the player
     boss.spellTitle = 'FIRE WALLS';
-    pwTeach(boss, sim, 'fire', 'FIRE WALLS', 'STAY BETWEEN THE WALLS. MIND THE BOMBS', '#ff9d2e');
+    pwBanner(sim, 'FIRE WALLS', 'GET BETWEEN THE LINES. WALK WITH THE ARROWS', '#ff9d2e', boss.warn);
   } else if (name === 'fourthwall') {
     // they close the fourth wall: only RIG's shots reach them
     boss.stateTimer = two ? 8 : 7;
@@ -351,6 +400,7 @@ function pwBegin(boss, sim, name) {
 
 function pwUpdatePattern(boss, sim, dt) {
   const two = boss.phase === 2;
+  if (pwUpdateWarning(boss, sim, dt)) return;
   boss.subTimer -= dt;
   if (boss.state === 'blank') {
     // rings too tight to slip through: find the white stretch and break it. Violet you parry or avoid.
@@ -366,13 +416,11 @@ function pwUpdatePattern(boss, sim, dt) {
   } else if (boss.state === 'redacted') {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
+    // each wave swirls the other way, so the whole thing churns
+    const turn = pwStormWay(boss) * PW_STORM.turn;
+    for (let i = 0; i < PW_STORM.count; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / PW_STORM.count) * Math.PI * 2, pwStormSpeed(boss), 'violet', 3.2, 1, 'curve', { turn, bend: 9 });
+    sim.sfx.shot();
     boss.spin += 0.06;
-    {
-      // each wave swirls the other way, so the whole thing churns
-      const way = (boss.sub + (boss.half ? 1 : 0)) % 2 ? 1 : -1;
-      for (let i = 0; i < 72; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / 72) * Math.PI * 2, (two ? 110 : 98) * (boss.first ? PW_FIRST.speed : 1), 'violet', 3.2, 1, 'curve', { turn: way * 0.75, bend: 9 });
-      sim.sfx.shot();
-    }
     boss.half = !boss.half;
     boss.subTimer = boss.half ? 0.34 : (boss.first ? 2.2 : two ? 0.95 : 1.1);
     if (!boss.half) { boss.sub--; boss.first = false; }
@@ -396,13 +444,13 @@ function pwUpdatePattern(boss, sim, dt) {
     }
     if (boss.subTimer > 0) return;
     boss.subTimer = 0.045; // turns about as fast as you can walk and dash
-    boss.spin += (two ? 0.083 : 0.09) * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     boss.sub++;
-    const walls = two ? 4 : 3;
+    const walls = pwWalls(boss);
     for (let i = 0; i < walls; i++) {
       if ((boss.sub + i * PW_WALL_GAP.stagger) % PW_WALL_GAP.of < PW_WALL_GAP.skip) continue;
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, PW_WALL.speed, 'orange', 3.4, 1, 'wave', { amp: PW_WALL.sway * PW_WALL.freq, freq: PW_WALL.freq });
     }
+    boss.spin += (two ? 0.083 : 0.09) * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     if (boss.sub % 3 === 0) sim.sfx.shot();
   } else if (boss.state === 'cover') {
     // a line is drawn at you, then a heavy burst follows it. Shelves stop all of it.
