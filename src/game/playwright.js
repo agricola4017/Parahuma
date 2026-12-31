@@ -19,6 +19,8 @@ export const PW_SHOUT = 0.75; // shield rising: hits bounce, no punishment yet
 export const PW_GUARD_TIME = [3.6, 4.2];
 export const PW_LAP = 8;
 export const PW_ACT_BREAK = 2.8;
+// Every few scenes the author loses the thread: nothing fires and everything lands in full.
+export const PW_STAGGER = { after: 3, secs: 5 };
 // THE MARGINS: a frame of shots racing round the edge of the stage, peeling inward.
 export const PW_MARGIN = { inset: 7, count: 52, speed: 115, grace: 1.1, live: [10, 12], every: [1.0, 0.75], peel: [50, 62] };
 // Cover, raised for the scenes that need it.
@@ -56,7 +58,7 @@ export function makePlaywright() {
     danmakuActive: true, // bullet fight: the player's hit circle is the small one
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
-    cycleStep: 0, spin: 0,
+    cycleStep: 0, spin: 0, scenes: 0, winded: false,
     margins: null, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
@@ -281,6 +283,8 @@ export function triggerPlaywrightPhase2(boss, sim) {
   boss.stateTimer = PW_ACT_BREAK;
   boss.invulnTimer = PW_ACT_BREAK;
   boss.cycleStep = 0;
+  boss.scenes = 0;
+  boss.winded = false;
   pwBanner(sim, 'ACT BREAK', 'NEW DRAFT. FASTER.', '#c77dff', PW_ACT_BREAK, 3);
   sim.j.addRing(boss.x, boss.y, 90, '#c77dff', 0.6);
   sim.j.bump(6, 0.04);
@@ -350,6 +354,7 @@ function pwBegin(boss, sim, name) {
   boss.antiMelee = false;
   boss.state = name;
   boss.lastPattern = name;
+  boss.scenes++;
   boss.sub = 0;
   boss.subTimer = 0.6;
   if (name === 'blank') {
@@ -561,8 +566,14 @@ export function updatePlaywright(boss, sim, dt) {
       boss.tell = null;
       boss.spellTitle = null;
     }
+    boss.scenes = 0; // any stagger restarts the count
     boss.stunTimer -= dt;
-    if (boss.stunTimer <= 0) { boss.poise = boss.maxPoise; pwRest(boss, 0.8); }
+    if (boss.stunTimer <= 0) {
+      boss.poise = boss.maxPoise;
+      // what you dealt into the opening does not raise the shield straight after
+      if (boss.winded) { boss.winded = false; boss.sinceGuard = 0; boss.lastHp = boss.hp; }
+      pwRest(boss, 0.8);
+    }
     return;
   }
   if (boss.poiseRegenDelay > 0) boss.poiseRegenDelay -= dt;
@@ -589,6 +600,17 @@ export function updatePlaywright(boss, sim, dt) {
     if (boss.stateTimer > 0 || (boss.stateTimer > -2.5 && sim.slugs.filter((q) => q.team === 'e').length > 8)) return;
     const list = PW_CYCLE[boss.phase - 1];
     if (boss.only === 'guard') return;
+    if (!boss.only && boss.scenes >= PW_STAGGER.after) {
+      dropBlocks();
+      boss.winded = true;
+      boss.stunTimer = PW_STAGGER.secs;
+      boss.spellTitle = null;
+      pwBanner(sim, "WRITER'S BLOCK", 'STAGGERED. HIT THEM NOW', '#ffcb47', 2, 3);
+      sim.j.addRing(boss.x, boss.y, 50, '#ffcb47', 0.5);
+      sim.j.bump(4, 0.04);
+      sim.sfx.bossBreak();
+      return;
+    }
     pwBegin(boss, sim, boss.only || list[boss.cycleStep++ % list.length]);
     return;
   }
