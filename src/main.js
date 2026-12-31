@@ -352,7 +352,9 @@ function bootParaphrenia() {
     const title = makeRichEl('div', 'tip-title', tip.title);
     title.style.color = tip.accent;
     elTip.appendChild(title);
-    elTip.appendChild(makeRichEl('div', 'tip-text', tip.text));
+    // only describe personas you actually have
+    const perks = Object.entries(tip.perks || {}).filter(([pid]) => isPersonaUnlocked(sim.prog, pid)).map(([, line]) => line);
+    elTip.appendChild(makeRichEl('div', 'tip-text', [tip.text, ...perks].join(' ')));
   }
 
   // closing the tab mid-run still files what was played

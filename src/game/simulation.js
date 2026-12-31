@@ -229,6 +229,9 @@ export class GameSimulation {
     if (COMBO_CODEX[key] && this.run && this.run.comboCounts) {
       this.run.comboCounts[key] = (this.run.comboCounts[key] || 0) + 1;
     }
+    // never teach a combo that needs a persona you don't have yet
+    const combo = COMBO_CODEX[key];
+    if (combo && !combo.personas.every((id) => isPersonaUnlocked(this.prog, id))) return;
     const res = recordComboDiscovery(this.prog, key);
     if (!res || !res.shouldPopup) return;
     const entry = res.entry;
@@ -518,7 +521,7 @@ export class GameSimulation {
   _spawnRoomEnemy(kind, sx, sy) {
     if (kind === 'boss' || kind === 'boss_panning') {
       this.enemies.push(makeLordPanning());
-      this._spawnPin(132, 120, -0.35, 12, false);
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
       return;
     }
@@ -528,7 +531,7 @@ export class GameSimulation {
     }
     if (kind === 'boss_misscue') {
       this.enemies.push(makeMissCue());
-      this._spawnPin(132, 84, -0.35, 18, false);
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
       this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
       return;
     }
@@ -675,7 +678,7 @@ export class GameSimulation {
     if (this.mode === 'misscue') {
       setArena('promptCorner');
       this.enemies.push(makeMissCue());
-      this._spawnPin(132, 84, -0.35, 18, false);
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
       this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
     } else if (this.mode === 'run') {
       const cfg = getSceneConfig(this.run);
@@ -686,7 +689,7 @@ export class GameSimulation {
     } else if (this.mode === 'boss') {
       setArena('mainHall');
       this.enemies.push(makeLordPanning());
-      this._spawnPin(132, 120, -0.35, 12, false);
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
       this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
     } else if (this.mode === 'sandbox') {
       setArena('mainHall');
