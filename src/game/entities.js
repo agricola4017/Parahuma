@@ -1,5 +1,8 @@
 let _nextEntityId = 1;
 
+export const peekEntityId = () => _nextEntityId;
+export const restoreEntityIds = (next) => { _nextEntityId = next; };
+
 export function resetEntityIds() {
   _nextEntityId = 1;
 }

@@ -1,3 +1,4 @@
+import { cardHeadline } from '../game/relics.js';
 import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { drawEpic } from './epics.js';
@@ -1552,7 +1553,9 @@ export class GameRenderer {
       pxStrokeRect(ctx, sx, sy, w, h, d.accent);
       // reward first (yours on entering), then the room you have to fight
       if (def) {
-        rndHudText(ctx, 'WALK IN, GET THIS NOW:', sx + 7, sy + 5, '#c9b6c6', 9);
+        const [verb, what] = cardHeadline(relic);
+        const plain = what.replace(/\[\d:(\w+)\]/g, '$1').replace(/\[K:(\w+)\]/g, '$1');
+        rndHudText(ctx, `GET NOW · ${verb} ${plain}`, sx + 7, sy + 5, '#ffffff', 10);
         const key = def.diagram || relic.id;
         if (!icons.has(key)) icons.set(key, drawDiagramCanvas(key, def.accent || d.accent));
         ctx.drawImage(icons.get(key), sx + 6, sy + 36);
@@ -1648,11 +1651,11 @@ export class GameRenderer {
       const prog = p.reload > 0 ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 1;
       const hot = p.hotRounds || 0;
       const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
-      const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+      const sixthReady = p.ammo <= 4 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
       for (let i = 0; i < RIG_CLIP; i++) {
         const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
         const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;
-        const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i === 0) || (i < p.ammo && i >= p.ammo - hot));
+        const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i < p.ammo) || (i < p.ammo && i >= p.ammo - hot));
         const col = !loaded ? '#3a2b38' : (gold ? '#ffcb47' : (low ? '#ffffff' : per.accent));
         pxRect(ctx, cx + Math.cos(a) * 5.5 - 1, cy + Math.sin(a) * 5.5 - 1, 3, 3, col);
       }
@@ -2130,9 +2133,25 @@ export class GameRenderer {
 
   // Exclusive high-contrast enemy bullet look drawn LAST!
   _drawEnemyBullets(ctx, sim) {
-    for (let i = 0; i < sim.slugs.length; i++) {
-      const s = sim.slugs[i];
-      if (s.team !== 'e') continue;
+    for (const s of sim.slugs) if (s.team === 'e') this._drawEnemyShot(ctx, sim, s);
+  }
+
+  // A small picture of what hit you, for the run stats
+  portrait(sim, icon) {
+    const canvas = document.createElement('canvas');
+    const big = icon.foe && (icon.foe.isBoss || icon.foe.isEpic);
+    canvas.width = canvas.height = icon.shot ? 24 : (big ? 48 : 32);
+    canvas.className = 'hit-icon';
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    // drawn at the origin, standing still, at full health
+    if (icon.shot) this._drawEnemyShot(ctx, { time: 0, player: { x: 0, y: 0 } }, { ...icon.shot, x: 0, y: 0, vx: 60, vy: 0, dir: 0, turn: 0, age: 0, back: 1, warp: 0, id: 0 });
+    else this._drawSingleEnemy(ctx, sim, { ...icon.foe, x: 0, y: 0, flash: 0, hp: icon.foe.maxHp, ghostHp: 0, height: 0, state: 'idle', stunTimer: 0, exposedTimer: 0, invulnTimer: 0, hidden: false });
+    return canvas;
+  }
+
+  _drawEnemyShot(ctx, sim, s) {
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
       // Trick shots carry a tell for how they will move.
@@ -2180,7 +2199,7 @@ export class GameRenderer {
         ctx.globalAlpha = 1;
         pxEllipseRing(ctx, sx, sy, 5, 5, '#bdf4ff', 1, 0);
         pxRect(ctx, sx - 1, sy - 1, 3, 3, '#ffffff');
-        continue;
+        return;
       }
       if (s.bomb) {
         // round orange bomb with a sparking fuse and a warning ring
@@ -2191,7 +2210,7 @@ export class GameRenderer {
         pxLine(ctx, sx + 3, sy - 4, sx + 6, sy - 8, '#f2e5c6', 1);
         pxRect(ctx, sx + 5, sy - 10, 3, 3, blink ? '#ffcb47' : '#ffffff');
         pxEllipseRing(ctx, sx, sy, 8, 8, '#ff9d2e', 3, Math.floor(sim.time * 16));
-        continue;
+        return;
       }
       if (s.heavy) {
         // Violet spiked diamond: no slash or punch. Different shape as well as colour.
@@ -2215,7 +2234,6 @@ export class GameRenderer {
         pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
         pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
       }
-    }
   }
 
   // Nearest-3 combo-ready brackets using real strike-arc checks

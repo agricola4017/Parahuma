@@ -409,7 +409,7 @@ export const RELICS = {
     desc2: 'Winnings fly where you punched.'
   },
   sixth_chamber: {
-    sign: 'Last round pierces & breaks guards',
+    sign: 'Last 4 rounds pierce & break guards',
     id: 'sixth_chamber',
     pair: 'soloist',
     slot: 'soloist',
@@ -420,8 +420,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
-    desc1: 'Your last bullet pierces and breaks shields.',
-    desc2: 'An edge crit with it reloads at once.'
+    desc1: 'Your last 4 bullets pierce and break shields.',
+    desc2: 'An edge crit with one of them reloads at once.'
   },
   loaded_odds: {
     sign: 'Setting 5-6 refunds Dice CD',
@@ -544,6 +544,29 @@ export const RELICS = {
     desc2: 'Slice, boost and bank-shots count too.'
   }
 };
+
+// What each relic makes better, shown at the top of its card and hallway sign
+const BUFFS = {
+  knife_fan: '[1:SNIP] CARVE', scatter_charge: 'BOOM', double_take: 'RICOCHET', loose_thread: '[1:SNIP] PINS', coat_check: '[1:SNIP] PINS',
+  return_stitch: '[3:VON] PIN PUNCH', lined_coat: '[3:VON] BLADE SHIELD', double_booking: 'BOOST', weighted_die: 'LOADED BLAST', high_roller: '[2:RIG] DICE',
+  table_flip: '[3:VON] [K:Q] SLAM', ticker_tape: 'CONFETTI', split_pot: '[2:RIG] DICE', powder_keg: 'SHRAPNEL BOMB', long_fuse: '[2:RIG] MINES',
+  quick_change: 'SWAPPING [K:F]', stage_left: 'WALL-KICKS [K:Space]', plus_one: 'PIN LANCES', trapdoor_clause: '[1:SNIP] PINS', lost_property: '[1:SNIP] PINS',
+  standing_room: 'HOUSE WINS', curtain_call: 'ENCORE [K:R]', refund_window: 'BOOM', paper_cut: 'SLICE', all_in_punch: '[2:RIG] [K:E] BET',
+  sixth_chamber: '[2:RIG] GUN [K:LMB]', loaded_odds: '[2:RIG] DICE [K:Q]', white_hot: '[3:VON] PUNCH [K:LMB]', final_cut: '[1:SNIP] CHARGED CUT [K:LMB]',
+  extra_pins: '[1:SNIP] PINS [K:RMB]', stacked_deck: '[2:RIG] MINES [K:RMB]', heavy_crown: '[3:VON] CLAP + SLAM', violet_encore: 'PARRY [K:Shift]',
+  second_wind: 'YOUR SPELLS'
+};
+for (const [id, buffs] of Object.entries(BUFFS)) RELICS[id].buffs = buffs;
+
+// The headline for any reward card: what you are getting, in as few words as possible
+export function cardHeadline(card) {
+  const def = card.def || RELICS[card.id] || {};
+  if (card.isSpell) { const [, pid, slot] = card.id.split(':'); return ['NEW BUTTON', `[${SPELL_NUM[pid]}:${pid.toUpperCase()}] [K:${slot === 'w' ? 'Q' : 'E'}]`]; }
+  if (card.isCombo) return ['NEW COMBO', COMBO_CODEX[card.unlocksCombo].formula];
+  if (card.isFallback) return ['RESTORES', 'HEARTS'];
+  const verb = card.isRecast ? 'SWAPS IN · BUFFS' : card.isUpgrade ? 'UPGRADES' : 'BUFFS';
+  return [verb, def.buffs || def.name];
+}
 
 const RLC_BY_SLOT = {
   snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat', 'knife_fan'],
@@ -949,6 +972,21 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
   }
 
   return unique;
+}
+
+// Hallway rewards are plain boosts: one button or your footwork. Combos and spells come from the cards.
+export function rollBoostChoices(state, prog = null) {
+  const offers = (slotKey, ids) => {
+    const cur = state.slots[slotKey];
+    if (cur) return cur.level < 2 && RELICS[cur.id] ? [RLC_makeCard(cur.id, slotKey, 2, { isUpgrade: true })] : [];
+    return RLC_shuffle(ids.filter((id) => RLC_isRelicAllowed(RELICS[id], prog, state))).map((id) => RLC_makeCard(id, slotKey, 1));
+  };
+  const solo = offers('soloist', RLC_BY_SLOT.soloist);
+  const feet = offers('footwork', FOOTWORK_IDS);
+  // one of each where possible
+  const picks = [solo[0], feet[0], solo[1], feet[1]].filter(Boolean).slice(0, 2);
+  while (picks.length < 2) picks.push(RLC_makeHealFallback('soloist', 'Restore +2 Hearts and +50 Encore.'));
+  return picks;
 }
 
 export function rollFootworkChoices(state) {

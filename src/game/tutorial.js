@@ -55,12 +55,20 @@ export function markRehearsed() {
   }
 }
 
-export function makeTutorial() {
-  return { lesson: 0, step: 0, count: 0, wait: 0, finished: false };
+// Who opens each combo you can draft: [persona index, ...]
+const OPENER = { carve: 2, bank: 0, cash_out: 0, boom: 1, ricochet: 0, confetti: 1, shrapnel_bomb: 1, jackpot: 1, loaded_blast: 1, house_wins: 1 };
+
+// A one-step lesson for a combo you just picked up
+export function comboLesson(key, name, how) {
+  return { id: `practice:${key}`, title: name, persona: OPENER[key] ?? 1, practice: true, steps: [{ want: `combo:${key}`, times: 2, text: `${how} [K:F] swaps.` }] };
+}
+
+export function makeTutorial(lessons = LESSONS) {
+  return { lessons, lesson: 0, step: 0, count: 0, wait: 0, finished: false };
 }
 
 export function currentStep(t) {
-  return t && !t.finished ? LESSONS[t.lesson].steps[t.step] : null;
+  return t && !t.finished ? t.lessons[t.lesson].steps[t.step] : null;
 }
 
 export function noteTutorial(t, event) {
@@ -75,10 +83,10 @@ export function advanceTutorial(t) {
   if (!t || t.finished) return false;
   t.count = 0;
   t.wait = 0;
-  if (++t.step < LESSONS[t.lesson].steps.length) return false;
+  if (++t.step < t.lessons[t.lesson].steps.length) return false;
   t.step = 0;
-  if (++t.lesson < LESSONS.length) return true;
-  t.lesson = LESSONS.length - 1;
+  if (++t.lesson < t.lessons.length) return true;
+  t.lesson = t.lessons.length - 1;
   t.finished = true;
   return false;
 }

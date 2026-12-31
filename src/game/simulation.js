@@ -1,11 +1,11 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
-import { ARENA, setArena, clearPillars } from './world.js';
-import { updateEpic } from './epics.js';
-import { LESSONS, advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
+import { ARENA, setArena, clearPillars, restoreArena } from './world.js';
+import { updateEpic, EPIC_NAMES } from './epics.js';
+import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
@@ -165,6 +165,9 @@ export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
 
+const LAST_CHAMBER = 4; // how many rounds at the bottom of the clip the Last Chamber loads
+const EPIC_AFTER = 2; // foes downed before a big one walks in
+
 // What a shot is called in the run stats
 const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS' };
 const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : 'RED SHOTS');
@@ -242,10 +245,35 @@ export class GameSimulation {
     if (noteTutorial(this.tutorial, event) && this.tutorial.wait > 0) this.sfx.playTone?.(660, 990, 0.12, 'triangle', 0.08);
   }
 
+  // Step into rehearsal without losing the game in progress: set it aside and put it back after.
+  startPractice(lesson = null) {
+    if (!this._saved) this._saved = { props: { ...this }, arena: ARENA, ids: peekEntityId() };
+    this._filed = true; // the run is only paused: don't file it
+    // the room's own scorekeeping is updated in place: rehearsal must not reach it
+    this.roomStats = null; this.script = null; this.disarm = null; this.houseRule = null;
+    this.clearTimer = null; this.fallenBoss = null; this.roomHadEpic = false;
+    this.reset('tutorial');
+    if (lesson) { this.tutorial = makeTutorial([lesson]); this._stageLesson(); }
+  }
+
+  endPractice() {
+    const saved = this._saved;
+    if (!saved) return false;
+    for (const key of Object.keys(this)) if (!(key in saved.props)) delete this[key];
+    Object.assign(this, saved.props);
+    this._saved = null;
+    restoreArena(saved.arena);
+    restoreEntityIds(saved.ids);
+    this.input.clearTransient();
+    this.j.reset();
+    this.onModalChange?.(this.run.pendingModal);
+    return true;
+  }
+
   // Each lesson starts clean, as its own persona.
   setLesson(index) {
     if (!this.tutorial) return;
-    Object.assign(this.tutorial, makeTutorial(), { lesson: index });
+    Object.assign(this.tutorial, makeTutorial(this.tutorial.lessons), { lesson: index });
     this._stageLesson();
   }
 
@@ -256,7 +284,7 @@ export class GameSimulation {
   _stageLesson() {
     const p = this.player;
     this.slugs = []; this.needles = []; this.traps = []; this.dice = [];
-    p.personaIndex = LESSONS[this.tutorial.lesson].persona;
+    p.personaIndex = this.tutorial.lessons[this.tutorial.lesson].persona;
     p.ammo = RIG_CLIP; p.reload = 0; p.heat = 0; p.overheated = false; p.pendingSwing = 0; p.shiftCd = 0;
     for (const per of Object.values(p.cds)) { per.q = 0; per.w = 0; per.e = 0; }
   }
@@ -466,20 +494,26 @@ export class GameSimulation {
     if (!this.tip && this.tipQueue.length) this.tip = { id: this.tipQueue.shift(), t: TIP_SECONDS };
   }
 
+  // This run's time per persona and how deep it is. Acts 1 and 2 are six scenes each; act 3 is three.
+  runShare() {
+    const stage = ((this.run.act || 1) - 1) * 6 + (this.run.sceneIndex || 0) + 1;
+    return { times: this.charTime, stage: this.bossVictory ? RUN_STAGES : Math.min(RUN_STAGES, stage), filed: !!this._filed };
+  }
+
   // Write this run's per-persona time and depth into the lifetime record, once.
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
     this._filed = true;
-    // acts 1 and 2 are six scenes each; act 3 is three
-    const stage = ((this.run.act || 1) - 1) * 6 + (this.run.sceneIndex || 0) + 1;
     const run = this.run;
     this.comparison = fileRun(this.charTime, {
-      stage: this.bossVictory ? RUN_STAGES : Math.min(RUN_STAGES, stage), win: !!this.bossVictory, time: this.time,
+      stage: this.runShare().stage, win: !!this.bossVictory, time: this.time,
       peakDps: Math.round(run.peakDps || 0), maxCombo: run.maxCombo || 0, damage: Math.round(run.dmgDealt || 0), kills: run.kills || 0
     });
   }
 
   reset(modeOverride = null) {
+    // leaving rehearsal for another mode: bring the set-aside run back first so it is counted
+    if (this._saved && modeOverride && modeOverride !== 'tutorial') this.endPractice();
     this.fileRunRecord(); // a restart still counts what was played
     this.tip = null;
     this.tipQueue = [];
@@ -546,6 +580,7 @@ export class GameSimulation {
     this.wave2Spawns = [];
     this.wave2Triggered = false;
     this.pendingSpawns = [];
+    this.lateEpics = [];
     this.pullerWallCd = 0;
     this.stageBanner = null;
     this.stageTransition = null;
@@ -642,8 +677,11 @@ export class GameSimulation {
       p.cds[pid].q = 0; p.cds[pid].w = 0; p.cds[pid].e = 0;
     }
 
+    // big foes hold back until you have downed a couple of the others
+    this.lateEpics = [...sceneCfg.spawns, ...this.wave2Spawns].filter(([kind]) => EPIC_NAMES[kind]);
+    this.wave2Spawns = this.wave2Spawns.filter(([kind]) => !EPIC_NAMES[kind]);
     const delayWave1 = this.started && !sceneCfg.isBossScene;
-    for (const [kind, sx, sy] of sceneCfg.spawns) {
+    for (const [kind, sx, sy] of sceneCfg.spawns.filter(([k]) => !EPIC_NAMES[k])) {
       if (delayWave1) {
         this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.25, max: 1.25 });
       } else {
@@ -688,6 +726,12 @@ export class GameSimulation {
     const next = m.nextStep;
     this._setPendingModal(null);
     this._advanceRunStep(next);
+    const combo = relicId.startsWith('combo:') ? relicId.slice(6) : null;
+    if (combo && this.mode === 'run' && !this.run.pendingModal) this._setPendingModal({ kind: 'practice', combo });
+  }
+
+  dismissPractice() {
+    if (this.run.pendingModal?.kind === 'practice') this._setPendingModal(null);
   }
 
   chooseIntermission(dealIdx) {
@@ -1849,8 +1893,12 @@ export class GameSimulation {
       const lost = Math.min(dmg, p.hp);
       this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + lost;
       this.run.byPersona[this.getActivePersona().id].lost += lost;
-      const type = via || (projectile ? shotType(projectile) : (attackerEnemy ? 'FOE ATTACKS' : 'HAZARDS'));
+      const foeKey = attackerEnemy && (attackerEnemy.bossId || attackerEnemy.kind);
+      const type = via || (projectile ? shotType(projectile) : (foeKey ? (foeName(foeKey) || String(foeKey).toUpperCase()) : 'HAZARDS'));
       this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
+      // a likeness for the run stats
+      const { motion, heavy, ghost, bomb, isCurtain, isSoloist } = projectile || {};
+      this.run.hitIcons[type] ||= via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;
@@ -2614,7 +2662,7 @@ export class GameSimulation {
       const isHot = (p.hotRounds || 0) > 0;
       if (isHot) p.hotRounds--;
       const hotMult = isHot ? 1.3 : 1;
-      const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo === 1;
+      const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo <= LAST_CHAMBER;
       if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
       p.cardFlip = !p.cardFlip;
       this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
@@ -4534,7 +4582,17 @@ export class GameSimulation {
     }
 
     if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0) {
-      if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
+      const late = this.lateEpics || [];
+      const downed = this.stageTotal - this.foesLeft();
+      const quiet = this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Triggered || !this.wave2Spawns.length);
+      if (late.length && (downed >= EPIC_AFTER || quiet)) {
+        for (const [kind, sx, sy] of late) {
+          this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.55, max: 1.55 });
+          this.stageBanner = { text: EPIC_NAMES[kind], sub: 'CLEAR IT FOR A HEART', timer: 2, max: 2, col: '#ff6b6b' };
+        }
+        this.lateEpics = [];
+        this.sfx.spawnPortal?.();
+      } else if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
         this.wave2Triggered = true;
         for (const [kind, sx, sy] of this.wave2Spawns) {
           this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.55, max: 1.55 });
@@ -4588,7 +4646,7 @@ export class GameSimulation {
   // Foes left in this room (both waves), for the stage progress bar.
   foesLeft() {
     const alive = this.enemies.filter((e) => !e.isDummy && !e.isBoss).length;
-    return alive + this.pendingSpawns.length + (this.wave2Triggered ? 0 : (this.wave2Spawns || []).length);
+    return alive + this.pendingSpawns.length + (this.wave2Triggered ? 0 : (this.wave2Spawns || []).length) + (this.lateEpics || []).length;
   }
 
   // Damage per second over the last 3 seconds of play.

@@ -104,6 +104,18 @@ export function fileRun(times, summary) {
   return { run: summary, previous, isBest };
 }
 
+// One persona's all-time line with and without this run. `filed`: the record already holds it.
+export function castChange(c, times, id, stage, filed) {
+  const total = Object.values(times).reduce((a, b) => a + b, 0);
+  const time = times[id] || 0;
+  const runs = total > 0 && time / total >= PLAYED_SHARE ? 1 : 0;
+  const move = (from, sign) => ({ time: from.time + sign * time, runs: from.runs + sign * runs, stages: from.stages + sign * runs * stage });
+  const before = filed ? move(c, -1) : c;
+  const after = filed ? c : move(c, 1);
+  const avg = before.runs > 0 && after.runs ? after.stages / after.runs - before.stages / before.runs : null;
+  return { after, time, runs, avg };
+}
+
 export function recordLine(record = loadRecord()) {
   return `RUN ${record.runs} · ${record.wins} ${record.wins === 1 ? 'WIN' : 'WINS'}`;
 }

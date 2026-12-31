@@ -1,4 +1,4 @@
-import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollComboCard, rollFootworkChoices, rollRelicChoices, rollSpellCard } from './relics.js';
+import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBoostChoices, rollBridgeChoices, rollRelicChoices } from './relics.js';
 import {
   PERSONA_LORE,
   makeBonusUnlockRibbon,
@@ -53,6 +53,7 @@ export function makeRunState() {
     // per persona: damage dealt and hearts lost while on stage; hitTypes: hearts lost by what hit
     byPersona: { snip: { dealt: 0, lost: 0 }, rig: { dealt: 0, lost: 0 }, von: { dealt: 0, lost: 0 } },
     hitTypes: Object.create(null),
+    hitIcons: Object.create(null),
     comboCounts: Object.create(null)
   };
 }
@@ -69,13 +70,8 @@ export function makeFootworkModal(runState, nextStep = 'scene_2_3') {
 }
 
 export function makeForkModal(runState, prog, act) {
+  const [boostA, boostB] = rollBoostChoices(runState.relics, prog);
   if (act === 2) {
-    const spell = rollSpellCard(prog);
-    const fw = rollFootworkChoices(runState.relics);
-    const quick = fw.find((c) => c && c.id === 'quick_change');
-    const stage = fw.find((c) => c && c.id === 'stage_left');
-    const foundryRelic = (quick && stage) ? quick : (fw[0] || null);
-    const flyRelic = rollComboCard(runState.relics, prog) || spell || ((quick && stage) ? stage : (fw[1] || fw[0] || null));
     return {
       kind: 'fork',
       act: 2,
@@ -90,7 +86,7 @@ export function makeForkModal(runState, prog, act) {
           castLine: 'Choreographer · Clerk · Curtain Puller',
           diagram: 'fork_foundry',
           accent: '#ffcb47',
-          relicChoice: foundryRelic
+          relicChoice: boostA
         },
         {
           roomId: 'flyGallery',
@@ -100,16 +96,13 @@ export function makeForkModal(runState, prog, act) {
           castLine: 'Curtain Pullers · Prompter · Clerk',
           diagram: 'fork_fly',
           accent: '#ff3d9a',
-          relicChoice: flyRelic
+          relicChoice: boostB
         }
       ],
       nextSceneIndex: 1
     };
   }
 
-  const rolled = rollRelicChoices(runState.relics, false, { maxChoices: 2, prog });
-  const r0 = rolled[0] || null;
-  const r1 = rolled[rolled.length - 1] || r0; // a new combo is listed last
   return {
     kind: 'fork',
     act: 1,
@@ -124,7 +117,7 @@ export function makeForkModal(runState, prog, act) {
         castLine: 'Prompter · Heckler · Ticket-Takers',
         diagram: 'fork_pit',
         accent: '#5ee0a8',
-        relicChoice: r0
+        relicChoice: boostA
       },
       {
         roomId: 'cloakroom',
@@ -134,7 +127,7 @@ export function makeForkModal(runState, prog, act) {
         castLine: 'Brass Usher · Brute · Ticket-Takers',
         diagram: 'fork_cloak',
         accent: '#dfa43a',
-        relicChoice: r1
+        relicChoice: boostB
       }
     ],
     nextSceneIndex: 1,

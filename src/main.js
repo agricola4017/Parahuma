@@ -15,13 +15,13 @@ import {
   setComboMuted,
   setDisableAllTooltips
 } from './game/progression.js';
-import { loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
+import { castChange, loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
 import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/prologue.js';
 import { FIRST_TIPS } from './game/tips.js';
-import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
+import { ALL_SLOTS, PAIR_META, RELICS, cardHeadline } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
-import { LESSONS, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
+import { comboLesson, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
 import { RUN_STAGES } from './game/run.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
@@ -148,18 +148,19 @@ function bootParaphrenia() {
   let modalUnlockAt = 0;
   let discoveryQueue = [];
 
-  function startTutorial() {
-    markRehearsed();
+  function startTutorial(lesson = null) {
+    if (!lesson) markRehearsed();
     discoveryQueue = [];
     returnToPause = false;
-    sim.reset('tutorial');
+    sim.startPractice(lesson);
     closeModal();
     syncRelicBar();
+    canvas.focus({ preventScroll: true });
   }
 
   function leaveTutorial() {
-    sim._met.clear(); // show the opening card again
-    sim.reset('run');
+    if (!sim.endPractice()) sim.reset('run');
+    dpsHistory.length = 0; // no practice hits on the run's graph
     syncLegendAndButtons();
     syncRelicBar();
     canvas.focus({ preventScroll: true });
@@ -343,14 +344,24 @@ function bootParaphrenia() {
       return node;
     };
     ['', 'TIME PLAYED', 'RUNS', 'AVG STAGE'].forEach((h) => cell(h, 'cast-head'));
+    // what this run adds: already in the record once filed, otherwise what it would add if it ended now
+    const run = sim.mode === 'run' && sim.started ? sim.runShare() : null;
+    const clock = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`);
     PERSONA_ORDER.forEach((pid) => {
       const c = record.cast[pid] || { time: 0, runs: 0, stages: 0 };
       const L = PERSONA_LORE[pid];
       cell(L.name, 'cast-name').style.color = L.accent;
-      cell(c.time >= 60 ? `${Math.floor(c.time / 60)}m ${Math.floor(c.time % 60)}s` : `${Math.floor(c.time)}s`);
-      cell(String(c.runs));
-      const avg = c.runs ? c.stages / c.runs : 0;
-      cell(avg ? `${avg.toFixed(1)} / ${RUN_STAGES}` : '-');
+      const d = run && castChange(c, run.times, pid, run.stage, run.filed);
+      const value = (text, delta, tone) => {
+        const node = cell(text);
+        if (delta) node.appendChild(makeRichEl('span', `cast-delta ${tone}`, delta));
+      };
+      const total = d ? d.after : c;
+      value(clock(total.time), d && d.time >= 1 ? `+${clock(d.time)}` : '', 'flat');
+      value(String(total.runs), d && d.runs ? `+${d.runs}` : '', 'flat');
+      const avg = total.runs ? total.stages / total.runs : 0;
+      const shift = d && d.avg !== null && Math.abs(d.avg) >= 0.05 ? d.avg : 0;
+      value(avg ? `${avg.toFixed(1)} / ${RUN_STAGES}` : '-', shift ? `${shift > 0 ? '+' : ''}${shift.toFixed(1)}` : '', shift > 0 ? 'up' : 'down');
     });
     return table;
   }
@@ -379,9 +390,23 @@ function bootParaphrenia() {
     const row = document.createElement('div');
     row.className = 'sum-combos hit-types';
     row.appendChild(makeRichEl('span', 'cast-head', 'HEARTS LOST TO'));
-    hits.forEach(([type, hearts]) => row.appendChild(makeRichEl('span', 'sum-combo-pill', `${type} ×${hearts}`)));
+    hits.forEach(([type, hearts]) => {
+      const pill = makeRichEl('span', 'sum-combo-pill hit-pill', `${type} ×${hearts}`);
+      if (run.hitIcons[type]) pill.prepend(renderer.portrait(sim, run.hitIcons[type]));
+      row.appendChild(pill);
+    });
     if (!hits.length) row.appendChild(makeRichEl('span', 'sum-combo-pill', 'Nothing yet'));
     box.appendChild(row);
+    return box;
+  }
+
+  // Top of every reward card: what it gives or buffs
+  function makeHeadline(card) {
+    const [verb, what] = cardHeadline(card);
+    const box = document.createElement('div');
+    box.className = 'mcard-buffs';
+    box.appendChild(makeRichEl('span', 'mcard-verb', verb));
+    box.appendChild(makeRichEl('span', 'mcard-what', what));
     return box;
   }
 
@@ -397,7 +422,7 @@ function bootParaphrenia() {
   let shownTut = '';
   function syncTutorial() {
     const t = modalOpen ? null : sim.tutorial;
-    const key = t ? `${t.lesson}.${t.step}.${t.count}.${t.wait > 0}.${t.finished}` : '';
+    const key = t ? `${t.lessons[t.lesson].id}.${t.step}.${t.count}.${t.wait > 0}.${t.finished}` : '';
     if (key === shownTut) return;
     shownTut = key;
     elTut.hidden = !t;
@@ -412,16 +437,19 @@ function bootParaphrenia() {
       parent.appendChild(b);
     };
     const row = (cls) => { const d = document.createElement('div'); d.className = cls; elTut.appendChild(d); return d; };
-    const tabs = row('tut-row');
-    LESSONS.forEach((lesson, i) => button(tabs, lesson.title, i === t.lesson && !t.finished ? 'accent' : '', () => sim.setLesson(i)));
+    const lesson = t.lessons[t.lesson];
+    if (!lesson.practice) {
+      const tabs = row('tut-row');
+      t.lessons.forEach((l, i) => button(tabs, l.title, i === t.lesson && !t.finished ? 'accent' : '', () => sim.setLesson(i)));
+    }
+    const back = sim._saved?.props.started ? 'BACK TO YOUR RUN' : '';
     const step = currentStep(t);
-    const lesson = LESSONS[t.lesson];
     const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
-    elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `STEP ${t.step + 1} OF ${lesson.steps.length}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
-    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? 'More combos come from relics during a run. Come back any time with the Tutorial button.' : step.text));
+    elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `${lesson.practice ? `PRACTICE: ${lesson.title}` : `STEP ${t.step + 1} OF ${lesson.steps.length}`}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
+    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? (lesson.practice ? 'You have it.' : 'More combos come from relics during a run. Come back any time with the Tutorial button.') : step.text));
     const actions = row('tut-row');
-    if (!t.finished) button(actions, 'Skip step', '', () => sim.skipStep());
-    button(actions, t.finished ? 'START THE RUN' : 'Skip tutorial', t.finished ? 'accent' : '', leaveTutorial);
+    if (!t.finished && !lesson.practice) button(actions, 'Skip step', '', () => sim.skipStep());
+    button(actions, back || (t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', leaveTutorial);
     elTut.classList.toggle('done', t.wait > 0 || t.finished);
   }
 
@@ -443,7 +471,7 @@ function bootParaphrenia() {
   }
 
   // closing the tab mid-run still files what was played
-  window.addEventListener('pagehide', () => sim.fileRunRecord());
+  window.addEventListener('pagehide', () => { sim.endPractice(); sim.fileRunRecord(); });
 
   // This run beside the best one on record
   function makeComparison({ run, previous, isBest }) {
@@ -789,7 +817,7 @@ function bootParaphrenia() {
     tutorialBtn.type = 'button';
     tutorialBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
     tutorialBtn.textContent = 'TUTORIAL';
-    tutorialBtn.addEventListener('click', startTutorial);
+    tutorialBtn.addEventListener('click', () => startTutorial());
     elModalActions.appendChild(tutorialBtn);
     elModalActions.appendChild(popToggleBtn);
     elModalActions.appendChild(resetMemBtn);
@@ -1259,7 +1287,28 @@ function bootParaphrenia() {
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
-    if (modal.kind === 'intro') {
+    if (modal.kind === 'practice') {
+      const entry = COMBO_CODEX[modal.combo];
+      elModalTitle.textContent = `NEW COMBO: ${entry.name}`;
+      elModalSub.textContent = 'Try it on dummies first? Your run waits right here.';
+      const how = makeRichEl('div', 'intro-goal', entry.formula);
+      how.style.gridColumn = '1 / -1';
+      elModalCards.appendChild(how);
+      const offer = (label, cls, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+        b.textContent = label;
+        b.addEventListener('click', onClick);
+        activePickHandlers.push(onClick);
+        elModalActions.appendChild(b);
+      };
+      offer('[Space] KEEP GOING', 'accent', () => sim.dismissPractice());
+      // dismiss first, so coming back lands you in the room
+      offer('[2] PRACTISE IT', '', () => { sim.dismissPractice(); startTutorial(comboLesson(modal.combo, entry.name, entry.how)); });
+      elModal.classList.add('show');
+    } else if (modal.kind === 'intro') {
       elModalTitle.textContent = modal.title || 'PARAPHRENIA — OPENING NIGHT';
       const record = loadRecord();
       elModalSub.textContent = `${modal.sub || 'ACT I · THE UNDERSTUDY'}${record.runs ? ` · ${recordLine(record)} SO FAR` : ''}`;
@@ -1312,7 +1361,7 @@ function bootParaphrenia() {
       const learn = document.createElement('button');
       learn.type = 'button';
       learn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
-      learn.addEventListener('click', startTutorial);
+      learn.addEventListener('click', () => startTutorial());
       if (rehearsed()) {
         learn.textContent = 'TUTORIAL';
         activePickHandlers.push(startGame);
@@ -1323,7 +1372,7 @@ function bootParaphrenia() {
         learn.className = 'accent';
         startBtn.className = '';
         startBtn.textContent = 'SKIP, START THE RUN';
-        activePickHandlers.push(startTutorial);
+        activePickHandlers.push(() => startTutorial());
         elModalActions.appendChild(learn);
         elModalActions.appendChild(startBtn);
       }
@@ -1348,6 +1397,7 @@ function bootParaphrenia() {
         btn.type = 'button';
         btn.className = 'mcard';
         btn.style.borderColor = choice.def.accent;
+        btn.appendChild(makeHeadline(choice));
 
         const head = document.createElement('div');
         head.className = 'mcard-head';
@@ -1368,16 +1418,6 @@ function bootParaphrenia() {
         btn.appendChild(head);
 
         btn.appendChild(drawDiagramCanvas(choice.def.diagram || choice.id, choice.def.accent));
-
-        const triggerTag = choice.triggerTag || choice.def.triggerTag;
-        const unlocksCombo = choice.unlocksCombo || choice.def.unlocksCombo;
-        if (triggerTag) {
-          const tag = document.createElement('span');
-          const isNewUnlock = !!(unlocksCombo && !sim.hasComboUnlocked(unlocksCombo));
-          tag.className = 'mcard-tag' + (isNewUnlock ? ' unlock' : '');
-          tag.textContent = triggerTag;
-          btn.appendChild(tag);
-        }
 
         const rawDesc = (choice.isUpgrade || (choice.isRecast && choice.level >= 2))
           ? (choice.def.desc2 || choice.def.desc1)
@@ -1834,7 +1874,7 @@ function bootParaphrenia() {
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);
   btnMode.addEventListener('click', doToggleMode);
-  document.getElementById('btn-tutorial').addEventListener('click', startTutorial);
+  document.getElementById('btn-tutorial').addEventListener('click', () => startTutorial());
   btnKit.addEventListener('click', doToggleKit);
   btnCodex.addEventListener('click', toggleCodex);
   if (btnPause) btnPause.addEventListener('click', togglePause);

@@ -191,6 +191,10 @@ export function setArena(roomId) {
   return ARENA;
 }
 
+export function restoreArena(arena) {
+  ARENA = arena;
+}
+
 // Drops the standing pillars from the current room (the shared ROOMS layout is left alone)
 export function clearPillars() {
   const gone = ARENA.pillars.filter((b) => b.kind === 'pillar');
