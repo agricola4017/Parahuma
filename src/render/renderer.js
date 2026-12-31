@@ -1,5 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -121,6 +121,15 @@ function rndCornerBrackets(ctx, x, y, r, col, solid) {
 // The hero is drawn under art size, feet planted on the same spot.
 const PLAYER_SCALE = 0.8;
 
+function drawPadlock(ctx, x, y, col) {
+  pxRect(ctx, x + 1, y, 7, 2, col);
+  pxRect(ctx, x + 1, y + 2, 2, 3, col);
+  pxRect(ctx, x + 6, y + 2, 2, 3, col);
+  pxRect(ctx, x - 1, y + 5, 11, 8, PAL.ink);
+  pxRect(ctx, x, y + 6, 9, 6, col);
+  pxRect(ctx, x + 4, y + 8, 1, 2, PAL.ink);
+}
+
 export class GameRenderer {
   constructor(canvas, sprites) {
     this.canvas = canvas;
@@ -234,6 +243,52 @@ export class GameRenderer {
     this._drawHitFlash(ctx, sim);
     if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
     this._drawHud(ctx, sim);
+    this._drawStatus(ctx, sim);
+  }
+
+  // Frenzy and locked swaps change how you should play right now, so they get said loudly:
+  // a banner with its clock, a tint on the screen edge, and a frame on the persona tabs.
+  _drawStatus(ctx, sim) {
+    const p = sim.player;
+    if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
+    const pulse = 0.5 + 0.5 * Math.sin(sim.time * 10);
+    const rows = [];
+    if (sim.inFrenzy()) {
+      rows.push({ label: 'FRENZY!', col: '#ffcb47', frac: p.frenzyTimer / FRENZY_SECONDS });
+      // a pulsing gold rim just inside the walls, where the eye already is
+      const bd = ARENA.bounds;
+      const x0 = bd.x * RND_SCALE, y0 = bd.y * RND_SCALE, bw = bd.w * RND_SCALE, bh = bd.h * RND_SCALE;
+      ctx.save();
+      ctx.fillStyle = '#ffcb47';
+      for (let i = 0; i < 4; i++) { // soft bands, strongest at the rim
+        const d = i * 5;
+        ctx.globalAlpha = (0.55 - i * 0.13) * (0.7 + 0.3 * pulse);
+        ctx.fillRect(x0 + d, y0 + d, bw - d * 2, 5);
+        ctx.fillRect(x0 + d, y0 + bh - d - 5, bw - d * 2, 5);
+        ctx.fillRect(x0 + d, y0 + d + 5, 5, bh - d * 2 - 10);
+        ctx.fillRect(x0 + bw - d - 5, y0 + d + 5, 5, bh - d * 2 - 10);
+      }
+      ctx.restore();
+    }
+    if (p.swapLocked) {
+      const c = sim.curse;
+      const left = c?.on ? Math.max(0, 1 - (c.t - CURSE_WARN) / c.dur) : 1;
+      rows.push({ label: c?.kind === 'typecast' ? 'TYPECAST: NO SWAP' : 'NO SWAP', col: '#ff6cb4', frac: left, lock: true });
+      pxStrokeRect(ctx, 212, 4, 218, 48, pulse > 0.5 ? '#ff6cb4' : '#ffffff');
+      pxStrokeRect(ctx, 213, 5, 216, 46, '#ff6cb4');
+    }
+    let y = 100;
+    for (const row of rows) {
+      const tw = rndHudTextWidth(ctx, row.label, 16);
+      const w = Math.max(120, tw + (row.lock ? 44 : 24));
+      const x = Math.round(320 - w / 2);
+      pxRect(ctx, x, y, w, 28, PAL.ink);
+      pxStrokeRect(ctx, x, y, w, 28, row.col);
+      rndHudText(ctx, row.label, row.lock ? 328 : 320, y + 4, pulse > 0.75 ? '#ffffff' : row.col, 16, 'center', null);
+      if (row.lock) drawPadlock(ctx, x + 8, y + 5, row.col);
+      pxRect(ctx, x + 4, y + 22, Math.round((w - 8) * Math.max(0, Math.min(1, row.frac))), 3, row.col);
+      y += 32;
+    }
   }
 
   // Red screen edge when you take a hit; fades over 0.45s, wider for 2-heart hits
@@ -1645,6 +1700,16 @@ export class GameRenderer {
     const p = sim.player;
     const per = sim.getActivePersona();
     if (sim.dead) return;
+
+    // status you wear: a turning gold ring in Frenzy, a padlock overhead while swaps are locked
+    if (sim.inFrenzy()) {
+      pxEllipseRing(ctx, p.x, p.y + 6, 15, 8, '#ffcb47', 2, Math.floor(sim.time * 30));
+      for (let i = 0; i < 6; i++) {
+        const u = (sim.time * 1.8 + i / 6) % 1;
+        pxRect(ctx, p.x + Math.cos(i * 2.4) * 11, p.y + 8 - u * 24, 2, 3, u < 0.5 ? '#ffcb47' : '#fff0d2');
+      }
+    }
+    if (p.swapLocked) drawPadlock(ctx, Math.round(p.x) + 11, Math.round(p.y) - 17, '#ff6cb4');
 
     // SNIP charging: a wedge fills out to the swing's reach, and flashes when full.
     if (p.pendingSwing > 0 && !(sim.dyingTimer > 0)) {

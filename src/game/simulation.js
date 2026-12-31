@@ -115,7 +115,7 @@ const DISARM_EVERY = 16;
 // Bosses also meddle with who is on stage
 const CURSE_FIRST = 6;
 const CURSE_EVERY = 14;
-const CURSE_WARN = 1.0;
+export const CURSE_WARN = 1.0;
 const TYPECAST_SECONDS = 4; // forced into one persona
 const NO_SWAP_SECONDS = 5; // stuck as whoever you are
 const DISARM_WARN = 1.1;
