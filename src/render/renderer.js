@@ -938,8 +938,16 @@ export class GameRenderer {
       pxRect(ctx, left0, Math.round(y) + 19, Math.max(1, Math.round(w * (left / full))), 2, col);
     };
     const snip = '#ff3d9a'; const rig = '#5ee0a8'; const von = '#dfa43a';
+    const can = (key) => sim.hasComboUnlocked(key);
+    // Q and E follow-ups, first so they win the spot
+    for (const die of sim.dice) if (die.cradle && can('cats_cradle')) show(die, 'Q', '3', von, die.cradle.t);
+    for (const e of sim.enemies) {
+      if (can('return_sender') && !e.isBoss && e.yankedUntil > sim.time) show(e, 'E', '3', von, e.yankedUntil - sim.time);
+    }
+    const loose = sim.enemies.filter((e) => e.launchedUntil > sim.time);
+    if (loose.length >= 2 && can('sewn_shut') && sim.player.cds.snip.e <= 1) show(loose[0], 'E', '1', snip, loose[0].launchedUntil - sim.time);
     for (const die of sim.dice) {
-      if (!die.parked) continue;
+      if (!die.parked || die.cradle || die.drag) continue;
       const [word, col] = die.face >= 5 ? ['JACKPOT', '#ffcb47'] : die.face >= 3 ? ['3 CHIPS', rig] : ['MINE', '#dfa43a'];
       if (die.set) pxEllipseRing(ctx, die.x * RND_SCALE, die.y * RND_SCALE, 17, 17, '#ffcb47');
       const x = die.x * RND_SCALE; const y = die.y * RND_SCALE + 24;
@@ -1504,6 +1512,9 @@ export class GameRenderer {
         ctx.rotate(n.orbitAngle + Math.PI / 2);
         ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
         ctx.restore();
+      } else if (n.shears) {
+        if (n.mode === 'prism') pxEllipseRing(ctx, n.x, n.y, 11, 9, PAL.mint, 2, Math.floor(sim.time * 10));
+        this._drawShears(ctx, n);
       } else if (n.mode === 'prism') {
         const f = sets.pin[Math.floor(sim.time * 8 + n.id) % sets.pin.length];
         pxEllipseRing(ctx, n.x, n.y, 10 + Math.round(Math.sin(sim.time * 7)), 8, PAL.mint, 2, Math.floor(sim.time * 10));
@@ -1516,6 +1527,27 @@ export class GameRenderer {
         ctx.drawImage(f, Math.round(n.x - f.width / 2), Math.round(n.y - f.height / 2));
       }
     }
+  }
+
+  // An open pair of tailor's shears, turning
+  _drawShears(ctx, n) {
+    ctx.save();
+    ctx.translate(Math.round(n.x), Math.round(n.y));
+    ctx.rotate(n.angle);
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.rotate(side * 0.42);
+      pxRect(ctx, -1, -2, 12, 4, PAL.ink);
+      pxRect(ctx, 0, -1, 10, 2, PAL.parchmentHi);
+      pxRect(ctx, -6, -1, 6, 2, '#ff3d9a');
+      const hy = side * 1;
+      pxRect(ctx, -11, hy - 4, 7, 7, PAL.ink);
+      pxRect(ctx, -10, hy - 3, 5, 5, '#ff3d9a');
+      pxRect(ctx, -9, hy - 2, 3, 3, PAL.ink);
+      ctx.restore();
+    }
+    pxRect(ctx, -1, -1, 2, 2, '#ffcb47');
+    ctx.restore();
   }
 
   _drawGauntlet(ctx, frame, x, y, aimAngle) {

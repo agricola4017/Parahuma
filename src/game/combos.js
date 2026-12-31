@@ -16,7 +16,7 @@ export const ULT_LIT_SECONDS = 3; // how long a three-persona combo keeps R lit
 // R's damage by persona: [on its own, while lit]. About 16 and 90 on one foe.
 const ULT_POWER = { snip: [0.45, 2.6], rig: [0.28, 1.6], von: [0.17, 1] };
 
-function lightUlt(sim) {
+export function lightUlt(sim) {
   const p = sim.player;
   p.ultLit = getRelicLevel(sim.run.relics, 'curtain_call') ? 6 : ULT_LIT_SECONDS;
   if (p.encore >= p.maxEncore && !(p.ultHold > 0)) sim.j.floatText(p.x, p.y - 40, 'R IS LIT!', '#ffffff', 1.1, { kind: 'word' });

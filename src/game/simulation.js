@@ -37,6 +37,10 @@ import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js'
 import { furyBeat, updateFury } from './fury.js';
 import { showdown, startDeck, updateDeck } from './deck.js';
 import { castUlt, dashThroughLodged, lodge, onMineBlast, shrapnelHitsMine, tryRicochet, ultDamage } from './combos.js';
+import {
+  CLOTHESLINE_WIRE, HEM_CAP, HEM_DMG, canGoAllIn, hemBullets, markLaunched, markYanked, onSlam, returnToSender,
+  retumble, scoop, sewLaunched, shareSewn, tumbleDice, updateSpellCombos, yankDie
+} from './spellcombos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
@@ -64,6 +68,14 @@ const ENCORE_REWARDS = {
   shrapnel_bomb: 12,
   loaded_blast: 10,
   house_wins: 14,
+  clothesline: 8,
+  snake_eyes: 8,
+  return_sender: 12,
+  tumbler: 12,
+  all_in: 10,
+  sewn_shut: 16,
+  hemline: 18,
+  cats_cradle: 20,
   break: 25
 };
 
@@ -106,11 +118,12 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const ECHO_CUT = { delay: 0.13, damage: 0.5 }; // SNIP's full charge cuts twice
-const FRENZY_AGAIN = 15; // seconds before anyone can earn it again
+const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.1, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
+const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
+const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
 const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
-export const FRENZY_SECONDS = 5;
+export const FRENZY_SECONDS = 8;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
 const DRAW_CUT_GRACE = 0.25;
@@ -134,11 +147,14 @@ const COMBO_REFUND = {
   boom: 'ammo', jackpot: 'ammo', boost: 'ammo', cash_out: 'ammo',
   impale: 'heat', mantle: 'heat',
   carve: 'dash', counter: 'dash',
-  bank: 'cds', slice: 'cds', cut_fuse: 'cds'
+  bank: 'cds', slice: 'cds', cut_fuse: 'cds',
+  snake_eyes: 'ammo', tumbler: 'ammo', hemline: 'ammo', return_sender: 'heat', all_in: 'heat',
+  clothesline: 'dash', sewn_shut: 'dash', cats_cradle: 'cds'
 };
-const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter'];
+const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter',
+  'clothesline', 'snake_eyes', 'return_sender', 'tumbler', 'all_in', 'sewn_shut', 'hemline', 'cats_cradle'];
 const SMALL_COMBOS = ['slice', 'boost', 'bank'];
-const CHEERED = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'cash_out', 'shatter'];
+const CHEERED = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'cash_out', 'shatter', 'sewn_shut', 'hemline', 'cats_cradle'];
 const STAGE_LEFT_RADIUS = 56;
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
@@ -291,7 +307,7 @@ export class GameSimulation {
 
   _stageLesson() {
     const p = this.player;
-    this.slugs = []; this.needles = []; this.traps = []; this.dice = [];
+    this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.chain = [];
     p.personaIndex = this.tutorial.lessons[this.tutorial.lesson].persona;
     p.ammo = RIG_CLIP; p.reload = 0; p.heat = 0; p.overheated = false; p.pendingSwing = 0; p.shiftCd = 0;
     for (const per of Object.values(p.cds)) { per.q = 0; per.w = 0; per.e = 0; }
@@ -583,6 +599,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.chain = [];
     this.web = null;
     this.craters = [];
     this.claps = [];
@@ -664,6 +681,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.chain = [];
     this.web = null;
     this.craters = [];
     this.claps = [];
@@ -780,9 +798,12 @@ export class GameSimulation {
     this.player = structuredClone(this.player);
     this.charTime = { ...this.charTime };
     this.roomStats = null; this.script = null; this.bossPayoffKinds = new Set();
-    for (const [x, y] of [[220, 164], [302, 112]]) {
+    // SEWN SHUT wants two that one slam can catch
+    const spots = lesson.id === 'practice:sewn_shut' ? [[248, 126], [282, 142]] : [[220, 164], [302, 112]];
+    for (const [x, y] of spots) {
       const pt = pushPointOutOfBlocks(x, y, 10, ARENA.bounds, ARENA.pillars);
-      this.enemies.push(makeEnemy('dummy', pt.x, pt.y));
+      const shoots = lesson.id === 'practice:hemline' && x > 250;
+      this.enemies.push(makeEnemy(shoots ? 'turretDummy' : 'dummy', pt.x, pt.y));
     }
     this.tutorial = makeTutorial([lesson]);
     this._stageLesson();
@@ -795,7 +816,7 @@ export class GameSimulation {
     this.run = d.run; this.player = d.player; this.charTime = d.charTime; this.time = d.time;
     this.roomStats = d.roomStats; this.script = d.script; this.bossPayoffKinds = d.payoffKinds;
     this.combo = d.combo; this.comboTimer = d.comboTimer;
-    this.enemies = []; this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.dpsLog = [];
+    this.enemies = []; this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.chain = []; this.dpsLog = [];
     return d;
   }
 
@@ -880,6 +901,43 @@ export class GameSimulation {
       setArena('mainHall');
       this.spawnWave(1);
     }
+  }
+
+  // SNIP's thrown shears ride the Pin rules (punch them, shoot them, wear them), but they fly:
+  // out to the cursor, a spin there, then home.
+  _throwShears(aim, count, dmg, lanceBonus) {
+    const p = this.player;
+    const inp = this.input;
+    const want = !inp.mouseMoved || inp.touchActive ? SHEARS.range : distBetween(p.x, p.y, inp.mouseX, inp.mouseY);
+    const reach = clampVal(want, SHEARS.minRange, SHEARS.range);
+    const b = ARENA.bounds;
+    for (let i = 0; i < count; i++) {
+      const a = aim + (i - (count - 1) / 2) * 0.42;
+      const n = makeNeedle({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, angle: a, spin: 18, life: 6, dmg: SHEARS.lance });
+      Object.assign(n, {
+        shears: true, phase: 'out', hang: SHEARS.hang, hit: dmg, r: SHEARS.radius, zipUsed: true, lanceBonusDmg: lanceBonus,
+        tx: clampVal(p.x + Math.cos(a) * reach, b.x + 8, b.x + b.w - 8),
+        ty: clampVal(p.y + Math.sin(a) * reach, b.y + 8, b.y + b.h - 8)
+      });
+      this.needles.push(n);
+    }
+  }
+
+  // false once they are back in her hand
+  _flyShears(n, dt) {
+    const p = this.player;
+    if (n.phase === 'hang') {
+      if ((n.hang -= dt) <= 0) { n.phase = 'back'; n.hitCooldown.clear(); }
+      return true;
+    }
+    const tx = n.phase === 'out' ? n.tx : p.x, ty = n.phase === 'out' ? n.ty : p.y;
+    const d = distBetween(n.x, n.y, tx, ty);
+    const step = (n.phase === 'out' ? SHEARS.outSpeed : SHEARS.backSpeed) * dt;
+    if (n.phase === 'back' && d <= step + 8) return false;
+    if (d <= step) { n.x = tx; n.y = ty; n.phase = 'hang'; n.hitCooldown.clear(); return true; }
+    n.dx = (tx - n.x) / d; n.dy = (ty - n.y) / d;
+    n.x += n.dx * step; n.y += n.dy * step;
+    return true;
   }
 
   _spawnPin(x, y, angle, life = 4.5, fromLooseThread = false, dmgOverride = null) {
@@ -1147,7 +1205,7 @@ export class GameSimulation {
       return;
     }
     const hoverNow = this.slugs.filter((s) => s.team === 'p' && s.hanging && s.hangPhase === 'hover').length;
-    const toSpawn = Math.min(liveSlugs.length, Math.max(0, 6 - hoverNow));
+    const toSpawn = Math.min(liveSlugs.length, Math.max(0, (p.stakeState.cap || 6) - hoverNow));
     const baseAim = aimOverride != null ? aimOverride : p.aim;
     const countTotal = liveSlugs.length + toSpawn;
     let slotIdx = 0;
@@ -1160,7 +1218,7 @@ export class GameSimulation {
     for (const s of liveSlugs) {
       s.staked = false;
       if (!s.boosted) {
-        s.dmg = launchAlongAim ? 14 : 12;
+        s.dmg = s.hem ? HEM_DMG : launchAlongAim ? 14 : 12;
         s.life = Math.max(s.life, 3.4);
         if (launchAlongAim) {
           const lv = launchVel(slotIdx++);
@@ -1184,14 +1242,14 @@ export class GameSimulation {
           const lv = launchVel(slotIdx++);
           const bonus = makeSlug({
             x: pt.x, y: pt.y, vx: lv.vx, vy: lv.vy,
-            team: 'p', dmg: 14, col: '#ffcb47', hanging: false, life: 3.4, pierce: 2
+            team: 'p', dmg: s.hem ? HEM_DMG : 14, col: '#ffcb47', hanging: false, life: 3.4, pierce: 2
           });
           bonus.hangPhase = 'accel';
           this.slugs.push(bonus);
         } else {
           const bonus = makeSlug({
             x: pt.x, y: pt.y, vx: Math.cos(ringA) * 8, vy: Math.sin(ringA) * 8,
-            team: 'p', dmg: 12, col: '#5ee0a8', hanging: true, life: 3.4
+            team: 'p', dmg: s.hem ? HEM_DMG : 12, col: '#5ee0a8', hanging: true, life: 3.4
           });
           bonus.hangPhase = 'hover';
           bonus.hangTimer = fromPunch ? 0.16 : 0.75;
@@ -1280,6 +1338,10 @@ export class GameSimulation {
         }
       }
     }
+    // combos first: they take the die or the wire before the plain slam does
+    const sx1 = p.x + Math.cos(dl.aim) * (PERSONAS.von.spells.w.crackLen || 88);
+    const sy1 = p.y + Math.sin(dl.aim) * (PERSONAS.von.spells.w.crackLen || 88);
+    onSlam(this, dl, rad, sx1, sy1);
     this._checkForceCrackDice(p.x, p.y, dl.aim, rad + 12, Math.PI);
     this._triggerForceToys(p.x, p.y, dl.aim, rad + 12, Math.PI);
 
@@ -1292,6 +1354,7 @@ export class GameSimulation {
     const crackBonus = (dl.scorched ? 4 : 0) + (dl.hcLv >= 2 ? 3 : 0);
     const crackPoise = 12 + (dl.hcLv >= 2 ? 6 : 0);
     const crackCol = dl.scorched ? '#ff8a3d' : '#ffcb47';
+    markLaunched(this, this.enemies.filter((e) => radialHitIds.has(e.id) || simPointToSegDist(e.x, e.y, p.x, p.y, x1, y1) <= e.r + halfW));
     for (const e of this.enemies) {
       if (simPointToSegDist(e.x, e.y, p.x, p.y, x1, y1) > e.r + halfW) continue;
       let passPoise = crackPoise;
@@ -1337,7 +1400,7 @@ export class GameSimulation {
     const hrLv = getRelicLevel(this.run.relics, 'high_roller');
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      if (die.cracked || !die.set) continue;
+      if (die.cracked || die.cradle || !die.set) continue;
       if (simPointToSegDist(die.x, die.y, p.x, p.y, x1, y1) > die.r + halfW) continue;
       if (hrLv >= 1 && !die.highRoller) {
         die.highRoller = true;
@@ -1624,6 +1687,7 @@ export class GameSimulation {
     if (!e.isDummy && finalDmg > 0) {
       this.creditDamage(finalDmg);
     }
+    if (!opts.sewn) shareSewn(this, e, landed);
     const kbMult = e.kbMult ?? 1;
     e.vx += kx * kbMult;
     e.vy += ky * kbMult;
@@ -2225,7 +2289,7 @@ export class GameSimulation {
     const hrLv = getRelicLevel(this.run.relics, 'high_roller');
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      if (die.cracked || !die.set || !(canForce || die.loaded)) continue;
+      if (die.cracked || die.cradle || !die.set || !(canForce || die.loaded)) continue;
       if (circleHitsArc(die.x, die.y, die.r + 5, ox, oy, angle, radius + 6, spread)) {
         if (hrLv >= 1 && !die.highRoller) {
           die.highRoller = true;
@@ -2587,10 +2651,18 @@ export class GameSimulation {
     p.echoCut = null;
     if (this.getActivePersona().id !== 'snip' || p.disarmed) return;
     p.atkAnimTimer = 0.18;
-    this.j.addSlash(p.x, p.y, c.aim, c.rad + 4, c.spread, '#ffffff', 0.18, false, 'snipFinisher', true);
+    this.j.addSlash(p.x, p.y, c.aim + 0.35, c.rad + 4, c.spread, '#ffffff', 0.22, false, 'snipFinisher', true);
+    // the two cuts cross: a big white-and-pink X where the second one lands
+    const mx = p.x + Math.cos(c.aim) * c.rad * 0.75, my = p.y + Math.sin(c.aim) * c.rad * 0.75;
+    for (const [turn, col] of [[0.8, '#ffffff'], [-0.8, '#ff3d9a']]) {
+      const dx = Math.cos(c.aim + turn) * c.rad * 0.8, dy = Math.sin(c.aim + turn) * c.rad * 0.8;
+      this.j.addBeam(mx - dx, my - dy, mx + dx, my + dy, col, 0.3);
+    }
+    this.j.bump(3, 0.03);
     this.sfx.slash();
     for (const e of [...this.enemies]) {
-      if (!circleHitsArc(e.x, e.y, e.r, p.x, p.y, c.aim, c.rad + 4, c.spread)) continue;
+      const drifted = c.hit.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= c.rad + e.r + 28;
+      if (!drifted && !circleHitsArc(e.x, e.y, e.r, p.x, p.y, c.aim, c.rad + 4, c.spread)) continue;
       this.damageEnemy(e, c.dmg, Math.cos(c.aim) * c.kb, Math.sin(c.aim) * c.kb, {
         melee: true, col: '#ff3d9a', crit: true, hitstop: true, poise: 8, dmgClass: 'basic', srcX: p.x, srcY: p.y
       });
@@ -2662,6 +2734,7 @@ export class GameSimulation {
       this.j.addSlash(p.x, p.y, aim, rad, spread, step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false, step === 2 ? 'snipFinisher' : 'snipLight', step === 1);
       this.sfx.slash();
 
+      const push = full ? 0 : 1; // the second cut does the shoving
       const cutDone = new Set();
       if (released && p.drawCut > 0) {
         p.drawCut = 0;
@@ -2676,7 +2749,7 @@ export class GameSimulation {
         for (const e of [...this.enemies]) {
           if (simPointToSegDist(e.x, e.y, p.dashFromX, p.dashFromY, p.x, p.y) > e.r + 14) continue;
           cutDone.add(e.id);
-          this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5, p.dashDy * kb * 0.5, {
+          this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5 * push, p.dashDy * kb * 0.5 * push, {
             melee: true, col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 16, tearPage: full,
             dmgClass: 'payoff', payoff: 'carve', srcX: p.dashFromX, srcY: p.dashFromY
           });
@@ -2707,17 +2780,17 @@ export class GameSimulation {
         }
       }
 
-      // the second cut does the shoving, so the first one can't knock them out of its reach
-      if (full) p.echoCut = { t: ECHO_CUT.delay, aim, rad, spread, dmg: Math.round(dmg * ECHO_CUT.damage), kb };
-      const push = full ? 0.2 : 1;
+      // whoever the first cut lands on gets the second too
+      if (full) p.echoCut = { t: ECHO_CUT.delay, aim, rad, spread, dmg: Math.round(dmg * ECHO_CUT.damage), kb, hit: new Set(cutDone) };
 
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (cutDone.has(e.id) || !circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
+        p.echoCut?.hit.add(e.id);
         const canCarve = this.hasComboUnlocked('carve') && (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) && e.carveCd <= 0;
         if (canCarve) {
           e.carveCd = 1.0;
-          this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb * push, Math.sin(aim) * kb * push, {
             melee: true,
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 12,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
@@ -2893,18 +2966,8 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const epLv = getRelicLevel(this.run.relics, 'extra_pins');
-      const count = (1 + (wk.active ? wk.stacks : 0)) * 2 + 1 + (epLv >= 1 ? 2 : 0) + (sw ? 2 : 0);
-      const stepAng = wk.active ? 0.24 : 0.28;
-      const pinLife = 4.5 + (epLv >= 1 ? 1.5 : 0);
-      const pinDmg = Math.round((4 + bonus + (epLv >= 2 ? 2 : 0)) * wk.mult);
-      for (let i = 0; i < count; i++) {
-        const a = aim + (i - (count - 1) * 0.5) * stepAng;
-        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, pinLife, false, pinDmg);
-        if (n) {
-          if (epLv >= 2) n.lanceBonusDmg = 2;
-          this.j.spark(n.x, n.y, wk.active || sw ? '#ffcb47' : '#ff3d9a', 5, 40, 0.22);
-        }
-      }
+      const count = 1 + (epLv >= 1 ? 1 : 0) + (sw ? 1 : 0) + (wk.active ? 1 : 0);
+      this._throwShears(aim, count, Math.round((SHEARS.damage + bonus + (epLv >= 2 ? 4 : 0)) * wk.mult), epLv >= 2 ? 2 : 0);
       this.sfx.slice();
     } else if (per.id === 'rig') {
       const sdLv = getRelicLevel(this.run.relics, 'stacked_deck');
@@ -3023,7 +3086,7 @@ export class GameSimulation {
 
   // Q with a die already sitting out: stop the roll on the face showing.
   stopDice() {
-    const parked = this.dice.filter((d) => d.parked && !d.cracked);
+    const parked = this.dice.filter((d) => d.parked && !d.cracked && !d.cradle && !d.drag);
     if (!parked.length) return false;
     const loLv = getRelicLevel(this.run.relics, 'loaded_odds');
     for (const die of parked) {
@@ -3082,10 +3145,13 @@ export class GameSimulation {
           if (d < bestScore) { bestScore = d; target = e; }
         }
       }
-      // Fixed: never yank enemies outside Garrote range! Leaves taut 1.0s slice wire!
-      const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
-      const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
-      this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: 1.0, max: 1.0, activeWire: true, sliceIds: new Set() });
+      const hooked = yankDie(this, aim, range, target);
+      if (hooked) target = null;
+      // Fixed: never yank enemies outside Garrote range! Leaves taut slice wire!
+      const hx = hooked ? hooked.x : target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
+      const hy = hooked ? hooked.y : target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
+      const wire = this.hasComboUnlocked('clothesline') ? CLOTHESLINE_WIRE : 1.0;
+      this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: wire, max: wire, activeWire: true, sliceIds: new Set() });
       if (getRelicLevel(this.run.relics, 'return_stitch') >= 2) {
         const reelPt = pushPointOutOfBlocks(p.x + Math.cos(aim) * 30, p.y + Math.sin(aim) * 30, 8, ARENA.bounds, ARENA.pillars);
         for (const n of this.needles) {
@@ -3110,6 +3176,7 @@ export class GameSimulation {
         });
         // stop a sword's length apart, whoever does the travelling
         const mover = heavy ? p : target;
+        if (!heavy) markYanked(this, target);
         const anchor = heavy ? target : p;
         const a = angleBetween(anchor.x, anchor.y, mover.x, mover.y);
         const gap = p.r + target.r + 5;
@@ -3177,6 +3244,7 @@ export class GameSimulation {
       const pt = pushPointOutOfBlocks(p.stitchAnchor.x, p.stitchAnchor.y, p.r, ARENA.bounds, ARENA.pillars);
       p.x = pt.x; p.y = pt.y;
       p.stitchAnchor = null;
+      retumble(this);
       p.iframes = Math.max(p.iframes, 0.18);
       const backA = angleBetween(sx, sy, pt.x, pt.y);
       this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, backA, 32, 1.5, '#ff3d9a', 0.2, true);
@@ -3204,15 +3272,10 @@ export class GameSimulation {
       const dDist = per.spells.e.dashDist * (wk.active ? 1.3 : 1) * (sw ? 1.3 : 1);
       const pt = pushPointOutOfBlocks(p.x + Math.cos(aim) * dDist, p.y + Math.sin(aim) * dDist, p.r, ARENA.bounds, ARENA.pillars);
       p.x = pt.x; p.y = pt.y;
-      p.stitchAnchor = { x: sx, y: sy, timer: 1.0, maxTimer: 1.0 };
+      p.stitchAnchor = { x: sx, y: sy, ex: pt.x, ey: pt.y, timer: 1.0, maxTimer: 1.0 };
       p.iframes = Math.max(p.iframes, 0.25);
       this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 32, 1.5, wk.active || sw ? '#ffcb47' : '#ff3d9a', 0.24, true);
       this.sfx.slice();
-      const pinUs = sw ? [0.25, 0.55, 0.85] : [0.35, 0.72];
-      for (let i = 0; i < pinUs.length; i++) {
-        const u = pinUs[i];
-        this._spawnPin(sx + (pt.x - sx) * u, sy + (pt.y - sy) * u, aim + (i % 2 === 0 ? 0.6 : -0.6), 4.5, false);
-      }
       for (const e of this.enemies) {
         if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
           this.damageEnemy(e, Math.round((per.spells.e.dmg + bonus) * wk.mult), Math.cos(aim) * 90 * wk.mult, Math.sin(aim) * 90 * wk.mult, {
@@ -3226,6 +3289,8 @@ export class GameSimulation {
       this._triggerBladeToys((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
       this.fx.splitLoadedDice((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.dice, this.run.relics);
       this._setDiceInArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
+      tumbleDice(this, sx, sy, pt.x, pt.y);
+      sewLaunched(this, sx, sy, pt.x, pt.y);
       const res = this.fx.applyBladeArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.slugs, this.run.relics);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
@@ -3240,6 +3305,8 @@ export class GameSimulation {
           candidates.push(s);
         }
       }
+      const hem = hemBullets(this);
+      candidates.push(...hem);
       // Nothing hanging? The house deals two chips to bet.
       const minChips = sw ? 3 : 2;
       for (let i = candidates.length; i < minChips; i++) {
@@ -3258,12 +3325,14 @@ export class GameSimulation {
         s.life = Math.max(s.life, dur + 1.5);
         ids.push(s.id);
       }
-      p.stakeState = { timer: dur, maxTimer: dur, ids, count: ids.length };
+      p.stakeState = { timer: dur, maxTimer: dur, ids, count: ids.length, cap: hem.length ? HEM_CAP : 0 };
       this.j.floatText(p.x, p.y - 20, `STAKED X${ids.length}!`, '#ffcb47', 0.65, { kind: 'word' });
       this.sfx.dice(0);
     } else {
+      if (returnToSender(this, aim)) return;
+      const allIn = canGoAllIn(this, aim, per.spells.e.boomRange);
       let target = null;
-      let bestD = per.spells.e.grabRange;
+      let bestD = allIn ? 0 : per.spells.e.grabRange;
       for (const e of this.enemies) {
         if (e.isBoss) continue;
         const d = distBetween(p.x, p.y, e.x, e.y);
@@ -3296,7 +3365,7 @@ export class GameSimulation {
           x: p.x, y: p.y,
           vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp,
           angle: aim, phase: 'out', dist: 0, maxDist: (per.spells.e.boomRange || 90) * wk.mult * swMult,
-          hitIds: new Set(), life: 1.2, hang: 0, dmgMult: swMult
+          hitIds: new Set(), life: 1.2, hang: 0, dmgMult: swMult, allIn, scooped: 0
         };
         p.oneHandTimer = 0.6;
         this.j.floatText(p.x, p.y - 19, 'DISMISSED!', '#dfa43a', 0.56, { kind: 'word' });
@@ -3507,6 +3576,7 @@ export class GameSimulation {
         }
       }
       if (p.boomerang) {
+        if (bm.allIn) scoop(this, bm);
         this._applyForce(bm.x, bm.y, bm.angle, 18, Math.PI, bm.dmgMult || 1.0);
         this._triggerForceToys(bm.x, bm.y, bm.angle, 20, Math.PI);
         this._checkForceCrackDice(bm.x, bm.y, bm.angle, 20, Math.PI);
@@ -3902,6 +3972,7 @@ export class GameSimulation {
     // Update Loaded Dice (collides with pillars; High Roller cracks on first body or bounce!)
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
+      if (die.drag || die.cradle) { die.spinTimer -= dt; if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; } continue; } // see spellcombos.js
       if (die.life > 0) die.spinTimer -= dt;
       die.life -= dt;
       if (die.spinTimer <= 0) {
@@ -3957,6 +4028,8 @@ export class GameSimulation {
         this.dice.splice(i, 1);
       }
     }
+
+    updateSpellCombos(this, dt);
 
     for (let i = this.hemlines.length - 1; i >= 0; i--) {
       const h = this.hemlines[i];
@@ -4182,6 +4255,8 @@ export class GameSimulation {
       }
 
       n.angle += n.spin * dt;
+      if (n.mode === 'mantle') n.shears = false; // worn: they orbit with the rest
+      else if (n.shears && !this._flyShears(n, dt)) { this.needles.splice(i, 1); continue; }
       if (n.mode === 'mantle') {
         if (curPer.id !== 'von') n.mode = curPer.id === 'rig' && this.hasComboUnlocked('bank') ? 'prism' : 'pin';
         else {
@@ -4196,6 +4271,14 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (n.hitCooldown.has(e.id)) continue;
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
+          if (n.shears) { // one cut each way, small ones while they spin; front guards count, so the way home flanks
+            const spinning = n.phase === 'hang';
+            n.hitCooldown.set(e.id, spinning ? 0.3 : 9);
+            this.damageEnemy(e, spinning ? SHEARS.spinDamage : n.hit, spinning ? 0 : (n.dx || 0) * 40, spinning ? 0 : (n.dy || 0) * 40, {
+              col: '#ff3d9a', bleed: spinning ? 0 : 1, dmgClass: 'spell', srcX: n.x - (n.dx || 0) * 10, srcY: n.y - (n.dy || 0) * 10
+            });
+            continue;
+          }
           n.hitCooldown.set(e.id, 0.45);
           this.damageEnemy(e, (e.isBoss || e.isElite) ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
             col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
@@ -4939,7 +5022,7 @@ export class GameSimulation {
       let best = null;
       let bestD = Infinity;
       for (const n of this.needles) {
-        if ((n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
+        if (!n.shears && (n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
           const nd = distBetween(e.x, e.y, n.x, n.y);
           if (nd < bestD) { bestD = nd; best = { kind: 'needle', ref: n, mode: n.mode }; }
         }

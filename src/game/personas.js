@@ -25,7 +25,7 @@ export const PERSONAS = {
       stepWindow: 0.95
     },
     spells: {
-      q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
+      q: { name: 'Thrown Shears', short: 'SHEARS', cd: 4.0 },
       w: { name: 'Silk Garrote', short: 'YANK', cd: 5.0, range: 112, dmg: 5 },
       e: { name: 'Cross-Stitch', short: 'STITCH', cd: 6.5, dashDist: 58, dmg: 10 },
       r: { name: 'Cut to Pattern', short: 'PATTERN!', encoreCost: 100 }

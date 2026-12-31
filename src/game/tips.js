@@ -5,8 +5,8 @@ import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progress
 const FOES = {
   usher: { name: 'BRASS USHER', why: 'The front rope shield blocks everything, and it turns to face you.', tips: [
     ['Break the shield from any side: drop a mine ([2:RIG] [K:RMB]), then punch it ([3:VON] [K:LMB]).', 'rig', 'von'],
-    ['Go through the shield: drop Pins ([1:SNIP] [K:RMB]), then punch them into lances ([3:VON] [K:LMB]).', 'snip', 'von'],
-    ['Stand a few steps back so a Pin ([1:SNIP] [K:RMB]) lands on it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
+    ['Go through the shield: throw Shears ([1:SNIP] [K:RMB]), then punch them into a lance ([3:VON] [K:LMB]).', 'snip', 'von'],
+    ['Stand a few steps back so your Shears ([1:SNIP] [K:RMB]) spin on it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
     ['Rip the guard away with [1:SNIP] [K:Q] Garrote, then hit while it is open.', 'snip', 'q'],
     ['It turns slowly. [K:Space] dash past and hit its back.'],
     ['Let the swing miss, then hit it with SNIP or VON while the gold arrow is up: PUNISH goes through the shield.'],
@@ -33,7 +33,7 @@ const FOES = {
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
     ['Stand behind a pillar while it charges. Blocked long enough, it gives up and moves.'],
-    ['Interrupt it with an Impale: Pins ([1:SNIP] [K:RMB]), then punch ([3:VON] [K:LMB]).', 'snip', 'von']
+    ['Interrupt it with an Impale: Shears ([1:SNIP] [K:RMB]), then punch ([3:VON] [K:LMB]).', 'snip', 'von']
   ] },
   choreographer: { name: 'FIGHT CHOREOGRAPHER', why: 'A three-hit flurry, and it sidesteps your first Boost or Impale.', tips: [
     ['Walk out of the circle after the first hit. Do not trade.'],
@@ -118,7 +118,7 @@ export const FIRST_TIPS = {
   charge: { title: 'CHARGED SWING', accent: '#ff3d9a', text: 'Hold [K:LMB] to wind up. A full charge cuts twice and tears guards. [K:Space] mid-charge, then let go, for a Draw Cut.' },
   ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Eight rounds to a clip. Press [K:X] in the gold band — or wall-kick mid-reload — for an Active Reload with Hot Rounds.' },
   overheat: { title: 'OVERHEATED', accent: '#e8432e', text: 'The fists are locked until they cool. Ease off sooner, or swap out: heat drains on anyone.' },
-  frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 5s:', perks: { snip: '[1:SNIP] charges twice as fast.', rig: 'Hold as [2:RIG]: rapid fire, no ammo used.', von: '[3:VON] runs cold.' } },
-  encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (PATTERN!, DECK! or FURY!). It spends the whole bar. It is weak on its own: use it right after RICOCHET or CONFETTI while the slot says NOW.' },
+  frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 8s:', perks: { snip: '[1:SNIP] charges twice as fast.', rig: 'Hold as [2:RIG]: rapid fire, no ammo used.', von: '[3:VON] runs cold.' } },
+  encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (PATTERN!, DECK! or FURY!). It spends the whole bar. It is weak on its own: use it right after RICOCHET, CONFETTI or CAT\'S CRADLE while the slot says NOW.' },
   disarm: { title: 'DISARMED', accent: '#c77dff', text: 'No attacks for now. Walk the gap in the violet rings. Survive it and the boss is winded.' }
 };

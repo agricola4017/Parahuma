@@ -6,7 +6,7 @@ export const LESSONS = [
     steps: [
       { want: 'atk:snip', times: 3, text: 'Snip is your blade. Slash a dummy with [K:LMB] three times.' },
       { want: 'charged:snip', text: 'Hold [K:LMB] until it flashes, then let go. A full charge cuts twice, breaks guards and turns enemy bullets.' },
-      { want: 'rmb:snip', text: 'Drop Pins with [K:RMB]. Your partners can use them.' },
+      { want: 'rmb:snip', text: 'Throw your Shears with [K:RMB]. They come back, and partners can use them.' },
       { want: 'dash:snip', text: 'Dash with [K:Space]. Snip cuts whatever they dash through.' }
     ]
   },
@@ -30,7 +30,7 @@ export const LESSONS = [
     id: 'combos', title: 'COMBOS', persona: 1,
     steps: [
       { want: 'combo:slice', text: 'SLICE: as [2:RIG] leave a round hanging, swap with [K:1], and slash it into a dummy.' },
-      { want: 'combo:impale', text: 'IMPALE: as [1:SNIP] drop Pins with [K:RMB], swap with [K:3], and punch a Pin at a dummy.' },
+      { want: 'combo:impale', text: 'IMPALE: as [1:SNIP] throw Shears with [K:RMB], swap with [K:3], and punch them at a dummy.' },
       { want: 'combo:boost', text: 'BOOST: as [2:RIG] fire a round, swap with [K:3], and punch it into a dummy.' }
     ]
   }
@@ -56,7 +56,8 @@ export function markRehearsed() {
 }
 
 // Who opens each combo you can draft: [persona index, ...]
-const OPENER = { carve: 2, bank: 0, cash_out: 0, boom: 1, ricochet: 0, confetti: 1, shrapnel_bomb: 1, jackpot: 1, loaded_blast: 1, house_wins: 1 };
+const OPENER = { carve: 2, bank: 0, cash_out: 0, boom: 1, ricochet: 0, confetti: 1, shrapnel_bomb: 1, jackpot: 1, loaded_blast: 1, house_wins: 1,
+  clothesline: 0, snake_eyes: 1, return_sender: 0, tumbler: 1, all_in: 1, sewn_shut: 2, hemline: 0, cats_cradle: 1 };
 
 // A one-step lesson for a combo you just picked up
 export function comboLesson(key, name, how) {
