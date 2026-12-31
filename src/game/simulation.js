@@ -2561,14 +2561,6 @@ export class GameSimulation {
       // Fly to the cursor, capped at RIG_RANGE (no cursor on touch: full range).
       const reach = this.rigReach(p);
       slugHang = Math.max(0.02, (reach - 9) / slugSpeed);
-      let bestPrismD = 166;
-      for (const n of this.needles) {
-        if (n.mode !== 'prism' || n.life <= 0) continue;
-        const d = distBetween(p.x, p.y, n.x, n.y);
-        if (d > 165 || d >= bestPrismD) continue;
-        const diff = Math.abs(simWrapAngle(angleBetween(p.x, p.y, n.x, n.y) - aim));
-        if (diff <= 0.245) { bestPrismD = d; slugSpeed = wk.active ? 340 : 280; slugHang = Math.min(0.65, d / slugSpeed); }
-      }
       const rSlug = makeSlug({
         x: p.x + Math.cos(aim) * 9, y: p.y + Math.sin(aim) * 9,
         vx: Math.cos(aim) * slugSpeed, vy: Math.sin(aim) * slugSpeed,
@@ -3996,7 +3988,7 @@ export class GameSimulation {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
           if (!s || s.team !== 'p' || s.isShrapnel || s.boosted || s.noBank) continue;
-          if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r + 5) {
+          if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
