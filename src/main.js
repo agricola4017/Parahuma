@@ -3,6 +3,7 @@ import { InputManager } from './engine/input.js';
 import { JuiceSystem } from './engine/juice.js';
 import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
 import { PERSONAS, PERSONA_ORDER } from './game/personas.js';
+import { TUNES } from './game/tunes.js';
 import {
   COMBO_CODEX,
   COMBO_ORDER,
@@ -879,6 +880,11 @@ function bootParaphrenia() {
     section('ALL-TIME');
     wrap.appendChild(makeCastRecord());
 
+    if (run.tunes?.length) {
+      section('TUNE-UPS');
+      for (const t of TUNES.filter((x) => run.tunes.includes(x.id))) wrap.appendChild(makeRichEl('div', 'mcard-desc', `${t.name}: ${t.desc}`));
+    }
+
     section('RUN STATS');
     const stats = document.createElement('div');
     stats.className = 'sum-stats';
@@ -1508,6 +1514,44 @@ function bootParaphrenia() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
+    } else if (modal.kind === 'tune') {
+      modalUnlockAt = performance.now() + 300;
+      if (elModalPanel) elModalPanel.classList.add('intermission-panel');
+      elModalTitle.textContent = 'TUNE UP';
+      elModalSub.textContent = `Sharpen your left click. Pick ${modal.left} more.`;
+      modal.options.forEach((t, idx) => {
+        const per = Object.values(PERSONAS).find((q) => q.id === t.who);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard deal-card';
+        btn.style.borderColor = per.accent;
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.textContent = t.name;
+        const pill = document.createElement('span');
+        pill.className = 'mcard-pill';
+        pill.style.color = per.accent;
+        pill.textContent = t.who.toUpperCase();
+        head.appendChild(nm);
+        head.appendChild(pill);
+        btn.appendChild(head);
+        btn.appendChild(makeRichEl('div', 'mcard-desc', t.desc));
+        const key = document.createElement('div');
+        key.className = 'mcard-key';
+        key.textContent = `[${idx + 1}]`;
+        btn.appendChild(key);
+        const pick = () => {
+          if (performance.now() < modalUnlockAt) return;
+          sim.chooseTune(idx);
+          syncLegendAndButtons();
+          syncRelicBar();
+        };
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
     } else if (modal.kind === 'intermission') {
       modalUnlockAt = performance.now() + 300;
       if (elModalPanel) elModalPanel.classList.add('intermission-panel');
@@ -1764,7 +1808,7 @@ function bootParaphrenia() {
       }
     }
 
-    if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock'].includes(modal.kind)) {
+    if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock', 'tune'].includes(modal.kind)) {
       const peek = document.createElement('button');
       peek.type = 'button';
       peek.style.cssText = 'padding:8px 16px;font-size:12px;';
@@ -1879,13 +1923,16 @@ function bootParaphrenia() {
       }
       return;
     }
-    if (['Digit1', 'Digit2', 'Digit3', 'Enter', 'Space'].includes(e.code)) {
+    const digit = /^Digit([1-9])$/.exec(e.code);
+    if (digit || e.code === 'Enter' || e.code === 'Space') {
       e.preventDefault();
       e.stopImmediatePropagation();
+      // a stray Space or Enter must not spend a tune-up
+      if (activeModalKind === 'tune' && !digit) return;
       if ((activeModalKind === 'fork' || activeModalKind === 'intermission') && performance.now() < modalUnlockAt) {
         return;
       }
-      const idx = e.code === 'Digit1' ? 0 : (e.code === 'Digit2' ? 1 : (e.code === 'Digit3' ? 2 : 0));
+      const idx = digit ? Number(digit[1]) - 1 : 0;
       if (activePickHandlers[idx]) activePickHandlers[idx]();
     }
   }, true);

@@ -443,8 +443,8 @@ function pwUpdatePattern(boss, sim, dt) {
       sim.j.floatText(boss.x, boss.y - 28, 'BACKSPACE!', '#ffffff', 0.8, { kind: 'word' });
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.08;
-    boss.spin += (two ? 0.082 : 0.09) * boss.way;
+    boss.subTimer = 0.045; // turns about as fast as you can walk and dash
+    boss.spin += (two ? 0.083 : 0.09) * boss.way;
     boss.sub++;
     const walls = two ? 4 : 3;
     for (let i = 0; i < walls; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, 72, 'orange', 3.4);
@@ -458,8 +458,8 @@ function pwUpdatePattern(boss, sim, dt) {
       boss.subTimer = 1.1;
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.1;
-    boss.spin += (two ? 0.14 : 0.13) * boss.way;
+    boss.subTimer = 0.062;
+    boss.spin += (two ? 0.136 : 0.13) * boss.way;
     boss.sub++;
     const arms = two ? 6 : 4;
     for (let i = 0; i < arms; i++) {
@@ -496,7 +496,7 @@ function pwUpdatePattern(boss, sim, dt) {
       pwRingShots(sim, boss, 22, boss.spin, 48, pwGap(11, 3));
     }
     if (boss.subTimer > 0) return;
-    boss.subTimer = 0.11;
+    boss.subTimer = 0.06;
     boss.spin += 0.1 * boss.way;
     boss.sub++;
     for (let i = 0; i < 2; i++) pwShot(sim, boss.x, boss.y, boss.spin + i * Math.PI, 60, 'orange', 3.4);
@@ -523,8 +523,8 @@ function pwUpdateGuard(boss, sim, dt) {
     return;
   }
   if ((boss.subTimer -= dt) <= 0) {
-    boss.subTimer = 0.08;
-    boss.spin += (two ? 0.092 : 0.082) * (boss.guardCount % 2 ? 1 : -1);
+    boss.subTimer = 0.045;
+    boss.spin += (two ? 0.085 : 0.082) * (boss.guardCount % 2 ? 1 : -1);
     boss.sub++;
     const arms = two ? 4 : 3;
     for (let i = 0; i < arms; i++) pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, 68, 'violet', 3.4);

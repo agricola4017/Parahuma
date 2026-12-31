@@ -3,7 +3,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN, DASH_REACH, REFLECT_CAP, REFLECT_FLOOR } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN, DASH_REACH, REFLECT_CAP, REFLECT_FLOOR } from '../game/simulation.js';
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -1768,9 +1768,9 @@ export class GameRenderer {
       const hot = p.hotRounds || 0;
       const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
       const sixthReady = p.ammo <= 3 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
-      for (let i = 0; i < RIG_CLIP; i++) {
-        const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
-        const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;
+      for (let i = 0; i < sim.rigClip(); i++) {
+        const a = -Math.PI / 2 + (i / sim.rigClip()) * Math.PI * 2;
+        const loaded = p.reload > 0 ? i < Math.floor(prog * sim.rigClip()) : sim.inFrenzy() || i < p.ammo;
         const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i < p.ammo) || (i < p.ammo && i >= p.ammo - hot));
         const col = !loaded ? '#3a2b38' : (gold ? '#ffcb47' : (low ? '#ffffff' : per.accent));
         pxRect(ctx, cx + Math.cos(a) * 5.5 - 1, cy + Math.sin(a) * 5.5 - 1, 3, 3, col);
@@ -1824,11 +1824,11 @@ export class GameRenderer {
         const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.5 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
           ? '#fff0d2'
-          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.85 && blink ? '#ffffff' : sim.vonFlame()[0])));
+          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > sim.heatMax() - 0.15 && blink ? '#ffffff' : sim.vonFlame()[0])));
         pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
-        pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
-        if (p.overheated) pxRect(ctx, hx + Math.round(24 * HEAT_READY), hy - 1, 1, 6, '#f2e5c6');
+        pxRect(ctx, hx, hy, Math.round(24 * Math.min(1, p.heat / sim.heatMax())), 4, col);
+        if (p.overheated) pxRect(ctx, hx + Math.round(24 * sim.heatReady() / sim.heatMax()), hy - 1, 1, 6, '#f2e5c6');
         else pxText(ctx, `X${sim.vonRamp().toFixed(1)}`, hx + 27, hy - 1, col);
       }
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
@@ -1841,7 +1841,7 @@ export class GameRenderer {
     const p = sim.player;
     if (sim.dead || sim.getActivePersona().id !== 'von') return;
     // his fists catch fire as the ramp climbs: amber, then orange, then blue
-    const heat = sim.inFrenzy('von') ? 1 : p.heat;
+    const heat = sim.inFrenzy('von') ? 1 : Math.min(1, p.heat);
     if (heat >= 0.15 && !p.overheated && !(sim.dyingTimer > 0)) {
       const [outer, core] = sim.vonFlame();
       const tall = 6 + Math.round(heat * 13);
@@ -3035,7 +3035,7 @@ export class GameRenderer {
       const [lo, hi] = sim.rigActiveReloadWindow();
       const inWin = busy && !p.reloadJam && prog >= lo && prog <= hi;
       const empty = p.ammo <= 1;
-      const full = p.ammo >= RIG_CLIP;
+      const full = p.ammo >= sim.rigClip();
       pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
       if (busy) {
         if (!p.reloadJam) {
@@ -3048,7 +3048,7 @@ export class GameRenderer {
       const col = inWin ? (Math.floor(sim.time * 16) % 2 ? '#ffffff' : '#ffcb47') : (busy ? (p.reloadJam ? '#e8432e' : '#ffcb47') : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent));
       pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
       rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
-      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${sim.rigClip()}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
       rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
       reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
     }

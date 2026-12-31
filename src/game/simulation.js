@@ -20,6 +20,7 @@ import {
 import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, learnSpell, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
 import { BOSS_SCENE, RUN_STAGES, getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
+import { TUNES, TUNE_PICKS } from './tunes.js';
 import {
   applyBonusUnlock, unlockHijackPersona,
   COMBO_CODEX,
@@ -379,8 +380,51 @@ export class GameSimulation {
     else if (this.sfx && this.sfx.wave) this.sfx.wave();
   }
 
+  tuned(id) {
+    return !!this.run.tunes?.includes(id);
+  }
+
+  rigClip() {
+    return RIG_CLIP + (this.tuned('extra_chambers') ? 4 : 0);
+  }
+
+  // VON's heat is in the same units either way; a bigger furnace only moves the top
+  heatMax() {
+    return this.tuned('big_furnace') ? 1.35 : 1;
+  }
+
+  // the unlock lines hold the same lockout however big the furnace is
+  heatReady() {
+    return HEAT_READY + this.heatMax() - 1;
+  }
+
+  tuneOptions() {
+    return TUNES.filter((t) => isPersonaUnlocked(this.prog, t.who) && !this.tuned(t.id));
+  }
+
+  // true when the pick screen took over; chooseTune carries on to `next`
+  _offerTunes(next) {
+    const act = next === 'act2_start' ? 2 : 3;
+    if (this.run.tunedAct >= act || !this.tuneOptions().length) return false;
+    this.run.tunedAct = act;
+    this._setPendingModal({ kind: 'tune', options: this.tuneOptions(), left: TUNE_PICKS, next });
+    return true;
+  }
+
+  chooseTune(i) {
+    const m = this.run.pendingModal;
+    const t = m?.kind === 'tune' && m.options[i];
+    if (!t) return;
+    this.run.tunes.push(t.id);
+    const options = m.options.filter((o) => o !== t);
+    if (m.left > 1 && options.length) { this._setPendingModal({ ...m, options, left: m.left - 1 }); return; }
+    this._setPendingModal(null);
+    this._advanceRunStep(m.next);
+  }
+
   _advanceRunStep(next) {
     if (!next) return;
+    if ((next === 'act2_start' || next === 'act3_start') && this._offerTunes(next)) return;
     if (next === 'doors') {
       this._openDoors();
       return;
@@ -725,7 +769,7 @@ export class GameSimulation {
     p.y = 125;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
-    p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
+    p.ammo = this.rigClip(); p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
     p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.secondWindReady = false; p.decreeLeap = null; p.strings = {}; p.stringFinish = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.reflected = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
@@ -1171,7 +1215,7 @@ export class GameSimulation {
     if (this.time - (at[kind] ?? -9) < REFUND_EVERY) return;
     const p = this.player;
     let text = null;
-    if (what === 'ammo' && (p.ammo < RIG_CLIP || p.reload > 0)) { p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; text = 'RELOADED'; }
+    if (what === 'ammo' && (p.ammo < this.rigClip() || p.reload > 0)) { p.ammo = this.rigClip(); p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; text = 'RELOADED'; }
     else if (what === 'heat' && (p.heat > 0.05 || p.overheated)) { p.heat = 0; p.overheated = false; text = 'COOLED'; }
     else if (what === 'dash' && p.dashCharges < 1) { p.dashCharges = 1; p.dashRecharge = 0; text = 'DASH BACK'; }
     else if (what === 'cds') text = this._shaveCooldowns(1) ? 'COOLDOWNS -1s' : null;
@@ -2098,6 +2142,9 @@ export class GameSimulation {
     }
 
     if (p.iframes > 0) return false;
+    // a dash goes over white, orange and violet. A red shot catches you mid-dash
+    const redShot = projectile && !(projectile.heavy || projectile.soft || projectile.bomb || projectile.isSoloist);
+    if (p.dashGuard > 0 && !redShot) return false;
     p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
@@ -2259,7 +2306,7 @@ export class GameSimulation {
       p.drawCut = per.dash.duration + DRAW_CUT_GRACE;
       p.dashFromX = p.x; p.dashFromY = p.y;
     } else p.pendingSwing = 0;
-    p.iframes = Math.max(p.iframes, per.dash.duration + 0.07);
+    p.dashGuard = per.dash.duration + 0.07;
     p.rushHitIds.clear();
 
     // The dash goes where you are steering (at the cursor or your aim if you are standing still).
@@ -2408,13 +2455,14 @@ export class GameSimulation {
   }
 
   rigActiveReloadWindow() {
-    return this.player.wallReloadBonus ? RIG_WALL_ACTIVE_WIN : RIG_ACTIVE_WIN;
+    const win = this.player.wallReloadBonus ? RIG_WALL_ACTIVE_WIN : RIG_ACTIVE_WIN;
+    return this.tuned('sweet_spot') ? [win[0] - 0.07, win[1] + 0.07] : win;
   }
 
   startReload() {
     const p = this.player;
     if (p.reload > 0) return this.tryActiveReload('key');
-    if (p.ammo >= RIG_CLIP) return;
+    if (p.ammo >= this.rigClip()) return;
     p.reload = RIG_RELOAD;
     p.reloadJam = false;
     p.wallReloadBonus = p.wallKickBoostTimer > 0;
@@ -2429,7 +2477,7 @@ export class GameSimulation {
     if (source === 'wall') {
       const inSweet = prog >= RIG_WALL_ACTIVE_WIN[0] && prog <= RIG_WALL_ACTIVE_WIN[1];
       p.reload = 0;
-      p.ammo = RIG_CLIP;
+      p.ammo = this.rigClip();
       p.reloadJam = false;
       p.wallReloadBonus = false;
       if (inSweet) {
@@ -2452,7 +2500,7 @@ export class GameSimulation {
     if (prog >= lo && prog <= hi) {
       const wasWall = !!p.wallReloadBonus;
       p.reload = 0;
-      p.ammo = RIG_CLIP;
+      p.ammo = this.rigClip();
       p.reloadJam = false;
       p.wallReloadBonus = false;
       p.hotRounds = Math.max(p.hotRounds || 0, wasWall ? 3 : 2);
@@ -2804,7 +2852,7 @@ export class GameSimulation {
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = step === 2 ? per.primary.finisherCooldown : per.primary.cooldown;
       const full = charge >= 1;
-      const rad = per.primary.radii[step] + Math.round(10 * charge) + (wk.active ? 5 : 0);
+      const rad = per.primary.radii[step] + Math.round(10 * charge) + (wk.active ? 5 : 0) + (this.tuned('long_blades') ? 10 : 0);
       const spread = per.primary.halfSpreads[step];
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 1.4 * charge));
       const kb = per.primary.knockback[step] * wk.mult * (1 + 1.2 * charge);
@@ -2921,7 +2969,7 @@ export class GameSimulation {
         for (const ns of res.newSlugs) this.slugs.push(ns);
       }
     } else if (per.id === 'rig') {
-      p.atkCd = per.primary.cooldown * (this.inFrenzy('rig') ? RIG_FRENZY_FIRE : 1);
+      p.atkCd = per.primary.cooldown * (this.inFrenzy('rig') ? RIG_FRENZY_FIRE : 1) * (this.tuned('quick_trigger') ? 0.8 : 1);
       const isHot = (p.hotRounds || 0) > 0;
       if (isHot) p.hotRounds--;
       const hotMult = isHot ? 1.3 : 1;
@@ -2971,20 +3019,20 @@ export class GameSimulation {
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
       if (!this.inFrenzy('von') && !(p.whiteHotCoolTimer > 0) && !(p.barrageTicks > 0)) {
-        p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
+        p.heat = Math.min(this.heatMax(), p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
       }
       p.heatHold = HEAT_REST;
-      if (p.heat >= 1 && !(whLv >= 2 && whiteHot)) {
+      if (p.heat >= this.heatMax() && !(whLv >= 2 && whiteHot)) {
         p.overheated = true;
         this.j.floatText(p.x, p.y - 24, 'OVERHEAT!', '#e8432e', 0.9, { kind: 'word' });
         this.sfx.playNoise(0.35, 3200, 0.14);
       }
       let landed = false;
-      const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
+      const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0) + (this.tuned('long_arms') ? 8 : 0);
       const spread = per.primary.halfSpreads[step];
       this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
       const ramp = this.vonRamp();
-      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * ramp);
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * ramp * (haymaker && this.tuned('heavy_third') ? 1.35 : 1));
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
       p.vx += Math.cos(aim) * 20; p.vy += Math.sin(aim) * 20;
@@ -3036,10 +3084,10 @@ export class GameSimulation {
         this.j.floatText(p.x, p.y - 26, 'WHITE HOT!', '#fff0d2', 0.72, { kind: 'word' });
         if (whLv >= 2) {
           p.whiteHotCoolTimer = 1.0;
-          p.heat = Math.min(0.95, p.heat);
+          p.heat = Math.min(this.heatMax() - 0.05, p.heat);
           p.overheated = false;
         }
-      } else if (whLv >= 2 && whiteHot && p.heat >= 1 && !p.overheated) {
+      } else if (whLv >= 2 && whiteHot && p.heat >= this.heatMax() && !p.overheated) {
         p.overheated = true;
         this.j.floatText(p.x, p.y - 24, 'OVERHEAT!', '#e8432e', 0.9, { kind: 'word' });
         this.sfx.playNoise(0.35, 3200, 0.14);
@@ -3810,7 +3858,7 @@ export class GameSimulation {
       p.reload = 0;
       p.reloadJam = false;
       p.wallReloadBonus = false;
-      p.ammo = RIG_CLIP;
+      p.ammo = this.rigClip();
       this.sfx.playTone(520, 780, 0.08, 'triangle', 0.08);
     }
     if (p.frenzyTimer <= 0) p.frenzy = 0;
@@ -3818,12 +3866,13 @@ export class GameSimulation {
     // Cools on every persona, so handing off is a good way to wait it out.
     if (p.heatHold > 0) p.heatHold -= dt;
     else p.heat = Math.max(0, p.heat - HEAT_COOL * dt);
-    if (p.overheated && p.heat <= HEAT_READY) {
+    if (p.overheated && p.heat <= this.heatReady()) {
       p.overheated = false;
       this.sfx.playTone(420, 640, 0.08, 'triangle', 0.08);
     }
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
+    p.dashGuard = Math.max(0, (p.dashGuard || 0) - dt);
     p.flash = Math.max(0, p.flash - dt);
     const prevCtrActive = p.ctrActive;
     p.whiteHotCoolTimer = Math.max(0, (p.whiteHotCoolTimer || 0) - dt);
@@ -3934,7 +3983,7 @@ export class GameSimulation {
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
         const before = this.chargeLevel();
-        p.chargeT += dt * (1 + 0.1 * this.phraseRank()) * (this.inFrenzy('snip') ? SNIP_FRENZY_CHARGE : 1);
+        p.chargeT += dt * (1 + 0.1 * this.phraseRank()) * (this.inFrenzy('snip') ? SNIP_FRENZY_CHARGE : 1) * (this.tuned('quick_hands') ? 1.3 : 1);
         p.comboStepTimer = p.comboStepTimer > 0 ? Math.max(p.comboStepTimer, 0.3) : 0; // charging keeps the chain
         if (before < 1 && this.chargeLevel() >= 1) {
           this.sfx.playTone(660, 990, 0.1, 'triangle', 0.1);
@@ -4051,7 +4100,7 @@ export class GameSimulation {
         }
       }
     } else {
-      const slow = p.ctrWhiff > 0.08 ? 0.55 : (p.pendingSwing > 0 ? 0.65 : 1);
+      const slow = p.ctrWhiff > 0.08 ? 0.55 : (p.pendingSwing > 0 && !this.tuned('light_feet') ? 0.65 : 1);
       const speedMult = (curPer.id === 'von' && p.barrageTicks > 0) ? 1.25 : 1;
       const t = Math.min(1, (moveVec.len > 0.1 ? 18 : 14) * dt);
       p.moveVx += (moveVec.x * curPer.moveSpeed * slow * speedMult - p.moveVx) * t;
@@ -4077,7 +4126,7 @@ export class GameSimulation {
     }
     if (this.run.relics.refundAmmo) {
       this.run.relics.refundAmmo = false;
-      p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false;
+      p.ammo = this.rigClip(); p.reload = 0; p.reloadJam = false;
       this.j.floatText(p.x, p.y - 28, 'REFUND!', '#ffcb47', 0.62, { kind: 'word' });
     }
 
@@ -4679,7 +4728,7 @@ export class GameSimulation {
               const hitDmg = Math.round((edge ? proj.dmg * RIG_EDGE_MULT : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
               if (close) {
                 proj.chip = false; // one refund per round
-                if (!(this.player.reload > 0)) this.player.ammo = Math.min(RIG_CLIP, this.player.ammo + 1);
+                if (!(this.player.reload > 0)) this.player.ammo = Math.min(this.rigClip(), this.player.ammo + 1);
                 this.j.floatText(e.x, e.y - 28, 'POINT BLANK!', '#5ee0a8', 0.6, { kind: 'word' });
                 this.j.bump(1.6, 0.02);
               }
@@ -4688,7 +4737,7 @@ export class GameSimulation {
                 this.sfx.slice();
                 if (proj.lastRound && !proj.reloadedClip && getRelicLevel(this.run.relics, 'sixth_chamber') >= 2) {
                   proj.reloadedClip = true;
-                  p.ammo = RIG_CLIP;
+                  p.ammo = this.rigClip();
                   p.reload = 0;
                   p.reloadJam = false;
                   p.wallReloadBonus = false;
@@ -5106,7 +5155,7 @@ export class GameSimulation {
     p.frenzyWho = who;
     p.frenzyTimer = FRENZY_SECONDS;
     if (who === 'von') { p.frenzy = 6; p.heat = 0; p.overheated = false; }
-    if (who === 'rig') { p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; }
+    if (who === 'rig') { p.ammo = this.rigClip(); p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; }
     this.j.floatText(p.x, p.y - 24, 'FRENZY!', '#ffcb47', 0.9, { kind: 'word' });
     this.j.addRing(p.x, p.y, 22, '#ffcb47', 0.3);
     this.sfx.overdrive();

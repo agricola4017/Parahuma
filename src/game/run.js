@@ -37,6 +37,7 @@ export function makeRunState() {
     criticCurse: false,
     intermissionPicked: null,
     relics: makeRelicState(),
+    tunes: [],
     clearTime: 0,
     act1Time: 0,
     act2Time: 0,
