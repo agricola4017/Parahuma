@@ -2708,7 +2708,7 @@ export class GameSimulation {
       const full = charge >= 1;
       const rad = per.primary.radii[step] + Math.round(10 * charge) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 2.2 * charge));
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 1.4 * charge));
       const kb = per.primary.knockback[step] * wk.mult * (1 + 1.2 * charge);
       if (full) {
         p.atkCd = per.primary.finisherCooldown;
@@ -4323,7 +4323,7 @@ export class GameSimulation {
           const s = this.slugs[k];
           if (!s || s.isShrapnel || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            if (s.heavy && s.team === 'e') continue; // violet passes straight through a pin
+            if (s.team === 'e') continue; // pins don't turn enemy shots; they only split our own
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
               const rmIdx = this.slugs.indexOf(s);
               if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
