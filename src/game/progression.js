@@ -31,7 +31,7 @@ export const PERSONA_LORE = {
     name: 'RIG',
     dept: 'Box Office',
     theme: 'EIGHT ROUNDS, COUNTED TWICE',
-    how: '8 rounds, [K:X] reloads. Crits at the very edge of your range.',
+    how: '8 rounds, [K:X] reloads. Edge-of-range shots crit and pierce shields.',
     bio: 'Ran the box office. And the card game behind it.',
     accent: '#5ee0a8',
     token: '[2:RIG]',

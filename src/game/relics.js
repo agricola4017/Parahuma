@@ -744,7 +744,7 @@ function RLC_replaceNonBias(choices, card, biasPair, maxChoices = 2) {
 // The new buttons a draft can teach: each persona's Q and E.
 const SPELL_CARDS = {
   snip: {
-    w: ['Silk Garrote', 'impale', 'New: SNIP hooks foes', 'Hook a foe and pull them in. Breaks front shields.'],
+    w: ['Silk Garrote', 'impale', 'New: SNIP hooks foes', 'Pull a foe in. Breaks shields. Hold a charge: it lands full.'],
     e: ['Cross-Stitch', 'unlock_e', 'New: SNIP dashes through', 'Dash through a foe, then snap back.']
   },
   rig: {
