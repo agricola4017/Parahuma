@@ -1,3 +1,4 @@
+import { mx, my } from './world.js';
 import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBoostChoices, rollBridgeChoices, rollRelicChoices } from './relics.js';
 import {
   PERSONA_LORE,
@@ -304,7 +305,14 @@ export function getPostClearModal(runState, prog = null) {
   return null;
 }
 
+const RUN_place = (list) => list && list.map(([kind, x, y]) => [kind, mx(x), my(y)]);
+
 export function getSceneConfig(runState) {
+  const c = RUN_sceneLayout(runState);
+  return { ...c, spawns: RUN_place(c.spawns), wave2: RUN_place(c.wave2) };
+}
+
+function RUN_sceneLayout(runState) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
 

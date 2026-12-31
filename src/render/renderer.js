@@ -2783,7 +2783,7 @@ export class GameRenderer {
         }
       }
     } else {
-      rndHudText(ctx, statusTxt, 321, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
+      rndHudText(ctx, statusTxt, HX + 321, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
     }
 
     // Boss Bar (hi-res centered below top-center tabs: x=186..454, y=54..80)

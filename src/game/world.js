@@ -1,8 +1,13 @@
-export const WORLD_W = 400;
-export const WORLD_H = 240;
+export const WORLD_W = 500;
+export const WORLD_H = 300;
 
-const BASE_BOUNDS = { x: 12, y: 30, w: WORLD_W - 24, h: WORLD_H - 40 };
-const BASE_CARPET = { y: 105, h: 40 };
+// Layouts are written for the old 376x186 floor; these put a point in the same spot on this one.
+export const mx = (x) => Math.round(12 + (x - 12) * (WORLD_W - 24) / 376);
+export const my = (y) => Math.round(44 + (y - 44) * (WORLD_H - 54) / 186);
+
+// the floor starts below the top HUD panels, so nothing can walk under them
+const BASE_BOUNDS = { x: 12, y: 44, w: WORLD_W - 24, h: WORLD_H - 54 };
+const BASE_CARPET = { y: my(105), h: 50 };
 const BASE_PEDESTALS = [
   { x: 24, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
   { x: WORLD_W - 38, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
@@ -183,6 +188,13 @@ export const ROOMS = {
     toys: []
   }
 };
+
+// spread each room's furniture over the floor (braziers and pedestals already follow the walls)
+for (const room of Object.values(ROOMS)) {
+  for (const b of room.pillars) if (b.kind === 'pillar') { b.x = mx(b.x + b.w / 2) - b.w / 2; b.y = my(b.y + b.h / 2) - b.h / 2; }
+  room.perches = room.perches.map(([x, y]) => [mx(x), my(y)]);
+  for (const t of room.toys) { t.x = mx(t.x); t.y = my(t.y); }
+}
 
 export let ARENA = ROOMS.mainHall;
 

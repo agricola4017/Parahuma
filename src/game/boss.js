@@ -1,5 +1,5 @@
 import { angleBetween, distBetween } from '../engine/math.js';
-import { ARENA } from './world.js';
+import { ARENA, mx, my } from './world.js';
 import { makeEnemy, makeSlug } from './entities.js';
 
 const BOSS_TURN_RATE = (240 * Math.PI) / 180;
@@ -80,8 +80,8 @@ export function makeLordPanning() {
     spellTitle: null,
     isBoss: true,
     isDummy: false,
-    x: 297,
-    y: 125,
+    x: mx(297),
+    y: my(125),
     vx: 0,
     vy: 0,
     r: 13,
@@ -110,8 +110,8 @@ export function makeLordPanning() {
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
-    tx: 297,
-    ty: 125,
+    tx: mx(297),
+    ty: my(125),
     attackHit: false,
     stunTimer: 0,
     flash: 0,
@@ -120,8 +120,8 @@ export function makeLordPanning() {
     bleedTick: 0.65,
     splatCd: 0,
     pinTimer: 0,
-    pinX: 297,
-    pinY: 125,
+    pinX: mx(297),
+    pinY: my(125),
     impaledByLance: false,
     isThrown: false,
     thrownTimer: 0,
@@ -199,10 +199,10 @@ export function spawnBossUnderstudies(sim, maxCount = 2) {
     if (sim.enemies[i].kind === 'understudy') alive++;
   }
   const spots = [
-    [195, 72],
-    [195, 177],
-    [322, 75],
-    [322, 175]
+    [mx(195), my(72)],
+    [mx(195), my(177)],
+    [mx(322), my(75)],
+    [mx(322), my(175)]
   ];
   let idx = 0;
   while (alive < maxCount && idx < spots.length) {
