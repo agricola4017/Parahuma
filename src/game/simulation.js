@@ -3760,7 +3760,8 @@ export class GameSimulation {
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;
-      this.stageBanner = { text: 'VIOLET ORB!', sub: isCounterUnlocked(this.prog) ? 'PARRY IT, DODGE IT, OR SNIP A CHARGED CUT' : 'DODGE IT, OR SNIP A CHARGED CUT', timer: 2.2, max: 2.2, pri: 2 };
+      const ways = [isCounterUnlocked(this.prog) && 'PARRY IT', 'DODGE IT', isPersonaUnlocked(this.prog, 'snip') && 'SNIP A CHARGED CUT'].filter(Boolean);
+      this.stageBanner = { text: 'VIOLET ORB!', sub: ways.length > 1 ? `${ways.slice(0, -1).join(', ')} OR ${ways.at(-1)}` : ways[0], timer: 2.2, max: 2.2, pri: 2 };
     }
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
 

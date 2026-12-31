@@ -179,7 +179,7 @@ kbd {
 .kcap.snip { color: #ff6cb4; }
 .kcap.rig { color: #5ee0a8; }
 .kcap.von { color: #f0b64a; }
-.mouse-icon { width: 0.85em; height: 1.15em; display: block; }
+.mouse-icon { width: 1em; height: 1.35em; display: block; }
 .kcap:not(.swap) .mouse-icon { margin: 0 1px; }
 .kchip.snip { color: #ff85c0; }
 .kchip.rig { color: #72f2bc; }
