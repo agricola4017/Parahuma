@@ -106,7 +106,7 @@ export const FIRST_TIPS = {
   charge: { title: 'CHARGED SWING', accent: '#ff3d9a', text: 'Hold [K:LMB] to wind up. A full charge tears guards. [K:Space] mid-charge, then let go, for a Draw Cut.' },
   ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Eight rounds to a clip. Press [K:X] in the gold band — or wall-kick mid-reload — for an Active Reload with Hot Rounds.' },
   overheat: { title: 'OVERHEATED', accent: '#e8432e', text: 'The fists are locked until they cool. Ease off sooner, or swap out: heat drains on anyone.' },
-  frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 3s:', perks: { snip: '[1:SNIP] charges twice as fast.', rig: '[2:RIG] fires faster and free.', von: '[3:VON] runs cold.' } },
+  frenzy: { title: 'FRENZY', accent: '#ffcb47', text: 'You hit a foe your partner set up. For 3s:', perks: { snip: '[1:SNIP] charges twice as fast.', rig: 'Hold as [2:RIG]: rapid fire, no ammo used.', von: '[3:VON] runs cold.' } },
   encore: { title: 'ENCORE FULL: FURY TIME', accent: '#ffcb47', text: 'Press [K:R] for your finisher (PATTERN!, DECK! or FURY!). It spends the whole bar. It is weak on its own: use it right after RICOCHET or CONFETTI while the slot says NOW.' },
   disarm: { title: 'DISARMED', accent: '#c77dff', text: 'No attacks for now. Walk the gap in the violet rings. Survive it and the boss is winded.' }
 };

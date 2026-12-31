@@ -106,7 +106,7 @@ export const HEAT_READY = 0.25; // once overheated, locked until it cools to thi
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
 const FRENZY_AGAIN = 6; // seconds before the same character can earn it again
 const SNIP_FRENZY_CHARGE = 2;
-const RIG_FRENZY_FIRE = 0.6; // shot cooldown in Frenzy: about 1.7x the fire rate
+const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
 export const FRENZY_SECONDS = 3;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
