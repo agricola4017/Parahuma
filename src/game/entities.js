@@ -41,7 +41,10 @@ export function makePlayer(x, y) {
     heatHold: 0,
     whiteHotCoolTimer: 0,
     violetParryLock: false,
+    stageHoldTimer: 0,
+    secondWindReady: false,
     decreeLeap: null,
+    tagT: 0, // tag-in: swap right after a partner's hit and the first strike is stronger
     drawCut: 0, // SNIP: time left in which releasing a held swing cuts the whole dash path
     dashFromX: 0,
     dashFromY: 0,
@@ -258,7 +261,6 @@ export function makeSlug(opts) {
     poiseCredited: !!opts.poiseCredited,
     payoffCredited: !!opts.payoffCredited,
     noBank: !!opts.noBank,
-    potBank: !!opts.potBank, // RIG's last round: banks the pot it lands on
     comped: !!opts.comped,
     fromBridge: !!opts.fromBridge,
     staked: false,

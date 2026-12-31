@@ -6,7 +6,6 @@ import { PERSONAS, PERSONA_ORDER } from './game/personas.js';
 import {
   COMBO_CODEX,
   COMBO_ORDER,
-  ROUTES,
   PERSONA_LORE,
   getSuggestedCombos,
   isCounterUnlocked,
@@ -142,7 +141,7 @@ function bootParaphrenia() {
   let pauseOpen = false;
   let returnToPause = false;
   let activeModalKind = null;
-  let activeCodexFilter = 'routes';
+  let activeCodexFilter = 'all';
   let activePickHandlers = [];
   let modalUnlockAt = 0;
   let discoveryQueue = [];
@@ -922,7 +921,6 @@ function bootParaphrenia() {
     elModalSub.textContent = `${discoveredCount} / ${COMBO_ORDER.length} combos discovered · Scroll to browse · [C] or [Esc] to close.`;
 
     const filterDefs = [
-      { id: 'routes', label: 'ROUTES' },
       { id: 'all', label: 'ALL' },
       { id: 'core', label: 'CORE' },
       { id: 'relic', label: 'RELIC' },
@@ -932,13 +930,10 @@ function bootParaphrenia() {
       { id: 'found', label: 'FOUND' }
     ];
 
-    // only routes the current cast can actually play
-    const myRoutes = ROUTES.filter((r) => r.personas.every((pid) => isPersonaUnlocked(sim.prog, pid)));
     const filterBar = document.createElement('div');
     filterBar.className = 'codex-filters';
     filterDefs.forEach((f) => {
-      const count = f.id === 'routes' ? myRoutes.length
-        : COMBO_ORDER.filter((id) => COMBO_CODEX[id] && matchesCodexFilter(COMBO_CODEX[id], discoveredSet, f.id)).length;
+      const count = COMBO_ORDER.filter((id) => COMBO_CODEX[id] && matchesCodexFilter(COMBO_CODEX[id], discoveredSet, f.id)).length;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cfilter' + (f.id === activeCodexFilter ? ' active' : '');
@@ -982,29 +977,11 @@ function bootParaphrenia() {
     const grid = document.createElement('div');
     grid.className = 'codex-grid';
 
-    const routesTab = activeCodexFilter === 'routes';
-    const items = routesTab ? [] : COMBO_ORDER
+    const items = COMBO_ORDER
       .map((id) => COMBO_CODEX[id])
       .filter((entry) => entry && matchesCodexFilter(entry, discoveredSet, activeCodexFilter));
 
-    if (routesTab) {
-      elModalSub.textContent = 'Each hand-off adds a part. End on a heavy hit to bank: VON third punch, SNIP full charge, RIG point-blank or last round.';
-      for (const r of myRoutes) {
-        const card = document.createElement('div');
-        card.className = 'codex-card';
-        const head = document.createElement('div');
-        head.className = 'codex-card-head';
-        const title = document.createElement('div');
-        title.className = 'codex-card-title';
-        title.textContent = `${r.parts}-PART`;
-        const status = document.createElement('span');
-        status.className = 'mcard-tag' + (r.hard ? '' : ' unlock');
-        status.textContent = r.hard ? 'HARD' : 'EASY';
-        head.append(title, status);
-        card.append(head, makeRichEl('div', 'codex-card-formula', r.steps.join(' ▶ ')));
-        grid.appendChild(card);
-      }
-    } else if (items.length === 0) {
+    if (items.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'codex-empty';
       empty.textContent = 'No combos match this filter yet — keep experimenting!';

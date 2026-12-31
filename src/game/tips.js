@@ -102,7 +102,6 @@ export function getRunTips(run, prog) {
 
 // Shown once ever, the first time each thing happens to you. The game keeps running.
 export const FIRST_TIPS = {
-  pot: { title: 'COMBO POT', accent: '#7dffb0', text: 'Mix moves on one foe to grow its pot; each swap back and forth pays more. Bank it with a heavy hit to deal it and fill your [K:R] bar: [3:VON] third punch, [1:SNIP] full charge, [2:RIG] point-blank or last round. Get hit and it is gone.' },
   locked: { title: 'STUCK IN THE ROLE', accent: '#ff6cb4', text: 'The boss has taken your swaps. Get by on one persona until it lifts, or break the boss to get free.' },
   charge: { title: 'CHARGED SWING', accent: '#ff3d9a', text: 'Hold [K:LMB] to wind up. A full charge tears guards. [K:Space] mid-charge, then let go, for a Draw Cut.' },
   ammo: { title: 'RELOADING', accent: '#5ee0a8', text: 'Eight rounds to a clip. Press [K:X] in the gold band — or wall-kick mid-reload — for an Active Reload with Hot Rounds.' },

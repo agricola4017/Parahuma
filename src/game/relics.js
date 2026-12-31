@@ -141,19 +141,19 @@ export const RELICS = {
     desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
   chain_letter: {
-    sign: 'Punched mines bank the pot',
+    sign: 'Mine chains drop a bullet',
     id: 'chain_letter',
     pair: 'rig_von',
     slot: 'rig_von',
-    name: 'Cash on Delivery',
+    name: 'Chain Letter',
     icon: 'mine',
     diagram: 'chain_letter',
-    triggerTag: 'POT BANK',
+    triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
     requires: { personas: ['rig', 'von'] },
     accent: '#dfa43a',
-    desc1: 'A mine [3:VON] sets off banks the pot.',
-    desc2: 'Chained blasts leave a bullet and push mines.'
+    desc1: 'Chained mine blasts leave a floating bullet.',
+    desc2: 'Blasts push other mines toward foes.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -205,7 +205,7 @@ export const RELICS = {
     id: 'split_pot',
     pair: 'snip_rig',
     slot: 'snip_rig',
-    name: 'Split Die',
+    name: 'Split the Pot',
     icon: 'dice',
     diagram: 'split_pot',
     triggerTag: 'DICE',
@@ -228,7 +228,7 @@ export const RELICS = {
     requires: { personas: ['snip', 'rig'] },
     accent: '#5ee0a8',
     desc1: '[2:RIG] card swipes mark foes. Bounced shots seek marks.',
-    desc2: '[2:RIG] [K:RMB] on a marked foe banks the pot.'
+    desc2: 'A bounced shot stops a marked foe turning.'
   },
   long_fuse: {
     sign: 'Slash mines into snares',
@@ -528,19 +528,19 @@ export const RELICS = {
     desc2: 'Combos bring Parry back sooner.'
   },
   second_wind: {
-    sign: 'A hit only halves your pot',
+    sign: 'Stay on 1 persona 4s to empower spells',
     id: 'second_wind',
     pair: 'spotlight',
     slot: 'spotlight',
-    name: 'Safety Net',
+    name: 'Second Wind',
     icon: 'cloak',
     diagram: 'second_wind',
-    triggerTag: 'POT SPOTLIGHT',
+    triggerTag: 'PACING SPOTLIGHT',
     unlocksCombo: null,
     requires: {},
     accent: '#7df9ff',
-    desc1: 'Getting hit only halves your pots.',
-    desc2: 'Pots also last 2 seconds longer.'
+    desc1: 'Stay 4s on one persona to boost your next spell.',
+    desc2: 'Only 1.5s while a boss stops your swaps.'
   }
 };
 
