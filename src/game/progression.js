@@ -45,7 +45,7 @@ export const PERSONA_LORE = {
     lmbDesc: 'Deal slugs, then punch or slice.',
     rmbQName: '[2:RIG] [K:RMB] House Chips',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Mines never expire and hit harder the longer they sit. Punch them to blow up.'
+    rmbQDesc: 'Mines hit harder the longer they sit. Punch them to blow up.'
   },
   von: {
     id: 'von',

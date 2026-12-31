@@ -4329,7 +4329,7 @@ export class GameSimulation {
     }
     for (let i = this.traps.length - 1; i >= 0; i--) {
       const tr = this.traps[i];
-      tr.age += dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
+      tr.age += dt; tr.life -= dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
       if (tr.threadTimer > 0) {
         tr.threadTimer -= dt;
         if (!tr.threadPulled) tr.threadPulled = new Set();
@@ -4378,6 +4378,7 @@ export class GameSimulation {
           if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0);
         }
       }
+      if (tr.life <= 0 && tr.detonateTimer < 0) { this.j.spark(tr.x, tr.y, '#8a7a8a', 5, 36, 0.22); this.traps.splice(i, 1); continue; }
       if (tr.detonateTimer >= 0) {
         tr.detonateTimer -= dt;
         if (tr.detonateTimer <= 0) {

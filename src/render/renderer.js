@@ -986,13 +986,14 @@ export class GameRenderer {
       pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, low ? (Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#e8432e') : '#5ee0a8');
     };
     for (const s of sim.slugs) if (s.team === 'p' && s.hanging && s.hangPhase === 'hover') bar(s, Math.min(s.hangTimer, s.life), 6);
-    // mines and dice don't run out: their bar fills as they grow, gold when full
+    // mines and dice grow: the bar fills, gold when full. A mine about to run out blinks red.
     const charge = (obj, dy) => {
       const k = Math.min(1, obj.age / SETUP_RIPE_SECONDS);
       const x = Math.round(obj.x) - 5;
       const y = Math.round(obj.y) + dy;
       pxRect(ctx, x - 1, y - 1, 12, 4, PAL.ink);
-      pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, k >= 1 ? '#ffcb47' : k >= 0.5 ? '#f2e5c6' : '#5ee0a8');
+      const dying = obj.tag === 'TRAP' && obj.life < 4 && Math.floor(sim.time * 8) % 2;
+      pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, dying ? '#e8432e' : k >= 1 ? '#ffcb47' : k >= 0.5 ? '#f2e5c6' : '#5ee0a8');
       if (k >= 1 && Math.floor(sim.time * 4) % 2) pxEllipseRing(ctx, obj.x, obj.y, 9, 7, '#ffcb47');
     };
     for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) charge(tr, 9);

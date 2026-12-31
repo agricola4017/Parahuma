@@ -319,9 +319,11 @@ export function makeNeedle(opts) {
   };
 }
 
-// RIG's mines and dice never run out; they grow instead, to 3x damage over 8s.
+// RIG's mines and dice grow to 3x damage over 8s. Dice wait forever; mines last twice their listed life.
 export const SETUP_RIPE_SECONDS = 8;
 export const setupGrowth = (o) => 1 + 2 * Math.min(1, (o.age || 0) / SETUP_RIPE_SECONDS);
+
+const MINE_LIFE = 2;
 
 export function makeTrap(opts) {
   return {
@@ -333,7 +335,7 @@ export function makeTrap(opts) {
     vy: opts.vy ?? 0,
     lastAngle: Math.atan2(opts.vy ?? 0, opts.vx ?? 1),
     r: 6.5,
-    life: opts.life ?? 9.5,
+    life: (opts.life ?? 9.5) * MINE_LIFE,
     age: 0,
     armTimer: opts.armTimer ?? 0.25,
     detonateTimer: -1,
