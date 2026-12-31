@@ -496,7 +496,7 @@ export const RELICS = {
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
     desc1: '[2:RIG] mines arm faster with a bigger blast.',
-    desc2: 'Mines hit harder and last longer.'
+    desc2: 'Mines hit harder.'
   },
   heavy_crown: {
     sign: 'Wider Clap & longer Decree crack',

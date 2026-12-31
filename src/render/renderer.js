@@ -4,6 +4,7 @@ import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
 import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
+import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
 import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
@@ -985,8 +986,17 @@ export class GameRenderer {
       pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, low ? (Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#e8432e') : '#5ee0a8');
     };
     for (const s of sim.slugs) if (s.team === 'p' && s.hanging && s.hangPhase === 'hover') bar(s, Math.min(s.hangTimer, s.life), 6);
-    for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) bar(tr, tr.life, 9);
-    for (const die of sim.dice) if (die.parked) bar(die, die.life, 10);
+    // mines and dice don't run out: their bar fills as they grow, gold when full
+    const charge = (obj, dy) => {
+      const k = Math.min(1, obj.age / SETUP_RIPE_SECONDS);
+      const x = Math.round(obj.x) - 5;
+      const y = Math.round(obj.y) + dy;
+      pxRect(ctx, x - 1, y - 1, 12, 4, PAL.ink);
+      pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, k >= 1 ? '#ffcb47' : k >= 0.5 ? '#f2e5c6' : '#5ee0a8');
+      if (k >= 1 && Math.floor(sim.time * 4) % 2) pxEllipseRing(ctx, obj.x, obj.y, 9, 7, '#ffcb47');
+    };
+    for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) charge(tr, 9);
+    for (const die of sim.dice) if (die.parked) charge(die, 10);
     for (const n of sim.needles) if (n.mode === 'pin' || n.mode === 'prism') bar(n, n.life, 8);
   }
 
@@ -1696,9 +1706,17 @@ export class GameRenderer {
         const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
         pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
       }
+      // the crit band around the rim
+      ctx.globalAlpha = 0.18;
+      for (const off of [-RIG_EDGE_BAND - 6, RIG_EDGE_BAND + 6]) {
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2 + sim.time * 0.15;
+          pxRect(ctx, p.x + Math.cos(a) * (RIG_RANGE + off), p.y + Math.sin(a) * (RIG_RANGE + off), 1, 1, per.accent);
+        }
+      }
       // a foe sitting on the rim takes a crit: bracket it
       for (const e of sim.enemies) {
-        if (e.hidden || Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - RIG_RANGE) > RIG_EDGE_BAND) continue;
+        if (e.hidden || Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - RIG_RANGE) > RIG_EDGE_BAND + e.r) continue;
         ctx.globalAlpha = 1;
         const r = Math.round(e.r) + 4;
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -2499,8 +2517,10 @@ export class GameRenderer {
 
     for (const bm of juice.beams) {
       ctx.globalAlpha = Math.max(0.15, bm.life / bm.max);
-      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, bm.col, 3);
-      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, PAL.parchmentHi, 1);
+      // a heavy beam starts fat and thins as it fades
+      const w = bm.w > 3 ? Math.max(3, Math.round(bm.w * (bm.life / bm.max))) : 3;
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, bm.col, w);
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, PAL.parchmentHi, w > 3 ? 2 : 1);
     }
     ctx.globalAlpha = 1;
 

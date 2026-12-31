@@ -113,9 +113,9 @@ export class JuiceSystem {
     this.rings.push({ x, y, maxR, col, life, max: life });
   }
 
-  addBeam(x0, y0, x1, y1, col = '#5ee0a8', life = 0.2) {
+  addBeam(x0, y0, x1, y1, col = '#5ee0a8', life = 0.2, w = 3) {
     if (this.beams.length >= 12) this.beams.shift();
-    this.beams.push({ x0, y0, x1, y1, col, life, max: life });
+    this.beams.push({ x0, y0, x1, y1, col, life, max: life, w });
   }
 
   addSplatMark(x, y, nx, ny) {

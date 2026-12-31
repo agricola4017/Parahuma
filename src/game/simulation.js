@@ -171,7 +171,8 @@ const WEB_REEL = 0.16;
 // A parked Loaded Die turns slowly enough to read. Press Q again to stop it where you want.
 const DIE_FACE_SECONDS = 0.22;
 const DIE_PARK_SECONDS = 4;
-const DIE_SET_SECONDS = 3; // how long a set die waits for a partner before cracking itself
+const DIE_SET_SECONDS = 3; // the life a set die carries; parked dice don't count it down
+const MAX_MINES = 8; // past this the oldest is quietly swept up (setting it off would chain the rest)
 // VON's extending gauntlet
 const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
@@ -3973,9 +3974,10 @@ export class GameSimulation {
     // Update Loaded Dice (collides with pillars; High Roller cracks on first body or bounce!)
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
+      die.age += dt;
       if (die.drag) { die.spinTimer -= dt; if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; } continue; } // see spellcombos.js
       if (die.life > 0) die.spinTimer -= dt;
-      die.life -= dt;
+      if (!die.parked || die.highRoller) die.life -= dt; // a parked die never expires
       if (die.spinTimer <= 0) {
         die.spinTimer = die.parked ? DIE_FACE_SECONDS : 0.08;
         if (!die.locked) die.face = (die.face % 6) + 1;
@@ -4320,9 +4322,14 @@ export class GameSimulation {
 
     // Update TRAP Chip-Mines (Table Flip fling + Long Fuse thread drag!)
     const tfLv = getRelicLevel(this.run.relics, 'table_flip');
+    const mines = this.traps.filter((m) => m.detonateTimer < 0);
+    for (const old of mines.slice(0, Math.max(0, mines.length - MAX_MINES))) {
+      this.j.spark(old.x, old.y, '#8a7a8a', 5, 36, 0.22);
+      this.traps.splice(this.traps.indexOf(old), 1);
+    }
     for (let i = this.traps.length - 1; i >= 0; i--) {
       const tr = this.traps[i];
-      tr.life -= dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
+      tr.age += dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
       if (tr.threadTimer > 0) {
         tr.threadTimer -= dt;
         if (!tr.threadPulled) tr.threadPulled = new Set();
@@ -4392,7 +4399,6 @@ export class GameSimulation {
           }
         }
       }
-      if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
     this._disarm(dt);
@@ -4486,7 +4492,7 @@ export class GameSimulation {
               const speed = Math.hypot(proj.vx, proj.vy) || 1;
               const kb = proj.boosted ? 185 : 35;
               // Spacing: a shot on a foe standing right on the rim of RIG's range crits.
-              const edge = (proj.aimed || proj.card) && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND;
+              const edge = (proj.aimed || proj.card) && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND + e.r;
               const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
                 && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
               const hitDmg = Math.round((edge ? proj.dmg * RIG_EDGE_MULT : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
@@ -5023,7 +5029,7 @@ export class GameSimulation {
         }
       }
       for (const die of this.dice) {
-        if (!die.cracked && die.life < 2.4) {
+        if (!die.cracked && die.age > 6) {
           const dd = distBetween(e.x, e.y, die.x, die.y);
           if (dd < bestD) { bestD = dd; best = { kind: 'die', ref: die }; }
         }

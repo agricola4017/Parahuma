@@ -39,13 +39,13 @@ export const PERSONA_LORE = {
     introRole: 'Box Office ([2:RIG])',
     qName: '[2:RIG] [K:Q] Loaded Dice',
     qDiagram: 'jackpot',
-    qDesc: 'Lands a die at your cursor. [K:Q] sets the roll; only a set die goes off.',
+    qDesc: 'A die that waits forever, growing stronger. [K:Q] sets the roll, [K:Q] again cracks it.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
     lmbDesc: 'Deal slugs, then punch or slice.',
     rmbQName: '[2:RIG] [K:RMB] House Chips',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Mines land at your cursor. Punch them to blow up.'
+    rmbQDesc: 'Mines never expire and hit harder the longer they sit. Punch them to blow up.'
   },
   von: {
     id: 'von',
