@@ -44,7 +44,7 @@ import {
 } from './spellcombos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
-  makePlaywright, marginPoint, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
+  makePlaywright, marginPoint, playwrightGuardHit, playwrightLapHit, playwrightRead, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
 } from './playwright.js';
 
 export const COUNTER_ACTIVE = 0.22;
@@ -1708,6 +1708,10 @@ export class GameSimulation {
 
     if (!(e.ghostHp > e.hp) || this.comboTimer <= 0) e.ghostHp = e.hp;
     if (opts.ult) finalDmg = ultDamage(this, e, finalDmg);
+    // the Playwright gets used to whoever keeps hitting them (only if there is someone to swap to)
+    if (e.bossId === 'playwright' && finalDmg > 0 && PERSONA_ORDER.filter((id) => isPersonaUnlocked(this.prog, id)).length > 1) {
+      finalDmg = playwrightRead(e, this, finalDmg, this.getActivePersona().id);
+    }
     const landed = e.isDummy ? finalDmg : Math.max(0, Math.min(finalDmg, e.hp));
     if (landed > 0) this.dpsLog.push({ t: this.time, d: landed });
     if (this.comboTimer <= 0) { e.comboDmg = 0; e.comboHits = 0; }
@@ -2533,7 +2537,7 @@ export class GameSimulation {
         this.run[seen] = true;
         this.stageBanner = kind === 'ghost'
           ? { text: 'GHOST SHOT!', sub: 'PILLARS WILL NOT SAVE YOU', timer: 2.2, max: 2.2, col: '#bdf4ff' }
-          : { text: 'BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
+          : { text: 'ORANGE BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
       }
     }
   }
@@ -2581,18 +2585,22 @@ export class GameSimulation {
   _popBomb(s) {
     const p = this.player;
     this.slugs = this.slugs.filter((o) => o !== s);
-    this.j.addRing(s.x, s.y, BOMB_BLAST, '#ff9d2e', 0.32);
+    // one bomb out of a whole pattern is smaller, hurts only you, and does not stack
+    const small = !!s.isCurtain || !!s.fromPattern;
+    const blast = small ? BOMB_BLAST - 6 : BOMB_BLAST;
+    this.j.addRing(s.x, s.y, blast, '#ff9d2e', 0.32);
     this.j.spark(s.x, s.y, '#ff9d2e', 18, 110, 0.35);
     this.j.floatText(s.x, s.y - 14, 'BOOM!', '#ff9d2e', 0.6, { kind: 'word' });
     this.j.bump(4, 0.04);
     this.sfx.slam();
-    for (const e of this.enemies) {
+    for (const e of small ? [] : this.enemies) {
       if (distBetween(s.x, s.y, e.x, e.y) > BOMB_BLAST + e.r) continue;
       const a = angleBetween(s.x, s.y, e.x, e.y);
       this.damageEnemy(e, 10, Math.cos(a) * 90, Math.sin(a) * 90, { col: '#ff9d2e', dmgClass: 'payoff', srcX: s.x, srcY: s.y });
     }
-    if (distBetween(s.x, s.y, p.x, p.y) <= BOMB_BLAST + p.r) {
-      p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
+    if (distBetween(s.x, s.y, p.x, p.y) <= blast + p.r) {
+      if (!small) p.iframes = 0;
+      p.ctrActive = 0; // the parry that set it off does not shield you
       this.hurtPlayer(1, s.x, s.y, null, null, 'BOMB BLASTS');
     }
   }
@@ -2904,7 +2912,6 @@ export class GameSimulation {
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
-      const heatBefore = p.heat;
       if (!this.inFrenzy('von') && !(p.whiteHotCoolTimer > 0) && !(p.barrageTicks > 0)) {
         p.heat = Math.min(1, p.heat + (haymaker ? HEAT_HAYMAKER : HEAT_JAB)); // frenzy runs cold
       }
@@ -2917,10 +2924,7 @@ export class GameSimulation {
       let landed = false;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      if (this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15))) {
-        p.heat = heatBefore;
-        p.overheated = false;
-      }
+      this._breakSoft((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
@@ -3909,7 +3913,7 @@ export class GameSimulation {
         for (const s of this.slugs) if (s.stolen) stolenLive++;
         const cap = qcLv >= 2 ? 2 : 1;
         for (const s of this.slugs) {
-          if (s.team !== 'e' || s.isSoloist || s.heavy) continue;
+          if (s.team !== 'e' || s.isSoloist || s.heavy || s.bomb) continue;
           if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + QUICK_CHANGE_REACH) {
             if (inShift || stolenLive < cap) {
               s.team = 'p';

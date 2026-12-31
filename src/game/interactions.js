@@ -203,6 +203,11 @@ export class InteractionSystem {
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
       if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
+      // a charged cut counts as reflecting a bomb: it goes off
+      if (s.bomb && s.team === 'e' && enemyShots) {
+        if (circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) s.team = 'p';
+        continue;
+      }
       // white shots break to any cut, tap or charged
       if (s.soft && s.team === 'e') {
         if (circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 6, halfSpread + 0.15)) { removeIds.add(s.id); this.j.spark(s.x, s.y, '#fff6e5', 4, 40, 0.18); }

@@ -68,8 +68,10 @@ const FOES = {
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
-  playwright: { name: 'THE PLAYWRIGHT', why: 'Colour coded scenes: white breaks, violet parries, red you dodge.', tips: [
+  playwright: { name: 'THE PLAYWRIGHT', why: 'White breaks, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
     ['White shots break to any attack. When there is no gap, punch one.'],
+    ['Orange blows up if you punch, cut or parry it. RIG can shoot past it safely.'],
+    ['They learn whoever keeps hitting. Swap [K:F] to get full damage back.'],
     ['Shelves stop shots. Stand behind one when the red line points at you.'],
     ['When the shield is up, stop attacking. Walk round with the violet arms.'],
     ['Margins: stay off the edges and slip between the shots that come across.'],

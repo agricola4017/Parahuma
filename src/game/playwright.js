@@ -1,6 +1,7 @@
 // THE PLAYWRIGHT: the author who wrote SNIP, RIG and VON. The last boss.
 // A bullet fight in set scenes, one idea each. Shots are colour coded: WHITE breaks to any
-// attack (cut your own path), VIOLET is parried or walked around, RED is dodged.
+// attack (cut your own path), VIOLET is parried or walked around, ORANGE blows up if you hit it.
+// They have read your characters: one of them hitting alone does less and less, so swap.
 // GUARD: they raise a shield and you hold your attacks, or the script punishes you.
 // Act Break at half health; at zero they fall and you get a victory lap.
 import { angleBetween, distBetween } from '../engine/math.js';
@@ -8,6 +9,9 @@ import { ARENA, raiseBlocks, dropBlocks } from './world.js';
 import { makeSlug } from './entities.js';
 
 export const PW_HOME = [200, 130];
+export const PW_READ_CAP = 140; // damage by one character before they are fully read
+export const PW_READ_CUT = 0.5; // damage lost when fully read
+const PW_READ_FORGET = 6; // seconds for a benched character to be forgotten
 export const PW_GUARD_CHUNK = 210; // damage taken between two guards
 export const PW_SHOUT = 0.75; // shield rising: hits bounce, no punishment yet
 export const PW_GUARD_TIME = [3.6, 4.2];
@@ -27,6 +31,7 @@ const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING
 const RED = '#e8432e';
 const VIOLET = '#a855f7';
 const WHITE = '#fff6e5';
+const ORANGE = '#ff9d2e';
 
 const pwClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const pwWrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -50,7 +55,7 @@ export function makePlaywright() {
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
     cycleStep: 0, spin: 0,
-    margins: null, tell: null, burst: null,
+    margins: null, tell: null, burst: null, read: {},
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
     seen: {},
@@ -61,6 +66,14 @@ export function makePlaywright() {
     hitByBowling: new Set(), kbMult: 0, carveCd: 0, volleyTimer: 0, volleyHits: 0,
     cardMarkedTimer: 0, lockTurnTimer: 0
   };
+}
+
+// The share of a hit that gets through, and learn the character who dealt it.
+export function playwrightRead(boss, sim, dmg, id) {
+  const known = boss.read[id] || 0;
+  boss.read[id] = Math.min(1, known + dmg / PW_READ_CAP);
+  if (known < 0.9 && boss.read[id] >= 0.9) sim.j.floatText(boss.x, boss.y - 30, 'I HAVE READ THIS ONE!', '#ff3b3b', 1.1, { kind: 'word' });
+  return Math.max(1, Math.round(dmg * (1 - PW_READ_CUT * known)));
 }
 
 function pwBanner(sim, text, sub, col = '#ffcb47', secs = 2) {
@@ -74,16 +87,18 @@ function pwTeach(boss, sim, key, text, sub, col) {
   pwBanner(sim, text, sub, col, 2.2);
 }
 
-// One shot. `kind` is how it moves (see _steerShot). `tone` is 'red', 'white' or 'violet'.
-function pwShot(sim, x, y, angle, speed, tone = 'red', r = 3.2, dmg = 1, kind = null, extra = null) {
+// One shot. `kind` is how it moves (see _steerShot). `tone` is 'orange', 'white' or 'violet'.
+function pwShot(sim, x, y, angle, speed, tone = 'orange', r = 3.2, dmg = 1, kind = null, extra = null) {
   const off = extra?.at ? 0 : 14;
   const violet = tone === 'violet';
   const s = makeSlug({
     x: x + Math.cos(angle) * off, y: y + Math.sin(angle) * off,
     vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-    r, team: 'e', dmg, col: violet ? VIOLET : tone === 'white' ? WHITE : RED, isCurtain: true, heavy: violet
+    r, team: 'e', dmg, col: violet ? VIOLET : tone === 'white' ? WHITE : ORANGE, isCurtain: true, heavy: violet
   });
   s.soft = tone === 'white';
+  s.bomb = tone === 'orange';
+  s.fromPattern = true;
   s.life = s.maxLife = extra?.life || 6;
   if (kind) Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: 0, bend: 0, back: 0, warp: 0, bounced: false });
   if (extra) Object.assign(s, extra);
@@ -92,7 +107,7 @@ function pwShot(sim, x, y, angle, speed, tone = 'red', r = 3.2, dmg = 1, kind = 
 }
 
 // An even ring. `tone(i)` picks each shot's colour.
-function pwRingShots(sim, boss, count, offset, speed, tone = () => 'red', dmg = 1) {
+function pwRingShots(sim, boss, count, offset, speed, tone = () => 'orange', dmg = 1) {
   for (let i = 0; i < count; i++) pwShot(sim, boss.x, boss.y, offset + (i / count) * Math.PI * 2, speed, tone(i), 3.2, dmg);
   sim.sfx.shot();
 }
@@ -123,7 +138,7 @@ function pwStartMargins(boss, sim) {
   for (let k = 0; k < c.count; k++) {
     const d = (k / c.count) * round;
     const at = marginPoint(d);
-    shots.push(pwShot(sim, at.x, at.y, at.dir, c.speed, 'red', 3.2, 1, 'orbit', { at: true, d, warp: c.grace, life: c.live[i], overPillars: true }));
+    shots.push(pwShot(sim, at.x, at.y, at.dir, c.speed, 'orange', 3.2, 1, 'orbit', { at: true, d, warp: c.grace, life: c.live[i], overPillars: true }));
   }
   boss.margins = { shots, t: c.live[i], beat: c.grace + 0.3, n: 0 };
   pwTeach(boss, sim, 'margins', 'THE MARGINS', 'STAY OFF THE EDGES. BREAK THE WHITE ONES', '#ff3b3b');
@@ -146,7 +161,7 @@ function pwUpdateMargins(boss, sim, dt) {
   for (const s of m.shots) {
     if (s.team !== 'e' || !sim.slugs.includes(s)) continue;
     if (marginPoint(s.d).side !== side || k++ % 3 !== comb) continue;
-    pwShot(sim, s.x, s.y, inward[side], PW_MARGIN.peel[i], k % 2 ? 'white' : 'red', 3.2, 1, null, { at: true, life: 9 });
+    pwShot(sim, s.x, s.y, inward[side], PW_MARGIN.peel[i], k % 2 ? 'white' : 'orange', 3.2, 1, null, { at: true, life: 9 });
   }
   sim.sfx.shot();
 }
@@ -315,7 +330,7 @@ function pwBegin(boss, sim, name) {
   if (name === 'blank') {
     boss.sub = two ? 7 : 5;
     boss.spellTitle = 'THE BLANK PAGE';
-    pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'NO GAPS. BREAK THE WHITE SHOTS', WHITE);
+    pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'NO GAPS. BREAK WHITE, NEVER ORANGE', WHITE);
   } else if (name === 'strokes') {
     boss.stateTimer = two ? 7 : 6;
     boss.way = Math.random() < 0.5 ? -1 : 1;
@@ -354,7 +369,7 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.subTimer = two ? 0.85 : 1.05;
     boss.spin += 0.55;
     const n = 44;
-    pwRingShots(sim, boss, n, boss.spin, two ? 62 : 54, (i) => (i % (n / 2) < 4 ? 'violet' : 'white'));
+    pwRingShots(sim, boss, n, boss.spin, two ? 62 : 54, (i) => (i % (n / 2) < 4 ? 'violet' : (i % (n / 2) >= 11 && i % (n / 2) < 15 ? 'orange' : 'white')));
   } else if (boss.state === 'strokes') {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.2); return; }
     // half way through: a breath, then the arms wind back the other way
@@ -369,7 +384,7 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.sub++;
     const arms = two ? 6 : 4;
     for (let i = 0; i < arms; i++) {
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, two ? 74 : 66, i % 2 ? 'white' : 'red', 3.2, 1, 'curve', { turn: boss.way * 0.7, bend: 1.7 });
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, two ? 74 : 66, i % 2 ? 'white' : 'orange', 3.2, 1, 'curve', { turn: boss.way * 0.7, bend: 1.7 });
     }
     if (boss.sub % 2 === 0) sim.sfx.shot();
   } else if (boss.state === 'cover') {
@@ -448,6 +463,10 @@ export function updatePlaywright(boss, sim, dt) {
   boss.sinceGuard += Math.max(0, boss.lastHp - boss.hp);
   boss.lastHp = boss.hp;
 
+  // whoever is off stage is slowly forgotten
+  const on = sim.getActivePersona().id;
+  for (const id in boss.read) if (id !== on) boss.read[id] = Math.max(0, boss.read[id] - dt / PW_READ_FORGET);
+
   pwUpdateBurst(boss, sim, dt);
   pwUpdateMargins(boss, sim, dt);
   if (boss.tell && boss.state !== 'cover') boss.tell = null;
@@ -474,7 +493,7 @@ export function updatePlaywright(boss, sim, dt) {
   if (boss.state === 'intro') {
     if (!boss.seen.intro) {
       boss.seen.intro = true;
-      pwBanner(sim, 'THE PLAYWRIGHT', 'WHITE BREAKS. VIOLET PARRIES. RED YOU DODGE', '#c77dff', 2.2);
+      pwBanner(sim, 'THE PLAYWRIGHT', 'WHITE BREAKS. VIOLET PARRIES. NEVER HIT ORANGE', '#c77dff', 2.2);
     }
     if ((boss.stateTimer -= dt) <= 0) pwRest(boss, 0.2);
     return;

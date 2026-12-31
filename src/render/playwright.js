@@ -1,5 +1,5 @@
 // The Playwright's art: the author, their desk things, and the tells for their attacks.
-import { PW_HOME } from '../game/playwright.js';
+import { PW_HOME, PW_READ_CUT } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
 
@@ -171,7 +171,7 @@ export function drawPlaywrightCurtain(ctx, sim) {
 }
 
 // Under the boss bar: phase pips and what they are doing.
-export function drawPlaywrightHud(ctx, boss, text) {
+export function drawPlaywrightHud(ctx, boss, who, text, note) {
   for (let i = 0; i < 2; i++) {
     const up = i >= boss.phase - 1 && !boss.lap;
     pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
@@ -179,4 +179,7 @@ export function drawPlaywrightHud(ctx, boss, text) {
   }
   if (boss.stunTimer > 0) text('BROKEN', PAL.brassLight);
   else if (boss.spellTitle) text(boss.spellTitle, boss.guarding ? '#ff5a4a' : PAL.parchmentHi);
+  // how well they know whoever is on stage
+  const cut = Math.round((boss.read?.[who] || 0) * PW_READ_CUT * 100);
+  if (cut >= 10 && !boss.lap) note(`THEY HAVE READ ${who.toUpperCase()}: -${cut}% - SWAP`, cut >= 35 ? '#ff5a4a' : '#ffcb47');
 }

@@ -2226,10 +2226,11 @@ export class GameRenderer {
   _drawEnemyShot(ctx, sim, s) {
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
-      // COLOUR says what you can do, everywhere in the game: red dodge, violet parry, white break.
+      // COLOUR says what you can do, everywhere in the game: violet parry, white break,
+      // orange never hit (it blows up), red is an ordinary shot.
       // SHAPE says how it moves: square straight, dot bends, hollow box rides the edge, bar comes back.
       const violet = s.heavy || s.isSoloist;
-      const col = violet ? '#a855f7' : s.soft ? '#fff6e5' : PAL.vermilion;
+      const col = violet ? '#a855f7' : s.bomb ? '#ff9d2e' : s.soft ? '#fff6e5' : PAL.vermilion;
       const v = Math.hypot(s.vx, s.vy);
       if (s.motion === 'portal' && s.warp > 0) {
         const k = s.warp / 0.8;
@@ -2271,7 +2272,7 @@ export class GameRenderer {
       const round = (rad, c) => {
         for (let row = -rad; row <= rad; row++) { const w = Math.round(Math.sqrt(rad * rad + rad - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, c); }
       };
-      if (s.bomb) {
+      if (s.bomb && !s.fromPattern) {
         // big round bomb with a sparking fuse and a warning ring
         const blink = Math.floor(sim.time * 8) % 2;
         round(5, PAL.ink); round(4, col);
@@ -2295,6 +2296,11 @@ export class GameRenderer {
         pxRect(ctx, sx - 3, sy - 3, 6, 6, col);
       }
       if (s.motion !== 'orbit') pxRect(ctx, sx - 1, sy - 1, 2, 2, s.soft ? '#9c93b4' : '#ffffff');
+      if (s.bomb && s.fromPattern) {
+        // a lit fuse, so orange reads without the colour
+        pxRect(ctx, sx + 3, sy - 6, 2, 2, Math.floor(sim.time * 10 + s.id) % 2 ? '#ffffff' : '#ffcb47');
+        pxRect(ctx, sx + 2, sy - 4, 1, 1, '#f2e5c6');
+      }
       if (violet) {
         // violet also sparks, so it reads without the colour
         const spikes = Math.floor(sim.time * 10 + s.id) % 2 ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-5, -5], [5, -5], [-5, 5], [5, 5]];
@@ -2768,7 +2774,7 @@ export class GameRenderer {
       pxRect(ctx, HX + 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
       if (boss.bossId === 'playwright') {
-        drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, (RND_HUD_W / 2), 81, col, 10, 'center', PAL.ink));
+        drawPlaywrightHud(ctx, boss, sim.getActivePersona().id, (str, col) => rndHudText(ctx, str, (RND_HUD_W / 2), 81, col, 10, 'center', PAL.ink), (str, col) => rndHudText(ctx, str, (RND_HUD_W / 2), 95, col, 10, 'center', PAL.ink));
       } else if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;
