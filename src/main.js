@@ -372,7 +372,7 @@ function bootParaphrenia() {
     const table = document.createElement('div');
     table.className = 'cast-record split';
     const cell = (text, cls) => table.appendChild(makeRichEl('span', cls || '', text));
-    ['', 'ON STAGE', 'DAMAGE', 'DPS', 'HEARTS LOST'].forEach((h) => cell(h, 'cast-head'));
+    ['', 'ON STAGE', 'DAMAGE', 'DPS ATTACKING', 'HEARTS LOST'].forEach((h) => cell(h, 'cast-head'));
     PERSONA_ORDER.forEach((pid) => {
       const time = sim.charTime[pid] || 0;
       const own = run.byPersona[pid];
@@ -381,7 +381,8 @@ function bootParaphrenia() {
       cell(L.name, 'cast-name').style.color = L.accent;
       cell(`${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`);
       cell(String(Math.round(own.dealt)));
-      cell(time >= 1 ? (own.dealt / time).toFixed(1) : '-');
+      const active = own.active || 0; // time spent attacking, not just on stage
+      cell(active >= 1 ? (own.dealt / active).toFixed(1) : '-');
       cell(String(own.lost));
     });
     box.appendChild(table);

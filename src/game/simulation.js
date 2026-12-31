@@ -172,6 +172,7 @@ const WEB_REEL = 0.16;
 const DIE_FACE_SECONDS = 0.22;
 const DIE_PARK_SECONDS = 4;
 const DIE_SET_SECONDS = 3; // the life a set die carries; parked dice don't count it down
+const FIGHT_GRACE = 1; // a pause shorter than this still counts toward DPS time
 const MAX_MINES = 8; // past this the oldest is quietly swept up (setting it off would chain the rest)
 // VON's extending gauntlet
 const FIST_OUT_SPEED = 430;
@@ -3435,9 +3436,14 @@ export class GameSimulation {
     if (!(e.lockTurnTimer > 0)) e.facing = simSteerToward(e.facing, ang, e.turnRate * dt);
   }
 
+  _fighting() {
+    const p = this.player;
+    return p.fightT > 0 && !p.disarmed && this.enemies.length > 0;
+  }
+
   // One damage-per-second sample for each second of fighting, for the graph on the end screen
   _sampleDps(dt) {
-    if (this.drill || this.tutorial || !this.started || !this.enemies.length) return;
+    if (this.drill || this.tutorial || !this.started || !this._fighting()) return;
     const dps = this.getDps(); // also keeps the run's peak
     this.dpsClock = (this.dpsClock || 0) + dt;
     if (this.dpsClock < 1) return;
@@ -3466,6 +3472,14 @@ export class GameSimulation {
 
     if (this.started && !this.dead && !this.bossVictory && this.dyingTimer <= 0 && !this.run.pendingModal) {
       this.charTime[this.getActivePersona().id] += dt;
+      // DPS only counts time you're attacking: not disarmed, not holding fire, with something to hit
+      const p = this.player;
+      const attacking = this.input.isPrimaryHeld() || p.pendingSwing > 0 || p.atkAnimTimer > 0 || p.atkCd > 0 || p.barrageTicks > 0;
+      p.fightT = attacking ? FIGHT_GRACE : Math.max(0, (p.fightT || 0) - dt);
+      if (this._fighting()) {
+        const own = this.run.byPersona[this.getActivePersona().id];
+        own.active = (own.active || 0) + dt;
+      }
     }
 
     if (this.dyingTimer > 0) {
