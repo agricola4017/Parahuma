@@ -80,13 +80,13 @@ export function makeLordPanning() {
     spellTitle: null,
     isBoss: true,
     isDummy: false,
-    x: 236,
-    y: 102,
+    x: 297,
+    y: 125,
     vx: 0,
     vy: 0,
     r: 13,
-    hp: 720,
-    maxHp: 720,
+    hp: 640,
+    maxHp: 640,
     poise: 100,
     maxPoise: 100,
     poiseRegenDelay: 0,
@@ -110,8 +110,8 @@ export function makeLordPanning() {
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
-    tx: 236,
-    ty: 102,
+    tx: 297,
+    ty: 125,
     attackHit: false,
     stunTimer: 0,
     flash: 0,
@@ -120,8 +120,8 @@ export function makeLordPanning() {
     bleedTick: 0.65,
     splatCd: 0,
     pinTimer: 0,
-    pinX: 236,
-    pinY: 102,
+    pinX: 297,
+    pinY: 125,
     impaledByLance: false,
     isThrown: false,
     thrownTimer: 0,
@@ -199,10 +199,10 @@ export function spawnBossUnderstudies(sim, maxCount = 2) {
     if (sim.enemies[i].kind === 'understudy') alive++;
   }
   const spots = [
-    [156, 62],
-    [156, 142],
-    [256, 64],
-    [256, 140]
+    [195, 72],
+    [195, 177],
+    [322, 75],
+    [322, 175]
   ];
   let idx = 0;
   while (alive < maxCount && idx < spots.length) {
@@ -317,7 +317,7 @@ export function updateLordPanning(boss, sim, dt) {
     }
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
-      if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
+      if (boss.phase === 2) spawnBossUnderstudies(sim, 1);
       if (boss.cycleStep === 0) {
         boss.state = 'review_wind';
         boss.stateTimer = boss.phase === 1 ? 0.6 : 0.55;
@@ -382,34 +382,34 @@ export function updateLordPanning(boss, sim, dt) {
       if (boss.phase === 1) {
         const baseA = angleBetween(boss.x, boss.y, p.x, p.y);
         boss.facing = baseA;
-        for (let k = -3; k <= 3; k++) {
-          const a = baseA + k * 0.22;
+        for (let k = -2; k <= 2; k++) {
+          const a = baseA + k * 0.28;
           sim.slugs.push(makeSlug({
             x: boss.x + Math.cos(a) * 14,
             y: boss.y + Math.sin(a) * 14,
-            vx: Math.cos(a) * 78,
-            vy: Math.sin(a) * 78,
+            vx: Math.cos(a) * 68,
+            vy: Math.sin(a) * 68,
             team: 'e',
             dmg: 1,
             col: '#e8432e',
             life: 3.8,
-            heavy: boss.subCount === 1 || k % 2 === 0 // middle volley is all violet
+            heavy: boss.subCount === 1 && k % 2 === 0 // only the middle volley has violet
           }));
         }
       } else {
         const offset = (boss.subCount % 2) * (Math.PI / 12);
-        for (let k = 0; k < 12; k++) {
-          const a = offset + (k / 12) * Math.PI * 2;
+        for (let k = 0; k < 10; k++) {
+          const a = offset + (k / 10) * Math.PI * 2;
           sim.slugs.push(makeSlug({
             x: boss.x + Math.cos(a) * 14,
             y: boss.y + Math.sin(a) * 14,
-            vx: Math.cos(a) * 78,
-            vy: Math.sin(a) * 78,
+            vx: Math.cos(a) * 68,
+            vy: Math.sin(a) * 68,
             team: 'e',
             dmg: 1,
             col: '#e8432e',
             life: 4.0,
-            heavy: boss.subCount === 1 || k % 2 === 0
+            heavy: k % 3 === 0
           }));
         }
       }
@@ -456,7 +456,7 @@ export function updateLordPanning(boss, sim, dt) {
       sim.j.addBeam(boss.x, boss.y, los.x, los.y, los.blocked ? '#5ee0a8' : '#e8432e', 0.28);
       if (!los.blocked) sim.hurtPlayer(2, boss.x, boss.y, boss, null);
       else sim.j.floatText(p.x, p.y - 18, 'LOS BLOCKED!', '#5ee0a8', 0.65, { kind: 'word' });
-      if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
+      if (boss.phase === 2) spawnBossUnderstudies(sim, 1);
       boss.state = 'reading';
       boss.stateTimer = boss.phase === 1 ? 1.5 : 1.1;
     }

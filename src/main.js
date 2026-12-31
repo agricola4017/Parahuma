@@ -160,7 +160,6 @@ function bootParaphrenia() {
 
   function leaveTutorial() {
     if (!sim.endPractice()) sim.reset('run');
-    dpsHistory.length = 0; // no practice hits on the run's graph
     syncLegendAndButtons();
     syncRelicBar();
     canvas.focus({ preventScroll: true });
@@ -398,6 +397,29 @@ function bootParaphrenia() {
     if (!hits.length) row.appendChild(makeRichEl('span', 'sum-combo-pill', 'Nothing yet'));
     box.appendChild(row);
     return box;
+  }
+
+  // The whole run's damage rate, one point per second of fighting; the dashed line is the average
+  function makeDpsGraph(series) {
+    const c = document.createElement('canvas');
+    c.className = 'end-dps';
+    c.width = 560; c.height = 90;
+    const g = c.getContext('2d');
+    const { width: w, height: h } = c;
+    const top = Math.max(30, ...series);
+    const xAt = (i) => (i / (series.length - 1)) * w;
+    const yAt = (v) => h - 2 - (v / top) * (h - 6);
+    g.fillStyle = '#3a2335';
+    g.fillRect(0, h - 2, w, 2);
+    g.beginPath();
+    series.forEach((v, i) => (i ? g.lineTo(xAt(i), yAt(v)) : g.moveTo(xAt(i), yAt(v))));
+    g.strokeStyle = '#ffcb47'; g.lineWidth = 2; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+    g.fillStyle = 'rgba(255, 203, 71, 0.18)'; g.fill();
+    const avg = series.reduce((a, b) => a + b, 0) / series.length;
+    g.fillStyle = '#8a6a3a';
+    for (let x = 0; x < w; x += 10) g.fillRect(x, Math.round(yAt(avg)), 5, 2);
+    return c;
   }
 
   // Top of every reward card: what it gives or buffs
@@ -1678,6 +1700,12 @@ function bootParaphrenia() {
         el('end-next-keys', next.formula, info);
       }
 
+      const series = run.dpsSeries || [];
+      if (series.length > 1) {
+        el('end-eyebrow', `DAMAGE PER SECOND · PEAK ${Math.round(run.peakDps || 0)}`);
+        summary.appendChild(makeDpsGraph(series));
+      }
+
       el('end-eyebrow', 'BY CHARACTER');
       summary.appendChild(makeRunSplit());
 
@@ -1720,16 +1748,10 @@ function bootParaphrenia() {
   // Left-hand feed: your damage rate, and the keys for each combo you just pulled off.
   const feed = document.createElement('div');
   feed.className = 'combo-feed';
-  const dpsBox = document.createElement('div');
-  dpsBox.className = 'dps-box';
-  const dpsLabel = document.createElement('div');
-  const dpsGraph = document.createElement('canvas');
-  dpsGraph.width = 120; dpsGraph.height = 36;
-  dpsBox.append(dpsLabel, dpsGraph);
   const toasts = document.createElement('div');
   toasts.className = 'combo-toasts';
-  feed.append(dpsBox, toasts);
-  canvas.parentElement.appendChild(feed);
+  feed.append(toasts);
+  canvas.parentElement.after(feed); // under the stage, never over the arena
   const EXTRA_COMBOS = {
     shatter: { name: 'BLADE SHATTER', formula: '[1:SNIP] [K:RMB] ▶ [3:VON] [K:LMB]' },
     punish: { name: 'PUNISH', formula: 'MISSED SWING ▶ MELEE' },
@@ -1754,39 +1776,6 @@ function bootParaphrenia() {
     clearTimeout(item.timer);
     item.timer = setTimeout(() => { item.el.remove(); live.delete(kind); }, 2600);
   };
-  // Damage per second over the last 12s of play; the dashed line is this run's peak.
-  const DPS_SAMPLES = 60;
-  const dpsHistory = [];
-  let dpsTime = 0;
-  const drawDps = () => {
-    const g = dpsGraph.getContext('2d');
-    const { width: w, height: h } = dpsGraph;
-    const peak = sim.run.peakDps || 0;
-    const top = Math.max(30, peak);
-    const xAt = (i) => w - (dpsHistory.length - 1 - i) * (w / (DPS_SAMPLES - 1));
-    const yAt = (v) => h - 1 - (v / top) * (h - 3);
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#3a2335';
-    g.fillRect(0, h - 1, w, 1);
-    if (peak > 0) for (let x = 0; x < w; x += 6) { g.fillStyle = '#8a6a3a'; g.fillRect(x, Math.round(yAt(peak)), 3, 1); }
-    if (dpsHistory.length < 2) return;
-    g.beginPath();
-    dpsHistory.forEach((v, i) => (i ? g.lineTo(xAt(i), yAt(v)) : g.moveTo(xAt(i), yAt(v))));
-    g.strokeStyle = '#ffcb47'; g.lineWidth = 1.5; g.stroke();
-    g.lineTo(w, h); g.lineTo(xAt(0), h); g.closePath();
-    g.fillStyle = 'rgba(255, 203, 71, 0.18)'; g.fill();
-  };
-  setInterval(() => {
-    if (sim.time === dpsTime) return; // paused: hold the graph still
-    if (sim.time < dpsTime) dpsHistory.length = 0; // new run
-    dpsTime = sim.time;
-    const dps = sim.getDps();
-    dpsHistory.push(dps);
-    if (dpsHistory.length > DPS_SAMPLES) dpsHistory.shift();
-    dpsLabel.textContent = `DPS ${Math.round(dps)} · PEAK ${Math.round(sim.run.peakDps || 0)}`;
-    drawDps();
-  }, 200);
-
   sim.onModalChange = showModal;
   sim.onDiscovery = queueDiscovery;
   sim.onRelicChange = syncRelicBar;

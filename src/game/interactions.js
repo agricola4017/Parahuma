@@ -323,7 +323,7 @@ export class InteractionSystem {
           dmgClass: over ? 'payoff' : 'spell',
           payoff: over ? 'boom' : null,
           poise: over ? 20 : 0,
-          tearPage: over,
+          tearPage: true, // any mine tears a boss's guard
           srcX: trap.x,
           srcY: trap.y
         });

@@ -51,7 +51,8 @@ export class JuiceSystem {
     if (kind === 'num' && opts.targetId != null && opts.amount != null) {
       for (let i = this.floats.length - 1; i >= 0; i--) {
         const f = this.floats[i];
-        if (f.kind === 'num' && f.targetId === opts.targetId && f.age <= 0.25) {
+        if (f.kind === 'num' && f.targetId === opts.targetId) {
+          f.age = 0;
           f.amount += opts.amount;
           f.crit = f.crit || isCrit;
           f.text = f.crit ? `${f.amount}!` : `${f.amount}`;
@@ -65,12 +66,14 @@ export class JuiceSystem {
       }
     }
 
-    // Separate caps: max 6 numbers and max 2 payoff words (numbers never evict words!)
-    const cap = kind === 'num' ? 6 : 2;
+    // One word on screen at a time, and a fresh combo name isn't talked over (numbers never evict words)
+    const cap = kind === 'num' ? 6 : 1;
+    const wordy = (k) => k !== 'num';
+    if (kind === 'word' && this.floats.some((f) => f.kind === 'combo' && f.age < 0.8)) return;
     let count = 0;
     let oldestIdx = -1;
     for (let i = 0; i < this.floats.length; i++) {
-      if (this.floats[i].kind === kind) {
+      if (kind === 'num' ? this.floats[i].kind === 'num' : wordy(this.floats[i].kind)) {
         if (oldestIdx === -1) oldestIdx = i;
         count++;
       }

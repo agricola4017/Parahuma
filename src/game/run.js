@@ -19,7 +19,7 @@ const RUN_PAIR_PERSONAS = {
 function RUN_withCurseWave2(wave2, act, idx, runState) {
   const out = wave2.map((entry) => entry.slice());
   if (act === 2 && idx < BOSS_SCENE[2] && runState && runState.criticCurse) {
-    out.push(idx % 2 === 0 ? ['clerk', 228, 122] : ['heckler', 246, 84]);
+    out.push(idx % 2 === 0 ? ['clerk', 286, 151] : ['heckler', 309, 101]);
   }
   return out;
 }
@@ -317,11 +317,11 @@ export function getSceneConfig(runState) {
       shortLabel: first ? '3-1 DRAFT' : '3-2 REWRITE',
       roomId: first ? 'trapRoom' : 'flyGallery',
       spawns: first
-        ? [['choreographer', 246, 98], ['clerk', 232, 132], ['heckler', 252, 62]]
-        : [['brute', 262, 80], ['choreographer', 246, 120], ['prompter', 238, 60]],
+        ? [['choreographer', 309, 119], ['clerk', 291, 164], ['heckler', 317, 72]]
+        : [['brute', 330, 96], ['choreographer', 309, 148], ['prompter', 299, 69]],
       wave2: first
-        ? [['curtainPuller', 278, 102], ['brute', 260, 134], ['ticketTaker', 200, 70]]
-        : [['piano', 250, 102], ['usher', 214, 140]]
+        ? [['curtainPuller', 350, 125], ['brute', 327, 167], ['ticketTaker', 251, 83]]
+        : [['piano', 314, 125], ['usher', 269, 175]]
     };
   }
 
@@ -334,7 +334,7 @@ export function getSceneConfig(runState) {
       roomId: 'writersStudy',
       isBossScene: true,
       bossId: 'playwright',
-      spawns: [['boss_playwright', 160, 106]],
+      spawns: [['boss_playwright', 200, 130]],
       wave2: []
     };
   }
@@ -348,15 +348,15 @@ export function getSceneConfig(runState) {
         shortLabel: '2-1 TRAP',
         roomId: 'trapRoom',
         spawns: [
-          ['ticketTaker', 182, 74],
-          ['ticketTaker', 186, 132],
-          ['clerk', 232, 102],
-          ['curtainPuller', 278, 102]
+          ['ticketTaker', 228, 88],
+          ['ticketTaker', 233, 164],
+          ['clerk', 291, 125],
+          ['curtainPuller', 350, 125]
         ],
         wave2: RUN_withCurseWave2([
-          ['heckler', 252, 62],
-          ['curtainPuller', 278, 140],
-          ['ticketTaker', 220, 138]
+          ['heckler', 317, 72],
+          ['curtainPuller', 350, 175],
+          ['ticketTaker', 276, 172]
         ], act, idx, runState)
       };
     }
@@ -370,14 +370,14 @@ export function getSceneConfig(runState) {
           shortLabel: '2-2 FLY',
           roomId: 'flyGallery',
           spawns: [
-            ['ticketTaker', 174, 102],
-            ['curtainPuller', 278, 72],
-            ['clerk', 236, 128]
+            ['ticketTaker', 218, 125],
+            ['curtainPuller', 350, 85],
+            ['clerk', 297, 159]
           ],
           wave2: RUN_withCurseWave2([
-            ['prompter', 238, 60],
-            ['curtainPuller', 278, 138],
-            ['ticketTaker', 210, 64]
+            ['prompter', 299, 69],
+            ['curtainPuller', 350, 172],
+            ['ticketTaker', 264, 75]
           ], act, idx, runState)
         };
       }
@@ -388,14 +388,14 @@ export function getSceneConfig(runState) {
         shortLabel: '2-2 FOUNDRY',
         roomId: 'propFoundry',
         spawns: [
-          ['ticketTaker', 190, 72],
-          ['clerk', 230, 132],
-          ['choreographer', 246, 98]
+          ['ticketTaker', 238, 85],
+          ['clerk', 289, 164],
+          ['choreographer', 309, 119]
         ],
         wave2: RUN_withCurseWave2([
-          ['curtainPuller', 278, 102],
-          ['ticketTaker', 200, 142],
-          ['heckler', 256, 62]
+          ['curtainPuller', 350, 125],
+          ['ticketTaker', 251, 177],
+          ['heckler', 322, 72]
         ], act, idx, runState)
       };
     }
@@ -408,14 +408,14 @@ export function getSceneConfig(runState) {
         shortLabel: '2-3 TECH',
         roomId: unpicked,
         spawns: [
-          ['choreographer', 246, 98],
-          ['curtainPuller', 278, 72],
-          ['clerk', 232, 128]
+          ['choreographer', 309, 119],
+          ['curtainPuller', 350, 85],
+          ['clerk', 291, 159]
         ],
         wave2: RUN_withCurseWave2([
           [unpicked === 'flyGallery' ? 'prompter' : 'usher', 238, 60],
-          ['curtainPuller', 278, 138],
-          ['ticketTaker', 210, 64]
+          ['curtainPuller', 350, 172],
+          ['ticketTaker', 264, 75]
         ], act, idx, runState)
       };
     }
@@ -426,8 +426,8 @@ export function getSceneConfig(runState) {
         title: 'Scene 2-4 — Cue to Cue',
         shortLabel: '2-4 CUES',
         roomId: 'trapRoom',
-        spawns: [['choreographer', 246, 98], ['clerk', 232, 134], ['ticketTaker', 188, 72]],
-        wave2: RUN_withCurseWave2([['curtainPuller', 278, 102], ['heckler', 252, 62], ['prompter', 236, 142]], act, idx, runState)
+        spawns: [['choreographer', 309, 119], ['clerk', 291, 167], ['ticketTaker', 236, 85]],
+        wave2: RUN_withCurseWave2([['curtainPuller', 350, 125], ['heckler', 317, 72], ['prompter', 297, 177]], act, idx, runState)
       };
     }
     if (idx === 4) {
@@ -437,8 +437,8 @@ export function getSceneConfig(runState) {
         title: 'Scene 2-5 — Preview Night',
         shortLabel: '2-5 PREVIEW',
         roomId: 'propFoundry',
-        spawns: [['choreographer', 246, 98], ['usher', 238, 132], ['curtainPuller', 278, 72]],
-        wave2: RUN_withCurseWave2([['trunk', 240, 102], ['ticketTaker', 200, 142]], act, idx, runState)
+        spawns: [['choreographer', 309, 119], ['usher', 299, 164], ['curtainPuller', 350, 85]],
+        wave2: RUN_withCurseWave2([['trunk', 302, 125], ['ticketTaker', 251, 177]], act, idx, runState)
       };
     }
     return {
@@ -449,7 +449,7 @@ export function getSceneConfig(runState) {
       roomId: 'promptCorner',
       isBossScene: true,
       bossId: 'misscue',
-      spawns: [['boss_misscue', 236, 62]],
+      spawns: [['boss_misscue', 297, 72]],
       wave2: []
     };
   }
@@ -462,15 +462,15 @@ export function getSceneConfig(runState) {
       shortLabel: '1-1 LOBBY',
       roomId: 'mainHall',
       spawns: [
-        ['ticketTaker', 188, 72],
-        ['ticketTaker', 194, 134],
-        ['heckler', 256, 70],
-        ['usher', 238, 108]
+        ['ticketTaker', 236, 85],
+        ['ticketTaker', 243, 167],
+        ['heckler', 322, 83],
+        ['usher', 299, 133]
       ],
       wave2: [
-        ['ticketTaker', 252, 62],
-        ['ticketTaker', 252, 146],
-        ['heckler', 270, 102]
+        ['ticketTaker', 317, 72],
+        ['ticketTaker', 317, 183],
+        ['heckler', 340, 125]
       ]
     };
   }
@@ -484,14 +484,14 @@ export function getSceneConfig(runState) {
         shortLabel: '1-2 CLOAK',
         roomId: 'cloakroom',
         spawns: [
-          ['ticketTaker', 190, 74],
-          ['usher', 246, 102],
-          ['brute', 268, 66]
+          ['ticketTaker', 238, 88],
+          ['usher', 309, 125],
+          ['brute', 337, 77]
         ],
         wave2: [
-          ['ticketTaker', 192, 132],
-          ['heckler', 268, 142],
-          ['ticketTaker', 252, 102]
+          ['ticketTaker', 241, 164],
+          ['heckler', 337, 177],
+          ['ticketTaker', 317, 125]
         ]
       };
     }
@@ -502,14 +502,14 @@ export function getSceneConfig(runState) {
       shortLabel: '1-2 PIT',
       roomId: 'orchestraPit',
       spawns: [
-        ['ticketTaker', 164, 102],
-        ['heckler', 258, 60],
-        ['prompter', 224, 102]
+        ['ticketTaker', 205, 125],
+        ['heckler', 324, 69],
+        ['prompter', 281, 125]
       ],
       wave2: [
-        ['ticketTaker', 238, 102],
-        ['heckler', 258, 146],
-        ['ticketTaker', 180, 142]
+        ['ticketTaker', 299, 125],
+        ['heckler', 324, 183],
+        ['ticketTaker', 225, 177]
       ]
     };
   }
@@ -523,14 +523,14 @@ export function getSceneConfig(runState) {
         shortLabel: '1-3 DRESS',
         roomId: 'cloakroom',
         spawns: [
-          ['usher', 238, 102],
-          ['brute', 268, 66],
-          ['ticketTaker', 190, 74]
+          ['usher', 299, 125],
+          ['brute', 337, 77],
+          ['ticketTaker', 238, 88]
         ],
         wave2: [
-          ['heckler', 268, 142],
-          ['ticketTaker', 192, 132],
-          ['ticketTaker', 252, 102]
+          ['heckler', 337, 177],
+          ['ticketTaker', 241, 164],
+          ['ticketTaker', 317, 125]
         ]
       };
     }
@@ -541,14 +541,14 @@ export function getSceneConfig(runState) {
       shortLabel: '1-3 DRESS',
       roomId: 'orchestraPit',
       spawns: [
-        ['prompter', 224, 102],
-        ['usher', 246, 102],
-        ['heckler', 258, 60]
+        ['prompter', 281, 125],
+        ['usher', 309, 125],
+        ['heckler', 324, 69]
       ],
       wave2: [
-        ['ticketTaker', 180, 142],
-        ['heckler', 258, 146],
-        ['ticketTaker', 238, 102]
+        ['ticketTaker', 225, 177],
+        ['heckler', 324, 183],
+        ['ticketTaker', 299, 125]
       ]
     };
   }
@@ -559,8 +559,8 @@ export function getSceneConfig(runState) {
       title: 'Scene 1-4 — Second Call',
       shortLabel: '1-4 CALL',
       roomId: 'mainHall',
-      spawns: [['usher', 238, 102], ['heckler', 262, 66], ['ticketTaker', 188, 72], ['ticketTaker', 194, 134]],
-      wave2: [['brute', 262, 120], ['ticketTaker', 252, 62], ['heckler', 270, 146]]
+      spawns: [['usher', 299, 125], ['heckler', 330, 77], ['ticketTaker', 236, 85], ['ticketTaker', 243, 167]],
+      wave2: [['brute', 330, 148], ['ticketTaker', 317, 72], ['heckler', 340, 183]]
     };
   }
   if (idx === 4) {
@@ -570,8 +570,8 @@ export function getSceneConfig(runState) {
       title: 'Scene 1-5 — Half Hour',
       shortLabel: '1-5 HALF',
       roomId: 'orchestraPit',
-      spawns: [['prompter', 224, 102], ['usher', 246, 102], ['heckler', 258, 60]],
-      wave2: [['chandelier', 244, 102], ['ticketTaker', 180, 142]]
+      spawns: [['prompter', 281, 125], ['usher', 309, 125], ['heckler', 324, 69]],
+      wave2: [['chandelier', 307, 125], ['ticketTaker', 225, 177]]
     };
   }
   return {
@@ -582,7 +582,7 @@ export function getSceneConfig(runState) {
     roomId: 'mainHall',
     isBossScene: true,
     bossId: 'panning',
-    spawns: [['boss_panning', 236, 102]],
+    spawns: [['boss_panning', 297, 125]],
     wave2: []
   };
 }

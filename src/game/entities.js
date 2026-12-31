@@ -139,7 +139,7 @@ export function makeEnemy(kind, x, y) {
       isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
     },
     // epic foes (epics.js): no poise, barely pushed
-    chandelier: { hp: 320, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
+    chandelier: { hp: 270, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
     trunk: { hp: 460, r: 15, speed: 16, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
     piano: { hp: 620, r: 17, speed: 10, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 }
   };
@@ -237,6 +237,8 @@ export function makeToy(kind, x, y) {
   };
 }
 
+const ENEMY_SHOT_REACH = 1.25; // shots last long enough to cross the arena
+
 export function makeSlug(opts) {
   return {
     id: nextId(),
@@ -251,8 +253,8 @@ export function makeSlug(opts) {
     born: opts.team || 'p', // 'e' on a player shot means it was turned: drawn differently, no trio combos
     dmg: opts.dmg ?? 6,
     col: opts.col || '#5ee0a8',
-    life: opts.life ?? 2.8,
-    maxLife: opts.life ?? 2.8,
+    life: (opts.life ?? 2.8) * (opts.team === 'e' ? ENEMY_SHOT_REACH : 1),
+    maxLife: (opts.life ?? 2.8) * (opts.team === 'e' ? ENEMY_SHOT_REACH : 1),
     hanging: !!opts.hanging,
     hangPhase: opts.hanging ? 'zip' : 'none',
     hangTimer: opts.hanging ? 0.16 : 0,

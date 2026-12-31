@@ -243,12 +243,13 @@ export class GameRenderer {
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
     this._drawComboDamage(ctx, sim);
-    this._drawFloatsHiRes(ctx, juice);
+    this._drawFloatsHiRes(ctx, juice, sim);
     this._drawHitFlash(ctx, sim);
     if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
     this._drawHud(ctx, sim);
     this._drawStatus(ctx, sim);
     this._drawCheer(ctx, sim);
+    this._drawShotsOnTop(ctx, sim);
   }
 
   // Frenzy and locked swaps change how you should play right now, so they get said loudly:
@@ -261,7 +262,7 @@ export class GameRenderer {
     if (c.t < 0.12) { // a single soft flash
       ctx.globalAlpha = 0.18 * (1 - c.t / 0.12);
       ctx.fillStyle = c.col;
-      ctx.fillRect(0, 0, 640, 384);
+      ctx.fillRect(0, 0, RND_HUD_W, RND_HUD_H);
     }
     // paper confetti out of the spot it happened
     ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - c.t) * 2.5));
@@ -276,17 +277,17 @@ export class GameRenderer {
     // the title card pops in low, clear of the fight
     const size = c.t < 0.12 ? 34 - Math.round(c.t * 66) : 26;
     const tw = rndHudTextWidth(ctx, c.name, size);
-    const x = Math.round(320 - tw / 2) - 16;
-    pxRect(ctx, x, 288, tw + 32, 40, PAL.ink);
-    pxStrokeRect(ctx, x, 288, tw + 32, 40, c.col);
-    pxRect(ctx, x, 291, tw + 32, 2, c.col);
-    pxRect(ctx, x, 323, tw + 32, 2, c.col);
+    const x = Math.round(RND_HUD_W / 2 - tw / 2) - 16;
+    pxRect(ctx, x, RND_HUD_H - 96, tw + 32, 40, PAL.ink);
+    pxStrokeRect(ctx, x, RND_HUD_H - 96, tw + 32, 40, c.col);
+    pxRect(ctx, x, RND_HUD_H - 93, tw + 32, 2, c.col);
+    pxRect(ctx, x, RND_HUD_H - 61, tw + 32, 2, c.col);
     for (const sx of [x - 14, x + tw + 36]) { // a sparkle either side
       const r = 6 + (Math.floor(c.t * 12) % 2) * 3;
-      pxRect(ctx, sx, 308 - r, 2, r * 2, c.col);
-      pxRect(ctx, sx - r + 1, 307, r * 2, 2, c.col);
+      pxRect(ctx, sx, RND_HUD_H - 76 - r, 2, r * 2, c.col);
+      pxRect(ctx, sx - r + 1, RND_HUD_H - 77, r * 2, 2, c.col);
     }
-    rndHudText(ctx, c.name, 320, 308 - Math.round(size / 2), Math.floor(c.t * 10) % 2 ? '#ffffff' : c.col, size, 'center', null);
+    rndHudText(ctx, c.name, RND_HUD_W / 2, RND_HUD_H - 76 - Math.round(size / 2), Math.floor(c.t * 10) % 2 ? '#ffffff' : c.col, size, 'center', null);
     ctx.restore();
   }
 
@@ -316,17 +317,21 @@ export class GameRenderer {
       const c = sim.curse;
       const left = c?.on ? Math.max(0, 1 - (c.t - CURSE_WARN) / c.dur) : 1;
       rows.push({ label: c?.kind === 'typecast' ? 'TYPECAST: NO SWAP' : 'NO SWAP', col: '#ff6cb4', frac: left, lock: true });
-      pxStrokeRect(ctx, 212, 4, 218, 48, pulse > 0.5 ? '#ff6cb4' : '#ffffff');
-      pxStrokeRect(ctx, 213, 5, 216, 46, '#ff6cb4');
+      pxStrokeRect(ctx, RND_HUD_W / 2 - 108, 4, 218, 48, pulse > 0.5 ? '#ff6cb4' : '#ffffff');
+      pxStrokeRect(ctx, RND_HUD_W / 2 - 107, 5, 216, 46, '#ff6cb4');
     }
-    let y = 100;
+    else if (sim.curse) { // the warning, in the same place as the lock it turns into
+      const c = sim.curse;
+      rows.push({ label: c.kind === 'typecast' ? `TYPECAST: ${PERSONAS[c.who].name} NEXT` : 'NO SWAP COMING', col: '#ff6cb4', frac: c.t / CURSE_WARN, lock: true });
+    }
+    let y = sim.stageBanner?.text ? 150 : 100; // never on top of a stage banner
     for (const row of rows) {
       const tw = rndHudTextWidth(ctx, row.label, 16);
       const w = Math.max(120, tw + (row.lock ? 44 : 24));
-      const x = Math.round(320 - w / 2);
+      const x = Math.round(RND_HUD_W / 2 - w / 2);
       pxRect(ctx, x, y, w, 28, PAL.ink);
       pxStrokeRect(ctx, x, y, w, 28, row.col);
-      rndHudText(ctx, row.label, row.lock ? 328 : 320, y + 4, pulse > 0.75 ? '#ffffff' : row.col, 16, 'center', null);
+      rndHudText(ctx, row.label, RND_HUD_W / 2 + (row.lock ? 8 : 0), y + 4, pulse > 0.75 ? '#ffffff' : row.col, 16, 'center', null);
       if (row.lock) drawPadlock(ctx, x + 8, y + 5, row.col);
       pxRect(ctx, x + 4, y + 22, Math.round((w - 8) * Math.max(0, Math.min(1, row.frac))), 3, row.col);
       y += 32;
@@ -1605,7 +1610,6 @@ export class GameRenderer {
     if (p.secondWindReady) buffs.push(['SECOND WIND', 1, '#7df9ff']);
     if (sim.getActivePersona().id === 'rig' && p.hotRounds > 0) buffs.push([`HOT x${p.hotRounds}`, Math.min(1, p.hotRounds / 3), '#ffcb47']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
-    if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
@@ -2147,6 +2151,15 @@ export class GameRenderer {
     }
   }
 
+  // Enemy shots once more, over damage numbers, banners and HUD, so text never hides one
+  _drawShotsOnTop(ctx, sim) {
+    if (sim.dead || sim.dyingTimer > 0 || sim.bossVictory || (sim.run && sim.run.pendingModal) || sim.stageTransition?.timer > 0) return;
+    ctx.save();
+    ctx.scale(RND_SCALE, RND_SCALE);
+    this._drawEnemyBullets(ctx, sim);
+    ctx.restore();
+  }
+
   // Exclusive high-contrast enemy bullet look drawn LAST!
   _drawEnemyBullets(ctx, sim) {
     for (const s of sim.slugs) if (s.team === 'e') this._drawEnemyShot(ctx, sim, s);
@@ -2455,8 +2468,11 @@ export class GameRenderer {
     ctx.globalAlpha = 1;
   }
 
-  _drawFloatsHiRes(ctx, juice) {
+  _drawFloatsHiRes(ctx, juice, sim) {
+    // a foe showing its combo total doesn't also show single hits
+    const tallied = new Set(sim.comboTimer > 0 ? sim.enemies.filter((e) => e.comboHits > 1).map((e) => e.id) : []);
     for (const fl of juice.floats) {
+      if (fl.kind === 'num' && tallied.has(fl.targetId)) continue;
       ctx.globalAlpha = Math.min(1, (fl.life / fl.max) * 2);
       const isWord = fl.kind === 'word';
       const size = fl.kind === 'combo' ? 22 : (isWord ? 12 : 11);
@@ -2588,15 +2604,16 @@ export class GameRenderer {
       rndHudText(ctx, bark.text, bx + 9, by + 5, bark.glitch ? PAL.parchmentHi : bark.accent, 10, 'left', null);
     }
 
+    const HX = RND_HUD_W / 2 - 320; // the top-centre HUD was laid out around x=320
     // Top-center: Persona Shift tabs (1:SNIP, 2:RIG, 3:VON) + 3x cooldown ticks + Scene progress
-    pxRect(ctx, 214, 6, 214, 44, PAL.ink);
-    pxRect(ctx, 216, 8, 210, 40, PAL.hudBg);
-    pxRect(ctx, 216, 8, 210, 2, PAL.brass);
+    pxRect(ctx, HX + 214, 6, 214, 44, PAL.ink);
+    pxRect(ctx, HX + 216, 8, 210, 40, PAL.hudBg);
+    pxRect(ctx, HX + 216, 8, 210, 2, PAL.brass);
     PERSONA_ORDER.forEach((key, idx) => {
       const tab = PERSONAS[key];
       const unlocked = isPersonaUnlocked(sim.prog, key);
       const act = unlocked && idx === p.personaIndex;
-      const tx = 222 + idx * 68;
+      const tx = HX + 222 + idx * 68;
       if (!unlocked) {
         pxRect(ctx, tx, 13, 62, 15, '#19121c');
         pxStrokeRect(ctx, tx, 13, 62, 15, '#342737');
@@ -2624,7 +2641,7 @@ export class GameRenderer {
       const left = sim.foesLeft();
       const done = Math.max(0, Math.min(1, 1 - left / sim.stageTotal));
       const w = 240;
-      const x = 320 - w / 2;
+      const x = (RND_HUD_W / 2) - w / 2;
       pxRect(ctx, x - 2, 58, w + 4, 11, PAL.ink);
       pxRect(ctx, x, 60, w, 7, '#2b2029');
       pxRect(ctx, x, 60, Math.round(w * done), 7, left === 0 ? PAL.mint : PAL.brassLight);
@@ -2640,7 +2657,7 @@ export class GameRenderer {
       const text = done ? `SCRIPT: ${entry.name}  NAILED!` : `SCRIPT: ${entry.name} ${sc.have}/${sc.need}`;
       const tw = rndHudTextWidth(ctx, text, 10);
       const capsW = done ? 0 : caps.reduce((w, m) => w + rndKeyCapWidth(ctx, m[1], m[2]) + 6, 8);
-      let x = Math.round(320 - (tw + capsW) / 2);
+      let x = Math.round((RND_HUD_W / 2) - (tw + capsW) / 2);
       pxRect(ctx, x - 6, 74, tw + capsW + 12, 21, PAL.ink);
       rndHudText(ctx, text, x, 79, done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
       x += tw + 8;
@@ -2655,7 +2672,7 @@ export class GameRenderer {
       const rank = p.phraseRank || 0;
       const letter = ['D', 'C', 'B', 'A', 'S'][rank];
       const col = ['#c9b6c6', '#5ee0a8', '#7df9ff', '#ffcb47', '#ff3d9a'][rank];
-      const bx = 586; const by = 78;
+      const bx = RND_HUD_W - 54; const by = 78;
       pxRect(ctx, bx, by, 46, 46, PAL.ink);
       pxStrokeRect(ctx, bx, by, 46, 46, rank >= 4 && Math.floor(sim.time * 8) % 2 ? '#ffffff' : col);
       rndHudText(ctx, letter, bx + 23, by + 6, col, 28, 'center', null);
@@ -2667,12 +2684,12 @@ export class GameRenderer {
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {
-      rndHudText(ctx, statusTxt, 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
+      rndHudText(ctx, statusTxt, HX + 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
       const curIdx = sim.run.sceneIndex ?? 0;
       const pulse = Math.floor(sim.time * 10) % 2 === 0;
       const bossAt = BOSS_SCENE[sim.run.act || 1];
       for (let i = 0; i <= bossAt; i++) {
-        const px = 418 - (bossAt + 1) * 11 + i * 11;
+        const px = HX + 418 - (bossAt + 1) * 11 + i * 11;
         const py = 36;
         if (i < curIdx) {
           pxRect(ctx, px, py, 7, 7, PAL.brass);
@@ -2693,47 +2710,47 @@ export class GameRenderer {
     // Boss Bar (hi-res centered below top-center tabs: x=186..454, y=54..80)
     const boss = sim.getBoss();
     if (boss && !sim.bossVictory) {
-      pxRect(ctx, 186, 54, 268, 24, PAL.ink);
-      pxRect(ctx, 188, 56, 264, 20, PAL.hudBg);
-      pxStrokeRect(ctx, 187, 55, 266, 22, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brass);
+      pxRect(ctx, HX + 186, 54, 268, 24, PAL.ink);
+      pxRect(ctx, HX + 188, 56, 264, 20, PAL.hudBg);
+      pxStrokeRect(ctx, HX + 187, 55, 266, 22, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brass);
       const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
-      pxRect(ctx, 192, 59, 212, 8, '#2b161b');
-      if (hpPct > 0) pxRect(ctx, 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
+      pxRect(ctx, HX + 192, 59, 212, 8, '#2b161b');
+      if (hpPct > 0) pxRect(ctx, HX + 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
       if (boss.ghostHp > boss.hp) {
         const from = Math.round(212 * hpPct);
         const to = Math.round(212 * Math.min(1, boss.ghostHp / boss.maxHp));
-        pxRect(ctx, 192 + from, 59, to - from, 8, '#ffffff');
-        rndHudText(ctx, String(Math.round(boss.ghostHp - boss.hp)), 192 + Math.min(196, to + 3), 58, '#ffffff', 10);
+        pxRect(ctx, HX + 192 + from, 59, to - from, 8, '#ffffff');
+        rndHudText(ctx, String(Math.round(boss.ghostHp - boss.hp)), HX + 192 + Math.min(196, to + 3), 58, '#ffffff', 10);
       }
-      pxRect(ctx, 192 + 106, 59, 2, 8, PAL.ink);
+      pxRect(ctx, HX + 298, 59, 2, 8, PAL.ink);
 
       const poPct = Math.max(0, Math.min(1, boss.poise / boss.maxPoise));
-      pxRect(ctx, 192, 69, 212, 4, '#241e18');
-      pxRect(ctx, 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
+      pxRect(ctx, HX + 192, 69, 212, 4, '#241e18');
+      pxRect(ctx, HX + 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
       if (boss.bossId === 'playwright') {
-        drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, 320, 81, col, 10, 'center', PAL.ink));
+        drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, (RND_HUD_W / 2), 81, col, 10, 'center', PAL.ink));
       } else if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;
-          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.brassLight : '#2b2029');
-          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 4, PAL.mintHi);
+          pxRect(ctx, HX + 412 + i * 11, 59, 8, 12, up ? PAL.brassLight : '#2b2029');
+          if (up) pxRect(ctx, HX + 414 + i * 11, 61, 4, 4, PAL.mintHi);
         }
-        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
-        else if (boss.exposedTimer > 0) rndHudText(ctx, 'OFF BOOK', 320, 81, PAL.mintHi, 10, 'center', PAL.ink);
-        else if (boss.spellTitle) rndHudText(ctx, boss.spellTitle, 320, 81, PAL.vermilion, 10, 'center', PAL.ink);
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', (RND_HUD_W / 2), 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'OFF BOOK', (RND_HUD_W / 2), 81, PAL.mintHi, 10, 'center', PAL.ink);
+        else if (boss.spellTitle) rndHudText(ctx, boss.spellTitle, (RND_HUD_W / 2), 81, PAL.vermilion, 10, 'center', PAL.ink);
       } else {
         const count = boss.phase === 1 ? 3 : 2;
         for (let i = 0; i < count; i++) {
           const up = boss.phase === 1 ? i < boss.pages : (boss.plates[i] && boss.plates[i].downTimer <= 0);
-          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
-          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 2, PAL.vermilion);
+          pxRect(ctx, HX + 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
+          if (up) pxRect(ctx, HX + 414 + i * 11, 61, 4, 2, PAL.vermilion);
         }
-        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
-        else if (boss.exposedTimer > 0) rndHudText(ctx, 'EXPOSED', 320, 81, PAL.magenta, 10, 'center', PAL.ink);
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', (RND_HUD_W / 2), 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'EXPOSED', (RND_HUD_W / 2), 81, PAL.magenta, 10, 'center', PAL.ink);
         else if (boss.phase === 2 && boss.lastPayoffKind) {
           const banned = String(boss.lastPayoffKind).toUpperCase().replace(/[^A-Z0-9]/g, '');
-          if (banned) rndHudText(ctx, `NO: ${banned}`, 320, 81, PAL.brassDark, 10, 'center', PAL.ink);
+          if (banned) rndHudText(ctx, `NO: ${banned}`, (RND_HUD_W / 2), 81, PAL.brassDark, 10, 'center', PAL.ink);
         }
       }
     }
@@ -2832,7 +2849,7 @@ export class GameRenderer {
     for (let i = 0; i < slotKeys.length; i++) {
       const sk = slotKeys[i];
       const sp = per.spells[sk];
-      const sx = 86 + i * 118;
+      const sx = RND_HUD_W / 2 - 234 + i * 118;
       const sy = RND_HUD_H - 31;
       const sw = 114;
       const sh = 25;
@@ -2878,7 +2895,7 @@ export class GameRenderer {
     // RIG's reload button, at the end of the strip: click it or press X.
     let reloadBtn = null;
     if (per.id === 'rig') {
-      const bx = 560; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
+      const bx = RND_HUD_W - 80; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
       const busy = p.reload > 0;
       const prog = busy ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 0;
       const [lo, hi] = sim.rigActiveReloadWindow();

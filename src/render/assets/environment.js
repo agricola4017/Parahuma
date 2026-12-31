@@ -4,9 +4,10 @@ import { PAL } from '../palette.js';
 import {
   applyPixelOutline, createPixelCanvas, drawPixelGrid, pxDitherEllipse, pxRect
 } from '../pixels.js';
+import { WORLD_W, WORLD_H } from '../../game/world.js';
 
-const envW = 320;
-const envH = 192;
+const envW = WORLD_W;
+const envH = WORLD_H;
 
 // Dark oiled walnut ramp for 8px stage floorboards; quiet low-luminance so loud actors pop.
 const envWoodRamp = [
@@ -172,17 +173,17 @@ function envDrawCarpet(ctx, arena) {
       const e = Math.min(x - bx, last - x);
       let col;
       if (d === 0) col = PAL.carpetDeep;
-      else if (d === 1) col = envMod(x - 160, 8) < 2 ? PAL.brassDark : (topSide ? PAL.brass : PAL.brassDark);
-      else if (d === 2) col = topSide ? PAL.brassDark : (envMod(x - 160, 8) < 2 ? PAL.brassDark : PAL.brass);
+      else if (d === 1) col = envMod(x - (envW / 2), 8) < 2 ? PAL.brassDark : (topSide ? PAL.brass : PAL.brassDark);
+      else if (d === 2) col = topSide ? PAL.brassDark : (envMod(x - (envW / 2), 8) < 2 ? PAL.brassDark : PAL.brass);
       else if (d === 3) col = PAL.carpetDeep;
       else if (d === 4 || d === 5) {
         // Woven chevron guard band between the two brass trims.
         col = envMod(x + (topSide ? d : -d), 4) < 2 ? PAL.carpetMid : PAL.carpetOuter;
-      } else if (d === 6) col = envMod(x - 160, 4) === 0 ? PAL.brass : PAL.brassDark;
+      } else if (d === 6) col = envMod(x - (envW / 2), 4) === 0 ? PAL.brass : PAL.brassDark;
       else if (d === 7) col = PAL.carpetDeep;
       else {
         // Damask: interlocked diamonds, alternating fill, ogee lines and a woven bloom.
-        const ax = Math.abs(envMod(x - 160 + 10, 20) - 10);
+        const ax = Math.abs(envMod(x - (envW / 2) + 10, 20) - 10);
         const ay = Math.abs(envMod(y - midY + 8, 16) - 8);
         const s = ax * 8 + ay * 10;
         const inA = s < 80;
@@ -502,7 +503,7 @@ function envDrawNorthWall(ctx, wallH) {
   // Running-bond ashlar, 5px courses.
   for (let row = 0; row < 5; row++) {
     const y0 = 4 + row * 5;
-    for (let n = -1; n < 30; n++) {
+    for (let n = -1; n < 36; n++) {
       const x0 = n * 12 + (row & 1) * 6;
       const tone = envHash(n, row, 80);
       const face = tone < 0.45 ? PAL.wallDark : PAL.wallMid;
@@ -514,15 +515,15 @@ function envDrawNorthWall(ctx, wallH) {
 
   // Nine bays, symmetric around the arena centre: four theatre box seats flanking banners.
   const bay = 36;
-  for (let n = -4; n <= 4; n++) {
-    const cx = 160 + n * bay;
+  for (let n = -5; n <= 5; n++) {
+    const cx = (envW / 2) + n * bay;
     const ring = Math.abs(n);
     envDrawArch(ctx, cx, 6, 25, ring % 2 === 0 ? 'plain' : 'box');
   }
 
   // Clustered pilasters between bays.
-  for (let n = -5; n <= 4; n++) {
-    const px = 160 + n * bay + bay / 2;
+  for (let n = -6; n <= 5; n++) {
+    const px = (envW / 2) + n * bay + bay / 2;
     drawPixelGrid(ctx, px - 3, 4, ['ttttmmg', '.tmmgg.', '.kkkkk.'], envLegend);
     for (let y = 7; y < 23; y++) {
       drawPixelGrid(ctx, px - 2, y, [y === 14 ? 'bBBbD' : y === 15 ? 'kkkkk' : 'tmdmg'], envLegend);
@@ -545,8 +546,8 @@ function envDrawNorthWall(ctx, wallH) {
     envPx(ctx, x + 1, wallH - 3, PAL.wallLit);
   }
 
-  for (let n = -4; n <= 4; n++) {
-    const cx = 160 + n * bay;
+  for (let n = -5; n <= 5; n++) {
+    const cx = (envW / 2) + n * bay;
     if (n === 0) envDrawBanner(ctx, cx, 6, 8, envCrestGrand);
     else if (n % 2 === 0) envDrawBanner(ctx, cx, 6, 6, envCrestSmall);
     // Horned brass keystone.
@@ -618,8 +619,8 @@ function envDrawBorder(ctx, arena) {
   for (let y = bottom; y < envH; y++) {
     const d = y - bottom;
     for (let x = bx; x < right; x++) {
-      const local = envMod(x - 160, 20);
-      const tone = envHash(Math.floor((x - 160) / 20), 7, 92);
+      const local = envMod(x - (envW / 2), 20);
+      const tone = envHash(Math.floor((x - (envW / 2)) / 20), 7, 92);
       let col;
       if (d === 0) col = PAL.ink;
       else if (d === 1) col = PAL.wallTrim;
@@ -1097,7 +1098,7 @@ function envDrawBackstageFloor(ctx, arena) {
   }
 
   // Subtle recessed trapdoor seam hatches on north & south deck halves.
-  for (const [hx, hy, hw, hh] of [[70, 48, 34, 22], [216, 48, 34, 22], [70, 134, 34, 22], [216, 134, 34, 22]]) {
+  for (const [hx, hy, hw, hh] of [[86, 54, 34, 22], [271, 54, 34, 22], [86, 167, 34, 22], [271, 167, 34, 22]]) {
     pxRect(ctx, hx, hy, hw, 1, BK.wallDeep);
     pxRect(ctx, hx, hy + hh, hw, 1, BK.wallDeep);
     pxRect(ctx, hx, hy, 1, hh, BK.wallDeep);
@@ -1135,18 +1136,18 @@ function envDrawBackstageRunner(ctx, arena) {
       } else if (d === 6) col = BK.ironDark;
       else {
         // Steel-grate center track with iron cross-ribs and pale chalk center dashes.
-        const onRib = envMod(x - 160, 16) <= 1;
-        const onSubRib = envMod(x - 160, 8) === 0;
-        const onCenterDash = dyMid < 1.0 && envMod(x - 160, 12) < 6;
+        const onRib = envMod(x - (envW / 2), 16) <= 1;
+        const onSubRib = envMod(x - (envW / 2), 8) === 0;
+        const onCenterDash = dyMid < 1.0 && envMod(x - (envW / 2), 12) < 6;
         if (onCenterDash) col = BK.chalkHi;
-        else if (onRib) col = envMod(x - 160, 16) === 0 ? BK.ironLit : BK.iron;
+        else if (onRib) col = envMod(x - (envW / 2), 16) === 0 ? BK.ironLit : BK.iron;
         else if (onSubRib) col = BK.ironDark;
         else {
           // Recessed pit grate pattern (subtle indigo slats)
           col = (y % 3 === 0) ? BK.wallMid : ((x + y) % 4 === 0 ? BK.wallDark : BK.floorRamp[1]);
         }
         // Subtle chalk spike tick marks along the lane edges
-        if ((d === 8 || d === 9) && envMod(x - 160, 24) === 12) col = BK.chalk;
+        if ((d === 8 || d === 9) && envMod(x - (envW / 2), 24) === 12) col = BK.chalk;
         if (envHash(x, y, 260) < 0.025) col = BK.wallDeep;
       }
       envPx(ctx, x, y, col);
@@ -1318,7 +1319,7 @@ function envDrawBackstageNorthWall(ctx, wallH) {
   // Cool industrial slate-blue running-bond brick / block courses.
   for (let row = 0; row < 5; row++) {
     const y0 = 4 + row * 5;
-    for (let n = -1; n < 30; n++) {
+    for (let n = -1; n < 36; n++) {
       const x0 = n * 12 + (row & 1) * 6;
       const tone = envHash(n, row, 280);
       const face = tone < 0.45 ? BK.wallDark : BK.wallMid;
@@ -1330,8 +1331,8 @@ function envDrawBackstageNorthWall(ctx, wallH) {
 
   // Nine bays: alternating rigging counterweight bays and painted canvas backdrop flats.
   const bay = 36;
-  for (let n = -4; n <= 4; n++) {
-    const cx = 160 + n * bay;
+  for (let n = -5; n <= 5; n++) {
+    const cx = (envW / 2) + n * bay;
     if (Math.abs(n) % 2 === 1) {
       envDrawCounterweightBay(ctx, cx, 6, 25);
     } else {
@@ -1344,8 +1345,8 @@ function envDrawBackstageNorthWall(ctx, wallH) {
   }
 
   // Riveted steel vertical I-beam pilasters between bays.
-  for (let n = -5; n <= 4; n++) {
-    const px = 160 + n * bay + bay / 2;
+  for (let n = -6; n <= 5; n++) {
+    const px = (envW / 2) + n * bay + bay / 2;
     drawPixelGrid(ctx, px - 3, 4, ['sSSsSSi', '.sIgIi.', '.kkkkk.'], bkLegend);
     for (let y = 7; y < 23; y++) {
       drawPixelGrid(ctx, px - 2, y, [y === 14 ? 'sSSsi' : y === 15 ? 'kkkkk' : 'sIgiI'], bkLegend);
@@ -1368,8 +1369,8 @@ function envDrawBackstageNorthWall(ctx, wallH) {
     envPx(ctx, x + 2, wallH - 4, BK.hazardDark);
   }
 
-  for (let n = -4; n <= 4; n++) {
-    const cx = 160 + n * bay;
+  for (let n = -5; n <= 5; n++) {
+    const cx = (envW / 2) + n * bay;
     if (n === 0) envDrawBackdropFlat(ctx, cx, 6, 8, bkCrestGrand);
     else if (n % 2 === 0) envDrawBackdropFlat(ctx, cx, 6, 6, bkCrestSmall);
     // Steel pulley bracket centered over each bay.
@@ -1420,8 +1421,8 @@ function envDrawBackstageBorder(ctx, arena) {
   for (let y = bottom; y < envH; y++) {
     const d = y - bottom;
     for (let x = bx; x < right; x++) {
-      const local = envMod(x - 160, 20);
-      const tone = envHash(Math.floor((x - 160) / 20), 7, 292);
+      const local = envMod(x - (envW / 2), 20);
+      const tone = envHash(Math.floor((x - (envW / 2)) / 20), 7, 292);
       let col;
       if (d === 0) col = PAL.ink;
       else if (d === 1) col = BK.ironLit;
@@ -1687,7 +1688,7 @@ export function createEnvironmentAssets(arena) {
     envDrawBackstageFloor(ctx, arena);
     envDrawBackstageFloorGrates(ctx, arena);
     envDrawBackstageRunner(ctx, arena);
-    envDrawBackstageMedallion(ctx, 160, arena.carpet.y + Math.floor(arena.carpet.h / 2));
+    envDrawBackstageMedallion(ctx, (envW / 2), arena.carpet.y + Math.floor(arena.carpet.h / 2));
     envDrawAmbientOcclusion(ctx, arena);
     envDrawBackstageBorder(ctx, arena);
     envDrawBackstageNorthWall(ctx, arena.bounds.y);
@@ -1702,7 +1703,7 @@ export function createEnvironmentAssets(arena) {
   envDrawFloor(ctx, arena);
   envDrawFloorGrates(ctx, arena);
   envDrawCarpet(ctx, arena);
-  envDrawMedallion(ctx, 160, arena.carpet.y + Math.floor(arena.carpet.h / 2));
+  envDrawMedallion(ctx, (envW / 2), arena.carpet.y + Math.floor(arena.carpet.h / 2));
   envDrawAmbientOcclusion(ctx, arena);
   envDrawBorder(ctx, arena);
   envDrawNorthWall(ctx, arena.bounds.y);

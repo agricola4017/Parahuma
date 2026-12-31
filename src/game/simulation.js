@@ -403,7 +403,7 @@ export class GameSimulation {
     for (const b of clearPillars()) this.j.spark(b.x + b.w / 2, b.y + b.h / 2, '#c9b6c6', 10, 70, 0.4);
     const b = ARENA.bounds;
     this.exits = this.forkDoors.map((d, i) => ({
-      x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.8, relic: d.relicChoice,
+      x: b.x + b.w - 9, y: i === 0 ? 88 : 167, arm: 0.8, relic: d.relicChoice,
       roomId: d.roomId, otherRoomId: d.otherRoomId, title: d.title, tag: d.hazardTag, accent: d.accent
     }));
     this.stageBanner = { text: 'PICK A HALLWAY', sub: 'TAKE ITS REWARD, THEN FIGHT ITS ROOM', timer: 2.2, max: 2.2 };
@@ -562,7 +562,7 @@ export class GameSimulation {
     this._inSceneSteal = false;
     this.splitSeen = new Set();
     setArena(this.mode === 'misscue' ? 'promptCorner' : (this.mode === 'playwright' ? 'writersStudy' : 'mainHall'));
-    this.player = makePlayer(this.mode === 'misscue' ? 84 : (this.mode === 'boss' ? 74 : 78), 102);
+    this.player = makePlayer(this.mode === 'misscue' ? 103 : (this.mode === 'boss' ? 91 : 96), 125);
     if (!isPersonaUnlocked(this.prog, PERSONA_ORDER[this.player.personaIndex])) {
       const startId = (this.prog.startingPersonas && this.prog.startingPersonas[0]) || 'rig';
       const idx = Math.max(0, PERSONA_ORDER.indexOf(startId));
@@ -621,8 +621,8 @@ export class GameSimulation {
   _spawnRoomEnemy(kind, sx, sy) {
     if (kind === 'boss' || kind === 'boss_panning') {
       this.enemies.push(makeLordPanning());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
-      this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 148, -0.35, 12, false);
+      this.traps.push(makeTrap({ x: 210, y: 125, armTimer: 0, life: 18 }));
       return;
     }
     if (kind === 'boss_playwright') {
@@ -631,8 +631,8 @@ export class GameSimulation {
     }
     if (kind === 'boss_misscue') {
       this.enemies.push(makeMissCue());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
-      this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 101, -0.35, 18, false);
+      this.traps.push(makeTrap({ x: 230, y: 141, armTimer: 0, life: 24 }));
       return;
     }
     const pt = pushPointOutOfBlocks(sx, sy, 10, ARENA.bounds, ARENA.pillars);
@@ -682,8 +682,8 @@ export class GameSimulation {
     this.splitSeen.clear();
 
     const p = this.player;
-    p.x = sceneCfg.isBossScene ? (sceneCfg.bossId === 'misscue' ? 84 : 74) : 58;
-    p.y = 102;
+    p.x = sceneCfg.isBossScene ? (sceneCfg.bossId === 'misscue' ? 103 : 91) : 70;
+    p.y = 125;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
@@ -779,7 +779,7 @@ export class GameSimulation {
     this.player = structuredClone(this.player);
     this.charTime = { ...this.charTime };
     this.roomStats = null; this.script = null; this.bossPayoffKinds = new Set();
-    for (const [x, y] of [[176, 132], [240, 92]]) {
+    for (const [x, y] of [[220, 164], [302, 112]]) {
       const pt = pushPointOutOfBlocks(x, y, 10, ARENA.bounds, ARENA.pillars);
       this.enemies.push(makeEnemy('dummy', pt.x, pt.y));
     }
@@ -807,8 +807,8 @@ export class GameSimulation {
   _dropReward(modal) {
     const b = ARENA.bounds;
     let x = b.x + b.w / 2;
-    if (Math.abs(this.player.x - x) < 40 && Math.abs(this.player.y - 102) < 40) x += 56; // not underfoot
-    const pt = pushPointOutOfBlocks(x, 102, 10, b, ARENA.pillars);
+    if (Math.abs(this.player.x - x) < 40 && Math.abs(this.player.y - 125) < 40) x += 56; // not underfoot
+    const pt = pushPointOutOfBlocks(x, 125, 10, b, ARENA.pillars);
     this.drop = { x: pt.x, y: pt.y, arm: 0.6, modal };
     this.sfx.spawnPortal?.();
   }
@@ -842,8 +842,8 @@ export class GameSimulation {
     if (this.mode === 'misscue') {
       setArena('promptCorner');
       this.enemies.push(makeMissCue());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
-      this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 101, -0.35, 18, false);
+      this.traps.push(makeTrap({ x: 230, y: 141, armTimer: 0, life: 24 }));
     } else if (this.mode === 'run') {
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
@@ -853,23 +853,23 @@ export class GameSimulation {
     } else if (this.mode === 'boss') {
       setArena('mainHall');
       this.enemies.push(makeLordPanning());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
-      this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 148, -0.35, 12, false);
+      this.traps.push(makeTrap({ x: 210, y: 125, armTimer: 0, life: 18 }));
     } else if (this.mode === 'tutorial') {
       setArena('mainHall');
-      this.enemies.push(makeEnemy('dummy', 178, 128));
+      this.enemies.push(makeEnemy('dummy', 223, 159));
       this.enemies.push(makeEnemy('dummy', 244, 144));
       this._stageLesson();
       this.started = true;
     } else if (this.mode === 'sandbox') {
       setArena('mainHall');
-      this.enemies.push(makeEnemy('dummy', 184, 102));
-      this.enemies.push(makeEnemy('dummy', 262, 134));
+      this.enemies.push(makeEnemy('dummy', 230, 125));
+      this.enemies.push(makeEnemy('dummy', 330, 167));
       this.enemies.push(makeEnemy('turretDummy', 260, 68));
-      this.traps.push(makeTrap({ x: 158, y: 120, armTimer: 0, life: 99 }));
-      this._spawnPin(126, 84, -0.35, 99, false);
+      this.traps.push(makeTrap({ x: 197, y: 148, armTimer: 0, life: 99 }));
+      this._spawnPin(157, 101, -0.35, 99, false);
       const sl = makeSlug({
-        x: 122, y: 102, vx: 6, vy: 0, team: 'p', dmg: 6,
+        x: 152, y: 125, vx: 6, vy: 0, team: 'p', dmg: 6,
         col: '#5ee0a8', hanging: true, life: 6
       });
       sl.hangPhase = 'hover';
@@ -904,18 +904,18 @@ export class GameSimulation {
     this.enemies.length = 0;
     const plan = [];
     if (num === 1) {
-      plan.push(['ticketTaker', 226, 68], ['ticketTaker', 236, 138], ['heckler', 274, 102]);
+      plan.push(['ticketTaker', 284, 80], ['ticketTaker', 297, 172], ['heckler', 345, 125]);
     } else if (num === 2) {
-      plan.push(['usher', 238, 102], ['heckler', 272, 68], ['ticketTaker', 252, 146], ['brute', 268, 114]);
+      plan.push(['usher', 299, 125], ['heckler', 342, 80], ['ticketTaker', 317, 183], ['brute', 337, 141]);
     } else {
       const imps = Math.min(4, 2 + Math.floor(num / 2));
       for (let i = 0; i < imps; i++) {
         plan.push(['ticketTaker', 170 + Math.random() * 115, 48 + Math.random() * 115]);
       }
       for (let i = 0; i < Math.min(3, 1 + Math.floor(num / 2)); i++) {
-        plan.push(['heckler', 180 + Math.random() * 110, 48 + Math.random() * 115]);
+        plan.push(['heckler', 225 + Math.random() * 140, 54 + Math.random() * 151]);
       }
-      if (num >= 2) plan.push(['usher', 256, 104]);
+      if (num >= 2) plan.push(['usher', 322, 127]);
     }
 
     for (const [kind, sx, sy] of plan) {
@@ -926,7 +926,7 @@ export class GameSimulation {
 
     if (num > 1) {
       this.sfx.wave();
-      this.j.floatText(160, 56, `WAVE ${num}`, '#ffcb47', 1.0, { kind: 'word' });
+      this.j.floatText(200, 64, `WAVE ${num}`, '#ffcb47', 1.0, { kind: 'word' });
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     }
   }
@@ -2029,7 +2029,6 @@ export class GameSimulation {
     }
     if (next === p.personaIndex || p.shiftCd > 0) return;
     if (p.swapLocked) {
-      this.j.floatText(p.x, p.y - 19, 'LOCKED IN', '#ff6cb4', 0.5, { kind: 'word' });
       this.sfx.whiff();
       return;
     }
@@ -2335,9 +2334,6 @@ export class GameSimulation {
       const force = boss.bossId === 'misscue' && others.length > 0 && !(boss.phase === 2 && turn % 2);
       const who = force ? others[Math.floor(Math.random() * others.length)] : null;
       this.curse = { boss, kind: force ? 'typecast' : 'lock', who, t: 0, dur: force ? TYPECAST_SECONDS : NO_SWAP_SECONDS, on: false };
-      this.stageBanner = force
-        ? { text: `TYPECAST: ${PERSONAS[who].name}!`, sub: 'THE PART IS YOURS, LIKE IT OR NOT', timer: 1.6, max: 1.6, col: '#ff6cb4' }
-        : { text: 'NO UNDERSTUDIES!', sub: 'NO SWAPPING FOR A WHILE', timer: 1.6, max: 1.6, col: '#ff6cb4' };
       this.j.addRing(boss.x, boss.y, 46, '#ff6cb4', CURSE_WARN);
       this.sfx.curtainRise();
       return;
@@ -2770,6 +2766,7 @@ export class GameSimulation {
       rSlug.hangTimer = slugHang;
       rSlug.aimed = true;
       rSlug.chip = true;
+      rSlug.tears = isHot; // hot rounds from a clean reload punch through guards
       if (isLast) {
         this.j.spark(rSlug.x, rSlug.y, '#ffcb47', 6, 48, 0.22);
         this.sfx.boost();
@@ -3341,10 +3338,21 @@ export class GameSimulation {
     if (!(e.lockTurnTimer > 0)) e.facing = simSteerToward(e.facing, ang, e.turnRate * dt);
   }
 
+  // One damage-per-second sample for each second of fighting, for the graph on the end screen
+  _sampleDps(dt) {
+    if (this.drill || this.tutorial || !this.started || !this.enemies.length) return;
+    const dps = this.getDps(); // also keeps the run's peak
+    this.dpsClock = (this.dpsClock || 0) + dt;
+    if (this.dpsClock < 1) return;
+    this.dpsClock -= 1;
+    (this.run.dpsSeries || (this.run.dpsSeries = [])).push(Math.round(dps));
+  }
+
   step(dt, sprites) {
     const t0 = performance.now();
     if (this.run.pendingModal) { this.lastSimMs = performance.now() - t0; return; }
     this.time += dt;
+    this._sampleDps(dt);
     this.input.tick(dt);
     this.barks.update(dt);
     this.slicePayoffCd = Math.max(0, this.slicePayoffCd - dt);
@@ -4411,7 +4419,7 @@ export class GameSimulation {
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
-                tearPage: !!proj.lastRound,
+                tearPage: !!(proj.lastRound || proj.tears),
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05,
                 returnId: proj.sender ? proj.id : proj.returnId
               });
@@ -4891,7 +4899,7 @@ export class GameSimulation {
       if (e.fleeing || e.carriedItems.length >= 3) {
         e.fleeing = true;
         const gx = ARENA.bounds.x + ARENA.bounds.w - 6;
-        const gy = 102;
+        const gy = 125;
         this._steerChaser(e, gx, gy, 78, dt);
         if (distBetween(e.x, e.y, gx, gy) <= 10) {
           e.carriedItems.length = 0;
