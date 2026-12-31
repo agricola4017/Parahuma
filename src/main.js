@@ -1251,6 +1251,7 @@ function bootParaphrenia() {
       if (modal.tip) {
         wrap.appendChild(makeRichEl('div', 'intro-tip', modal.tip));
       }
+      if (modal.unlocks) wrap.appendChild(makeRichEl('div', 'intro-tip', modal.unlocks));
       elModalCards.appendChild(wrap);
 
       const startBtn = document.createElement('button');
