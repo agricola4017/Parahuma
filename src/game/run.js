@@ -50,6 +50,9 @@ export function makeRunState() {
     killedBy: null,
     killerKey: null,
     damageBy: Object.create(null),
+    // per persona: damage dealt and hearts lost while on stage; hitTypes: hearts lost by what hit
+    byPersona: { snip: { dealt: 0, lost: 0 }, rig: { dealt: 0, lost: 0 }, von: { dealt: 0, lost: 0 } },
+    hitTypes: Object.create(null),
     comboCounts: Object.create(null)
   };
 }

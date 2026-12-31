@@ -355,6 +355,36 @@ function bootParaphrenia() {
     return table;
   }
 
+  // This run, split by who was on stage, and what did the hurting
+  function makeRunSplit() {
+    const run = sim.run;
+    const box = document.createElement('div');
+    const table = document.createElement('div');
+    table.className = 'cast-record split';
+    const cell = (text, cls) => table.appendChild(makeRichEl('span', cls || '', text));
+    ['', 'ON STAGE', 'DAMAGE', 'DPS', 'HEARTS LOST'].forEach((h) => cell(h, 'cast-head'));
+    PERSONA_ORDER.forEach((pid) => {
+      const time = sim.charTime[pid] || 0;
+      const own = run.byPersona[pid];
+      if (!time && !isPersonaUnlocked(sim.prog, pid)) return;
+      const L = PERSONA_LORE[pid];
+      cell(L.name, 'cast-name').style.color = L.accent;
+      cell(`${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`);
+      cell(String(Math.round(own.dealt)));
+      cell(time >= 1 ? (own.dealt / time).toFixed(1) : '-');
+      cell(String(own.lost));
+    });
+    box.appendChild(table);
+    const hits = Object.entries(run.hitTypes).sort((a, b) => b[1] - a[1]);
+    const row = document.createElement('div');
+    row.className = 'sum-combos hit-types';
+    row.appendChild(makeRichEl('span', 'cast-head', 'HEARTS LOST TO'));
+    hits.forEach(([type, hearts]) => row.appendChild(makeRichEl('span', 'sum-combo-pill', `${type} ×${hearts}`)));
+    if (!hits.length) row.appendChild(makeRichEl('span', 'sum-combo-pill', 'Nothing yet'));
+    box.appendChild(row);
+    return box;
+  }
+
   const elTip = document.createElement('div');
   elTip.className = 'tip-card';
   elTip.hidden = true;
@@ -816,6 +846,7 @@ function bootParaphrenia() {
       stats.appendChild(box);
     });
     wrap.appendChild(stats);
+    wrap.appendChild(makeRunSplit());
 
     section('CAST');
     const cast = document.createElement('div');
@@ -1603,6 +1634,9 @@ function bootParaphrenia() {
         nm.style.color = next.accent || '#ffcb47';
         el('end-next-keys', next.formula, info);
       }
+
+      el('end-eyebrow', 'BY CHARACTER');
+      summary.appendChild(makeRunSplit());
 
       if (sim.mode === 'run') {
         el('end-eyebrow', recordLine());

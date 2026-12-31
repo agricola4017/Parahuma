@@ -1520,6 +1520,8 @@ kbd {
 .cast-name { font-weight: 800; }
 
 .cast-record.compare { grid-template-columns: 1fr 1fr 1fr; }
+.cast-record.split { grid-template-columns: repeat(5, 1fr); }
+.hit-types { align-items: center; margin-top: 8px; }
 .compare-banner { font-size: 14px; font-weight: 800; letter-spacing: 0.16em; color: #ffcb47; margin-bottom: 6px; }
 .compare-up { color: #5ee0a8; font-weight: 800; }
 .compare-old { color: #a893a6; }

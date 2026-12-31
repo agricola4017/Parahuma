@@ -165,6 +165,10 @@ export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
 
+// What a shot is called in the run stats
+const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS' };
+const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : 'RED SHOTS');
+
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
     this.physics = physics;
@@ -1491,7 +1495,7 @@ export class GameSimulation {
     if (landed > 0) { e.comboDmg = (e.comboDmg || 0) + landed; e.comboHits = (e.comboHits || 0) + 1; e.comboAt = this.time; }
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
     if (!e.isDummy && finalDmg > 0) {
-      this.run.dmgDealt = (this.run.dmgDealt || 0) + finalDmg;
+      this.creditDamage(finalDmg);
     }
     const kbMult = e.kbMult ?? 1;
     e.vx += kx * kbMult;
@@ -1783,7 +1787,13 @@ export class GameSimulation {
     return true;
   }
 
-  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null) {
+  // Run totals, plus the share of whoever is on stage (a mine going off after a swap counts for them).
+  creditDamage(amount) {
+    this.run.dmgDealt = (this.run.dmgDealt || 0) + amount;
+    this.run.byPersona[this.getActivePersona().id].dealt += amount;
+  }
+
+  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null, via = null) {
     const p = this.player;
     if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
@@ -1833,7 +1843,11 @@ export class GameSimulation {
     if (this.mode !== 'sandbox') {
       const sourceKey = attackerEnemy ? (attackerEnemy.bossId || attackerEnemy.kind) : (projectile ? 'shot' : 'hazard');
       if (this.roomStats) this.roomStats.hits++;
-      this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + Math.min(dmg, p.hp);
+      const lost = Math.min(dmg, p.hp);
+      this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + lost;
+      this.run.byPersona[this.getActivePersona().id].lost += lost;
+      const type = via || (projectile ? shotType(projectile) : (attackerEnemy ? 'FOE ATTACKS' : 'HAZARDS'));
+      this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;
@@ -2351,7 +2365,7 @@ export class GameSimulation {
     }
     if (distBetween(s.x, s.y, p.x, p.y) <= BOMB_BLAST + p.r) {
       p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
-      this.hurtPlayer(1, s.x, s.y, null, null);
+      this.hurtPlayer(1, s.x, s.y, null, null, 'BOMB BLASTS');
     }
   }
 
