@@ -2153,7 +2153,6 @@ export class GameSimulation {
     const sy = mv.len > 0.1 ? mv.y : Math.sin(p.aim);
     const sl = Math.hypot(sx, sy) || 1;
     p.shiftDirX = sx / sl; p.shiftDirY = sy / sl;
-    p.vx += p.shiftDirX * 135; p.vy += p.shiftDirY * 135;
     p.iframes = Math.max(p.iframes, 0.14);
 
     const per = this.getActivePersona();
