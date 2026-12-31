@@ -123,7 +123,7 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Worn Pins that block a bullet drop to the floor.',
+    desc1: 'Worn Pins that block a hit drop to the floor.',
     desc2: 'Instead, they fire back at the shooter.'
   },
   double_booking: {
@@ -247,7 +247,7 @@ export const RELICS = {
     desc2: 'Slash the wire again to detonate.'
   },
   quick_change: {
-    sign: 'Swap near a bullet to steal it',
+    sign: 'Swapping leaves a chip',
     id: 'quick_change',
     pair: 'footwork',
     slot: 'footwork',
@@ -258,8 +258,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#5ee0a8',
-    desc1: 'Swap near a red bullet to steal it.',
-    desc2: 'Dashing through a bullet steals it too.'
+    desc1: 'Swapping leaves a floating chip.',
+    desc2: 'Dashing leaves one too.'
   },
   stage_left: {
     sign: 'Wall-kicks punch nearby',
@@ -362,7 +362,7 @@ export const RELICS = {
     desc2: ''
   },
   refund_window: {
-    sign: 'Big blasts turn bullets yours',
+    sign: 'Big blasts reload you',
     id: 'refund_window',
     pair: 'bridge',
     slot: 'bridge',
@@ -375,7 +375,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'], combos: ['boom'] },
     accent: '#ffcb47',
-    desc1: 'Big mine blasts turn 3 enemy bullets into yours.',
+    desc1: 'Big mine blasts reload [2:RIG] at once.',
     desc2: ''
   },
   paper_cut: {
@@ -466,22 +466,22 @@ export const RELICS = {
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
     desc1: 'A full Draw Cut drops 2 Pins and refills Dash.',
-    desc2: 'It also cuts red bullets along the way.'
+    desc2: 'It also turns violet shots along the way.'
   },
   extra_pins: {
-    sign: 'Throw a second pair of Shears',
+    sign: 'Throw two more Shears',
     id: 'extra_pins',
     pair: 'soloist',
     slot: 'soloist',
-    name: 'Second Pair',
+    name: 'Full Set',
     icon: 'needle',
     diagram: 'extra_pins',
     triggerTag: 'SNIP ABILITY',
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: '[1:SNIP] [K:RMB] throws two pairs of Shears.',
-    desc2: 'Both pairs hit harder.'
+    desc1: '[1:SNIP] [K:RMB] throws five Shears.',
+    desc2: 'All of them hit harder.'
   },
   stacked_deck: {
     sign: 'House Chips arm fast & blast wider',

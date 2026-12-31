@@ -26,10 +26,9 @@ const TUMBLE_DMG = 22;
 const LAUNCH_WINDOW = 1.4;
 const SEWN_SECONDS = 4;
 const SEWN_DMG = 14;
-const HEM_REACH = 22;
 export const HEM_DMG = 18;
 export const HEM_CAP = 12; // bullets the doubled bet may hold (6 without)
-const HEM_MOST = 6; // enemy shots one bet can take in
+const HEM_MOST = 4; // chips one stitch line gives the bet
 
 function segDist(px, py, x0, y0, x1, y1) {
   const dx = x1 - x0;
@@ -95,7 +94,6 @@ function clothesline(sim, t) {
     strike(sim, e, CLOTHESLINE_DMG, a + side * Math.PI / 2, 190, 'clothesline', { bleed: 1 });
   }
   for (const tr of sim.traps) if (tr.detonateTimer < 0 && near(tr, tr.r + 10)) sim.fx.queueTrapDetonation(tr, true, 0.05);
-  sim.slugs = sim.slugs.filter((s) => s.team !== 'e' || s.heavy || s.isSoloist || !near(s, s.r + 14));
   for (let k = 0; k <= 4; k++) {
     const x = t.x0 + (t.x1 - t.x0) * (k / 4);
     const y = t.y0 + (t.y1 - t.y0) * (k / 4);
@@ -191,17 +189,16 @@ export function hemBullets(sim) {
   const p = sim.player;
   const at = p.stitchAnchor;
   if (!at || !(at.timer > 0) || !sim.hasComboUnlocked('hemline')) return [];
-  const caught = sim.slugs.filter((s) => s.team === 'e' && !s.heavy && !s.isSoloist &&
-    segDist(s.x, s.y, at.x, at.y, at.ex, at.ey) <= HEM_REACH + s.r).slice(0, HEM_MOST);
-  if (!caught.length) return [];
-  const mine = caught.map((old) => {
-    const s = makeSlug({ x: old.x, y: old.y, vx: 0, vy: 0, team: 'p', dmg: HEM_DMG, col: '#ffcb47', hanging: true, life: 3.4 });
+  // chips are sewn along the stitch line, ready to be staked
+  const mine = Array.from({ length: HEM_MOST }, (_, i) => {
+    const k = (i + 0.5) / HEM_MOST;
+    const s = makeSlug({ x: at.x + (at.ex - at.x) * k, y: at.y + (at.ey - at.y) * k, vx: 0, vy: 0, team: 'p', dmg: HEM_DMG, col: '#ffcb47', hanging: true, life: 3.4 });
     s.hangPhase = 'hover';
     s.hem = true;
+    s.comped = true;
     sim.j.spark(s.x, s.y, '#ff3d9a', 5, 46, 0.2);
     return s;
   });
-  sim.slugs = sim.slugs.filter((s) => !caught.includes(s));
   sim.slugs.push(...mine);
   sim.j.addBeam(at.x, at.y, at.ex, at.ey, '#ffcb47', 0.3);
   comboName(sim, p.x, p.y, 'HEMLINE!', '#ffcb47');

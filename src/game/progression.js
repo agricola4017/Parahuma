@@ -9,7 +9,7 @@ export const PERSONA_LORE = {
     name: 'SNIP',
     dept: 'Wardrobe',
     theme: 'CHARGED BLADES',
-    how: 'Hold [K:LMB] to charge. A full charge cuts twice, breaks guards and turns shots back.',
+    how: 'Hold [K:LMB] to charge. A full charge cuts twice, breaks guards and turns violet shots back.',
     bio: 'Forty years in Wardrobe. Never once took a bow.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
@@ -20,7 +20,7 @@ export const PERSONA_LORE = {
     qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
-    lmbDesc: 'Hold to charge: a full charge cuts twice and turns red and violet bullets.',
+    lmbDesc: 'Hold to charge: a full charge cuts twice and turns violet bullets.',
     rmbQName: '[1:SNIP] [K:RMB] Thrown Shears',
     rmbQDiagram: 'impale',
     rmbQDesc: 'Fly to your cursor and boomerang back. Punch or shoot them.'
@@ -64,7 +64,7 @@ export const PERSONA_LORE = {
     qDesc: 'Leaps to your cursor and slams a seismic crack that launches props and vents Heat.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
-    lmbDesc: 'Punches bullets, Shears, Pins and mines.',
+    lmbDesc: 'Punches your own bullets, Shears, Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush',
     rmbQDiagram: 'boom',
     rmbQDesc: 'Clap sweeps foes into a Clash.'
@@ -109,8 +109,8 @@ export const COMBO_CODEX = {
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
     how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
-    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
-    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    effect: 'Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    spiel: 'Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -147,9 +147,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig'],
     formula: 'BULLET ▶ [1:SNIP] [K:LMB]',
     diagram: 'slice',
-    how: 'Slash hovering [2:RIG] slugs with [1:SNIP] [K:LMB], or enemy bullets with a full charge.',
-    effect: 'Reverses enemy fire and splits shots into a bleeding fan.',
-    spiel: 'Reverses enemy fire and splits shots into a bleeding fan.',
+    how: 'Slash hovering [2:RIG] slugs with [1:SNIP] [K:LMB], or violet shots with a full charge.',
+    effect: 'Splits shots into a bleeding fan. Turns violet back.',
+    spiel: 'Splits shots into a bleeding fan. Turns violet back.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -187,8 +187,8 @@ export const COMBO_CODEX = {
     formula: '[1:SNIP] [K:RMB] ▶ SWAP TO [3:VON]',
     diagram: 'mantle',
     how: 'Stand near [1:SNIP] [K:RMB] Shears or Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
-    effect: 'Blocks enemy shots and explodes via Shatter on your next punch.',
-    spiel: 'Blocks enemy shots and explodes via Shatter on your next punch.',
+    effect: 'Blocks melee hits and explodes via Shatter on your next punch.',
+    spiel: 'Blocks melee hits and explodes via Shatter on your next punch.',
     accent: '#ff3d9a',
     relicIds: ['coat_check', 'lined_coat']
   },
@@ -265,8 +265,8 @@ export const COMBO_CODEX = {
     formula: '[1:SNIP] [K:Q] ▶ [1:SNIP] [K:E] ▶ [2:RIG] [K:RMB] ▶ [2:RIG] [K:Q] ▶ [3:VON] [K:Q] ▶ [3:VON] [K:RMB]',
     diagram: 'house_wins',
     how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'The biggest hit in the game, and it clears the bullets.',
-    spiel: 'The biggest hit in the game, and it clears the bullets.',
+    effect: 'The biggest hit in the game.',
+    spiel: 'The biggest hit in the game.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -369,8 +369,8 @@ export const COMBO_CODEX = {
     formula: '[1:SNIP] [K:E] ▶ [2:RIG] [K:E]',
     diagram: 'hemline',
     how: 'Stitch with [1:SNIP] [K:E], then bet with [2:RIG] [K:E] before the snap-back.',
-    effect: 'Enemy bullets on the stitch line join your bet.',
-    spiel: 'Enemy bullets on the stitch line join your bet.',
+    effect: 'Four chips along the stitch line join your bet.',
+    spiel: 'Four chips along the stitch line join your bet.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -382,8 +382,8 @@ export const COMBO_CODEX = {
     formula: '[2:RIG] [K:Q] ▶ [1:SNIP] [K:Q] ▶ [1:SNIP] [K:E] ▶ [3:VON] [K:Q]',
     diagram: 'cats_cradle',
     how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'A huge blast at your cursor that wipes bullets.',
-    spiel: 'A huge blast at your cursor that wipes bullets.',
+    effect: 'A huge blast at your cursor.',
+    spiel: 'A huge blast at your cursor.',
     accent: '#ffffff',
     relicIds: []
   }
@@ -661,13 +661,13 @@ export function unlockCounterMilestone(prog) {
     kind: 'unlock',
     compact: true,
     title: 'NEW SKILL — PARRY',
-    sub: 'Parry right before impact to reflect shots and stun attackers.',
+    sub: 'Parry right before impact to stun attackers and reflect violet shots.',
     items: [
       {
         name: 'Parry [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
+        desc: '360° parry on all personas! Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
       }
     ],
     nextStep: 'scene_1_2'

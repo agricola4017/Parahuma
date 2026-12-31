@@ -26,8 +26,8 @@ export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]];
 const PW_GUARD_SHELVES = [[118, 130], [282, 130]];
 
 const PW_CYCLE = [
-  ['blank', 'redacted', 'strokes', 'talkback', 'fire', 'fourthwall', 'cover', 'margins'],
-  ['fire', 'talkback', 'blank', 'fourthwall', 'margins', 'redacted', 'strokes', 'cover']
+  ['blank', 'redacted', 'strokes', 'fire', 'fourthwall', 'cover', 'margins'],
+  ['fire', 'blank', 'fourthwall', 'margins', 'redacted', 'strokes', 'cover']
 ];
 const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING.', 'NOT ONE MORE LINE!'];
 const RED = '#e8432e';
@@ -387,13 +387,6 @@ function pwBegin(boss, sim, name) {
     boss.spin = pwAim(boss, sim) + Math.PI / 3; // never start on top of the player
     boss.spellTitle = 'FIRE WALLS';
     pwTeach(boss, sim, 'fire', 'FIRE WALLS', 'STAY BETWEEN THE WALLS. MIND THE BOMBS', '#ff9d2e');
-  } else if (name === 'talkback') {
-    // solid red walls in pairs: VON punches them back, or SNIP cuts them with a charged slash
-    boss.sub = two ? 5 : 4;
-    boss.half = false;
-    boss.subTimer = 1.6;
-    boss.spellTitle = 'TALK BACK - VON / SNIP';
-    pwBanner(sim, 'TALK BACK', 'VON HAYMAKER [3] OR SNIP CHARGED CUT [1]', '#dfa43a', 1.8);
   } else if (name === 'fourthwall') {
     // they close the fourth wall: only RIG's shots reach them
     boss.stateTimer = two ? 8 : 7;
@@ -495,14 +488,6 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.volleyWait = 0;
     // a slow white ring drifts out between bursts
     if (boss.sub % 2) pwRingShots(sim, boss, 24, boss.sub * 0.2, 42, pwGap(12, 4));
-  } else if (boss.state === 'talkback') {
-    if (boss.subTimer > 0) return;
-    if (boss.sub <= 0) { pwRest(boss, 1.4); return; }
-    boss.spin += 0.04;
-    pwRingShots(sim, boss, 72, boss.spin, two ? 110 : 98, () => 'red');
-    boss.half = !boss.half;
-    boss.subTimer = boss.half ? 0.34 : (two ? 0.95 : 1.1);
-    if (!boss.half) boss.sub--;
   } else if (boss.state === 'fourthwall') {
     if ((boss.stateTimer -= dt) <= 0) { boss.antiMelee = false; pwRest(boss, 1.2); return; }
     // slow turning arms and a loose ring keep the fight at arm's length
@@ -591,7 +576,7 @@ export function updatePlaywright(boss, sim, dt) {
   if (boss.state === 'intro') {
     if (!boss.seen.intro) {
       boss.seen.intro = true;
-      pwBanner(sim, 'THE PLAYWRIGHT', 'LEFT CLICK BREAKS WHITE. PARRY VIOLET. HAYMAKER OR CHARGE TURNS RED. NEVER HIT ORANGE', '#c77dff', 3);
+      pwBanner(sim, 'THE PLAYWRIGHT', 'LEFT CLICK BREAKS WHITE. PARRY OR CHARGE VIOLET. DODGE RED. NEVER HIT ORANGE', '#c77dff', 3);
     }
     if ((boss.stateTimer -= dt) <= 0) pwRest(boss, 0.2);
     return;

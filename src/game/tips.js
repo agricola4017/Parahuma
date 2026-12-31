@@ -27,8 +27,7 @@ const FOES = {
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
     ['Violet orbs: step around, [K:Shift] parry, or a full-charge [1:SNIP] cut.'],
     ['Hold [1:SNIP] [K:LMB] to full charge, then cut the tickets back.', 'snip'],
-    ['Third punch ([3:VON] [K:LMB]) sends a ticket back as a rail shot.', 'von'],
-    ['[K:Shift] reflects red tickets near you.', 'parry'],
+    ['Red tickets can only be dodged.'],
     ['Close the distance: it backs away but gets stuck on walls.']
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
@@ -70,10 +69,10 @@ const FOES = {
   ] },
   playwright: { name: 'THE PLAYWRIGHT', why: 'Left click breaks white, violet parries, orange blows up if you hit it. Keep swapping.', tips: [
     ['White shots break to a left click, and nothing else. When there is no gap, click through one.'],
-    ['Orange blows up if you punch, cut or parry it. RIG can shoot past it safely.'],
+    ['Orange blows up if you cut or parry it. RIG can shoot past it safely.'],
     ['Solid violet: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
     ['Fire walls: move with them, and step out of the bomb circles.'],
-    ['Red walls: the [3:VON] haymaker sends them back, or [1:SNIP] charged cut. Green shield: only [2:RIG] hurts them.'],
+    ['Red walls can only be dodged. Green shield: only [2:RIG] hurts them.'],
     ['They learn whoever keeps hitting. Swap [K:F] to get full damage back.'],
     ['Shelves stop shots. Stand behind one when the red line points at you.'],
     ['When the shield is up, stop attacking. Walk round with the violet arms.'],
@@ -81,9 +80,8 @@ const FOES = {
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
     ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],
-    ['[K:Shift] reflects bullets around you. A violet one leaves it cooling for longer.', 'parry'],
-    ['A full-charge [1:SNIP] [K:LMB] cuts bullets back, violet too.', 'snip'],
-    ['[3:VON] haymaker (third punch) sends bullets back.', 'von'],
+    ['Red can only be dodged. [K:Shift] reflects violet, then cools down longer.', 'parry'],
+    ['A full-charge [1:SNIP] [K:LMB] turns violet shots back.', 'snip'],
     ['Hold [K:Space] dashes for the walls, not for moving around.']
   ] },
   hazard: { name: 'STAGE HAZARD', why: 'The room itself is hitting you.', tips: [
@@ -103,11 +101,9 @@ const MOVES = {
   curtain: { name: 'CURTAIN CALL', tips: [['Circle with the spiral and take the gaps.'], ['[K:Shift] the gleaming orb to end it at once.', 'parry']] },
   half: { name: 'HOUSE LIGHTS', tips: [['Half the stage burns. Cross to the other half as soon as it turns red.']] },
   return: { name: 'RETURN TO SENDER', tips: [
-    ['Send her red shots back with the [3:VON] haymaker (third punch).', 'von'],
-    ['Shoot her red shots with [2:RIG] [K:LMB] to turn them.', 'rig'],
     ['Cut them back with a full-charge [1:SNIP] swing.', 'snip'],
     ['[K:Shift] reflects the ones around you.', 'parry']] },
-  review: { name: 'THE REVIEW', tips: [['Three volleys. Step out of the red fan, or far enough back to slip between shots.'], ['[K:Shift] reflects them and tears a page.', 'parry']] },
+  review: { name: 'THE REVIEW', tips: [['Three volleys. Step out of the red fan, or far enough back to slip between shots.'], ['Red can only be dodged.']] },
   monologue: { name: 'THE MONOLOGUE', tips: [['Put a pillar between you before the beam fires.']] },
   swat: { name: 'THE SWAT', tips: [['Back out of the circle before it fills.']] },
   lunge: { name: 'THE CHARGE', tips: [['Step sideways off the lane. Make him hit a wall and he crashes.']] },
@@ -120,7 +116,6 @@ const MOVES = {
   cover: { name: 'BETWEEN THE SHELVES', tips: [['Stand behind a shelf when the red line points at you.']] },
   redacted: { name: 'VIOLET STORM', tips: [['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'snip'], ['[K:Shift] and [K:Space] buy one wave each.']] },
   fire: { name: 'FIRE WALLS', tips: [['Move with the walls, staying between two of them, and step out of the bomb circles.']] },
-  talkback: { name: 'TALK BACK', tips: [['Time the [3:VON] haymaker (third punch) to send the red wall back.', 'von'], ['Cut the red wall with a full-charge [1:SNIP] swing.', 'snip']] },
   fourthwall: { name: 'THE FOURTH WALL', tips: [['Only [2:RIG] can hurt them now. Stay far out and circle with the arms.', 'rig']] },
   margins: { name: 'THE MARGINS', tips: [['Keep off the edges and slip between the shots that peel inward. Never hit orange.']] },
   guard: { name: 'HOLD YOUR FIRE', tips: [['Stop attacking. Walk round with the violet arms, or sit behind a shelf.']] },

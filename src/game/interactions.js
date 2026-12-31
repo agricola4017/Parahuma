@@ -40,7 +40,7 @@ export class InteractionSystem {
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
       if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || (s.team === 'p' && s.born === 'e')) continue;
-      if (s.team === 'e' && (s.soft || !turns)) continue; // jabs turn nothing; white is only for left clicks
+      if (s.team === 'e') continue; // fists never turn or break an enemy shot (white breaks elsewhere)
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
@@ -214,8 +214,8 @@ export class InteractionSystem {
         if (paper && circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 6, halfSpread + 0.15)) { removeIds.add(s.id); this.j.spark(s.x, s.y, '#fff6e5', 4, 40, 0.18); }
         continue;
       }
-      // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
-      if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
+      // of theirs, only violet can be turned, and only by a charged swing. Red is only ever dodged
+      if (s.team === 'e' ? !(enemyShots && violet && s.heavy) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
       // A fresh homing shot can't be cut: the blade only knocks it away, and the sim loops it back.
       if (s.motion === 'homing' && !s.bounced && s.team === 'e') { s.team = 'p'; this.sfx.slice(); continue; }
@@ -262,7 +262,8 @@ export class InteractionSystem {
   }
 
   // Hovering blade needle touches a slug
-  sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null) {
+  sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null, violet = false) {
+    if (slug.team === 'e' && !(violet && slug.heavy)) return false; // red and white are never cut here
     if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH || (slug.team === 'p' && slug.born === 'e')) return false;
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const isSuper = slug.boosted || slug.sliced >= 1;
@@ -346,35 +347,8 @@ export class InteractionSystem {
     }
     if (over && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
 
-    // Refund Window bridge relic: overcharged blasts convert up to 3 enemy bullets into hovering slugs
-    if (over && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window') && slugs) {
-      let converted = 0;
-      for (let i = 0; i < slugs.length && converted < 3; i++) {
-        const s = slugs[i];
-        if (s.life <= 0 || s.team !== 'e' || s.isSoloist || s.heavy) continue;
-        if (distBetween(trap.x, trap.y, s.x, s.y) > 52) continue;
-        s.team = 'p';
-        s.hanging = true;
-        s.hangPhase = 'hover';
-        s.hangTimer = 2.0;
-        s.life = 3.4;
-        s.maxLife = 3.4;
-        s.vx = 0;
-        s.vy = 0;
-        s.col = '#5ee0a8';
-        s.dmg = 6;
-        s.comped = true;
-        s.fromBridge = true;
-        s.isCurtain = false;
-        if (s.hitIds) s.hitIds.clear();
-        this.j.spark(s.x, s.y, '#ffcb47', 4, 42, 0.2);
-        converted++;
-      }
-      if (converted > 0) {
-        relics.bridgeCd = 1.5;
-        this.j.floatText(trap.x, trap.y - 20, 'REFUND!', '#ffcb47', 0.62, { kind: 'word' });
-      }
-    }
+    // Refund Window bridge relic: a big blast reloads RIG at once
+    if (over && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window')) relics.refundAmmo = true;
 
     // Scatter Charge relic: a big blast leaves bullets hanging, ready to punch
     const scLv = getRelicLevel(relics, 'scatter_charge');

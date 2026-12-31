@@ -1,5 +1,5 @@
-// RIG's FULL DECK: cards orbit the gambler, turn every bullet that touches them, and deal themselves at the cursor.
-// Every bullet caught raises the pot; when the deck closes (or R again) the whole hand is thrown, bigger for a bigger pot.
+// RIG's FULL DECK: cards orbit the gambler and deal themselves at the cursor.
+// Every third card that lands raises the pot; when the deck closes (or R again) the whole hand is thrown, bigger for a bigger pot.
 import { angleBetween, distBetween } from '../engine/math.js';
 import { makeSlug } from './entities.js';
 
@@ -9,7 +9,6 @@ export const DECK_CARDS = 12;
 const DEAL_EVERY = 0.11;
 const CARD_SPEED = 300;
 const CARD_DMG = 6;
-const TURNED_DMG = 8;
 const CARD_COL = '#f2e5c6';
 export const HANDS = [
   { pot: 10, name: 'ROYAL FLUSH!', mult: 2.4 },
@@ -25,6 +24,7 @@ export function startDeck(sim, bonus) {
   p.deckDeal = 0;
   p.deckBonus = bonus;
   p.deckPot = 0;
+  p.deckHits = 0;
 }
 
 // where the cards are headed: the cursor, or far along the aim on touch
@@ -60,31 +60,22 @@ export function showdown(sim) {
   sim.sfx.slam();
 }
 
+// a dealt card found a target
+export function cardLanded(sim) {
+  const p = sim.player;
+  if (!(p.deck > 0) || ++p.deckHits % 3) return;
+  const before = handFor(p.deckPot);
+  p.deckPot++;
+  const now = handFor(p.deckPot);
+  if (now !== before) sim.j.floatText(p.x, p.y - 30, now.name, '#ffcb47', 0.7, { kind: 'word' });
+}
+
 export function updateDeck(sim, dt) {
   const p = sim.player;
   if (!(p.deck > 0)) return;
   if (sim.getActivePersona().id !== 'rig') { showdown(sim); return; }
   p.deck -= dt;
   const [mx, my] = mark(sim, p);
-
-  for (let i = sim.slugs.length - 1; i >= 0; i--) {
-    const s = sim.slugs[i];
-    if (s.team !== 'e' || s.isSoloist || s.soft || s.warp > 0) continue;
-    if (distBetween(p.x, p.y, s.x, s.y) > DECK_RADIUS + s.r + 3) continue;
-    sim.j.spark(s.x, s.y, CARD_COL, 5, 60, 0.2);
-    sim.sfx.card();
-    const before = handFor(p.deckPot);
-    p.deckPot++;
-    const now = handFor(p.deckPot);
-    if (now !== before) sim.j.floatText(p.x, p.y - 30, now.name, '#ffcb47', 0.7, { kind: 'word' });
-    if (s.bomb) { sim.slugs.splice(i, 1); continue; } // shuffled away before it can go off
-    const a = angleBetween(s.x, s.y, mx, my);
-    s.team = 'p';
-    s.vx = Math.cos(a) * CARD_SPEED; s.vy = Math.sin(a) * CARD_SPEED;
-    s.dmg = TURNED_DMG; s.col = CARD_COL; s.life = 1.6; s.heavy = false; s.motion = null; s.warp = 0;
-    s.hanging = false; s.hangPhase = 'none'; s.isCurtain = false; s.card = true; s.ult = true;
-    s.hitIds.clear();
-  }
 
   p.deckDeal -= dt;
   if (p.deckDeal <= 0) {

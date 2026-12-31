@@ -85,7 +85,7 @@ function start(sim, boss) {
     rule.time = SEND_TIME[boss.phase - 1];
     rule.shotT = SEND_WARN;
     rule.volley = 0;
-    banner(sim, 'RETURN TO SENDER!', `SEND ${rule.need} SHOTS BACK OR PAY`, '#ff6cb4', 2.2);
+    banner(sim, 'RETURN TO SENDER!', `PARRY OR SNIP-CUT ${rule.need} SHOTS BACK`, '#ff6cb4', 2.2);
   }
   sim.j.addRing(boss.x, boss.y, 46, '#ff6cb4', 0.5);
   sim.sfx.curtainRise();
@@ -183,15 +183,13 @@ function sendVolley(sim, rule) {
   const boss = rule.boss;
   const p = sim.player;
   const aim = angleBetween(boss.x, boss.y, p.x, p.y);
-  const violetAt = rule.volley % 2 ? (rule.phase === 2 ? [-1, 1] : [0]) : [];
   rule.volley++;
   for (let i = -1; i <= 1; i++) {
     const a = aim + i * 0.3;
-    const violet = violetAt.includes(i);
     const s = makeSlug({
       x: boss.x + Math.cos(a) * 14, y: boss.y + Math.sin(a) * 14,
       vx: Math.cos(a) * 82, vy: Math.sin(a) * 82,
-      r: 3.6, team: 'e', dmg: 1, col: violet ? '#a855f7' : '#e8432e', life: 5, heavy: violet
+      r: 3.6, team: 'e', dmg: 1, col: '#a855f7', life: 5, heavy: true
     });
     s.sender = true;
     sim.slugs.push(s);
@@ -205,17 +203,6 @@ function updateReturn(sim, rule, dt) {
   if (rule.shotT <= 0) {
     rule.shotT = SEND_EVERY[rule.phase - 1];
     sendVolley(sim, rule);
-  }
-  // RIG has no blade: shooting a red one turns it around
-  for (const s of sim.slugs) {
-    if (!s.sender || s.team !== 'e' || s.heavy) continue;
-    const hit = sim.slugs.find((q) => q.team === 'p' && !q.sender && !q.hanging && q.life > 0 && distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 3);
-    if (!hit || sim.getActivePersona().id !== 'rig') continue;
-    hit.life = 0;
-    s.team = 'p'; s.col = '#5ee0a8'; s.dmg = 10; s.life = 2;
-    s.hitIds.clear();
-    sim.j.spark(s.x, s.y, '#5ee0a8', 6, 50, 0.22);
-    sim.sfx.ricochet(2);
   }
   // anything sent back finds its sender
   for (const s of sim.slugs) {

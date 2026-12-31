@@ -35,7 +35,7 @@ import {
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
-import { showdown, startDeck, updateDeck } from './deck.js';
+import { cardLanded, showdown, startDeck, updateDeck } from './deck.js';
 import { castUlt, ultDamage } from './combos.js';
 import { noteCast, updateStrings } from './strings.js';
 import {
@@ -119,8 +119,9 @@ export const RIG_RELOAD = 1.2;
 export const RIG_ACTIVE_WIN = [0.42, 0.68];
 export const RIG_WALL_ACTIVE_WIN = [0.30, 0.78];
 // VON overheat: about 2s of held punching from cold fills it. Cooling starts after a short rest.
-// VON's fists hit harder the hotter they are: cold to nearly overheating. Frenzy counts as hot.
+// VON's fists hit harder as they warm, topping out early. Frenzy counts as hot.
 export const VON_RAMP = [0.65, 1.4];
+const VON_RAMP_HEAT = 0.25; // the share of the overheat bar that reaches full damage
 const HEAT_JAB = 0.045;
 const HEAT_HAYMAKER = 0.07;
 const HEAT_REST = 0.25;
@@ -128,7 +129,7 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.1, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
+const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.8, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
 const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
 const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
@@ -1208,8 +1209,8 @@ export class GameSimulation {
     return { mult: 1.0, stacks: 0, active: false };
   }
 
-  _applyForce(ox, oy, angle, radius, spread, dmgMult = 1, turns = true) {
-    const res = this.fx.applyForceArc(ox, oy, angle, radius, spread, this.slugs, this.traps, this.needles, dmgMult, turns);
+  _applyForce(ox, oy, angle, radius, spread, dmgMult = 1) {
+    const res = this.fx.applyForceArc(ox, oy, angle, radius, spread, this.slugs, this.traps, this.needles, dmgMult);
     if (res.boostedStaked && this.player.stakeState) {
       const aipLv = getRelicLevel(this.run.relics, 'all_in_punch');
       if (aipLv >= 1) this._payOutStake(angle, aipLv >= 2, true);
@@ -1227,12 +1228,16 @@ export class GameSimulation {
 
   // [flame, hot core] for VON's current heat: amber cold, orange warm, blue at full ramp
   vonFlame() {
-    const k = this.inFrenzy('von') ? 1 : this.player.heat;
-    return k >= 0.66 ? ['#3b8cff', '#aee6ff'] : k >= 0.35 ? ['#ff6a2a', '#ffcb47'] : ['#dfa43a', '#ffe3a0'];
+    const k = this.vonWarmth();
+    return k >= 0.99 ? ['#3b8cff', '#aee6ff'] : k >= 0.5 ? ['#ff6a2a', '#ffcb47'] : ['#dfa43a', '#ffe3a0'];
+  }
+
+  vonWarmth() {
+    return this.inFrenzy('von') ? 1 : clampVal(this.player.heat / VON_RAMP_HEAT, 0, 1);
   }
 
   vonRamp() {
-    const k = this.inFrenzy('von') ? 1 : clampVal(this.player.heat, 0, 1);
+    const k = this.vonWarmth();
     return VON_RAMP[0] + (VON_RAMP[1] - VON_RAMP[0]) * k;
   }
 
@@ -1430,7 +1435,7 @@ export class GameSimulation {
 
     let crackBoostedStaked = false;
     for (const s of this.slugs) {
-      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy) continue;
+      if (s.team === 'e' || s.isShrapnel || s.boosted || s.isSoloist || s.heavy) continue;
       if (simPointToSegDist(s.x, s.y, p.x, p.y, x1, y1) <= s.r + halfW) {
         if (s.staked) crackBoostedStaked = true;
         this.fx.hyperBoostSlug(s, dl.aim, dl.mult, true);
@@ -1932,6 +1937,8 @@ export class GameSimulation {
   tryTriggerCounter(sourceX, sourceY, attackerEnemy = null, projectile = null) {
     const p = this.player;
     if (p.ctrActive <= 0) return false;
+    // of their shots, a parry answers violet (and the gold orb, and sets off orange). Red and white it cannot touch
+    if (projectile && !(projectile.heavy || projectile.isSoloist || projectile.bomb)) return false;
     if (attackerEnemy && attackerEnemy.kind === 'brute') {
       p.ctrActive = 0;
       this.j.floatText(p.x, p.y - 26, "CAN'T PARRY!", '#c77dff', 0.7, { kind: 'word' });
@@ -1960,7 +1967,7 @@ export class GameSimulation {
     let reflectedCount = 0;
     let turnedViolet = false;
     const reflectSlug = (s, aimX, aimY) => {
-      if (!s || s.soft || reflectedIds.has(s.id)) return; // white is for left clicks only
+      if (!s || !(s.heavy || s.isSoloist || s.bomb) || reflectedIds.has(s.id)) return; // never red or white
       reflectedIds.add(s.id);
       const ang = (aimX != null && aimY != null)
         ? angleBetween(p.x, p.y, aimX, aimY)
@@ -1971,7 +1978,7 @@ export class GameSimulation {
       s.vy = Math.sin(ang) * speed;
       s.dmg = 14; s.col = '#5ee0a8'; s.life = 2.0;
       s.hanging = false; s.hangPhase = 'none'; s.countered = true; s.isCurtain = false;
-      if (s.heavy) turnedViolet = true;
+      if (s.heavy && !s.sender) turnedViolet = true; // her own shots don't lock the parry
       s.heavy = false; // it is yours now, and looks it
       s.hitIds.clear();
       reflectedCount++;
@@ -2057,7 +2064,7 @@ export class GameSimulation {
     if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    if (((projectile && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
+    if (!projectile && attackerEnemy && this.getActivePersona().id === 'von') { // worn pins stop blows, never shots
       const lcLv = getRelicLevel(this.run.relics, 'lined_coat');
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
@@ -2846,12 +2853,12 @@ export class GameSimulation {
             const drawCutSlugs = [];
             for (let si = this.slugs.length - 1; si >= 0; si--) {
               const sl = this.slugs[si];
-              if (sl.team !== 'e' || sl.isShrapnel || sl.isSoloist) continue; // a full-charge cut: violet too
+              if (sl.team !== 'e' || !sl.heavy || sl.isShrapnel || sl.isSoloist) continue; // a full-charge cut turns violet only
               if (simPointToSegDist(sl.x, sl.y, p.dashFromX, p.dashFromY, p.x, p.y) > sl.r + 14) continue;
               if (sl.motion === 'homing' && !sl.bounced) {
                 sl.team = 'p';
                 this.sfx.slice();
-              } else if (this.fx.sliceSingleSlug(sl, cutAng, drawCutSlugs, this.run.relics)) {
+              } else if (this.fx.sliceSingleSlug(sl, cutAng, drawCutSlugs, this.run.relics, true)) {
                 this.slugs.splice(si, 1);
               }
             }
@@ -3037,7 +3044,7 @@ export class GameSimulation {
         this.j.floatText(p.x, p.y - 24, 'OVERHEAT!', '#e8432e', 0.9, { kind: 'word' });
         this.sfx.playNoise(0.35, 3200, 0.14);
       }
-      this._applyForce(p.x, p.y, aim, rad + 4, spread, (haymaker ? 1.15 : 1) * wk.mult, haymaker);
+      this._applyForce(p.x, p.y, aim, rad + 4, spread, (haymaker ? 1.15 : 1) * wk.mult);
       this._triggerForceToys(p.x, p.y, aim, rad + 4, spread);
       this._checkForceCrackDice(p.x, p.y, aim, rad + 4, spread);
       this._setDiceInArc(p.x, p.y, aim, rad + 4, spread);
@@ -3056,7 +3063,7 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const epLv = getRelicLevel(this.run.relics, 'extra_pins');
-      const count = 1 + (epLv >= 1 ? 1 : 0) + (sw ? 1 : 0) + (wk.active ? 1 : 0);
+      const count = 3 + (epLv >= 1 ? 2 : 0) + (sw ? 1 : 0) + (wk.active ? 1 : 0);
       this._throwShears(aim, count, Math.round((SHEARS.damage + bonus + (epLv >= 2 ? 4 : 0)) * wk.mult), epLv >= 2 ? 2 : 0);
       this.sfx.slice();
     } else if (per.id === 'rig') {
@@ -4053,41 +4060,25 @@ export class GameSimulation {
       if (Math.abs(moveVec.x) > 0.1) p.flip = moveVec.x < 0;
     }
 
-    // Footwork: Quick Change (steal enemy bullet during Shift-Step or Lv.2 Dash; excludes Soloist!)
+    // Footwork: Quick Change (a swap, and at Lv.2 a dash, leaves a floating chip)
     const qcLv = getRelicLevel(this.run.relics, 'quick_change');
     if (qcLv >= 1) {
       const inShift = p.shiftTransTimer > 0.14 && !p.quickChangeUsed;
-      const inDash = qcLv >= 2 && p.dashTimer > 0;
-      if (inShift || inDash) {
-        let stolenLive = 0;
-        for (const s of this.slugs) if (s.stolen) stolenLive++;
-        const cap = qcLv >= 2 ? 2 : 1;
-        for (const s of this.slugs) {
-          if (s.team !== 'e' || s.isSoloist || s.heavy || s.bomb) continue;
-          if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + QUICK_CHANGE_REACH) {
-            if (inShift || stolenLive < cap) {
-              s.team = 'p';
-              s.born = 'p'; // stolen into a chip, not reflected: it's yours to use
-              s.hanging = true;
-              s.hangPhase = 'hover';
-              s.hangTimer = 2.0;
-              s.life = 3.2;
-              s.vx = 0; s.vy = 0;
-              s.col = '#5ee0a8';
-              s.dmg = 6;
-              s.comped = true;
-              s.stolen = true;
-              s.isCurtain = false;
-              p.quickChangeUsed = true;
-              stolenLive++;
-              this.j.spark(s.x, s.y, '#5ee0a8', 6, 48, 0.22);
-              this.j.floatText(s.x, s.y - 12, 'STOLEN!', '#5ee0a8', 0.48, { kind: 'word' });
-              this.sfx.card();
-              if (!inDash || stolenLive >= cap) break;
-            }
-          }
-        }
+      const inDash = qcLv >= 2 && p.dashTimer > 0 && !p.quickChangeDashed;
+      if (p.dashTimer <= 0) p.quickChangeDashed = false;
+      if ((inShift || inDash) && this.slugs.filter((s) => s.stolen).length < (qcLv >= 2 ? 2 : 1)) {
+        if (inShift) p.quickChangeUsed = true; else p.quickChangeDashed = true;
+        const chip = makeSlug({ x: p.x, y: p.y, vx: 0, vy: 0, team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.2, comped: true });
+        Object.assign(chip, { hangPhase: 'hover', hangTimer: 2.0, stolen: true });
+        this.slugs.push(chip);
+        this.j.spark(chip.x, chip.y, '#5ee0a8', 6, 48, 0.22);
+        this.sfx.card();
       }
+    }
+    if (this.run.relics.refundAmmo) {
+      this.run.relics.refundAmmo = false;
+      p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false;
+      this.j.floatText(p.x, p.y - 28, 'REFUND!', '#ffcb47', 0.62, { kind: 'word' });
     }
 
     let nextAnim = 'idle';
@@ -4358,26 +4349,6 @@ export class GameSimulation {
             const pt = pushPointOutOfBlocks(die.x + (c.x - die.x) * 0.6, die.y + (c.y - die.y) * 0.6, die.r, ARENA.bounds, ARENA.pillars);
             die.x = pt.x; die.y = pt.y;
           }
-        }
-        // Bullet Clap: crush up to 3 red enemy bullets; first becomes 1 comped hovering slug
-        let crushed = 0;
-        for (let si = this.slugs.length - 1; si >= 0 && crushed < 3; si--) {
-          const s = this.slugs[si];
-          if (s.team !== 'e' || s.heavy || s.isSoloist || s.bomb || s.soft) continue;
-          if (distBetween(c.x, c.y, s.x, s.y) > c.rad + s.r) continue;
-          this.slugs.splice(si, 1);
-          crushed++;
-        }
-        if (crushed > 0) {
-          const pt = pushPointOutOfBlocks(c.x, c.y, 6, ARENA.bounds, ARENA.pillars);
-          const conv = makeSlug({
-            x: pt.x, y: pt.y, vx: 0, vy: 0,
-            team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: true
-          });
-          conv.hangPhase = 'hover'; conv.hangTimer = 1.9;
-          for (const ce of caught) conv.hitIds.add(ce.id);
-          this.slugs.push(conv);
-          this.j.floatText(c.x, c.y - 14, 'CLAPPED!', '#5ee0a8', 0.66, { kind: 'word' });
         }
       } else if (c.snapped && c.timer <= 0) {
         this.claps.splice(i, 1);
@@ -4742,6 +4713,7 @@ export class GameSimulation {
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05,
                 returnId: proj.sender ? proj.id : proj.returnId
               });
+              if (proj.card) cardLanded(this);
               proj.pierce--;
               if (proj.pierce <= 0) return { stop: true, hitEntity: true };
             }

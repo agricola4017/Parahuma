@@ -250,7 +250,7 @@ export function makeSlug(opts) {
     vx: opts.vx,
     vy: opts.vy,
     r: opts.r ?? (opts.heavy ? 4.5 : 3.5),
-    heavy: !!opts.heavy, // violet: no slash, punch or steal; dodge it or Shift-parry it
+    heavy: !!opts.heavy, // violet: only a SNIP charged cut or a parry sends it back. Red is only ever dodged
     team: opts.team || 'p',
     born: opts.born || opts.team || 'p', // 'e' on a player shot means it was reflected: it hurts, but nothing combos off it
     dmg: opts.dmg ?? 6,

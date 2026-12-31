@@ -8,7 +8,7 @@ export const LESSONS = [
     id: 'snip', title: 'SNIP', persona: 0,
     steps: [
       { want: 'atk:snip', times: 3, text: 'Snip is your blade. Slash a dummy with [K:LMB] three times.' },
-      { want: 'charged:snip', text: 'Hold [K:LMB] until it flashes, then let go. A full charge cuts twice, breaks guards and turns enemy bullets.' },
+      { want: 'charged:snip', text: 'Hold [K:LMB] until it flashes, then let go. A full charge cuts twice, breaks guards and turns violet shots back.' },
       { want: 'rmb:snip', text: 'Throw your Shears with [K:RMB]. They come back, and partners can use them.' },
       { want: 'dash:snip', text: 'Dash with [K:Space]. Snip cuts whatever they dash through.' }
     ]
