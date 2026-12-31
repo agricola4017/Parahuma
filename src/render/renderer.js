@@ -3,7 +3,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -2852,7 +2852,7 @@ export class GameRenderer {
     rndHudText(ctx, 'DASH [SPC]', RND_HUD_W - 170, 31, PAL.parchmentHi, 10, 'left', null);
     const dashFull = p.dashCharges > 0;
     pxRect(ctx, RND_HUD_W - 58, 31, 45, 10, PAL.ink);
-    pxRect(ctx, RND_HUD_W - 57, 32, dashFull ? 43 : Math.round(43 * Math.min(1, p.dashRecharge / 1.1)), 8, dashFull ? PAL.mint : '#6e5c70');
+    pxRect(ctx, RND_HUD_W - 57, 32, dashFull ? 43 : Math.round(43 * Math.min(1, p.dashRecharge / DASH_COOLDOWN)), 8, dashFull ? PAL.mint : '#6e5c70');
     if (dashFull) pxRect(ctx, RND_HUD_W - 57, 32, 43, 2, '#d9fff0');
 
     // Status tags underneath top-right box (Momentum / Mantle / Prisms / Scene Steal)
@@ -2977,6 +2977,23 @@ export class GameRenderer {
       const tw = rndKeyCapWidth(ctx, num, labels[i]) + 6 + rndHudTextWidth(ctx, txt, 10);
       const tx = Math.round(sx + (sw - tw) / 2);
       const cw = rndKeyCap(ctx, tx, sy + 4, num, labels[i], ready ? per.accent : '#8d7f93');
+      rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
+    }
+
+    // DASH, at the left end of the strip: same wipe and countdown as a spell
+    {
+      const sx = RND_HUD_W / 2 - 234 - 92; const sy = RND_HUD_H - 31; const sw = 88; const sh = 25;
+      const ready = p.dashCharges > 0;
+      const left = ready ? 0 : Math.max(0, DASH_COOLDOWN - p.dashRecharge);
+      pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
+      if (!ready) {
+        const wipeH = Math.max(2, Math.round((sh - 2) * Math.min(1, left / DASH_COOLDOWN)));
+        pxRect(ctx, sx + 1, sy + sh - 1 - wipeH, sw - 2, wipeH, 'rgba(6,4,10,0.8)');
+      }
+      pxStrokeRect(ctx, sx, sy, sw, sh, ready ? PAL.mint : PAL.wallTrim);
+      const txt = ready ? 'DASH' : `${left.toFixed(1)}s`;
+      const tx = Math.round(sx + (sw - rndKeyCapWidth(ctx, '', 'SPC') - 6 - rndHudTextWidth(ctx, txt, 10)) / 2);
+      const cw = rndKeyCap(ctx, tx, sy + 4, '', 'SPC', ready ? PAL.mint : '#8d7f93');
       rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
 
