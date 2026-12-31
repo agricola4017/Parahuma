@@ -6,9 +6,13 @@ function getItem(key, oldKey) {
   return localStorage.getItem(key) ?? localStorage.getItem(oldKey);
 }
 
+// runs filed when acts had four scenes each, moved onto today's fifteen
+const OLD_STAGES = { 4: 6, 5: 7, 6: 8, 7: 9, 8: 12, 9: 15 };
+
 export function loadRecord() {
   try {
     const saved = JSON.parse(getItem(KEY, OLD_KEY));
+    if (saved?.best && !saved.best.of15) saved.best = { ...saved.best, stage: OLD_STAGES[saved.best.stage] || saved.best.stage, of15: true };
     return { runs: saved?.runs || 0, wins: saved?.wins || 0, cast: saved?.cast || {}, best: saved?.best || null };
   } catch (_err) {
     return { runs: 0, wins: 0, cast: {}, best: null };
@@ -95,7 +99,7 @@ export function fileRun(times, summary) {
   }
   const previous = record.best;
   const isBest = beats(summary, previous);
-  if (isBest) record.best = summary;
+  if (isBest) record.best = { ...summary, of15: true };
   save(record);
   return { run: summary, previous, isBest };
 }

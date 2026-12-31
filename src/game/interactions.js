@@ -292,18 +292,20 @@ export class InteractionSystem {
   }
 
   detonateTrap(trap, enemies, allTraps, onDamageEnemy, onPayoff = null, relics = null, slugs = null) {
+    // until BOOM is learned a punched mine is just an ordinary blast
+    const over = trap.overcharged && (!this.can || this.can('boom'));
     const sdLv = getRelicLevel(relics, 'stacked_deck');
-    const dmg = (trap.overcharged ? 18 : 9) + (sdLv >= 2 ? 4 : 0);
-    const radius = (trap.overcharged ? TRAP_BLAST_RADIUS : 26) + (sdLv >= 1 ? 10 : 0);
-    const kb = trap.overcharged ? 195 : 110;
-    const col = trap.overcharged ? '#ffcb47' : '#e8432e';
+    const dmg = (over ? 18 : 9) + (sdLv >= 2 ? 4 : 0);
+    const radius = (over ? TRAP_BLAST_RADIUS : 26) + (sdLv >= 1 ? 10 : 0);
+    const kb = over ? 195 : 110;
+    const col = over ? '#ffcb47' : '#e8432e';
 
     this.j.addRing(trap.x, trap.y, radius, col, 0.28);
-    this.j.addBurst('mineExplosion', trap.x, trap.y, trap.overcharged ? 0.38 : 0.3, trap.overcharged ? 1.15 : 0.85);
-    this.j.spark(trap.x, trap.y, col, trap.overcharged ? 16 : 9, trap.overcharged ? 105 : 65, 0.34);
+    this.j.addBurst('mineExplosion', trap.x, trap.y, over ? 0.38 : 0.3, over ? 1.15 : 0.85);
+    this.j.spark(trap.x, trap.y, col, over ? 16 : 9, over ? 105 : 65, 0.34);
     this.j.spark(trap.x, trap.y, '#f2e5c6', 6, 75, 0.24);
-    this.j.floatText(trap.x, trap.y - 12, trap.overcharged ? 'BOOM!' : '9', col, 0.72, { kind: trap.overcharged ? 'word' : 'num' });
-    this.j.bump(trap.overcharged ? 4.4 : 2.2, trap.overcharged ? 0.055 : 0.02);
+    this.j.floatText(trap.x, trap.y - 12, over ? 'BOOM!' : '9', col, 0.72, { kind: over ? 'word' : 'num' });
+    this.j.bump(over ? 4.4 : 2.2, over ? 0.055 : 0.02);
     this.sfx.mine();
 
     let hitAny = false;
@@ -315,22 +317,22 @@ export class InteractionSystem {
         const a = angleBetween(trap.x, trap.y, e.x, e.y);
         onDamageEnemy(e, dmg, Math.cos(a) * kb, Math.sin(a) * kb, {
           col,
-          crit: trap.overcharged,
-          thrown: trap.overcharged,
-          stun: trap.overcharged ? 0.45 : 0.2,
-          dmgClass: trap.overcharged ? 'payoff' : 'spell',
-          payoff: trap.overcharged ? 'boom' : null,
-          poise: trap.overcharged ? 20 : 0,
-          tearPage: trap.overcharged,
+          crit: over,
+          thrown: over,
+          stun: over ? 0.45 : 0.2,
+          dmgClass: over ? 'payoff' : 'spell',
+          payoff: over ? 'boom' : null,
+          poise: over ? 20 : 0,
+          tearPage: over,
           srcX: trap.x,
           srcY: trap.y
         });
       }
     }
-    if (trap.overcharged && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
+    if (over && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
 
     // Refund Window bridge relic: overcharged blasts convert up to 3 enemy bullets into hovering slugs
-    if (trap.overcharged && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window') && slugs) {
+    if (over && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window') && slugs) {
       let converted = 0;
       for (let i = 0; i < slugs.length && converted < 3; i++) {
         const s = slugs[i];
@@ -650,7 +652,7 @@ export class InteractionSystem {
       }
       if (!die.noMine) {
         const gold = makeTrap({ x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped });
-        gold.house = true; // HOUSE WINS: see combos.js
+        gold.house = !this.can || this.can('house_wins'); // HOUSE WINS: see combos.js
         traps.push(gold);
       }
       return true;

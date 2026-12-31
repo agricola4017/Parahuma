@@ -1,7 +1,7 @@
 // 3-Persona-Pair Levelled Relics ("House Rules") + Footwork Relics
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
-import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked, saveProgression } from './progression.js';
+import { COMBO_CODEX, DRAFT_COMBOS, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked, saveProgression } from './progression.js';
 
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
 export const DRAFT_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight'];
@@ -16,7 +16,8 @@ export const PAIR_META = {
   soloist: { label: 'SOLOIST', colors: ['#ffcb47', '#ff85c0'] },
   spotlight: { label: 'SPOTLIGHT', colors: ['#c77dff', '#7df9ff'] },
   footwork: { label: 'FOOTWORK', colors: ['#5ee0a8', '#f2e5c6'] },
-  bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] }
+  bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] },
+  trio: { label: 'ALL THREE', colors: ['#ffcb47', '#ffffff'] }
 };
 
 export const RELICS = {
@@ -29,8 +30,8 @@ export const RELICS = {
     icon: 'needle',
     diagram: 'loose_thread',
     triggerTag: 'CARVE UPGRADE',
-    unlocksCombo: 'carve',
-    requires: { personas: ['snip', 'von'] },
+    unlocksCombo: null,
+    requires: { personas: ['snip', 'von'], combos: ['carve'] },
     accent: '#ff3d9a',
     desc1: 'Carve also throws 3 Pins.',
     desc2: 'Carve throws 5 Pins.'
@@ -45,7 +46,7 @@ export const RELICS = {
     diagram: 'scatter_charge',
     triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'] },
+    requires: { personas: ['rig', 'von'], combos: ['boom'] },
     accent: '#5ee0a8',
     desc1: 'Big mine blasts leave 2 floating bullets.',
     desc2: 'They leave 4.'
@@ -60,7 +61,7 @@ export const RELICS = {
     diagram: 'double_take',
     triggerTag: 'RICOCHET',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'] },
+    requires: { personas: ['snip', 'rig', 'von'], combos: ['ricochet'] },
     accent: '#ffcb47',
     desc1: 'Ricochet leaves its Pin for a second go.',
     desc2: 'Ricochet fires 5 shots.'
@@ -73,8 +74,8 @@ export const RELICS = {
     name: 'Loose Thread',
     icon: 'needle',
     diagram: 'loose_thread',
-    triggerTag: 'CARVE UPGRADE',
-    unlocksCombo: 'carve',
+    triggerTag: 'PINS',
+    unlocksCombo: null,
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
     desc1: 'Foes slammed into walls drop a Pin.',
@@ -103,8 +104,8 @@ export const RELICS = {
     name: 'Return Stitch',
     icon: 'needle',
     diagram: 'return_stitch',
-    triggerTag: 'CARVE UPGRADE',
-    unlocksCombo: 'carve',
+    triggerTag: 'PINS',
+    unlocksCombo: null,
     requires: { personas: ['snip', 'von'], spells: ['snip.w'] },
     accent: '#ff3d9a',
     desc1: '[3:VON] Pin lances stick in walls.',
@@ -150,7 +151,7 @@ export const RELICS = {
     diagram: 'weighted_die',
     triggerTag: 'LOADED BLAST',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['loaded_blast'] },
     accent: '#5ee0a8',
     desc1: 'A Loaded Blast die hops to the nearest foe.',
     desc2: 'Its jackpot blasts much wider.'
@@ -165,7 +166,7 @@ export const RELICS = {
     diagram: 'high_roller',
     triggerTag: 'DICE',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['jackpot'] },
     accent: '#dfa43a',
     desc1: 'Punch a [2:RIG] die to launch it far.',
     desc2: 'Launched dice blast wider.'
@@ -195,7 +196,7 @@ export const RELICS = {
     diagram: 'ticker_tape',
     triggerTag: 'CONFETTI',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'] },
+    requires: { personas: ['snip', 'rig', 'von'], combos: ['confetti'] },
     accent: '#ff3d9a',
     desc1: 'Confetti throws 12 pieces, not 8.',
     desc2: 'Confetti also refills your Dash.'
@@ -225,7 +226,7 @@ export const RELICS = {
     diagram: 'powder_keg',
     triggerTag: 'SHRAPNEL BOMB',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig'] },
+    requires: { personas: ['snip', 'rig'], combos: ['shrapnel_bomb'] },
     accent: '#ff3d9a',
     desc1: 'Shrapnel Bomb leaves a fresh mine.',
     desc2: 'It throws 14 pieces, not 10.'
@@ -338,7 +339,7 @@ export const RELICS = {
     diagram: 'standing_room',
     triggerTag: 'HOUSE WINS',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['house_wins'] },
     accent: '#ffcb47',
     desc1: 'House Wins is wider and leaves 6 bullets.',
     desc2: ''
@@ -355,7 +356,7 @@ export const RELICS = {
     diagram: 'curtain_call',
     triggerTag: 'ULTIMATE',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'] },
+    requires: { personas: ['snip', 'rig', 'von'], anyCombo: ['ricochet', 'confetti'] },
     accent: '#ffcb47',
     desc1: 'Ricochet and Confetti keep [K:R] lit for 6s.',
     desc2: ''
@@ -372,7 +373,7 @@ export const RELICS = {
     diagram: 'refund_window',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: { personas: ['rig'] },
+    requires: { personas: ['rig'], combos: ['boom'] },
     accent: '#ffcb47',
     desc1: 'Big mine blasts turn 3 enemy bullets into yours.',
     desc2: ''
@@ -569,7 +570,7 @@ function RLC_shuffle(arr) {
   return out;
 }
 
-function RLC_isRelicAllowed(def, prog) {
+function RLC_isRelicAllowed(def, prog, state) {
   if (!def) return false;
   if (!prog || prog.fullKit) return true;
   const req = def.requires;
@@ -580,6 +581,9 @@ function RLC_isRelicAllowed(def, prog) {
       if (!isPersonaUnlocked(prog, req.personas[i])) return false;
     }
   }
+  const knows = (key) => getRelicLevel(state, `combo:${key}`) > 0;
+  if (req.combos && !req.combos.every(knows)) return false;
+  if (req.anyCombo && !req.anyCombo.some(knows)) return false;
   for (const spell of req.spells || []) {
     const [pid, slot] = spell.split('.');
     if (!isSlotUnlocked(prog, slot, pid)) return false;
@@ -637,6 +641,7 @@ export function getRelicLevel(state, relicId) {
 }
 
 export function applyRelicChoice(state, relicId, opts = {}) {
+  if (String(relicId).startsWith('combo:')) { state.levels[relicId] = 1; return true; } // combos take no slot
   const def = RELICS[relicId];
   if (!def) return false;
   const slotKey = def.slot || def.pair;
@@ -688,7 +693,7 @@ export function rollBridgeChoices(state, prog = null) {
   const others = [];
   for (let i = 0; i < BRIDGE_IDS.length; i++) {
     const id = BRIDGE_IDS[i];
-    if (!RLC_isRelicAllowed(RELICS[id], prog)) continue;
+    if (!RLC_isRelicAllowed(RELICS[id], prog, state)) continue;
     const sp = RELICS[id].sharedPersona;
     if ((counts[sp] || 0) >= 2) preferred.push(id);
     else others.push(id);
@@ -759,14 +764,39 @@ export function learnSpell(prog, cardId) {
   return true;
 }
 
-// While there are spells to learn, a draft is one new button against one stronger one.
+// A combo not yet learned this run, or null. With a full cast and no three-persona
+// combo yet (the ones that light R), it is one of those.
+export function rollComboCard(state, prog) {
+  if (!prog || prog.fullKit) return null;
+  const knows = (key) => getRelicLevel(state, `combo:${key}`) > 0;
+  let open = Object.keys(DRAFT_COMBOS).filter((key) => {
+    const need = DRAFT_COMBOS[key];
+    return !knows(key) && (!need.after || knows(need.after))
+      && COMBO_CODEX[key].personas.every((id) => isPersonaUnlocked(prog, id))
+      && (need.spells || []).every((spell) => { const [pid, slot] = spell.split('.'); return isSlotUnlocked(prog, slot, pid); });
+  });
+  if (!knows('ricochet') && !knows('confetti')) {
+    const trio = open.filter((key) => COMBO_CODEX[key].personas.length === 3);
+    if (trio.length) open = trio;
+  }
+  if (!open.length) return null;
+  const key = open[Math.floor(Math.random() * open.length)];
+  const entry = COMBO_CODEX[key];
+  const pair = entry.personas.length === 3 ? 'trio' : RELIC_PAIRS.find((p) => RLC_PAIR_PERSONAS[p].every((id) => entry.personas.includes(id)));
+  const id = `combo:${key}`;
+  const def = { id, name: entry.name, diagram: entry.diagram, accent: entry.accent, sign: `New combo: ${entry.name}`, triggerTag: 'NEW COMBO', desc1: entry.how };
+  return { id, pair, slot: 'combo', level: 1, isUpgrade: false, isCombo: true, unlocksCombo: key, def };
+}
+
+// One stronger relic, plus whatever new things there are to learn: a spell, a combo.
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const picks = rollRelicOnly(state, preferUpgrade, opts);
-  const spell = opts.noSpells ? null : rollSpellCard(opts.prog, opts.favour);
-  if (!spell) return picks;
+  if (opts.noSpells) return picks;
+  const fresh = [rollSpellCard(opts.prog, opts.favour), rollComboCard(state, opts.prog)].filter(Boolean);
+  if (!fresh.length) return picks;
   const real = picks.filter((c) => !c.isFallback);
   const keep = real.length ? real[Math.floor(Math.random() * real.length)] : picks[0];
-  return [keep, spell];
+  return [keep, ...fresh];
 }
 
 function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
@@ -780,11 +810,11 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
   const allowRecast = !!(opts && opts.allowRecast);
   const prog = opts && opts.prog ? opts.prog : null;
   const choices = [];
-  const allowedPool = (slotKey) => RLC_BY_SLOT[slotKey].filter((id) => RLC_isRelicAllowed(RELICS[id], prog));
+  const allowedPool = (slotKey) => RLC_BY_SLOT[slotKey].filter((id) => RLC_isRelicAllowed(RELICS[id], prog, state));
   const openSlots = DRAFT_SLOTS.filter((slotKey) => !state.slots[slotKey] && allowedPool(slotKey).length > 0);
   const upgradeable = DRAFT_SLOTS
     .map((slotKey) => state.slots[slotKey])
-    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog));
+    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog, state));
 
   // Special Scene 1-2 Q-unlock roll: Card 1 = Lv.2 upgrade of equipped rig_von relic, Card 2 = Recast into a newly unlocked Q relic
   if (openSlots.length === 0 && allowRecast && preferQRecast && upgradeable.length > 0) {
@@ -858,7 +888,7 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
             : pool[Math.floor(Math.random() * pool.length)];
           RLC_replaceNonBias(choices, RLC_makeCard(pickId, biasPair, 1), null, maxChoices);
         }
-      } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog)) {
+      } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog, state)) {
         RLC_replaceNonBias(choices, RLC_makeCard(cur.id, biasPair, cur.level + 1, { isUpgrade: true }), null, maxChoices);
       }
     }

@@ -1,4 +1,5 @@
 import { circleHitsArc, distBetween } from '../engine/math.js';
+import { BOSS_SCENE } from '../game/run.js';
 import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -244,10 +245,48 @@ export class GameRenderer {
     if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
     this._drawHud(ctx, sim);
     this._drawStatus(ctx, sim);
+    this._drawCheer(ctx, sim);
   }
 
   // Frenzy and locked swaps change how you should play right now, so they get said loudly:
   // a banner with its clock, a tint on the screen edge, and a frame on the persona tabs.
+  _drawCheer(ctx, sim) {
+    const c = sim.cheer;
+    if (!c || c.t > 1.3 || sim.dead || (sim.run && sim.run.pendingModal)) return;
+    const cols = [c.col, '#ffcb47', '#ffffff', '#5ee0a8', '#ff3d9a'];
+    ctx.save();
+    if (c.t < 0.12) { // a single soft flash
+      ctx.globalAlpha = 0.18 * (1 - c.t / 0.12);
+      ctx.fillStyle = c.col;
+      ctx.fillRect(0, 0, 640, 384);
+    }
+    // paper confetti out of the spot it happened
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - c.t) * 2.5));
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.39996;
+      const v = 60 + ((i * 53) % 130);
+      const x = c.x * RND_SCALE + Math.cos(a) * v * c.t;
+      const y = c.y * RND_SCALE + Math.sin(a) * v * c.t - 90 * c.t + 170 * c.t * c.t;
+      const flip = Math.floor(c.t * 14 + i) % 2;
+      pxRect(ctx, x, y, flip ? 5 : 2, flip ? 2 : 5, cols[i % cols.length]);
+    }
+    // the title card pops in low, clear of the fight
+    const size = c.t < 0.12 ? 34 - Math.round(c.t * 66) : 26;
+    const tw = rndHudTextWidth(ctx, c.name, size);
+    const x = Math.round(320 - tw / 2) - 16;
+    pxRect(ctx, x, 288, tw + 32, 40, PAL.ink);
+    pxStrokeRect(ctx, x, 288, tw + 32, 40, c.col);
+    pxRect(ctx, x, 291, tw + 32, 2, c.col);
+    pxRect(ctx, x, 323, tw + 32, 2, c.col);
+    for (const sx of [x - 14, x + tw + 36]) { // a sparkle either side
+      const r = 6 + (Math.floor(c.t * 12) % 2) * 3;
+      pxRect(ctx, sx, 308 - r, 2, r * 2, c.col);
+      pxRect(ctx, sx - r + 1, 307, r * 2, 2, c.col);
+    }
+    rndHudText(ctx, c.name, 320, 308 - Math.round(size / 2), Math.floor(c.t * 10) % 2 ? '#ffffff' : c.col, size, 'center', null);
+    ctx.restore();
+  }
+
   _drawStatus(ctx, sim) {
     const p = sim.player;
     if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
@@ -2034,6 +2073,24 @@ export class GameRenderer {
     for (const s of sim.slugs) {
       if (s.team === 'e') continue; // Drawn LAST in _drawEnemyBullets!
 
+      if (s.born === 'e' && !s.card) {
+        const x = Math.round(s.x);
+        const y = Math.round(s.y);
+        const r = s.boosted ? 6 : 5;
+        const v = Math.hypot(s.vx, s.vy);
+        if (v > 20) {
+          for (let t = 3; t >= 1; t--) {
+            ctx.globalAlpha = 0.6 * (1 - t / 4);
+            pxRect(ctx, x - (s.vx / v) * t * 5 - 2, y - (s.vy / v) * t * 5 - 2, 4, 4, '#4db8ff');
+          }
+          ctx.globalAlpha = 1;
+        }
+        pxEllipse(ctx, x, y, r, r, PAL.ink);
+        pxEllipse(ctx, x, y, r - 1, r - 1, '#4db8ff');
+        pxEllipse(ctx, x, y, r - 3, r - 3, '#ffffff');
+        continue;
+      }
+
       if (s.hanging && s.hangPhase === 'hover') {
         if (s.staked) {
           pxEllipseRing(ctx, s.x, s.y, 7, 7, Math.floor(sim.time * 14) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.mintHi);
@@ -2570,15 +2627,16 @@ export class GameRenderer {
       rndHudText(ctx, statusTxt, 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
       const curIdx = sim.run.sceneIndex ?? 0;
       const pulse = Math.floor(sim.time * 10) % 2 === 0;
-      for (let i = 0; i < 4; i++) {
-        const px = 374 + i * 11;
+      const bossAt = BOSS_SCENE[sim.run.act || 1];
+      for (let i = 0; i <= bossAt; i++) {
+        const px = 418 - (bossAt + 1) * 11 + i * 11;
         const py = 36;
         if (i < curIdx) {
           pxRect(ctx, px, py, 7, 7, PAL.brass);
         } else if (i === curIdx) {
           pxRect(ctx, px, py, 7, 7, pulse ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
-          if (i === 3) pxRect(ctx, px + 2, py + 2, 3, 3, PAL.vermilion);
-        } else if (i === 3) {
+          if (i === bossAt) pxRect(ctx, px + 2, py + 2, 3, 3, PAL.vermilion);
+        } else if (i === bossAt) {
           pxRect(ctx, px, py, 7, 7, PAL.vermilion);
           pxRect(ctx, px + 2, py + 2, 3, 3, PAL.brassLight);
         } else {

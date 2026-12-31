@@ -208,7 +208,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig', 'von'],
     formula: '[1:SNIP] [K:RMB] ▶ BOOST into the Pin',
     diagram: 'bank',
-    how: 'Drop Pins, then punch a [2:RIG] bullet so the boosted shot hits one.',
+    how: 'Drop Pins, then punch a [2:RIG] bullet so the boosted shot hits one. Turned enemy shots do not count.',
     effect: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
     spiel: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
     accent: '#ffcb47',
@@ -221,7 +221,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig', 'von'],
     formula: 'BOOST ▶ [1:SNIP] [K:Space]',
     diagram: 'slice',
-    how: 'A boosted shot sticks where it ends. Dash through it as [1:SNIP].',
+    how: 'A boosted [2:RIG] shot sticks where it ends. Dash through it as [1:SNIP].',
     effect: 'It bursts into eight seeking, bleeding pieces.',
     spiel: 'It bursts into eight seeking, bleeding pieces.',
     accent: '#ff3d9a',
@@ -279,6 +279,14 @@ export const COMBO_CODEX = {
     accent: '#ff3d9a',
     relicIds: ['long_fuse']
   }
+};
+
+// Everyone gets SLICE, IMPALE and BOOST (one per pair). These are learned from draft cards, each run.
+export const DRAFT_COMBOS = {
+  carve: {}, bank: {}, cash_out: {}, boom: {}, ricochet: {}, confetti: {}, shrapnel_bomb: {},
+  jackpot: { spells: ['rig.w'] },
+  loaded_blast: { spells: ['rig.w'], after: 'boom' },
+  house_wins: { spells: ['rig.w'], after: 'jackpot' }
 };
 
 const PRG_STORE_KEY = 'paraphrenia_prog_v1';

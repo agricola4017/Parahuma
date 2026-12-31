@@ -17,12 +17,13 @@ import {
 } from './boss.js';
 import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, learnSpell, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
-import { getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
+import { BOSS_SCENE, RUN_STAGES, getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
 import {
   applyBonusUnlock, unlockHijackPersona,
   COMBO_CODEX,
   isCounterUnlocked,
   isPersonaUnlocked,
+  DRAFT_COMBOS,
   isSlotUnlocked,
   makeOpeningIntroModal,
   makeProgression,
@@ -133,6 +134,7 @@ const COMBO_REFUND = {
 };
 const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter'];
 const SMALL_COMBOS = ['slice', 'boost', 'bank'];
+const CHEERED = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'cash_out', 'shatter'];
 const STAGE_LEFT_RADIUS = 40;
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
@@ -167,6 +169,7 @@ export class GameSimulation {
     this.sfx = sfx;
     this.input = input;
     this.fx = new InteractionSystem(juice, sfx);
+    this.fx.can = (key) => this.hasComboUnlocked(key);
     this.barks = new BarkDirector();
     this.mode = 'run'; // 'run' | 'misscue' | 'boss' | 'sandbox' | 'combat'
     this.time = 0;
@@ -217,6 +220,7 @@ export class GameSimulation {
   hasComboUnlocked(comboKey) {
     if (!this.prog || this.prog.fullKit || this.mode !== 'run') return true;
     const entry = COMBO_CODEX[comboKey];
+    if (DRAFT_COMBOS[comboKey]) return getRelicLevel(this.run.relics, `combo:${comboKey}`) > 0;
     if (!entry || !entry.relicIds || entry.relicIds.length === 0) return true;
     for (let i = 0; i < entry.relicIds.length; i++) {
       if (getRelicLevel(this.run.relics, entry.relicIds[i]) >= 1) return true;
@@ -224,8 +228,17 @@ export class GameSimulation {
     return false;
   }
 
+  // A burst of confetti and a title card for the big ones.
+  celebrate(name, col, x = this.player.x, y = this.player.y) {
+    if (this.cheer && this.cheer.name === name && this.cheer.t < 2) return; // repeats don't restart it
+    this.cheer = { name, col, x, y, t: 0 };
+    this.sfx.playTone?.(523, 1046, 0.16, 'square', 0.05);
+    this.sfx.playTone?.(784, 1568, 0.28, 'triangle', 0.06);
+  }
+
   _notifyDiscovery(rawKind) {
     const key = rawKind === 'shatter' ? 'mantle' : rawKind;
+    if (DRAFT_COMBOS[key] && !this.hasComboUnlocked(key)) return; // e.g. a natural jackpot before the card
     if (COMBO_CODEX[key] && this.run && this.run.comboCounts) {
       this.run.comboCounts[key] = (this.run.comboCounts[key] || 0) + 1;
     }
@@ -262,16 +275,12 @@ export class GameSimulation {
       this._openDoors();
       return;
     }
-    if (next === 'scene_1_2') {
-      this.run.sceneIndex = 1;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_1_3') {
-      this.run.sceneIndex = 2;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_1_4' || next === 'boss') {
-      this.run.sceneIndex = 3;
+    const scene = /^scene_\d_(\d)$/.exec(next);
+    if (next === 'boss' || scene) {
+      this.run.sceneIndex = scene ? Number(scene[1]) - 1 : BOSS_SCENE[this.run.act || 1];
+      if (next === 'boss' && this.run.act === 2 && this.prog && this.prog.slots.r && this.player.encore < 50) {
+        this.player.encore = 50;
+      }
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
     } else if (next === 'act2_start') {
@@ -289,29 +298,14 @@ export class GameSimulation {
       this.enterRoom(cfg.roomId, cfg);
       this.stageBanner.sub = 'FULLY HEALED: +1 MAX HEART';
     } else if (next === 'act3_start') {
-      // the finale: one scene, the author
+      // the finale: two rooms, then the author
       this.run.act = 3;
-      this.run.sceneIndex = 3;
+      this.run.sceneIndex = 0;
       this.actCleared = false;
       this.player.hp = this.player.maxHp;
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
       this.stageBanner.sub = 'FULLY HEALED';
-    } else if (next === 'scene_2_2') {
-      this.run.sceneIndex = 1;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_2_3') {
-      this.run.sceneIndex = 2;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_2_4') {
-      this.run.sceneIndex = 3;
-      if (this.prog && this.prog.slots.r && this.player.encore < 50) {
-        this.player.encore = 50;
-      }
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
     }
   }
 
@@ -430,11 +424,11 @@ export class GameSimulation {
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
     this._filed = true;
-    // acts 1 and 2 are four scenes each; the Playwright is the ninth
-    const stage = ((this.run.act || 1) - 1) * 4 + (this.run.sceneIndex || 0) + 1;
+    // acts 1 and 2 are six scenes each; act 3 is three
+    const stage = ((this.run.act || 1) - 1) * 6 + (this.run.sceneIndex || 0) + 1;
     const run = this.run;
     this.comparison = fileRun(this.charTime, {
-      stage: this.bossVictory ? 9 : Math.min(9, stage), win: !!this.bossVictory, time: this.time,
+      stage: this.bossVictory ? RUN_STAGES : Math.min(RUN_STAGES, stage), win: !!this.bossVictory, time: this.time,
       peakDps: Math.round(run.peakDps || 0), maxCombo: run.maxCombo || 0, damage: Math.round(run.dmgDealt || 0), kills: run.kills || 0
     });
   }
@@ -570,7 +564,7 @@ export class GameSimulation {
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
     this.wave2Spawns = sceneCfg.wave2 ? sceneCfg.wave2.slice() : [];
     this.clearTimer = null;
-    this.fallenBoss = null; this.bossFall = null;
+    this.fallenBoss = null; this.bossFall = null; this.cheer = null;
     this.stageTotal = sceneCfg.isBossScene ? 0 : sceneCfg.spawns.length + (sceneCfg.wave2 || []).length;
     this.wave2Triggered = false;
     this.pendingSpawns = [];
@@ -821,7 +815,13 @@ export class GameSimulation {
     this.bossPayoffKinds.add(kind);
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
-    if (kind !== 'break' && this.onCombo) this.onCombo(kind);
+    const known = !DRAFT_COMBOS[kind] || this.hasComboUnlocked(kind);
+    if (known && CHEERED.includes(kind)) {
+      const at = this.cheerAt && this.cheerAt.at === this.time ? this.cheerAt : (this.lastHit || p);
+      const entry = COMBO_CODEX[kind === 'shatter' ? 'mantle' : kind];
+      this.celebrate(`${entry.name}!`, entry.accent, at.x, at.y);
+    }
+    if (kind !== 'break' && known && this.onCombo) this.onCombo(kind);
     if (!opts.comped && !this._inSceneSteal) {
       this._comboRefund(kind);
       this._comboRelics(kind);
@@ -1900,7 +1900,7 @@ export class GameSimulation {
       if (thirdId && isPersonaUnlocked(this.prog, thirdId)) this._performSceneSteal(thirdId, p.aim, sprites);
     } else if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
-    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && this.mode !== 'playwright' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
+    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && this.mode !== 'playwright' && !(this.mode === 'run' && getSceneConfig(this.run).isBossScene)) {
       if (Math.random() < 0.52) this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
       else this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
     }
@@ -2029,11 +2029,11 @@ export class GameSimulation {
   }
 
   _checkForceCrackDice(ox, oy, angle, radius, spread) {
-    if (!this.hasComboUnlocked('jackpot')) return;
+    const canForce = this.hasComboUnlocked('jackpot');
     const hrLv = getRelicLevel(this.run.relics, 'high_roller');
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      if (die.cracked || !die.set) continue;
+      if (die.cracked || !die.set || !(canForce || die.loaded)) continue;
       if (circleHitsArc(die.x, die.y, die.r + 5, ox, oy, angle, radius + 6, spread)) {
         if (hrLv >= 1 && !die.highRoller) {
           die.highRoller = true;
@@ -2706,7 +2706,7 @@ export class GameSimulation {
           cashTarget = e;
         }
       }
-      if (cashTarget) {
+      if (cashTarget && this.hasComboUnlocked('cash_out')) {
         const ex = cashTarget.x;
         const ey = cashTarget.y;
         const stacks = Math.max(1, cashTarget.bleedStacks || 0);
@@ -3188,6 +3188,7 @@ export class GameSimulation {
       this.started = true;
       if (this.mode === 'run') countRun();
     }
+    if (this.cheer && (this.cheer.t += dt) > 3) this.cheer = null;
     this._updateTips(dt);
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
@@ -3951,7 +3952,7 @@ export class GameSimulation {
 
       n.angle += n.spin * dt;
       if (n.mode === 'mantle') {
-        if (curPer.id !== 'von') n.mode = curPer.id === 'rig' ? 'prism' : 'pin';
+        if (curPer.id !== 'von') n.mode = curPer.id === 'rig' && this.hasComboUnlocked('bank') ? 'prism' : 'pin';
         else {
           n.orbitAngle += 4.2 * dt;
           n.x = p.x + Math.cos(n.orbitAngle) * n.orbitRadius;

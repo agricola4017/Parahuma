@@ -1,4 +1,4 @@
-import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollFootworkChoices, rollRelicChoices, rollSpellCard } from './relics.js';
+import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBridgeChoices, rollComboCard, rollFootworkChoices, rollRelicChoices, rollSpellCard } from './relics.js';
 import {
   PERSONA_LORE,
   makeBonusUnlockRibbon,
@@ -6,6 +6,9 @@ import {
 } from './progression.js';
 
 export const RUN_STEPS = ['lobby', 'scene2', 'scene3', 'boss'];
+// which sceneIndex is each act's boss; the scenes before it each end in a pick
+export const BOSS_SCENE = { 1: 5, 2: 5, 3: 2 };
+export const RUN_STAGES = 15;
 
 const RUN_PAIR_PERSONAS = {
   snip_von: ['snip', 'von'],
@@ -15,7 +18,7 @@ const RUN_PAIR_PERSONAS = {
 
 function RUN_withCurseWave2(wave2, act, idx, runState) {
   const out = wave2.map((entry) => entry.slice());
-  if (act === 2 && idx < 3 && runState && runState.criticCurse) {
+  if (act === 2 && idx < BOSS_SCENE[2] && runState && runState.criticCurse) {
     out.push(idx % 2 === 0 ? ['clerk', 228, 122] : ['heckler', 246, 84]);
   }
   return out;
@@ -69,7 +72,7 @@ export function makeForkModal(runState, prog, act) {
     const quick = fw.find((c) => c && c.id === 'quick_change');
     const stage = fw.find((c) => c && c.id === 'stage_left');
     const foundryRelic = (quick && stage) ? quick : (fw[0] || null);
-    const flyRelic = spell || ((quick && stage) ? stage : (fw[1] || fw[0] || null));
+    const flyRelic = rollComboCard(runState.relics, prog) || spell || ((quick && stage) ? stage : (fw[1] || fw[0] || null));
     return {
       kind: 'fork',
       act: 2,
@@ -103,7 +106,7 @@ export function makeForkModal(runState, prog, act) {
 
   const rolled = rollRelicChoices(runState.relics, false, { maxChoices: 2, prog });
   const r0 = rolled[0] || null;
-  const r1 = rolled[1] || r0;
+  const r1 = rolled[rolled.length - 1] || r0; // a new combo is listed last
   return {
     kind: 'fork',
     act: 1,
@@ -228,7 +231,17 @@ export function getPostClearModal(runState, prog = null) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
 
-  if (act === 3) return null; // the finale ends on its own curtain
+  const pick = (title, nextStep, healOnClose = false) => ({
+    kind: 'relic',
+    title,
+    choices: rollRelicChoices(runState.relics, true, { allowRecast: true, maxChoices: 2, prog }),
+    nextStep,
+    healOnClose
+  });
+  if (idx >= BOSS_SCENE[act]) return null; // bosses hand out their own rewards
+  if (act === 3) return pick('PICK 1 BEFORE THE LAST ACT', idx === 0 ? 'scene_3_2' : 'boss', true);
+  if (idx === 3) return pick('PICK 1 REWARD', `scene_${act}_5`);
+  if (idx === 4) return pick('LAST PICK BEFORE THE BOSS (+1 HEART)', 'boss', true);
 
   if (act === 2) {
     if (idx === 0) {
@@ -299,12 +312,29 @@ export function getSceneConfig(runState) {
   const act = runState.act || 1;
   const idx = runState.sceneIndex;
 
+  if (act === 3 && idx < BOSS_SCENE[3]) {
+    const first = idx === 0;
+    return {
+      act: 3,
+      sceneNum: idx + 1,
+      title: first ? 'Scene 3-1 — First Draft' : 'Scene 3-2 — Rewrites',
+      shortLabel: first ? '3-1 DRAFT' : '3-2 REWRITE',
+      roomId: first ? 'trapRoom' : 'flyGallery',
+      spawns: first
+        ? [['choreographer', 246, 98], ['clerk', 232, 132], ['heckler', 252, 62]]
+        : [['brute', 262, 80], ['choreographer', 246, 120], ['prompter', 238, 60]],
+      wave2: first
+        ? [['curtainPuller', 278, 102], ['brute', 260, 134], ['ticketTaker', 200, 70]]
+        : [['curtainPuller', 278, 138], ['usher', 238, 102], ['clerk', 232, 64]]
+    };
+  }
+
   if (act === 3) {
     return {
       act: 3,
-      sceneNum: 1,
-      title: 'Scene 3-1 — The Playwright',
-      shortLabel: '3-1 AUTHOR',
+      sceneNum: 3,
+      title: 'Scene 3-3 — The Playwright',
+      shortLabel: '3-3 AUTHOR',
       roomId: 'writersStudy',
       isBossScene: true,
       bossId: 'playwright',
@@ -393,11 +423,33 @@ export function getSceneConfig(runState) {
         ], act, idx, runState)
       };
     }
+    if (idx === 3) {
+      return {
+        act: 2,
+        sceneNum: 4,
+        title: 'Scene 2-4 — Cue to Cue',
+        shortLabel: '2-4 CUES',
+        roomId: 'trapRoom',
+        spawns: [['choreographer', 246, 98], ['clerk', 232, 134], ['ticketTaker', 188, 72]],
+        wave2: RUN_withCurseWave2([['curtainPuller', 278, 102], ['heckler', 252, 62], ['prompter', 236, 142]], act, idx, runState)
+      };
+    }
+    if (idx === 4) {
+      return {
+        act: 2,
+        sceneNum: 5,
+        title: 'Scene 2-5 — Preview Night',
+        shortLabel: '2-5 PREVIEW',
+        roomId: 'propFoundry',
+        spawns: [['choreographer', 246, 98], ['usher', 238, 132], ['curtainPuller', 278, 72]],
+        wave2: RUN_withCurseWave2([['clerk', 232, 128], ['heckler', 256, 62], ['ticketTaker', 200, 142]], act, idx, runState)
+      };
+    }
     return {
       act: 2,
-      sceneNum: 4,
-      title: 'Scene 2-4 — Madam Misscue',
-      shortLabel: '2-4 MISSCUE',
+      sceneNum: 6,
+      title: 'Scene 2-6 — Madam Misscue',
+      shortLabel: '2-6 MISSCUE',
       roomId: 'promptCorner',
       isBossScene: true,
       bossId: 'misscue',
@@ -504,11 +556,33 @@ export function getSceneConfig(runState) {
       ]
     };
   }
+  if (idx === 3) {
+    return {
+      act: 1,
+      sceneNum: 4,
+      title: 'Scene 1-4 — Second Call',
+      shortLabel: '1-4 CALL',
+      roomId: 'mainHall',
+      spawns: [['usher', 238, 102], ['heckler', 262, 66], ['ticketTaker', 188, 72], ['ticketTaker', 194, 134]],
+      wave2: [['brute', 262, 120], ['ticketTaker', 252, 62], ['heckler', 270, 146]]
+    };
+  }
+  if (idx === 4) {
+    return {
+      act: 1,
+      sceneNum: 5,
+      title: 'Scene 1-5 — Half Hour',
+      shortLabel: '1-5 HALF',
+      roomId: 'orchestraPit',
+      spawns: [['prompter', 224, 102], ['usher', 246, 102], ['heckler', 258, 60]],
+      wave2: [['brute', 262, 120], ['ticketTaker', 180, 142], ['ticketTaker', 238, 102]]
+    };
+  }
   return {
     act: 1,
-    sceneNum: 4,
-    title: 'Scene 1-4 — Lord Panning',
-    shortLabel: '1-4 PANNING',
+    sceneNum: 6,
+    title: 'Scene 1-6 — Lord Panning',
+    shortLabel: '1-6 PANNING',
     roomId: 'mainHall',
     isBossScene: true,
     bossId: 'panning',

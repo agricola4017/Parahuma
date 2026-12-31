@@ -21,6 +21,7 @@ import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
+import { RUN_STAGES } from './game/run.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
@@ -330,7 +331,7 @@ function bootParaphrenia() {
       cell(c.time >= 60 ? `${Math.floor(c.time / 60)}m ${Math.floor(c.time % 60)}s` : `${Math.floor(c.time)}s`);
       cell(String(c.runs));
       const avg = c.runs ? c.stages / c.runs : 0;
-      cell(avg ? `${avg.toFixed(1)} / 9` : '-');
+      cell(avg ? `${avg.toFixed(1)} / ${RUN_STAGES}` : '-');
     });
     return table;
   }
@@ -366,7 +367,7 @@ function bootParaphrenia() {
     box.className = 'cast-record compare';
     const cell = (text, cls) => box.appendChild(makeRichEl('span', cls || '', text));
     const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const reached = (r) => (r.win ? 'CLEARED' : `${Math.ceil(r.stage / 4)}-${((r.stage - 1) % 4) + 1}`);
+    const reached = (r) => (r.win ? 'CLEARED' : `${Math.ceil(r.stage / 6)}-${((r.stage - 1) % 6) + 1}`);
     const banner = !previous ? 'FIRST RUN ON RECORD' : isBest ? 'NEW BEST RUN!' : '';
     ['', 'THIS RUN', previous ? (isBest ? 'OLD BEST' : 'BEST RUN') : ''].forEach((h) => cell(h, 'cast-head'));
     [
@@ -821,6 +822,18 @@ function bootParaphrenia() {
       relics.appendChild(card);
     }
     wrap.appendChild(relics);
+    section('COMBOS LEARNED');
+    const learned = document.createElement('div');
+    learned.className = 'sum-combos';
+    for (const id of COMBO_ORDER) {
+      if (id === 'counter' || !sim.hasComboUnlocked(id)) continue;
+      const entry = COMBO_CODEX[id];
+      if (!entry.personas.every((pid) => isPersonaUnlocked(sim.prog, pid))) continue;
+      const pill = makeRichEl('span', 'sum-combo-pill', `${entry.name}: ${entry.formula}`);
+      pill.style.borderColor = entry.accent || '#ffcb47';
+      learned.appendChild(pill);
+    }
+    wrap.appendChild(learned);
     if (run.criticCurse) {
       wrap.appendChild(makeRichEl('div', 'sum-relic critic-dare', "CRITIC'S DARE: +1 foe per Act 2 scene"));
     }
@@ -1208,7 +1221,7 @@ function bootParaphrenia() {
         ? `5th Bridge Slot: links cross-persona payoffs. Click or press ${pickRange}.`
         : (isFootwork
           ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
-          : `A new spell, or a stronger relic. Click or press ${pickRange}.`));
+          : `A new combo, spell or relic. Click or press ${pickRange}.`));
       renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
@@ -1411,16 +1424,16 @@ function bootParaphrenia() {
       const totalTime = modal.victory && modal.time > 0 ? modal.time : sim.time;
       const clock = `${Math.floor(totalTime / 60)}:${String(Math.floor(totalTime % 60)).padStart(2, '0')}`;
       if (sim.mode === 'run') {
-        // nine stops: two acts of four, then the Playwright alone in act 3
+        // two acts of six, then three stops to the Playwright
         const act = run.act || 1;
-        const at = modal.victory ? 9 : act === 3 ? 8 : (act - 1) * 4 + (run.sceneIndex || 0);
+        const at = modal.victory ? RUN_STAGES : (act - 1) * 6 + (run.sceneIndex || 0);
         const track = el('end-track');
-        for (let i = 0; i < 9; i++) {
-          if (i === 4 || i === 8) el('end-act-gap', '', track);
-          const star = i % 4 === 3 || i === 8;
+        for (let i = 0; i < RUN_STAGES; i++) {
+          if (i === 6 || i === 12) el('end-act-gap', '', track);
+          const star = i % 6 === 5 || i === RUN_STAGES - 1;
           const node = el('end-node' + (i < at ? ' done' : i === at ? ' fell' : '') + (star ? ' boss' : ''), '', track);
           el('end-dot', i === at ? '✖' : star ? '★' : '', node);
-          el('end-node-label', `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`, node);
+          el('end-node-label', `${Math.floor(i / 6) + 1}-${(i % 6) + 1}`, node);
         }
       }
 

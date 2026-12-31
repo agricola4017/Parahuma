@@ -1493,14 +1493,14 @@ kbd {
 .end-panel .run-summary { display: flex; flex-direction: column; gap: 14px; text-align: center; border: 0; background: none; padding: 0; font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
 .end-eyebrow { font-size: 10px; letter-spacing: 0.2em; color: #a893a6; font-weight: 700; }
 .end-track { display: flex; justify-content: center; align-items: flex-start; margin-top: 10px; }
-.end-node { position: relative; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b576d; }
+.end-node { position: relative; width: 34px; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b576d; }
 .end-node::before { content: ''; position: absolute; left: -50%; top: 9px; width: 100%; height: 2px; background: #3a2b3c; }
 .end-node:first-child::before, .end-act-gap + .end-node::before { display: none; }
 .end-node.done::before, .end-node.fell::before { background: #dfa43a; }
 .end-dot { position: relative; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid #4a374d; background: #140d17; font-size: 11px; line-height: 16px; }
 .end-node.done .end-dot { background: #dfa43a; border-color: #ffcb47; color: #140d17; }
 .end-node.fell .end-dot { border-color: #ff5a4a; background: #4a0f14; color: #fff; box-shadow: 0 0 12px #ff5a4a; }
-.end-node-label { font-size: 10px; }
+.end-node-label { font-size: 9px; }
 .end-node.fell .end-node-label { color: #ff8a7d; }
 .end-act-gap { width: 14px; }
 .end-killer { border: 2px solid #ff5a4a; background: linear-gradient(180deg, #35121a, #1a0e14); padding: 12px 16px 14px; }

@@ -240,6 +240,7 @@ export function makeSlug(opts) {
     r: opts.r ?? (opts.heavy ? 4.5 : 3.5),
     heavy: !!opts.heavy, // violet: no slash, punch or steal; dodge it or Shift-parry it
     team: opts.team || 'p',
+    born: opts.team || 'p', // 'e' on a player shot means it was turned: drawn differently, no trio combos
     dmg: opts.dmg ?? 6,
     col: opts.col || '#5ee0a8',
     life: opts.life ?? 2.8,

@@ -28,7 +28,10 @@ export function castUlt(sim) {
   const lit = p.ultLit > 0;
   p.ultMult = ULT_POWER[sim.getActivePersona().id][lit ? 1 : 0];
   p.ultLit = 0;
-  if (lit) comboName(sim, p.x, p.y, 'SHOWSTOPPER!', '#ffffff');
+  if (lit) {
+    comboName(sim, p.x, p.y, 'SHOWSTOPPER!', '#ffffff');
+    sim.celebrate('SHOWSTOPPER!', '#ffffff', p.x, p.y);
+  }
 }
 
 // Ultimate damage is scaled hit by hit, carrying fractions so small hits still add up right.
@@ -44,6 +47,7 @@ const HOUSE_RADIUS = 72;
 const HOUSE_DMG = 30;
 
 export function comboName(sim, x, y, name, col) {
+  sim.cheerAt = { x, y, at: sim.time };
   sim.j.floatText(x, y - 24, name, col, 1.3, { kind: 'combo' });
   sim.j.addRing(x, y, 30, col, 0.35);
   sim.j.bump(4, 0.05);
@@ -64,7 +68,9 @@ function spray(sim, x, y, count, dmg) {
 
 // A boosted shot touching this Pin? Three boosted shots leave it, one at each of the nearest foes.
 export function tryRicochet(sim, pin) {
-  const hit = sim.slugs.find((s) => s.team === 'p' && s.boosted && !s.ricocheted && !s.lodged &&
+  if (!sim.hasComboUnlocked('ricochet')) return false;
+  // turned enemy shots feed the two-persona combos, never the three-persona ones
+  const hit = sim.slugs.find((s) => s.team === 'p' && s.born !== 'e' && s.boosted && !s.ricocheted && !s.lodged &&
     distBetween(pin.x, pin.y, s.x, s.y) <= pin.r + s.r + 3);
   if (!hit) return false;
   const near = sim.enemies.filter((e) => e.hp > 0 && !e.hidden)
@@ -100,7 +106,7 @@ export function tryRicochet(sim, pin) {
 
 // A boosted shot that runs out of room stays put for SNIP (only worth it if SNIP is in the cast).
 export function lodge(sim, s) {
-  if (!s.boosted || s.lodged || s.team !== 'p' || !isPersonaUnlocked(sim.prog, 'snip')) return false;
+  if (!s.boosted || s.lodged || s.team !== 'p' || s.born === 'e' || !isPersonaUnlocked(sim.prog, 'snip') || !sim.hasComboUnlocked('confetti')) return false;
   s.lodged = true;
   // a step off the wall, so the burst isn't half swallowed by it
   const b = ARENA.bounds;
@@ -128,7 +134,7 @@ export function dashThroughLodged(sim) {
 }
 
 export function shrapnelHitsMine(sim, s) {
-  if (!s.isShrapnel || s.fromCombo || s.team !== 'p') return false;
+  if (!s.isShrapnel || s.fromCombo || s.team !== 'p' || !sim.hasComboUnlocked('shrapnel_bomb')) return false;
   const mine = sim.traps.find((t) => t.detonateTimer < 0 && distBetween(t.x, t.y, s.x, s.y) <= t.r + s.r + 3);
   if (!mine) return false;
   mine.shrapnel = true;
@@ -184,7 +190,7 @@ export function onMineBlast(sim, mine) {
     comboName(sim, mine.x, mine.y, 'HOUSE WINS!', '#ffcb47');
     sim.registerPayoff('house_wins', 'von');
   }
-  if (!mine.overcharged) return;
+  if (!mine.overcharged || !sim.hasComboUnlocked('loaded_blast')) return;
   for (const die of sim.dice) {
     if (die.cracked || die.loaded || distBetween(mine.x, mine.y, die.x, die.y) > LOAD_RADIUS + die.r) continue;
     Object.assign(die, { loaded: true, set: true, locked: true, parked: true, face: 6, flight: 0, vx: 0, vy: 0, life: 3.5 });
