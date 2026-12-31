@@ -546,7 +546,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
       unlockType: 'r',
       badge: 'BONUS UNLOCK',
       name: 'Encore Overdrives [K:R]',
-      desc: 'Combos fill Encore. At 100, press [K:R].',
+      desc: 'Banked combos fill Encore. At 100, press [K:R].',
       diagram: 'unlock_r',
       accent: '#ffcb47'
     };
@@ -631,7 +631,7 @@ export function unlockEncoreMilestone(prog) {
     kind: 'unlock',
     compact: true,
     title: 'ENCORE EARNED — [K:R] OVERDRIVES',
-    sub: 'Fill Encore to 100 by landing combos, then unleash [K:R]. (+1 Heart)',
+    sub: 'Fill Encore to 100 by banking combo pots, then unleash [K:R]. (+1 Heart)',
     items: [
       {
         name: 'Encore Overdrives [K:R]',

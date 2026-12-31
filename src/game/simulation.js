@@ -43,20 +43,24 @@ export const COUNTER_WHIFF = 0.36;
 export const COUNTER_COOLDOWN = 0.48;
 export const VIOLET_COUNTER_COOLDOWN = 3.0; // turning a violet orb costs you the parry for a while
 
+// The named two-hit combos mostly happen on their own while spamming, so they only trickle;
+// banking a pot is what fills the bar.
 const ENCORE_REWARDS = {
-  slice: 4,
-  boost: 6,
-  carve: 6,
-  impale: 8,
-  boom: 8,
-  shatter: 8,
-  bowl: 8,
-  bank: 10,
-  cash_out: 10,
-  jackpot: 12,
+  slice: 1,
+  boost: 2,
+  carve: 2,
+  impale: 3,
+  boom: 3,
+  shatter: 3,
+  bowl: 3,
+  bank: 3,
+  cash_out: 3,
+  jackpot: 4,
   counter: 12,
   break: 25
 };
+const POT_ENCORE = 0.4; // Encore per point of pot banked
+const POT_ENCORE_MAX = 50;
 
 function simWrapAngle(a) {
   while (a > Math.PI) a -= Math.PI * 2;
@@ -1322,6 +1326,9 @@ export class GameSimulation {
     if (!opts.bank || bonus < POT_MIN_BANK) return 0;
     e.pot = 0;
     e.potMoves = null;
+    const pl = this.player;
+    // nothing while an ultimate runs or cools down, so it can't refill itself
+    if (isSlotUnlocked(this.prog, 'r') && !(pl.ultHold > 0)) pl.encore = clampVal(pl.encore + Math.min(POT_ENCORE_MAX, Math.round(bonus * POT_ENCORE)), 0, pl.maxEncore);
     this.j.floatText(e.x, e.y - 30, `${['SOLO', 'SOLO', '2-PART', '3-PART', '4-PART'][potTier(e)]} +${bonus}`, '#7dffb0', 0.9, { kind: 'word' });
     this.j.addRing(e.x, e.y, 14 + bonus * 0.2, '#7dffb0', 0.3);
     if (bonus >= 40) { this.j.bump(4, 0.06); this.sfx.shatter(); }
