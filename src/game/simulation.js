@@ -2960,7 +2960,7 @@ export class GameSimulation {
           col: whiteHot ? '#fff0d2' : (didShatter ? '#ff3d9a' : '#dfa43a'),
           crit: haymaker || didShatter || whiteHot, hitstop: didShatter || whiteHot, thrown: haymaker, stun: daze ? 0.75 : 0,
           bleed: mantleCount > 0 ? 2 : 0,
-          dmgClass: didShatter ? 'payoff' : 'basic',
+          dmgClass: didShatter ? 'payoff' : (haymaker ? 'spell' : 'basic'), // the haymaker counts on bosses
           payoff: didShatter ? 'shatter' : null,
           poise: didShatter && shatterBonus >= 14 ? 20 : (whiteHot ? 12 : (haymaker ? 4 : 0)),
           tearPage: (didShatter && shatterBonus >= 14) || whiteHot,
