@@ -34,7 +34,7 @@ import {
   saveProgression
 } from './progression.js';
 import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodge, updateMissCue } from './misscue.js';
-import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
+import { cutRuleWall, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
 import { showdown, startDeck, updateDeck } from './deck.js';
 import { castUlt, ultDamage } from './combos.js';
@@ -1236,7 +1236,7 @@ export class GameSimulation {
       if (!q.soft || q.team !== 'e' || !hit(q)) continue;
       const speed = Math.max(220, Math.hypot(q.vx, q.vy) * 1.8);
       const a = aim + (Math.random() - 0.5) * 0.2;
-      q.team = 'p'; q.soft = false; q.col = '#5ee0a8'; q.dmg = 5; q.life = 1.2; q.pierce = 1;
+      q.team = 'p'; q.soft = false; q.col = '#5ee0a8'; q.dmg = n < 3 ? 5 : 1; q.life = 1.2; q.pierce = 1;
       q.vx = Math.cos(a) * speed; q.vy = Math.sin(a) * speed;
       q.motion = null; q.warp = 0; q.hanging = false; q.hangPhase = 'none'; q.countered = true;
       q.hitIds?.clear();
@@ -1680,8 +1680,6 @@ export class GameSimulation {
       this.sfx.dash(1);
       return;
     }
-
-    if (ruleBlocksDamage(this, e, opts)) return;
 
     let mcArmored = false;
     if (e.isBoss && e.bossId === 'misscue' && !this.houseRule) {
@@ -3573,7 +3571,7 @@ export class GameSimulation {
       if (boss.guarding) return 'guard';
       return ['rest', 'stunned', 'act_break', 'intro'].includes(s) ? boss.lastPattern || '' : s;
     }
-    const m = s.match(/^(strike|lines|curtain|half|review|monologue|swat|lunge)/);
+    const m = s.match(/^(strike|lines|curtain|half|review|monologue|swat|lunge|headlines)/);
     return m ? m[1] : '';
   }
 

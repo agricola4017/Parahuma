@@ -18,7 +18,9 @@ function mcAdvanceMark(boss) {
 const MC_STRIKE_R = 30;   // reach of the slash when she lands
 const MC_LINE_LEN = 430;
 const MC_MINE_LOCKOUT = 6; // seconds before another mine on her mark can catch her
-const MC_BLACKOUT_EVERY = [7, 6]; // teleports between half-stage blasts, by phase
+const MC_BLACKOUT_EVERY = [4, 3]; // attacks between half-stage blasts, by phase
+const MC_STRIKE_WIND = [0.95, 0.8]; // warning before she lands
+const MC_STRIKE_AIR = 0.35; // only the end of it is spent in the air, where she can't be hit
 const MC_BLACKOUT_WIND = [1.6, 1.3]; // warning time after she lands
 const MC_BLACKOUT_FIRE = 0.45;
 
@@ -33,6 +35,19 @@ function mcRing(sim, x, y, count, offset, speed, heavyEvery = 0) {
     sim.slugs.push(makeSlug({
       x: x + Math.cos(a) * 12, y: y + Math.sin(a) * 12, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
       r: 3.2, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true, heavy: heavyEvery > 0 && i % heavyEvery === 0
+    }));
+  }
+  sim.sfx.shot();
+}
+
+function mcFan(sim, boss, p, count) {
+  const aim = angleBetween(boss.x, boss.y, p.x, p.y);
+  const mid = (count - 1) / 2;
+  for (let i = 0; i < count; i++) {
+    const a = aim + (i - mid) * 0.17;
+    sim.slugs.push(makeSlug({
+      x: boss.x + Math.cos(a) * 14, y: boss.y + Math.sin(a) * 14, vx: Math.cos(a) * 112, vy: Math.sin(a) * 112,
+      r: 3.4, team: 'e', dmg: 1, col: '#e8432e', life: 3.5, heavy: i === mid
     }));
   }
   sim.sfx.shot();
@@ -89,7 +104,7 @@ function mcNextStrike(boss, p) {
   boss.strikeX = Math.max(b.x + 12, Math.min(b.x + b.w - 12, p.x + p.moveVx * 0.28));
   boss.strikeY = Math.max(b.y + 12, Math.min(b.y + b.h - 12, p.y + p.moveVy * 0.28));
   boss.state = 'strike_wind';
-  boss.stateTimer = boss.phase === 1 ? 0.55 : 0.42;
+  boss.stateTimer = MC_STRIKE_WIND[boss.phase - 1];
 }
 
 function mcPutOffBook(boss, sim, label = 'OFF BOOK!') {
@@ -126,9 +141,9 @@ export function makeMissCue() {
     vx: 0,
     vy: 0,
     r: 14,
-    hp: 1000,
-    maxHp: 1000,
-    phase2Hp: 340,
+    hp: 1200,
+    maxHp: 1200,
+    phase2Hp: 420,
     poise: 120,
     maxPoise: 120,
     poiseRegenDelay: 0,
@@ -140,8 +155,8 @@ export function makeMissCue() {
     markIdx: 1,
     nextMarkIdx: 2,
     markDir: 1,
-    cards: 3,
-    maxCards: 3,
+    cards: 0, // no cue cards: every hit on her lands
+    maxCards: 0,
     cardCd: 0,
     offBookCd: 0,
     cardsRegenTimer: 0,
@@ -162,6 +177,7 @@ export function makeMissCue() {
     subTimer: 0,
     hidden: false,
     blinks: 0,
+    acts: 0,
     lines: [],
     doubles: [],
     strikesLeft: 0,
@@ -195,11 +211,6 @@ export function makeMissCue() {
 
 export function tryMissCueCardDodge(boss, payoffKind, sim, opts = {}) {
   if (boss.bossId !== 'misscue') return 'hit';
-
-  // Cannot be dodged or off-booked during CURTAIN CALL except by Soloist Parry!
-  if (boss.state === 'curtain') {
-    return 'spell_armor';
-  }
 
   if (boss.state === 'half_wind' || boss.state === 'half_fire') return 'hit';
 
@@ -376,14 +387,14 @@ export function updateMissCue(boss, sim, dt) {
     // the last attack's shots clear the stage before the next one is called
     if (boss.stateTimer > 0 || (boss.stateTimer > -1.5 && sim.slugs.filter((s) => s.team === 'e').length > 4)) return;
     const cycle = boss.phase === 1 ? ['strike', 'lines'] : ['strike', 'curtain', 'lines'];
-    if (boss.only ? boss.only === 'half' : boss.blinks >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
+    if (boss.only ? boss.only === 'half' : boss.acts >= MC_BLACKOUT_EVERY[boss.phase - 1]) {
       // HOUSE LIGHTS: she takes the far side from you and burns the half you are standing in
       const mid = ARENA.bounds.x + ARENA.bounds.w / 2;
       const spots = boss.marks.filter(([x]) => (x > mid) !== (p.x > mid));
       const [x, y] = spots[Math.floor(Math.random() * spots.length)];
       mcPuff(sim, boss.x, boss.y);
       mcAppear(boss, sim, x, y);
-      boss.blinks = 0;
+      boss.acts = 0;
       boss.hitSide = x > mid ? -1 : 1; // the half she is not on
       boss.spellTitle = 'HOUSE LIGHTS';
       boss.state = 'half_wind';
@@ -396,10 +407,10 @@ export function updateMissCue(boss, sim, dt) {
     if (boss.only && !['strike', 'curtain', 'lines'].includes(boss.only)) { boss.stateTimer = 0.5; return; }
     const move = boss.only || cycle[boss.cycleStep % cycle.length];
     boss.cycleStep++;
+    boss.acts++;
     if (move === 'strike') {
       boss.spellTitle = 'ON YOUR MARK';
-      boss.strikesLeft = boss.phase === 1 ? 1 : 2; // follow-up dives
-      mcVanish(boss, sim);
+      boss.strikesLeft = boss.phase === 1 ? 0 : 1; // follow-up dives
       mcNextStrike(boss, p);
     } else if (move === 'lines') {
       boss.spellTitle = 'CUE LINES';
@@ -442,31 +453,35 @@ export function updateMissCue(boss, sim, dt) {
     return;
   }
 
-  // ON YOUR MARK: gone, then down on top of you with a slash
+  // ON YOUR MARK: she crouches where you can hit her, leaps, and comes down on you firing
   if (boss.state === 'strike_wind') {
-    mcVanish(boss, sim);
     boss.stateTimer -= dt;
-    const maxT = boss.phase === 1 ? 0.55 : 0.42;
-    boss.telegraph = { kind: 'strike', x: boss.strikeX, y: boss.strikeY, r: MC_STRIKE_R, progress: 1 - Math.max(0, boss.stateTimer) / maxT, flash: boss.stateTimer <= 0.14 };
+    if (boss.stateTimer <= MC_STRIKE_AIR) mcVanish(boss, sim);
+    const maxT = MC_STRIKE_WIND[boss.phase - 1];
+    boss.telegraph = { kind: 'strike', x: boss.strikeX, y: boss.strikeY, r: MC_STRIKE_R, progress: 1 - Math.max(0, boss.stateTimer) / maxT, flash: boss.stateTimer <= 0.16 };
     if (boss.stateTimer > 0) return;
     mcAppear(boss, sim, boss.strikeX, boss.strikeY);
     sim.j.addRing(boss.x, boss.y, MC_STRIKE_R, '#ff3d9a', 0.22);
     sim.j.bump(3.0, 0);
     if (distBetween(boss.x, boss.y, p.x, p.y) <= MC_STRIKE_R + p.r - 4) sim.hurtPlayer(1, boss.x, boss.y, boss, null);
     if (boss.state !== 'strike_wind') return; // parried
+    // the landing throws a ring, then she fires a fan after you
+    mcRing(sim, boss.x, boss.y, boss.phase === 1 ? 12 : 16, boss.strikesLeft * 0.33, boss.phase === 1 ? 66 : 76, 4);
     boss.state = 'strike_hold';
-    boss.stateTimer = 0.28;
+    boss.stateTimer = 0.62;
+    boss.fanned = false;
     return;
   }
 
   if (boss.state === 'strike_hold') {
     boss.stateTimer -= dt;
+    if (!boss.fanned && boss.stateTimer <= 0.24) {
+      boss.fanned = true;
+      mcFan(sim, boss, p, boss.phase === 1 ? 5 : 7);
+    }
     if (boss.stateTimer > 0) return;
-    // the landing throws a ring: keep moving after you dodge the slash
-    mcRing(sim, boss.x, boss.y, boss.phase === 1 ? 9 : 12, boss.strikesLeft * 0.33, boss.phase === 1 ? 62 : 72, boss.phase === 1 ? 0 : 3);
     if (boss.strikesLeft > 0) {
       boss.strikesLeft--;
-      mcVanish(boss, sim);
       mcNextStrike(boss, p);
     } else {
       // out of breath: the opening for your combo
@@ -478,18 +493,20 @@ export function updateMissCue(boss, sim, dt) {
     return;
   }
 
-  // CUE LINES: she blinks mark to mark drawing a line at you each time; they fire in the order drawn
+  // CUE LINES: she takes one mark and stays there, calling lines in from all four; they fire in order
   if (boss.state === 'lines_set') {
     boss.subTimer -= dt;
     if (boss.subTimer <= 0) {
       if (boss.subCount > 0) {
+        if (!boss.lines.length && !mcBlinkToMark(boss, sim)) return;
         boss.subCount--;
-        mcPuff(sim, boss.x, boss.y);
-        if (!mcBlinkToMark(boss, sim)) return;
+        const [ox, oy] = boss.marks[(boss.markIdx + 1 + boss.lines.length) % boss.marks.length];
+        mcPuff(sim, ox, oy);
         // every other line leads you, so running straight is no longer safe
         const lead = boss.lines.length % 2 ? 0.35 : 0;
-        const a = angleBetween(boss.x, boss.y, p.x + p.moveVx * lead, p.y + p.moveVy * lead);
-        boss.lines.push({ x0: boss.x, y0: boss.y, x1: boss.x + Math.cos(a) * MC_LINE_LEN, y1: boss.y + Math.sin(a) * MC_LINE_LEN, lit: 0, done: false });
+        const a = angleBetween(ox, oy, p.x + p.moveVx * lead, p.y + p.moveVy * lead);
+        boss.lines.push({ x0: ox, y0: oy, x1: ox + Math.cos(a) * MC_LINE_LEN, y1: oy + Math.sin(a) * MC_LINE_LEN, lit: 0, done: false });
+        if (boss.lines.length % 3 === 2) mcFan(sim, boss, p, boss.phase === 1 ? 3 : 5);
         boss.subTimer = boss.phase === 1 ? 0.34 : 0.24;
       } else {
         boss.state = 'lines_fire';
@@ -521,7 +538,7 @@ export function updateMissCue(boss, sim, dt) {
     return;
   }
 
-  // CURTAIN CALL: a ring of shot from every mark she blinks to, with two parry orbs
+  // CURTAIN CALL: rings of shot from where she stands, one move half way, and two parry orbs
   if (boss.state === 'curtain_wind') {
     boss.stateTimer -= dt;
     boss.telegraph = { kind: 'ring', x: boss.x, y: boss.y, r: 26, progress: 1 - Math.max(0, boss.stateTimer) / 0.55, flash: boss.stateTimer <= 0.14 };
@@ -541,8 +558,7 @@ export function updateMissCue(boss, sim, dt) {
       return;
     }
     boss.subCount--;
-    mcPuff(sim, boss.x, boss.y);
-    if (!mcBlinkToMark(boss, sim)) return;
+    if (boss.subCount === 2 && !mcBlinkToMark(boss, sim)) return;
     mcRing(sim, boss.x, boss.y, 14, boss.subCount * 0.22, 64, 3);
     if (boss.subCount === 3 || boss.subCount === 1) {
       const aim = angleBetween(boss.x, boss.y, p.x, p.y);

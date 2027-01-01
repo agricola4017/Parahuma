@@ -1,6 +1,6 @@
 import { angleBetween, distBetween } from '../engine/math.js';
 import { ARENA, mx, my } from './world.js';
-import { makeEnemy, makeSlug } from './entities.js';
+import { makeEnemy, makeSlug, setAccel, setBoomerang, setHook } from './entities.js';
 
 const BOSS_TURN_RATE = (240 * Math.PI) / 180;
 const BOSS_PHASE1_ARC = (70 * Math.PI) / 180; // half of 140 deg
@@ -74,7 +74,7 @@ export function makeLordPanning() {
     bossId: 'panning',
     name: 'LORD PANNING',
     victoryTitle: 'CRITIC SILENCED!',
-    phase2Hp: 240,
+    phase2Hp: 320,
     hasDerivative: true,
     danmakuActive: false,
     spellTitle: null,
@@ -85,8 +85,8 @@ export function makeLordPanning() {
     vx: 0,
     vy: 0,
     r: 17,
-    hp: 720,
-    maxHp: 720,
+    hp: 900,
+    maxHp: 900,
     poise: 100,
     maxPoise: 100,
     poiseRegenDelay: 0,
@@ -100,7 +100,7 @@ export function makeLordPanning() {
     plates: [],
     plateAngle: 0,
     facing: Math.PI,
-    speed: 22,
+    speed: 30,
     state: 'reading',
     stateTimer: 1.8,
     cycleStep: 0,
@@ -245,6 +245,27 @@ export function triggerBossPhase2(boss, sim) {
   sim.barks.trigger(sim.getActivePersona().id, 'event', 'bossPhase2', sim.sfx, { force: true, intense: true });
 }
 
+// One of his pages. White unless `tone` says violet or orange; orange bundles are big and few.
+function page(sim, boss, angle, speed, tone = 'white', life = 4) {
+  const s = makeSlug({
+    x: boss.x + Math.cos(angle) * 19, y: boss.y + Math.sin(angle) * 19,
+    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+    team: 'e', dmg: 1, col: tone === 'violet' ? '#a855f7' : tone === 'orange' ? '#ff9d2e' : '#e8432e', life,
+    heavy: tone === 'violet'
+  });
+  if (tone === 'orange') { s.bomb = true; s.r = 8; }
+  sim.slugs.push(s);
+  return s;
+}
+
+function ring(sim, boss, count, offset, speed, each = null) {
+  for (let i = 0; i < count; i++) {
+    const s = page(sim, boss, offset + (i / count) * Math.PI * 2, speed, i % 4 === 0 ? 'violet' : 'white');
+    if (each) each(s, i);
+  }
+  sim.sfx.shot();
+}
+
 export function updateLordPanning(boss, sim, dt) {
   const p = sim.player;
   boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);
@@ -318,7 +339,7 @@ export function updateLordPanning(boss, sim, dt) {
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
       if (boss.only) { // rehearsal drills one attack
-        const step = { review: 0, monologue: 1, swat: 2, lunge: 2 }[boss.only];
+        const step = { review: 0, monologue: 1, swat: 2, lunge: 2, headlines: 3 }[boss.only];
         if (step === undefined) { boss.stateTimer = 0.5; return; }
         boss.cycleStep = step;
       }
@@ -331,6 +352,11 @@ export function updateLordPanning(boss, sim, dt) {
       } else if (boss.cycleStep === 1) {
         boss.state = 'monologue';
         boss.stateTimer = boss.phase === 1 ? 2.6 : 2.2;
+        boss.subTimer = 0.5;
+      } else if (boss.cycleStep === 3) {
+        boss.state = 'headlines';
+        boss.subCount = boss.phase === 1 ? 3 : 4;
+        boss.subTimer = 0.4;
       } else {
         if (boss.phase === 1) {
           boss.state = 'swat_wind';
@@ -343,7 +369,7 @@ export function updateLordPanning(boss, sim, dt) {
           boss.attackHit = false;
         }
       }
-      boss.cycleStep = (boss.cycleStep + 1) % 3;
+      boss.cycleStep = (boss.cycleStep + 1) % 4;
     }
     return;
   }
@@ -353,7 +379,7 @@ export function updateLordPanning(boss, sim, dt) {
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
       boss.state = 'reading';
-      boss.stateTimer = boss.phase === 1 ? 1.8 : 1.4;
+      boss.stateTimer = boss.phase === 1 ? 1.1 : 0.9;
     }
     return;
   }
@@ -383,42 +409,25 @@ export function updateLordPanning(boss, sim, dt) {
     boss.subTimer -= dt;
     if (boss.subTimer <= 0 && boss.subCount > 0) {
       boss.subCount--;
-      boss.subTimer = boss.phase === 1 ? 0.35 : 0.4;
+      boss.subTimer = boss.phase === 1 ? 0.45 : 0.42;
+      const nth = 2 - boss.subCount; // 0, 1, 2
+      const baseA = angleBetween(boss.x, boss.y, p.x, p.y);
+      const reach = distBetween(boss.x, boss.y, p.x, p.y);
       if (boss.phase === 1) {
-        const baseA = angleBetween(boss.x, boss.y, p.x, p.y);
         boss.facing = baseA;
-        for (let k = -3; k <= 3; k++) {
-          const a = baseA + k * 0.22;
-          sim.slugs.push(makeSlug({
-            x: boss.x + Math.cos(a) * 14,
-            y: boss.y + Math.sin(a) * 14,
-            vx: Math.cos(a) * 78,
-            vy: Math.sin(a) * 78,
-            team: 'e',
-            dmg: 1,
-            col: '#e8432e',
-            life: 3.8,
-            heavy: boss.subCount === 1 || k % 2 === 0 // middle volley is all violet
-          }));
+        // a straight fan, then one that comes back, then one that hangs and rushes
+        const wide = nth === 1 ? 2 : 3;
+        for (let k = -wide; k <= wide; k++) {
+          const s = page(sim, boss, baseA + k * (nth === 1 ? 0.3 : 0.22), nth === 1 ? 140 : 84, k % 2 === 0 && nth !== 1 ? 'violet' : 'white');
+          if (nth === 1) setBoomerang(s, reach, 140);
+          if (nth === 2) setAccel(s);
         }
+        sim.sfx.shot();
       } else {
-        const offset = (boss.subCount % 2) * (Math.PI / 12);
-        for (let k = 0; k < 12; k++) {
-          const a = offset + (k / 12) * Math.PI * 2;
-          sim.slugs.push(makeSlug({
-            x: boss.x + Math.cos(a) * 14,
-            y: boss.y + Math.sin(a) * 14,
-            vx: Math.cos(a) * 78,
-            vy: Math.sin(a) * 78,
-            team: 'e',
-            dmg: 1,
-            col: '#e8432e',
-            life: 4.0,
-            heavy: boss.subCount === 1 || k % 2 === 0
-          }));
-        }
+        // rings that curl one way, then the other, then hang and rush
+        const way = nth % 2 ? 1 : -1;
+        ring(sim, boss, 16, nth * (Math.PI / 16), 82, (s) => (nth === 2 ? setAccel(s) : setHook(s, way * 0.5, reach)));
       }
-      sim.sfx.shot();
       if (boss.subCount <= 0) {
         boss.state = 'review_rec';
         boss.stateTimer = boss.phase === 1 ? 0.9 : 0.75;
@@ -428,12 +437,35 @@ export function updateLordPanning(boss, sim, dt) {
     return;
   }
 
+  // HEADLINES: big orange bundles thrown at you, with pages curling round either side
+  if (boss.state === 'headlines') {
+    boss.paperUp = boss.phase === 1 && boss.pages > 0;
+    boss.facing = bossMoveAngleToward(boss.facing, targetA, BOSS_TURN_RATE * dt);
+    if ((boss.subTimer -= dt) > 0) return;
+    if (boss.subCount <= 0) {
+      boss.state = 'review_rec';
+      boss.stateTimer = 0.9;
+      boss.exposedTimer = Math.max(boss.exposedTimer, 0.9);
+      return;
+    }
+    boss.subCount--;
+    boss.subTimer = boss.phase === 1 ? 0.7 : 0.55;
+    const reach = distBetween(boss.x, boss.y, p.x, p.y);
+    setAccel(page(sim, boss, targetA, 90, 'orange', 5));
+    for (const side of [-1, 1]) {
+      setHook(page(sim, boss, targetA + side * 0.75, 92), side * 0.75, reach);
+      if (boss.phase === 2) page(sim, boss, targetA + side * 0.32, 72, 'violet');
+    }
+    sim.sfx.shot();
+    return;
+  }
+
   if (boss.state === 'review_rec') {
     boss.paperUp = false;
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
       boss.state = 'reading';
-      boss.stateTimer = boss.phase === 1 ? 1.5 : 1.1;
+      boss.stateTimer = boss.phase === 1 ? 0.9 : 0.7;
     }
     return;
   }
@@ -447,6 +479,11 @@ export function updateLordPanning(boss, sim, dt) {
     const maxT = boss.phase === 1 ? 2.6 : 2.2;
     boss.stateTimer -= dt;
     const los = getBossLOSPoint(boss.x, boss.y, p.x, p.y, ARENA.pillars);
+    if ((boss.subTimer -= dt) <= 0 && boss.stateTimer > 0.4) {
+      boss.subTimer = boss.phase === 1 ? 0.75 : 0.55;
+      for (const side of [-1, 1]) setHook(page(sim, boss, targetA + side * 0.9, 80), side * 0.9, d);
+      sim.sfx.shot();
+    }
     boss.telegraph = {
       kind: 'beam',
       x0: boss.x,
@@ -463,7 +500,7 @@ export function updateLordPanning(boss, sim, dt) {
       else sim.j.floatText(p.x, p.y - 18, 'LOS BLOCKED!', '#5ee0a8', 0.65, { kind: 'word' });
       if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       boss.state = 'reading';
-      boss.stateTimer = boss.phase === 1 ? 1.5 : 1.1;
+      boss.stateTimer = boss.phase === 1 ? 1.0 : 0.8;
     }
     return;
   }
@@ -486,6 +523,7 @@ export function updateLordPanning(boss, sim, dt) {
       if (distBetween(boss.x, boss.y, p.x, p.y) <= 38 + p.r) {
         sim.hurtPlayer(1, boss.x, boss.y, boss, null);
       }
+      ring(sim, boss, 16, targetA, 70); // the swat scatters the pages
       boss.state = 'swat_rec';
       boss.stateTimer = 0.7;
       boss.exposedTimer = Math.max(boss.exposedTimer, 0.7);
@@ -498,7 +536,7 @@ export function updateLordPanning(boss, sim, dt) {
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
       boss.state = 'reading';
-      boss.stateTimer = 2.2;
+      boss.stateTimer = 1.2;
     }
     return;
   }
@@ -520,6 +558,7 @@ export function updateLordPanning(boss, sim, dt) {
       boss.state = 'lunge_go';
       boss.stateTimer = 0.9;
       boss.attackHit = false;
+      boss.subTimer = 0;
       sim.sfx.dash(1);
     }
     return;
@@ -529,6 +568,10 @@ export function updateLordPanning(boss, sim, dt) {
     boss.stateTimer -= dt;
     boss.vx = Math.cos(boss.lungeAngle) * 200;
     boss.vy = Math.sin(boss.lungeAngle) * 200;
+    if ((boss.subTimer -= dt) <= 0) { // pages fly off either side as he charges
+      boss.subTimer = 0.14;
+      for (const side of [-1, 1]) page(sim, boss, boss.lungeAngle + side * Math.PI / 2, 46, 'white', 2.4);
+    }
     if (!boss.attackHit && distBetween(boss.x, boss.y, p.x, p.y) <= boss.r + p.r + 2) {
       boss.attackHit = true;
       sim.hurtPlayer(1, boss.x, boss.y, boss, null);
@@ -536,8 +579,9 @@ export function updateLordPanning(boss, sim, dt) {
     if (boss.stateTimer <= 0) {
       boss.vx = 0;
       boss.vy = 0;
+      ring(sim, boss, 14, boss.lungeAngle, 74);
       boss.state = 'reading';
-      boss.stateTimer = 1.6;
+      boss.stateTimer = 0.9;
     }
   }
 }

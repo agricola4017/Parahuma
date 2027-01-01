@@ -27,15 +27,17 @@ export const PW_GUARD_TIME = [3.6, 4.2];
 export const PW_LAP = 8;
 export const PW_ACT_BREAK = 2.8;
 // Every few scenes the author loses the thread: nothing fires and everything lands in full.
-export const PW_STAGGER = { after: 3, secs: 5 }; // counts set scenes only
-const PW_PLAIN = { chase: 9, volley: 8 }; // seconds of ordinary fighting
+export const PW_STAGGER = { after: 4, secs: 4 }; // counts set scenes only
+const PW_PLAIN = { chase: 7, volley: 6 }; // seconds of ordinary fighting
+// TYPEWRITER: a solid spray with one gap that sweeps round
+const PW_TYPE = { every: 0.22, count: 24, speed: 105, half: 0.42, omega: [1.05, 1.3], windup: 0.9, live: [3.8, 4.8] };
 // Cover, raised for the scenes that need it.
 export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]].map(([x, y]) => [mx(x), my(y)]);
 const PW_GUARD_SHELVES = [[118, 130], [282, 130]].map(([x, y]) => [mx(x), my(y)]);
 
 const PW_CYCLE = [
-  ['chase', 'blank', 'volley', 'redacted', 'chase', 'fire', 'volley', 'fourthwall', 'chase', 'cover', 'volley'],
-  ['chase', 'fire', 'volley', 'blank', 'chase', 'fourthwall', 'volley', 'redacted', 'chase', 'cover', 'volley']
+  ['chase', 'blank', 'strokes', 'volley', 'redacted', 'talkback', 'chase', 'fire', 'commas', 'volley', 'fourthwall', 'typewriter', 'chase', 'cover', 'volley'],
+  ['chase', 'typewriter', 'fire', 'volley', 'strokes', 'blank', 'chase', 'commas', 'fourthwall', 'volley', 'talkback', 'redacted', 'chase', 'cover', 'volley']
 ];
 const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING.', 'NOT ONE MORE LINE!'];
 const RED = '#e8432e';
@@ -207,6 +209,7 @@ function pwClear(boss, sim) {
   boss.tell = null;
   boss.burst = null;
   boss.bombs = [];
+  boss.gap = null;
   boss.antiMelee = false;
   boss.guarding = false;
   boss.spellTitle = null;
@@ -352,6 +355,28 @@ function pwBegin(boss, sim, name) {
     boss.sub = two ? 5 : 4;
     boss.spellTitle = 'THE BLANK PAGE';
     pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'BREAK THE WHITE STRETCH. RED CANNOT BE DASHED', WHITE);
+  } else if (name === 'strokes') {
+    boss.stateTimer = two ? 6 : 5;
+    boss.way = Math.random() < 0.5 ? -1 : 1;
+    boss.turned = false;
+    boss.spellTitle = 'QUILL STROKES';
+    pwTeach(boss, sim, 'strokes', 'QUILL STROKES', 'WALK WITH THE SPIN, OR BREAK A WHITE ARM', '#ffcb47');
+  } else if (name === 'commas') {
+    boss.sub = two ? 5 : 4;
+    boss.spellTitle = 'COMMA, PAUSE';
+    pwTeach(boss, sim, 'commas', 'COMMA, PAUSE', 'THEY STOP, THEN DART AT YOU. KEEP MOVING', '#ffcb47');
+  } else if (name === 'typewriter') {
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    boss.gap = { ang: pwAim(boss, sim), dir, wait: PW_TYPE.windup, t: PW_TYPE.live[boss.phase - 1], turn: two ? PW_TYPE.live[1] / 2 : -1 };
+    boss.subTimer = 0;
+    boss.spellTitle = 'TYPEWRITER';
+    pwTeach(boss, sim, 'type', 'TYPEWRITER', 'KEEP UP WITH THE GAP', '#ffcb47');
+  } else if (name === 'talkback') {
+    boss.sub = two ? 4 : 3;
+    boss.half = false;
+    boss.subTimer = 1.2;
+    boss.spellTitle = 'TALK BACK - VON';
+    pwBanner(sim, 'TALK BACK', 'VON [3]: PUNCH THE WHITE BACK AT THEM', '#dfa43a', 1.8);
   } else if (name === 'cover') {
     boss.sub = two ? 7 : 5;
     boss.volley = 0;
@@ -444,6 +469,63 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.spin += 0.55;
     const n = 40;
     pwRingShots(sim, boss, n, boss.spin, (two ? 62 : 54) * (slow ? PW_FIRST.speed : 1), (i) => (i % (n / 2) < 7 ? 'white' : 'red'));
+  } else if (boss.state === 'strokes') {
+    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.0); return; }
+    // half way through: a breath, then the arms wind back the other way
+    if (!boss.turned && boss.stateTimer < (two ? 3 : 2.5)) {
+      boss.turned = true;
+      boss.way = -boss.way;
+      boss.subTimer = 0.9;
+    }
+    if (boss.subTimer > 0) return;
+    boss.subTimer = 0.15;
+    boss.spin += (two ? 0.11 : 0.1) * boss.way;
+    boss.sub++;
+    const arms = two ? 6 : 4;
+    for (let i = 0; i < arms; i++) {
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / arms) * Math.PI * 2, two ? 76 : 68, i % 2 ? 'white' : 'red', 3.2, 1, 'curve', { turn: boss.way * 0.7, bend: 1.7 });
+    }
+    if (boss.sub % 2 === 0) sim.sfx.shot();
+  } else if (boss.state === 'commas') {
+    if (boss.subTimer > 0) return;
+    if (boss.sub <= 0) { pwRest(boss, 1.6); return; }
+    boss.sub--;
+    boss.subTimer = two ? 0.9 : 1.1;
+    boss.spin += 0.37;
+    const n = two ? 12 : 10;
+    for (let i = 0; i < n; i++) {
+      // shoot out, stop, then dart at you one after another
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / n) * Math.PI * 2, i % 2 ? 150 : 100, i % 3 ? 'white' : 'red', 3.4, 1, 'comma', { brake: 0.7, wait: 1.1 + i * 0.09, dart: two ? 175 : 150 });
+    }
+    sim.sfx.shot();
+  } else if (boss.state === 'typewriter') {
+    const g = boss.gap;
+    if (!g) { pwRest(boss, 1.0); return; }
+    if (g.wait > 0) { g.wait -= dt; return; }
+    if ((g.t -= dt) <= 0) { boss.gap = null; return; }
+    if (g.turn > 0 && g.t <= g.turn) {
+      g.turn = -1;
+      g.dir = -g.dir;
+      sim.j.floatText(boss.x, boss.y - 28, 'BACKSPACE!', '#ffffff', 0.8, { kind: 'word' });
+    }
+    g.ang = pwWrap(g.ang + g.dir * PW_TYPE.omega[boss.phase - 1] * dt);
+    if (boss.subTimer > 0) return;
+    boss.subTimer = PW_TYPE.every;
+    boss.spin += 0.13;
+    for (let i = 0; i < PW_TYPE.count; i++) {
+      const a = boss.spin + (i / PW_TYPE.count) * Math.PI * 2;
+      if (Math.abs(pwWrap(a - g.ang)) > PW_TYPE.half) pwShot(sim, boss.x, boss.y, a, PW_TYPE.speed, i % 6 ? 'red' : 'white');
+    }
+    sim.sfx.shot();
+  } else if (boss.state === 'talkback') {
+    // white walls in pairs: any click breaks a hole, VON throws them back
+    if (boss.subTimer > 0) return;
+    if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
+    boss.spin += 0.07;
+    pwRingShots(sim, boss, 56, boss.spin, two ? 96 : 84, (i) => (i % 14 === 0 ? 'violet' : 'white'));
+    boss.half = !boss.half;
+    boss.subTimer = boss.half ? 0.3 : (two ? 1.1 : 1.35);
+    if (!boss.half) boss.sub--;
   } else if (boss.state === 'redacted') {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }

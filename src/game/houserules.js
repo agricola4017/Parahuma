@@ -1,6 +1,5 @@
 // HOUSE RULES: a boss stops the fight and makes you play their way, or pay for it.
 // Lord Panning: STOP THE PRESSES. Walls of newsprint cross the stage; cut the flimsy red part and get through.
-// Miss Cue: RETURN TO SENDER. Nothing hurts her but her own shots sent back.
 import { angleBetween, distBetween } from '../engine/math.js';
 import { ARENA } from './world.js';
 import { makeSlug } from './entities.js';
@@ -15,11 +14,6 @@ const WALL_COUNT = [2, 3];
 const WALL_SPEED = [54, 68];
 const WALL_WARN = [1.5, 1.1];
 const RIG_SHREDS = 3; // RIG has no blade: this many bullets chew a way through
-
-const SEND_NEED = [5, 7];
-const SEND_TIME = [10, 11];
-const SEND_EVERY = [0.95, 0.75];
-const SEND_WARN = 1.3;
 
 export function ruleActive(sim) {
   return !!sim.houseRule;
@@ -40,7 +34,7 @@ function banner(sim, text, sub, col, secs) {
 function canStart(sim, boss) {
   if (sim.disarm || sim.curse || sim.stageTransition || !sim.started) return false;
   if (boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return false;
-  return boss.state === (boss.bossId === 'misscue' ? 'mark_idle' : 'reading');
+  return boss.state === 'reading';
 }
 
 function newWall(sim, rule) {
@@ -61,8 +55,7 @@ function newWall(sim, rule) {
 }
 
 function start(sim, boss) {
-  const kind = boss.bossId === 'misscue' ? 'return' : 'presses';
-  const rule = { kind, boss, phase: boss.phase, t: 0 };
+  const rule = { kind: 'presses', boss, phase: boss.phase, t: 0 };
   sim.houseRule = rule;
   boss.state = 'rule';
   boss.telegraph = null;
@@ -70,20 +63,10 @@ function start(sim, boss) {
   boss.vx = 0; boss.vy = 0;
   boss.paperUp = false;
   sim.slugs = sim.slugs.filter((s) => s.team !== 'e');
-  if (kind === 'presses') {
-    boss.spellTitle = 'STOP THE PRESSES';
-    banner(sim, 'STOP THE PRESSES!', 'CUT THROUGH THE RED PRINT', '#ff3b3b', 2.2);
-    rule.left = WALL_COUNT[boss.phase - 1];
-    newWall(sim, rule);
-  } else {
-    boss.spellTitle = 'RETURN TO SENDER';
-    rule.need = SEND_NEED[boss.phase - 1];
-    rule.got = new Set();
-    rule.time = SEND_TIME[boss.phase - 1];
-    rule.shotT = SEND_WARN;
-    rule.volley = 0;
-    banner(sim, 'RETURN TO SENDER!', `SEND ${rule.need} SHOTS BACK OR PAY`, '#ff6cb4', 2.2);
-  }
+  boss.spellTitle = 'STOP THE PRESSES';
+  banner(sim, 'STOP THE PRESSES!', 'CUT THROUGH THE RED PRINT', '#ff3b3b', 2.2);
+  rule.left = WALL_COUNT[boss.phase - 1];
+  newWall(sim, rule);
   sim.j.addRing(boss.x, boss.y, 46, '#ff6cb4', 0.5);
   sim.sfx.curtainRise();
 }
@@ -95,9 +78,8 @@ export function endRule(sim) {
   const boss = rule.boss;
   boss.ruleCd = RULE_EVERY;
   boss.spellTitle = null;
-  if (rule.kind === 'return') sim.slugs = sim.slugs.filter((s) => !s.sender);
   if (boss.state === 'rule') {
-    boss.state = boss.bossId === 'misscue' ? 'mark_idle' : 'reading';
+    boss.state = 'reading';
     boss.stateTimer = 1.2;
   }
 }
@@ -176,82 +158,6 @@ export function cutRuleWall(sim, ox, oy, angle, radius, spread) {
   if (Math.abs(diff) <= spread + 0.5) tear(sim, w);
 }
 
-function sendVolley(sim, rule) {
-  const boss = rule.boss;
-  const p = sim.player;
-  const aim = angleBetween(boss.x, boss.y, p.x, p.y);
-  const violetAt = rule.volley % 2 ? (rule.phase === 2 ? [-1, 1] : [0]) : [];
-  rule.volley++;
-  for (let i = -1; i <= 1; i++) {
-    const a = aim + i * 0.3;
-    const violet = violetAt.includes(i);
-    const s = makeSlug({
-      x: boss.x + Math.cos(a) * 14, y: boss.y + Math.sin(a) * 14,
-      vx: Math.cos(a) * 82, vy: Math.sin(a) * 82,
-      r: 3.6, team: 'e', dmg: 1, col: violet ? '#a855f7' : '#e8432e', life: 5, heavy: violet
-    });
-    s.sender = true;
-    sim.slugs.push(s);
-  }
-  sim.sfx.shot();
-}
-
-function updateReturn(sim, rule, dt) {
-  const boss = rule.boss;
-  rule.shotT -= dt;
-  if (rule.shotT <= 0) {
-    rule.shotT = SEND_EVERY[rule.phase - 1];
-    sendVolley(sim, rule);
-  }
-  // RIG has no blade: shooting a red one turns it around
-  for (const s of sim.slugs) {
-    if (!s.sender || s.team !== 'e' || s.heavy) continue;
-    const hit = sim.slugs.find((q) => q.team === 'p' && !q.sender && !q.hanging && q.life > 0 && distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 3);
-    if (!hit || sim.getActivePersona().id !== 'rig') continue;
-    hit.life = 0;
-    s.team = 'p'; s.col = '#5ee0a8'; s.dmg = 10; s.life = 2;
-    s.hitIds.clear();
-    sim.j.spark(s.x, s.y, '#5ee0a8', 6, 50, 0.22);
-    sim.sfx.ricochet(2);
-  }
-  // anything sent back finds its sender
-  for (const s of sim.slugs) {
-    if (s.team !== 'p' || !(s.sender || s.returnId != null)) continue;
-    const speed = Math.max(220, Math.hypot(s.vx, s.vy));
-    const a = angleBetween(s.x, s.y, boss.x, boss.y);
-    s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
-    s.hanging = false; s.hangPhase = 'none';
-    s.life = Math.max(s.life, 0.4);
-  }
-  rule.time -= dt;
-  if (rule.time <= 0) {
-    const p = sim.player;
-    sim.j.addBeam(boss.x, boss.y, p.x, p.y, '#ff3d9a', 0.35);
-    sim.j.floatText(p.x, p.y - 28, 'MISSED YOUR CUE!', '#ff3b3b', 0.9, { kind: 'word' });
-    endRule(sim);
-    punish(sim, boss, boss.x, boss.y);
-  }
-}
-
-// Returns true when the hit bounces off and should be ignored.
-export function ruleBlocksDamage(sim, e, opts) {
-  const rule = sim.houseRule;
-  if (!rule || rule.kind !== 'return' || e !== rule.boss) return false;
-  if (opts.returnId == null) {
-    if (!opts.silent && !(rule.boundAt > sim.time - 0.4)) {
-      rule.boundAt = sim.time;
-      sim.j.floatText(e.x, e.y - 18, 'BOUNCES OFF!', '#ff6cb4', 0.6, { kind: 'word' });
-      sim.sfx.whiff();
-    }
-    return true;
-  }
-  if (!rule.got.has(opts.returnId)) {
-    rule.got.add(opts.returnId);
-    sim.j.floatText(e.x, e.y - 26, `${Math.min(rule.got.size, rule.need)}/${rule.need}`, '#ffcb47', 0.8, { kind: 'word' });
-  }
-  return false;
-}
-
 export function updateHouseRule(sim, dt) {
   const rule = sim.houseRule;
   if (rule) {
@@ -259,14 +165,10 @@ export function updateHouseRule(sim, dt) {
     // dead, broken, or moved on to the next act: the rule is off
     if (!sim.enemies.includes(boss) || boss.hp <= 0 || boss.stunTimer > 0 || boss.state !== 'rule') return endRule(sim);
     rule.t += dt;
-    if (rule.kind === 'presses') updatePresses(sim, rule, dt);
-    else {
-      updateReturn(sim, rule, dt);
-      if (sim.houseRule === rule && rule.got.size >= rule.need) reward(sim, rule, 'RETURNED!');
-    }
+    updatePresses(sim, rule, dt);
     return;
   }
-  const boss = sim.enemies.find((e) => e.isBoss && e.hp > 0 && (e.bossId === 'panning' || e.bossId === 'misscue'));
+  const boss = sim.enemies.find((e) => e.isBoss && e.hp > 0 && e.bossId === 'panning');
   if (!boss || !sim.started) return;
   if (boss.phase === 2 && !boss.ruleActTwo) {
     boss.ruleActTwo = true;

@@ -63,7 +63,7 @@ const FOES = {
   ] },
   misscue: { name: 'MISS CUE', why: 'She teleports: the lit X is where she goes next.', tips: [
     ['Put a [2:RIG] mine on the lit X. Arriving on it knocks her off book.', 'rig'],
-    ['In WHICH MARK?, only the real one stands in a spotlight. Hit that one.'],
+    ['She can be hit while she crouches to leap and while she calls her lines.'],
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
@@ -111,7 +111,8 @@ const MOVES = {
     ['[K:Shift] parry or [K:Space] dash gets through them.', 'violet', 'parry']] },
   review: { name: 'THE REVIEW', tips: [['Three volleys. Step out of the red fan, or far enough back to slip between shots.'], ['Red can only be dodged.', 'red']] },
   monologue: { name: 'THE MONOLOGUE', tips: [['Put a pillar between you before the beam fires.']] },
-  swat: { name: 'THE SWAT', tips: [['Back out of the circle before it fills.']] },
+  swat: { name: 'THE SWAT', tips: [['Back out of the circle before it fills, then slip the ring that follows.']] },
+  headlines: { name: 'HEADLINES', tips: [['A left click sets the orange bundles off. Do it from range.', 'orange'], ['Keep moving: the white pages curl back round.']] },
   lunge: { name: 'THE CHARGE', tips: [['Step sideways off the lane. Make him hit a wall and he crashes.']] },
   presses: { name: 'STOP THE PRESSES', tips: [
     ['Be level with the red print before the wall arrives, then cut it with [1:SNIP] or [3:VON] and walk through.'],
@@ -119,6 +120,10 @@ const MOVES = {
   disarm: { name: 'PROPS DOWN', tips: [['You cannot attack. Walk with the gap in the violet rings.']] },
   blank: { name: 'THE BLANK PAGE', tips: [['Find the white stretch in the ring and left click through it. [3:VON] sends it back.']] },
   cover: { name: 'BETWEEN THE SHELVES', tips: [['Stand behind a shelf when the red line points at you.']] },
+  strokes: { name: 'QUILL STROKES', tips: [['Walk round with the spin, or left click through a white arm.']] },
+  commas: { name: 'COMMA, PAUSE', tips: [['They stop, then dart where you are. Move just after they stop.']] },
+  typewriter: { name: 'TYPEWRITER', tips: [['Stay in the gap and walk round with it.']] },
+  talkback: { name: 'TALK BACK', tips: [['Punch a hole with [3:VON]: what you punch flies back.', 'von'], ['Left click a hole in the white wall.']] },
   redacted: { name: 'VIOLET STORM', tips: [['Back away while the ring closes: the first wave flies when it lands.'], ['Swap to [1:SNIP], hold [K:LMB] and cut a way out.', 'violet', 'snip'], ['[K:Shift] buys one wave.', 'violet', 'parry']] },
   fire: { name: 'FIRE WALLS', tips: [['Get between the drawn lines, then walk the way the arrows point. Step out of the bomb circles.']] },
   fourthwall: { name: 'THE FOURTH WALL', tips: [['Only [2:RIG] can hurt them now. Stay far out and circle with the arms.', 'rig']] },
