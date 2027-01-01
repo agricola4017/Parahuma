@@ -80,8 +80,8 @@ export function makeLordPanning() {
     spellTitle: null,
     isBoss: true,
     isDummy: false,
-    x: 236,
-    y: 102,
+    x: 297,
+    y: 125,
     vx: 0,
     vy: 0,
     r: 13,
@@ -110,8 +110,8 @@ export function makeLordPanning() {
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
-    tx: 236,
-    ty: 102,
+    tx: 297,
+    ty: 125,
     attackHit: false,
     stunTimer: 0,
     flash: 0,
@@ -120,8 +120,8 @@ export function makeLordPanning() {
     bleedTick: 0.65,
     splatCd: 0,
     pinTimer: 0,
-    pinX: 236,
-    pinY: 102,
+    pinX: 297,
+    pinY: 125,
     impaledByLance: false,
     isThrown: false,
     thrownTimer: 0,
@@ -199,10 +199,10 @@ export function spawnBossUnderstudies(sim, maxCount = 2) {
     if (sim.enemies[i].kind === 'understudy') alive++;
   }
   const spots = [
-    [156, 62],
-    [156, 142],
-    [256, 64],
-    [256, 140]
+    [195, 72],
+    [195, 177],
+    [322, 75],
+    [322, 175]
   ];
   let idx = 0;
   while (alive < maxCount && idx < spots.length) {

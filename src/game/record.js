@@ -6,9 +6,13 @@ function getItem(key, oldKey) {
   return localStorage.getItem(key) ?? localStorage.getItem(oldKey);
 }
 
+// runs filed when acts had four scenes each, moved onto today's fifteen
+const OLD_STAGES = { 4: 6, 5: 7, 6: 8, 7: 9, 8: 12, 9: 15 };
+
 export function loadRecord() {
   try {
     const saved = JSON.parse(getItem(KEY, OLD_KEY));
+    if (saved?.best && !saved.best.of15) saved.best = { ...saved.best, stage: OLD_STAGES[saved.best.stage] || saved.best.stage, of15: true };
     return { runs: saved?.runs || 0, wins: saved?.wins || 0, cast: saved?.cast || {}, best: saved?.best || null };
   } catch (_err) {
     return { runs: 0, wins: 0, cast: {}, best: null };
@@ -95,9 +99,21 @@ export function fileRun(times, summary) {
   }
   const previous = record.best;
   const isBest = beats(summary, previous);
-  if (isBest) record.best = summary;
+  if (isBest) record.best = { ...summary, of15: true };
   save(record);
   return { run: summary, previous, isBest };
+}
+
+// One persona's all-time line with and without this run. `filed`: the record already holds it.
+export function castChange(c, times, id, stage, filed) {
+  const total = Object.values(times).reduce((a, b) => a + b, 0);
+  const time = times[id] || 0;
+  const runs = total > 0 && time / total >= PLAYED_SHARE ? 1 : 0;
+  const move = (from, sign) => ({ time: from.time + sign * time, runs: from.runs + sign * runs, stages: from.stages + sign * runs * stage });
+  const before = filed ? move(c, -1) : c;
+  const after = filed ? c : move(c, 1);
+  const avg = before.runs > 0 && after.runs ? after.stages / after.runs - before.stages / before.runs : null;
+  return { after, time, runs, avg };
 }
 
 export function recordLine(record = loadRecord()) {

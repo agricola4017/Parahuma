@@ -293,14 +293,14 @@ export function drawPlaywrightCurtain(ctx, sim) {
   if (!f || !f.finish || f.boss.bossId !== 'playwright') return;
   const k = Math.max(0, Math.min(1, (f.t - 2.6) / 2));
   if (k <= 0) return;
-  const h = Math.round(192 * k * k * (3 - 2 * k));
-  pxRect(ctx, 0, 0, 320, h, '#57122f');
-  for (let x = 0; x < 320; x += 16) {
+  const h = Math.round(240 * k * k * (3 - 2 * k));
+  pxRect(ctx, 0, 0, 400, h, '#57122f');
+  for (let x = 0; x < 400; x += 16) {
     pxRect(ctx, x, 0, 5, h, '#3a0a1e');
     pxRect(ctx, x + 9, 0, 2, h, '#7d1d46');
   }
-  pxRect(ctx, 0, h - 4, 320, 3, '#ffcb47');
-  pxRect(ctx, 0, h - 1, 320, 1, PAL.ink);
+  pxRect(ctx, 0, h - 4, 400, 3, '#ffcb47');
+  pxRect(ctx, 0, h - 1, 400, 1, PAL.ink);
 }
 
 // Under the boss bar: phase pips and what they are doing.

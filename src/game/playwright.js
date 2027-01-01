@@ -6,7 +6,7 @@ import { angleBetween, distBetween } from '../engine/math.js';
 import { ARENA } from './world.js';
 import { makeSlug } from './entities.js';
 
-export const PW_HOME = [160, 106];
+export const PW_HOME = [200, 130];
 export const PW_GUARD_CHUNK = 210; // damage taken between two guards
 export const PW_SHOUT = 0.75; // shield rising: hits bounce, no punishment yet
 export const PW_GUARD_TIME = [3.6, 4.2];
@@ -372,7 +372,7 @@ export function playwrightLapHit(sim, boss, dmg, opts) {
   sim.combo++;
   sim.comboTimer = 2.8;
   sim.run.maxCombo = Math.max(sim.run.maxCombo || 0, sim.combo);
-  sim.run.dmgDealt = (sim.run.dmgDealt || 0) + n;
+  sim.creditDamage(n);
   sim.dpsLog.push({ t: sim.time, d: n });
   const col = opts.col || '#ffcb47';
   sim.j.spark(boss.x, boss.y, col, 6, 70, 0.3);

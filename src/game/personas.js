@@ -15,7 +15,7 @@ export const PERSONAS = {
       name: 'Shear Slash',
       style: 'Heavy: tap for a quick cut, hold to charge a huge one that tears guards. Dash to cancel.',
       windup: 0.12,
-      chargeTime: 0.55,
+      chargeTime: 0.45,
       cooldown: 0.42,
       finisherCooldown: 0.65,
       damages: [12, 12, 20],
@@ -25,9 +25,9 @@ export const PERSONAS = {
       stepWindow: 0.95
     },
     spells: {
-      q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
-      w: { name: 'Silk Garrote', short: 'YANK', cd: 5.0, range: 112, dmg: 5 },
-      e: { name: 'Cross-Stitch', short: 'STITCH', cd: 6.5, dashDist: 58, dmg: 10 },
+      q: { name: 'Thrown Shears', short: 'SHEARS', cd: 4.0 },
+      w: { name: 'Silk Garrote', short: 'YANK', cd: 4.0, range: 112, dmg: 16 },
+      e: { name: 'Cross-Stitch', short: 'STITCH', cd: 5.0, dashDist: 58, dmg: 22 },
       r: { name: 'Cut to Pattern', short: 'PATTERN!', encoreCost: 100 }
     }
   },

@@ -69,7 +69,7 @@ src/
 | `DICE` + (`FORCE` / Bounce) | **Loaded Dice & Jackpot:** **RIG** (`Q`) throws a brass die to the cursor (same range as his shots); it sits there, then rolls, or cracks on a body it hits. His mines (`RMB`) deploy to the cursor the same way. Punching/slamming it with **VON** forces an instant **`JACKPOT!`** burst (slugs fan around die velocity) |
 | **Per-Persona Cooldowns + Encore** | Replaces Energy. `RMB/Q/E` run on per-persona cooldowns (same rate on stage or off; `-1.0s` off setup persona on payoff). Combo payoffs charge **Encore (`0–100`)** for `R` Overdrive |
 | **Miss Cue, The Stage Manager** (`Mode: Miss Cue`) | Default mode on **`promptCorner`** (recolored stage planks, 4 floor tape marks): 3 Cue Cards that teleport her out of your payoffs, mines on the lit mark (`WRONG MARK!`), `ON YOUR MARK` teleport slashes, `CUE LINES`, the `WHICH MARK?` shell game, and `CURTAIN CALL` rings from mark to mark with **Soloist Parry Orbs** |
-| **Onboarding Ramp & Hijack** | Default `Kit: Ramp` starts with a random two of `SNIP` / `RIG` / `VON` on `LMB` + `RMB`. Counter, `Q`, `E` and `R` unlock as bonus ribbons on room rewards, and the third persona hijacks at the Intermission. Toggle `Kit: Ramp / Full` anytime |
+| **Onboarding Ramp & Hijack** | Default `Kit: Ramp` starts with a random two of `SNIP` / `RIG` / `VON` on `LMB` + `RMB`. Parry, `Q`, `E` and `R` unlock as bonus ribbons on room rewards, and the third persona hijacks at the Intermission. Toggle `Kit: Ramp / Full` anytime |
 | **2-Tier Relic-Unlocked Combos & Diagrams** | Relics **unlock** advanced combos (`Bank-Shot`, `Blade Mantle`, `Force Jackpot`, `Carve`, `Cut Fuse`) at Lv.1 and twist them at Lv.2, each drawn with a `64×28` pixel schematic and crisp micro-copy. First-time combos pop a non-blocking **Discovery Toast**, logged in the **`[C]` Combo Playbill** |
 | **The Playwright** (`Mode: Playwright`) | Final boss, the author of all three personas. **Stage light** (rotating safe ring, beam walls with one gap) cannot be parried, dashed or blocked: 2 hearts, 3 after the Act Break. **Guard:** stop attacking or eat the punish burst. Ends on a victory lap |
 | **Run Mode (Acts 1-3)** | *Lobby* → 2-door Fork → picked room → *Dress Rehearsal* (other door) → *Lord Panning* → **Intermission** (Bridge Relic or Critic's Dare) → *Trap Room* → 2-door Fork → picked room → *Tech Rehearsal* (other door) → *Miss Cue* → Intermission (full heal) → *The Playwright* → Run Summary |
@@ -82,7 +82,7 @@ src/
 | **Scene Steal** (Fracture Heat 5) | Replaces `FRACTURE +3`: at Heat `5`, the next shift makes the *third* persona barge in with one free primary strike along your aim (no cooldown refund, no Heat) |
 | **Finishers** | **Carve:** SNIP `LMB` lunges onto a stunned, pinned, thrown or 2+ Bleed foe. **Cash Out:** RIG `RMB` near a bleeding or marked foe detonates it and nearby mines |
 | **Persona Kit Upgrades** | **RIG `E` (*Double or Nothing*):** stake up to `3` hovering slugs (`1.5s`; dodge = double up to `6`, hit = lose). **RIG *Card-Slide*:** carries first mine/slug `14px` ahead. **VON `RMB` (*Clap & Crush*):** `0.14s` flank-sweep clasp pulls foes/props, triggers `CLASH!` (`+25%` vent on 2+ foes), and crushes red bullets into a hovering slug. **VON `Q` (*Royal Decree*):** `0.16s` leap to cursor + `88px` seismic crack launching props & tearing shields (**Scorched Decree** at `≥50%` heat vents `50%`). **VON `E` (*Dismissed*):** boomerang gauntlet (`90px` out/back). **VON `R` (*Sovereign Barrage*):** ~`2.0s` (`14` ticks × `0.14s`), zero heat gain, `+25%` speed, `ROYAL FINALE!` on finish or swap. **SNIP `Q` (*Silk Garrote*):** `1.0s` taut slice wire. **SNIP `E` (*Cross-Stitch*):** `1.0s` free snap-back anchor |
-| **Timing Counter** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
+| **Parry** (`Shift`) | Tight `0.22s` parry vs melee or bullets (`0.36s` whiff). Negates hit, staggers/reflects, tears 1 boss page + `20` poise, `+12` Encore |
 
 ## Combat Identities & Intent
 
@@ -97,7 +97,7 @@ src/
 * **Feedback:** a DPS graph and the keys of each combo you land appear on the left.
 * **Forks:** pick the relic in a menu, then walk through a door to choose the route.
 * **RIG ammo & Active Reload:** `8` rounds, `1.2s` reload (`X` or automatic); keeps reloading while swapped out. Press **`X`** in the gold band (`42–68%`) for **`ACTIVE RELOAD!`** (`2` **Hot Rounds**: `1.3×` dmg + wider snipe sweet spot; missing jams `+0.25s`). **Wall-Kick** mid-reload snaps the clip shut (even if jammed) — in the wider `30–78%` band gives **`WALL-KICK RELOAD!`** (`3` Hot Rounds + `+10` Encore); outside gives `1` Hot Round. Wall-kicking right before pressing `X` also grants the wider `30–78%` window.
-* **Trick shots:** curving pairs, homing seekers (deflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
+* **Trick shots:** curving pairs, homing seekers (reflect twice: the first only loops them back), boomerangs, accelerating bursts and portal shots from behind (bosses; Act 2 hecklers use two).
 * **Disarm:** bosses periodically knock your props away. No attacks while violet rings roll out with one walking gap (dash, parry and swaps still work; mines and dice already down still fire). Survive it and the boss is winded.
 * **Boss shots:** `GHOST` shots pass through pillars; `ORANGE BOMB`s explode when reflected (`40px`, hurts you and foes).
 * **Boss casting calls:** `TYPECAST` forces you into a persona for 4s; `NO UNDERSTUDIES` stops swapping for 5s. Breaking the boss lifts either.
@@ -133,7 +133,7 @@ src/
 | Overdrive (`100` Encore) | `R` | `ULT!` |
 | Shift Persona | `F` / `Tab` / `1-3` / Wheel | `SFT` |
 | Dash | `Space` | `DSH` |
-| Timing Counter | `Shift` | `CTR` |
+| Parry | `Shift` | `CTR` |
 | Miss Cue / Run / Panning / Sandbox / Combat | `M` or top button | Top button |
 | Physics Debug | `F3` or top button | Top button |
 | Reset | `Backspace` or top button | Top button |

@@ -15,12 +15,14 @@ import {
   setComboMuted,
   setDisableAllTooltips
 } from './game/progression.js';
-import { loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
+import { castChange, loadRecord, recordLine, storySeen, markStorySeen } from './game/record.js';
 import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/prologue.js';
 import { FIRST_TIPS } from './game/tips.js';
-import { ALL_SLOTS, PAIR_META, RELICS } from './game/relics.js';
+import { ALL_SLOTS, PAIR_META, RELICS, cardHeadline } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
 import { getRunTips } from './game/tips.js';
+import { comboLesson, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
+import { RUN_STAGES } from './game/run.js';
 import { WORLD_H, WORLD_W } from './game/world.js';
 import { drawDiagramCanvas } from './render/diagrams.js';
 import { GameRenderer } from './render/renderer.js';
@@ -146,6 +148,23 @@ function bootParaphrenia() {
   let modalUnlockAt = 0;
   let discoveryQueue = [];
 
+  function startTutorial() {
+    markRehearsed();
+    discoveryQueue = [];
+    returnToPause = false;
+    sim.startPractice();
+    closeModal();
+    syncRelicBar();
+    canvas.focus({ preventScroll: true });
+  }
+
+  function leaveTutorial() {
+    if (!sim.endPractice()) sim.reset('run');
+    syncLegendAndButtons();
+    syncRelicBar();
+    canvas.focus({ preventScroll: true });
+  }
+
   function syncRelicBar() {
     elRelicBar.innerHTML = '';
     for (const slotKey of ALL_SLOTS) {
@@ -190,7 +209,7 @@ function bootParaphrenia() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
     btnMode.textContent = labels[sim.mode] || 'Mode: Run';
     btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss' || sim.mode === 'playwright');
     const fullKit = !!(sim.prog && sim.prog.fullKit);
@@ -303,6 +322,7 @@ function bootParaphrenia() {
     const theme = makeRichEl('div', 'profile-theme', L.theme);
     theme.style.color = L.accent;
     card.appendChild(theme);
+    card.appendChild(makeRichEl('div', 'profile-how', L.how));
     card.appendChild(makeRichEl('div', 'profile-bio', L.bio));
     if (quote) {
       const q = makeRichEl('div', 'profile-quote', `"${quote}"`);
@@ -323,23 +343,143 @@ function bootParaphrenia() {
       return node;
     };
     ['', 'TIME PLAYED', 'RUNS', 'AVG STAGE'].forEach((h) => cell(h, 'cast-head'));
+    // what this run adds: already in the record once filed, otherwise what it would add if it ended now
+    const run = sim.mode === 'run' && sim.started ? sim.runShare() : null;
+    const clock = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${Math.floor(s % 60)}s` : `${Math.floor(s)}s`);
     PERSONA_ORDER.forEach((pid) => {
       const c = record.cast[pid] || { time: 0, runs: 0, stages: 0 };
       const L = PERSONA_LORE[pid];
       cell(L.name, 'cast-name').style.color = L.accent;
-      cell(c.time >= 60 ? `${Math.floor(c.time / 60)}m ${Math.floor(c.time % 60)}s` : `${Math.floor(c.time)}s`);
-      cell(String(c.runs));
-      const avg = c.runs ? c.stages / c.runs : 0;
-      cell(avg ? `${avg.toFixed(1)} / 9` : '-');
+      const d = run && castChange(c, run.times, pid, run.stage, run.filed);
+      const value = (text, delta, tone) => {
+        const node = cell(text);
+        if (delta) node.appendChild(makeRichEl('span', `cast-delta ${tone}`, delta));
+      };
+      const total = d ? d.after : c;
+      value(clock(total.time), d && d.time >= 1 ? `+${clock(d.time)}` : '', 'flat');
+      value(String(total.runs), d && d.runs ? `+${d.runs}` : '', 'flat');
+      const avg = total.runs ? total.stages / total.runs : 0;
+      const shift = d && d.avg !== null && Math.abs(d.avg) >= 0.05 ? d.avg : 0;
+      value(avg ? `${avg.toFixed(1)} / ${RUN_STAGES}` : '-', shift ? `${shift > 0 ? '+' : ''}${shift.toFixed(1)}` : '', shift > 0 ? 'up' : 'down');
     });
     return table;
   }
 
+  // This run, split by who was on stage, and what did the hurting
+  function makeRunSplit() {
+    const run = sim.run;
+    const box = document.createElement('div');
+    const table = document.createElement('div');
+    table.className = 'cast-record split';
+    const cell = (text, cls) => table.appendChild(makeRichEl('span', cls || '', text));
+    ['', 'ON STAGE', 'DAMAGE', 'DPS ATTACKING', 'HEARTS LOST'].forEach((h) => cell(h, 'cast-head'));
+    PERSONA_ORDER.forEach((pid) => {
+      const time = sim.charTime[pid] || 0;
+      const own = run.byPersona[pid];
+      if (!time && !isPersonaUnlocked(sim.prog, pid)) return;
+      const L = PERSONA_LORE[pid];
+      cell(L.name, 'cast-name').style.color = L.accent;
+      cell(`${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`);
+      cell(String(Math.round(own.dealt)));
+      const active = own.active || 0; // time spent attacking, not just on stage
+      cell(active >= 1 ? (own.dealt / active).toFixed(1) : '-');
+      cell(String(own.lost));
+    });
+    box.appendChild(table);
+    const hits = Object.entries(run.hitTypes).sort((a, b) => b[1] - a[1]);
+    const row = document.createElement('div');
+    row.className = 'sum-combos hit-types';
+    row.appendChild(makeRichEl('span', 'cast-head', 'HEARTS LOST TO'));
+    hits.forEach(([type, hearts]) => {
+      const pill = makeRichEl('span', 'sum-combo-pill hit-pill', `${type} ×${hearts}`);
+      if (run.hitIcons[type]) pill.prepend(renderer.portrait(sim, run.hitIcons[type]));
+      row.appendChild(pill);
+    });
+    if (!hits.length) row.appendChild(makeRichEl('span', 'sum-combo-pill', 'Nothing yet'));
+    box.appendChild(row);
+    return box;
+  }
+
+  // The whole run's damage rate, one point per second of fighting; the dashed line is the average
+  function makeDpsGraph(series) {
+    const c = document.createElement('canvas');
+    c.className = 'end-dps';
+    c.width = 560; c.height = 90;
+    const g = c.getContext('2d');
+    const { width: w, height: h } = c;
+    const top = Math.max(30, ...series);
+    const xAt = (i) => (i / (series.length - 1)) * w;
+    const yAt = (v) => h - 2 - (v / top) * (h - 6);
+    g.fillStyle = '#3a2335';
+    g.fillRect(0, h - 2, w, 2);
+    g.beginPath();
+    series.forEach((v, i) => (i ? g.lineTo(xAt(i), yAt(v)) : g.moveTo(xAt(i), yAt(v))));
+    g.strokeStyle = '#ffcb47'; g.lineWidth = 2; g.stroke();
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath();
+    g.fillStyle = 'rgba(255, 203, 71, 0.18)'; g.fill();
+    const avg = series.reduce((a, b) => a + b, 0) / series.length;
+    g.fillStyle = '#8a6a3a';
+    for (let x = 0; x < w; x += 10) g.fillRect(x, Math.round(yAt(avg)), 5, 2);
+    return c;
+  }
+
+  // Top of every reward card: what it gives or buffs
+  function makeHeadline(card) {
+    const [verb, what] = cardHeadline(card);
+    const box = document.createElement('div');
+    box.className = 'mcard-buffs';
+    box.appendChild(makeRichEl('span', 'mcard-verb', verb));
+    box.appendChild(makeRichEl('span', 'mcard-what', what));
+    return box;
+  }
+
+  // tips and rehearsal notes sit under the stage, never over the arena
+  const elCoach = document.createElement('div');
+  elCoach.className = 'coach';
+  canvas.parentElement.after(elCoach);
   const elTip = document.createElement('div');
   elTip.className = 'tip-card';
   elTip.hidden = true;
-  canvas.parentElement.appendChild(elTip);
+  elCoach.appendChild(elTip);
   let shownTip = null;
+  const elTut = document.createElement('div');
+  elTut.className = 'tut-card';
+  elTut.hidden = true;
+  elCoach.appendChild(elTut);
+  let shownTut = '';
+  function syncTutorial() {
+    const t = modalOpen ? null : sim.tutorial;
+    const key = t ? `${t.lessons[t.lesson].id}.${t.step}.${t.count}.${t.wait > 0}.${t.finished}` : '';
+    if (key === shownTut) return;
+    shownTut = key;
+    elTut.hidden = !t;
+    if (!t) return;
+    elTut.innerHTML = '';
+    const button = (parent, label, cls, onClick) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.textContent = label;
+      b.addEventListener('click', () => { onClick(); canvas.focus({ preventScroll: true }); });
+      parent.appendChild(b);
+    };
+    const row = (cls) => { const d = document.createElement('div'); d.className = cls; elTut.appendChild(d); return d; };
+    const lesson = t.lessons[t.lesson];
+    if (!lesson.practice) {
+      const tabs = row('tut-row');
+      t.lessons.forEach((l, i) => button(tabs, l.title, i === t.lesson && !t.finished ? 'accent' : '', () => sim.setLesson(i)));
+    }
+    const back = sim.drill ? 'NEXT ROOM' : (sim._saved?.props.started ? 'BACK TO YOUR RUN' : '');
+    const step = currentStep(t);
+    const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
+    elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `${lesson.practice ? `PRACTICE: ${lesson.title}` : `STEP ${t.step + 1} OF ${lesson.steps.length}`}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
+    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? (lesson.practice ? 'You have it.' : 'More combos come from relics during a run. Come back any time with the Tutorial button.') : step.text));
+    const actions = row('tut-row');
+    if (!t.finished && !lesson.practice) button(actions, 'Skip step', '', () => sim.skipStep());
+    button(actions, back || (t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', sim.drill ? () => sim.endDrill() : leaveTutorial);
+    elTut.classList.toggle('done', t.wait > 0 || t.finished);
+  }
+
   function syncTip() {
     const id = sim.tip && !modalOpen ? sim.tip.id : null;
     if (id === shownTip) return;
@@ -358,7 +498,7 @@ function bootParaphrenia() {
   }
 
   // closing the tab mid-run still files what was played
-  window.addEventListener('pagehide', () => sim.fileRunRecord());
+  window.addEventListener('pagehide', () => { sim.endPractice(); sim.fileRunRecord(); });
 
   // This run beside the best one on record
   function makeComparison({ run, previous, isBest }) {
@@ -366,7 +506,7 @@ function bootParaphrenia() {
     box.className = 'cast-record compare';
     const cell = (text, cls) => box.appendChild(makeRichEl('span', cls || '', text));
     const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-    const reached = (r) => (r.win ? 'CLEARED' : `${Math.ceil(r.stage / 4)}-${((r.stage - 1) % 4) + 1}`);
+    const reached = (r) => (r.win ? 'CLEARED' : `${Math.ceil(r.stage / 6)}-${((r.stage - 1) % 6) + 1}`);
     const banner = !previous ? 'FIRST RUN ON RECORD' : isBest ? 'NEW BEST RUN!' : '';
     ['', 'THIS RUN', previous ? (isBest ? 'OLD BEST' : 'BEST RUN') : ''].forEach((h) => cell(h, 'cast-head'));
     [
@@ -622,7 +762,7 @@ function bootParaphrenia() {
       ['[K:R]', 'Encore Overdrive (100)'],
       ['[K:F] / [K:1][K:2][K:3]', 'Shift Persona'],
       ['[K:Space]', 'Dash & Wall-Kick (X1.3/X1.6)'],
-      ['[K:Shift]', 'Timing Parry'],
+      ['[K:Shift]', 'Parry'],
       ['[K:C] / [K:Esc]', 'Playbill / Pause'],
       ['[K:I]', 'Loadout & Run Stats']
     ];
@@ -700,6 +840,12 @@ function bootParaphrenia() {
     elModalActions.appendChild(loadoutBtn);
     elModalActions.appendChild(codexBtn);
     elModalActions.appendChild(restartBtn);
+    const tutorialBtn = document.createElement('button');
+    tutorialBtn.type = 'button';
+    tutorialBtn.style.cssText = 'padding:9px 16px;font-size:12px;';
+    tutorialBtn.textContent = 'TUTORIAL';
+    tutorialBtn.addEventListener('click', () => startTutorial());
+    elModalActions.appendChild(tutorialBtn);
     elModalActions.appendChild(popToggleBtn);
     elModalActions.appendChild(resetMemBtn);
 
@@ -755,6 +901,7 @@ function bootParaphrenia() {
       stats.appendChild(box);
     });
     wrap.appendChild(stats);
+    wrap.appendChild(makeRunSplit());
 
     section('CAST');
     const cast = document.createElement('div');
@@ -792,7 +939,7 @@ function bootParaphrenia() {
     });
     wrap.appendChild(cast);
     wrap.appendChild(makeRichEl('div', 'loadout-move' + (isCounterUnlocked(prog) ? '' : ' locked'),
-      isCounterUnlocked(prog) ? '[K:Shift] Timing Parry · [K:Space] Dash & Wall-Kick' : '[K:Space] Dash & Wall-Kick · Parry locked'));
+      isCounterUnlocked(prog) ? '[K:Shift] Parry · [K:Space] Dash & Wall-Kick' : '[K:Space] Dash & Wall-Kick · Parry locked'));
 
     section('RELICS');
     const relics = document.createElement('div');
@@ -821,6 +968,18 @@ function bootParaphrenia() {
       relics.appendChild(card);
     }
     wrap.appendChild(relics);
+    section('COMBOS LEARNED');
+    const learned = document.createElement('div');
+    learned.className = 'sum-combos';
+    for (const id of COMBO_ORDER) {
+      if (id === 'counter' || !sim.hasComboUnlocked(id)) continue;
+      const entry = COMBO_CODEX[id];
+      if (!entry.personas.every((pid) => isPersonaUnlocked(sim.prog, pid))) continue;
+      const pill = makeRichEl('span', 'sum-combo-pill', `${entry.name}: ${entry.formula}`);
+      pill.style.borderColor = entry.accent || '#ffcb47';
+      learned.appendChild(pill);
+    }
+    wrap.appendChild(learned);
     if (run.criticCurse) {
       wrap.appendChild(makeRichEl('div', 'sum-relic critic-dare', "CRITIC'S DARE: +1 foe per Act 2 scene"));
     }
@@ -1077,7 +1236,7 @@ function bootParaphrenia() {
         const hint = document.createElement('div');
         hint.className = 'codex-line';
         if (!hasPersonas) {
-          if (id === 'counter') renderRichText(hint, 'Clear Scene 1-1 to unlock Timing Counter ([K:Shift]).');
+          if (id === 'counter') renderRichText(hint, 'Clear Scene 1-1 to unlock Parry ([K:Shift]).');
           else {
             const needTokens = lockedPersonas.map((pid) => (PERSONA_LORE[pid] && PERSONA_LORE[pid].token) || pid.toUpperCase()).join(' / ');
             renderRichText(hint, `Defeat Lord Panning (Act 1) to unlock ${needTokens}.`);
@@ -1155,7 +1314,27 @@ function bootParaphrenia() {
     elModalCards.innerHTML = '';
     elModalActions.innerHTML = '';
 
-    if (modal.kind === 'intro') {
+    if (modal.kind === 'practice') {
+      const entry = COMBO_CODEX[modal.combo];
+      elModalTitle.textContent = `NEW COMBO: ${entry.name}`;
+      elModalSub.textContent = 'Try it on dummies first? They drop in right here.';
+      const how = makeRichEl('div', 'intro-goal', entry.formula);
+      how.style.gridColumn = '1 / -1';
+      elModalCards.appendChild(how);
+      const offer = (label, cls, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+        b.textContent = label;
+        b.addEventListener('click', onClick);
+        activePickHandlers.push(onClick);
+        elModalActions.appendChild(b);
+      };
+      offer('[Space] KEEP GOING', 'accent', () => sim.dismissPractice());
+      offer('[2] PRACTISE IT', '', () => { sim.beginDrill(comboLesson(modal.combo, entry.name, entry.how)); canvas.focus({ preventScroll: true }); });
+      elModal.classList.add('show');
+    } else if (modal.kind === 'intro') {
       elModalTitle.textContent = modal.title || 'PARAPHRENIA — OPENING NIGHT';
       const record = loadRecord();
       elModalSub.textContent = `${modal.sub || 'ACT I · THE UNDERSTUDY'}${record.runs ? ` · ${recordLine(record)} SO FAR` : ''}`;
@@ -1169,16 +1348,28 @@ function bootParaphrenia() {
       PERSONA_ORDER.filter((pid) => (modal.cast || []).includes(pid)).forEach((pid) => cast.appendChild(makeProfileCard(pid)));
       wrap.appendChild(cast);
 
-      const linesBox = document.createElement('div');
-      linesBox.className = 'intro-lines';
-      (modal.lines || []).forEach((line) => {
-        linesBox.appendChild(makeRichEl('div', 'intro-line', line));
-      });
-      wrap.appendChild(linesBox);
+      wrap.appendChild(makeRichEl('div', 'intro-story', modal.story));
+      wrap.appendChild(makeRichEl('div', 'intro-goal', modal.goal));
 
-      if (modal.tip) {
-        wrap.appendChild(makeRichEl('div', 'intro-tip', modal.tip));
-      }
+      // label above a row of key + meaning pairs
+      const keyRow = (label, pairs, cls) => {
+        if (!pairs || !pairs.length) return;
+        const box = document.createElement('div');
+        box.className = `intro-keys ${cls}`;
+        box.appendChild(makeRichEl('div', 'intro-keys-label', label));
+        const row = document.createElement('div');
+        row.className = 'intro-keys-row';
+        pairs.forEach(([key, what]) => {
+          const pair = document.createElement('span');
+          pair.appendChild(makeRichEl('b', '', key));
+          pair.appendChild(makeRichEl('span', '', what));
+          row.appendChild(pair);
+        });
+        box.appendChild(row);
+        wrap.appendChild(box);
+      };
+      keyRow('CONTROLS', modal.controls, 'controls');
+      keyRow('UNLOCKS', modal.unlocks, 'unlocks');
       elModalCards.appendChild(wrap);
 
       const startBtn = document.createElement('button');
@@ -1191,9 +1382,26 @@ function bootParaphrenia() {
         syncLegendAndButtons();
         syncRelicBar();
       };
-      startBtn.addEventListener('click', startGame);
-      activePickHandlers.push(startGame);
-      elModalActions.appendChild(startBtn);
+      startBtn.addEventListener('click', () => { markRehearsed(); startGame(); });
+      // first visit: rehearsal is the offer, the stage is the skip
+      const learn = document.createElement('button');
+      learn.type = 'button';
+      learn.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+      learn.addEventListener('click', () => startTutorial());
+      if (rehearsed()) {
+        learn.textContent = 'TUTORIAL';
+        activePickHandlers.push(startGame);
+        elModalActions.appendChild(startBtn);
+        elModalActions.appendChild(learn);
+      } else {
+        learn.textContent = '[Space / Enter] LEARN THE ROPES (2 MIN)';
+        learn.className = 'accent';
+        startBtn.className = '';
+        startBtn.textContent = 'SKIP, START THE RUN';
+        activePickHandlers.push(() => startTutorial());
+        elModalActions.appendChild(learn);
+        elModalActions.appendChild(startBtn);
+      }
       const replay = document.createElement('button');
       replay.type = 'button';
       replay.textContent = 'REPLAY STORY';
@@ -1208,13 +1416,14 @@ function bootParaphrenia() {
         ? `5th Bridge Slot: links cross-persona payoffs. Click or press ${pickRange}.`
         : (isFootwork
           ? `4th Movement Slot (max Lv.2). Click or press ${pickRange}.`
-          : `A new spell, or a stronger relic. Click or press ${pickRange}.`));
+          : `A new combo, spell or relic. Click or press ${pickRange}.`));
       renderBonusUnlockRibbon(elModalCards, modal.bonusUnlock);
       modal.choices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mcard';
         btn.style.borderColor = choice.def.accent;
+        btn.appendChild(makeHeadline(choice));
 
         const head = document.createElement('div');
         head.className = 'mcard-head';
@@ -1235,16 +1444,6 @@ function bootParaphrenia() {
         btn.appendChild(head);
 
         btn.appendChild(drawDiagramCanvas(choice.def.diagram || choice.id, choice.def.accent));
-
-        const triggerTag = choice.triggerTag || choice.def.triggerTag;
-        const unlocksCombo = choice.unlocksCombo || choice.def.unlocksCombo;
-        if (triggerTag) {
-          const tag = document.createElement('span');
-          const isNewUnlock = !!(unlocksCombo && !sim.hasComboUnlocked(unlocksCombo));
-          tag.className = 'mcard-tag' + (isNewUnlock ? ' unlock' : '');
-          tag.textContent = triggerTag;
-          btn.appendChild(tag);
-        }
 
         const rawDesc = (choice.isUpgrade || (choice.isRecast && choice.level >= 2))
           ? (choice.def.desc2 || choice.def.desc1)
@@ -1411,16 +1610,16 @@ function bootParaphrenia() {
       const totalTime = modal.victory && modal.time > 0 ? modal.time : sim.time;
       const clock = `${Math.floor(totalTime / 60)}:${String(Math.floor(totalTime % 60)).padStart(2, '0')}`;
       if (sim.mode === 'run') {
-        // nine stops: two acts of four, then the Playwright alone in act 3
+        // two acts of six, then three stops to the Playwright
         const act = run.act || 1;
-        const at = modal.victory ? 9 : act === 3 ? 8 : (act - 1) * 4 + (run.sceneIndex || 0);
+        const at = modal.victory ? RUN_STAGES : (act - 1) * 6 + (run.sceneIndex || 0);
         const track = el('end-track');
-        for (let i = 0; i < 9; i++) {
-          if (i === 4 || i === 8) el('end-act-gap', '', track);
-          const star = i % 4 === 3 || i === 8;
+        for (let i = 0; i < RUN_STAGES; i++) {
+          if (i === 6 || i === 12) el('end-act-gap', '', track);
+          const star = i % 6 === 5 || i === RUN_STAGES - 1;
           const node = el('end-node' + (i < at ? ' done' : i === at ? ' fell' : '') + (star ? ' boss' : ''), '', track);
           el('end-dot', i === at ? '✖' : star ? '★' : '', node);
-          el('end-node-label', `${Math.floor(i / 4) + 1}-${(i % 4) + 1}`, node);
+          el('end-node-label', `${Math.floor(i / 6) + 1}-${(i % 6) + 1}`, node);
         }
       }
 
@@ -1435,6 +1634,8 @@ function bootParaphrenia() {
           el('end-tip', coach.tips[0], killer);
         }
       }
+
+      const head = summary.children.length; // above this spans both columns
 
       // the comparison carries the headline numbers; without one, show them large
       const extras = [`${run.counters || 0} parries`, `${run.wallKicks || 0} wall-kicks`, `best phrase ${run.bestPhrase || 0}`];
@@ -1502,10 +1703,24 @@ function bootParaphrenia() {
         el('end-next-keys', next.formula, info);
       }
 
+      const split = summary.children.length; // from here on: the right column
+      const series = run.dpsSeries || [];
+      if (series.length > 1) {
+        el('end-eyebrow', `DAMAGE PER SECOND · PEAK ${Math.round(run.peakDps || 0)}`);
+        summary.appendChild(makeDpsGraph(series));
+      }
+
+      el('end-eyebrow', 'BY CHARACTER');
+      summary.appendChild(makeRunSplit());
+
       if (sim.mode === 'run') {
         el('end-eyebrow', recordLine());
         summary.appendChild(makeCastRecord());
       }
+      const parts = [...summary.children];
+      const cols = el('end-cols');
+      el('end-col', '', cols).append(...parts.slice(head, split));
+      el('end-col', '', cols).append(...parts.slice(split));
       elModalCards.appendChild(summary);
 
       const retry = document.createElement('button');
@@ -1541,16 +1756,10 @@ function bootParaphrenia() {
   // Left-hand feed: your damage rate, and the keys for each combo you just pulled off.
   const feed = document.createElement('div');
   feed.className = 'combo-feed';
-  const dpsBox = document.createElement('div');
-  dpsBox.className = 'dps-box';
-  const dpsLabel = document.createElement('div');
-  const dpsGraph = document.createElement('canvas');
-  dpsGraph.width = 120; dpsGraph.height = 36;
-  dpsBox.append(dpsLabel, dpsGraph);
   const toasts = document.createElement('div');
   toasts.className = 'combo-toasts';
-  feed.append(dpsBox, toasts);
-  canvas.parentElement.appendChild(feed);
+  feed.append(toasts);
+  canvas.parentElement.after(feed); // under the stage, never over the arena
   const EXTRA_COMBOS = {
     shatter: { name: 'BLADE SHATTER', formula: '[1:SNIP] [K:RMB] ▶ [3:VON] [K:LMB]' },
     punish: { name: 'PUNISH', formula: 'MISSED SWING ▶ MELEE' },
@@ -1575,39 +1784,6 @@ function bootParaphrenia() {
     clearTimeout(item.timer);
     item.timer = setTimeout(() => { item.el.remove(); live.delete(kind); }, 2600);
   };
-  // Damage per second over the last 12s of play; the dashed line is this run's peak.
-  const DPS_SAMPLES = 60;
-  const dpsHistory = [];
-  let dpsTime = 0;
-  const drawDps = () => {
-    const g = dpsGraph.getContext('2d');
-    const { width: w, height: h } = dpsGraph;
-    const peak = sim.run.peakDps || 0;
-    const top = Math.max(30, peak);
-    const xAt = (i) => w - (dpsHistory.length - 1 - i) * (w / (DPS_SAMPLES - 1));
-    const yAt = (v) => h - 1 - (v / top) * (h - 3);
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#3a2335';
-    g.fillRect(0, h - 1, w, 1);
-    if (peak > 0) for (let x = 0; x < w; x += 6) { g.fillStyle = '#8a6a3a'; g.fillRect(x, Math.round(yAt(peak)), 3, 1); }
-    if (dpsHistory.length < 2) return;
-    g.beginPath();
-    dpsHistory.forEach((v, i) => (i ? g.lineTo(xAt(i), yAt(v)) : g.moveTo(xAt(i), yAt(v))));
-    g.strokeStyle = '#ffcb47'; g.lineWidth = 1.5; g.stroke();
-    g.lineTo(w, h); g.lineTo(xAt(0), h); g.closePath();
-    g.fillStyle = 'rgba(255, 203, 71, 0.18)'; g.fill();
-  };
-  setInterval(() => {
-    if (sim.time === dpsTime) return; // paused: hold the graph still
-    if (sim.time < dpsTime) dpsHistory.length = 0; // new run
-    dpsTime = sim.time;
-    const dps = sim.getDps();
-    dpsHistory.push(dps);
-    if (dpsHistory.length > DPS_SAMPLES) dpsHistory.shift();
-    dpsLabel.textContent = `DPS ${Math.round(dps)} · PEAK ${Math.round(sim.run.peakDps || 0)}`;
-    drawDps();
-  }, 200);
-
   sim.onModalChange = showModal;
   sim.onDiscovery = queueDiscovery;
   sim.onRelicChange = syncRelicBar;
@@ -1698,6 +1874,7 @@ function bootParaphrenia() {
   input.on('reset', doReset);
   btnDebug.addEventListener('click', doToggleDebug);
   btnMode.addEventListener('click', doToggleMode);
+  document.getElementById('btn-tutorial').addEventListener('click', () => startTutorial());
   btnKit.addEventListener('click', doToggleKit);
   btnCodex.addEventListener('click', toggleCodex);
   if (btnPause) btnPause.addEventListener('click', togglePause);
@@ -1792,6 +1969,7 @@ function bootParaphrenia() {
     }
 
     syncTip();
+    syncTutorial();
     const endNow = sim.dead || sim.bossVictory;
     if (endNow && !lastEndState && !modalOpen) {
       lastEndState = true;

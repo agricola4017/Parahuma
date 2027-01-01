@@ -3,10 +3,10 @@ import { ARENA } from './world.js';
 import { makeEnemy, makeSlug } from './entities.js';
 
 const MC_MARKS = [
-  [84, 62],
-  [236, 62],
-  [236, 142],
-  [84, 142]
+  [103, 72],
+  [297, 72],
+  [297, 177],
+  [103, 177]
 ];
 
 function mcAdvanceMark(boss) {
@@ -16,7 +16,7 @@ function mcAdvanceMark(boss) {
 }
 
 const MC_STRIKE_R = 30;   // reach of the slash when she lands
-const MC_LINE_LEN = 340;
+const MC_LINE_LEN = 430;
 const MC_MINE_LOCKOUT = 6; // seconds before another mine on her mark can catch her
 const MC_BLACKOUT_EVERY = [7, 6]; // teleports between half-stage blasts, by phase
 const MC_BLACKOUT_WIND = [1.6, 1.3]; // warning time after she lands
@@ -98,8 +98,8 @@ function mcEnsureStuntDouble(sim) {
     if (sim.enemies[i].kind === 'understudy') alive++;
   }
   if (alive >= 1) return;
-  sim.enemies.push(makeEnemy('understudy', 160, 102));
-  sim.j.spark(160, 102, '#ff3d9a', 6, 48, 0.24);
+  sim.enemies.push(makeEnemy('understudy', 200, 125));
+  sim.j.spark(200, 125, '#ff3d9a', 6, 48, 0.24);
 }
 
 function mcPutOffBook(boss, sim, label = 'OFF BOOK!') {
@@ -175,8 +175,8 @@ export function makeMissCue() {
     lines: [],
     doubles: [],
     strikesLeft: 0,
-    strikeX: 160,
-    strikeY: 102,
+    strikeX: 200,
+    strikeY: 125,
     monteHp: 0,
     invulnTimer: 0,
     exposedTimer: 0,

@@ -1,9 +1,11 @@
 import { angleBetween, circleHitsArc, clampVal, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
-import { ARENA, setArena, clearPillars } from './world.js';
+import { ARENA, setArena, clearPillars, restoreArena } from './world.js';
+import { updateEpic, EPIC_NAMES } from './epics.js';
+import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
@@ -17,12 +19,13 @@ import {
 } from './boss.js';
 import { foeName } from './tips.js';
 import { applyRelicChoice, getRelicLevel, learnSpell, rollRelicChoices, upgradeFirstLv1Relic } from './relics.js';
-import { getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
+import { BOSS_SCENE, RUN_STAGES, getPostClearModal, getSceneConfig, makeFinaleModal, makeIntermissionModal, makeRunState } from './run.js';
 import {
   applyBonusUnlock, unlockHijackPersona,
   COMBO_CODEX,
   isCounterUnlocked,
   isPersonaUnlocked,
+  DRAFT_COMBOS,
   isSlotUnlocked,
   makeOpeningIntroModal,
   makeProgression,
@@ -33,7 +36,12 @@ import { makeMissCue, onMissCueCounter, triggerMissCuePhase2, tryMissCueCardDodg
 import { cutRuleWall, ruleBlocksDamage, updateHouseRule } from './houserules.js';
 import { furyBeat, updateFury } from './fury.js';
 import { showdown, startDeck, updateDeck } from './deck.js';
-import { castUlt, dashThroughLodged, lodge, onMineBlast, shrapnelHitsMine, tryRicochet, ultDamage } from './combos.js';
+import { castUlt, ultDamage } from './combos.js';
+import { noteCast, updateStrings } from './strings.js';
+import {
+  CLOTHESLINE_WIRE, HEM_CAP, HEM_DMG, canGoAllIn, hemBullets, markLaunched, markYanked, onSlam, returnToSender,
+  retumble, scoop, sewLaunched, shareSewn, tumbleDice, updateSpellCombos
+} from './spellcombos.js';
 import { PATTERN_DASH, snapPattern, startPattern, updatePattern } from './pattern.js';
 import {
   makePlaywright, playwrightGuardHit, playwrightLapHit, startPlaywrightLap, triggerPlaywrightPhase2, updatePlaywright
@@ -61,6 +69,14 @@ const ENCORE_REWARDS = {
   shrapnel_bomb: 12,
   loaded_blast: 10,
   house_wins: 14,
+  clothesline: 8,
+  snake_eyes: 8,
+  return_sender: 12,
+  tumbler: 12,
+  all_in: 10,
+  sewn_shut: 16,
+  hemline: 18,
+  cats_cradle: 20,
   break: 25
 };
 
@@ -103,9 +119,12 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const FRENZY_AGAIN = 6; // seconds before the same character can earn it again
+const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.1, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
+const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
+const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
-export const FRENZY_SECONDS = 3;
+const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
+export const FRENZY_SECONDS = 8;
 const PARTNER_WINDOW = 2;
 // SNIP draw cut: how long after a dash a held swing can still be released along its path.
 const DRAW_CUT_GRACE = 0.25;
@@ -129,11 +148,15 @@ const COMBO_REFUND = {
   boom: 'ammo', jackpot: 'ammo', boost: 'ammo', cash_out: 'ammo',
   impale: 'heat', mantle: 'heat',
   carve: 'dash', counter: 'dash',
-  bank: 'cds', slice: 'cds', cut_fuse: 'cds'
+  bank: 'cds', slice: 'cds', cut_fuse: 'cds',
+  snake_eyes: 'ammo', tumbler: 'ammo', hemline: 'ammo', return_sender: 'heat', all_in: 'heat',
+  clothesline: 'dash', sewn_shut: 'dash', cats_cradle: 'cds'
 };
-const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter'];
+const BIG_COMBOS = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'carve', 'impale', 'jackpot', 'cash_out', 'shatter',
+  'clothesline', 'snake_eyes', 'return_sender', 'tumbler', 'all_in', 'sewn_shut', 'hemline', 'cats_cradle'];
 const SMALL_COMBOS = ['slice', 'boost', 'bank'];
-const STAGE_LEFT_RADIUS = 40;
+const CHEERED = ['ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins', 'cash_out', 'shatter', 'sewn_shut', 'hemline', 'cats_cradle'];
+const STAGE_LEFT_RADIUS = 56;
 const REFUND_EVERY = 1.5; // per combo, so one busy swing pays once
 const TAG_SETUP_AGE = 1.0; // the partner must have hit this recently when you swap
 const TAG_WINDOW = 1.5;
@@ -148,7 +171,9 @@ const WEB_REEL = 0.16;
 // A parked Loaded Die turns slowly enough to read. Press Q again to stop it where you want.
 const DIE_FACE_SECONDS = 0.22;
 const DIE_PARK_SECONDS = 4;
-const DIE_SET_SECONDS = 3; // how long a set die waits for a partner before cracking itself
+const DIE_SET_SECONDS = 3; // the life a set die carries; parked dice don't count it down
+const FIGHT_GRACE = 1; // a pause shorter than this still counts toward DPS time
+const MAX_MINES = 8; // past this the oldest is quietly swept up (setting it off would chain the rest)
 // VON's extending gauntlet
 const FIST_OUT_SPEED = 430;
 const FIST_BACK_SPEED = 520;
@@ -160,6 +185,20 @@ export const RIG_RANGE = 80; // furthest a Hanging Slug flies before it parks
 export const RIG_EDGE_BAND = 7; // how far off that rim a foe's centre may be and still take an EDGE CRIT
 const RIG_EDGE_MULT = 1.5;
 
+const LAST_CHAMBER = 3; // how many rounds at the bottom of the clip the Last Chamber loads
+const QUICK_CHANGE_REACH = 18; // how far past your body a swap grabs a bullet
+// boss modes: relic picks made, cast size, R unlocked, and act 1's extra heart
+const ARRIVAL_KITS = {
+  boss: { picks: 4, cast: 2 },
+  misscue: { picks: 9, cast: 3, finisher: true, extraHeart: true },
+  playwright: { picks: 11, cast: 3, finisher: true, extraHeart: true }
+};
+const EPIC_AFTER = 2; // foes downed before a big one walks in
+
+// What a shot is called in the run stats
+const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS' };
+const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : 'RED SHOTS');
+
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
     this.physics = physics;
@@ -167,6 +206,7 @@ export class GameSimulation {
     this.sfx = sfx;
     this.input = input;
     this.fx = new InteractionSystem(juice, sfx);
+    this.fx.can = (key) => this.hasComboUnlocked(key);
     this.barks = new BarkDirector();
     this.mode = 'run'; // 'run' | 'misscue' | 'boss' | 'sandbox' | 'combat'
     this.time = 0;
@@ -215,8 +255,9 @@ export class GameSimulation {
   }
 
   hasComboUnlocked(comboKey) {
-    if (!this.prog || this.prog.fullKit || this.mode !== 'run') return true;
+    if (!this.prog || this.prog.fullKit) return true;
     const entry = COMBO_CODEX[comboKey];
+    if (DRAFT_COMBOS[comboKey]) return getRelicLevel(this.run.relics, `combo:${comboKey}`) > 0;
     if (!entry || !entry.relicIds || entry.relicIds.length === 0) return true;
     for (let i = 0; i < entry.relicIds.length; i++) {
       if (getRelicLevel(this.run.relics, entry.relicIds[i]) >= 1) return true;
@@ -224,8 +265,78 @@ export class GameSimulation {
     return false;
   }
 
+  // Rehearsal: report what the player just did, tagged with who did it.
+  note(what) {
+    if (!this.tutorial) return;
+    const event = what.startsWith('combo:') ? what : `${what}:${this.getActivePersona().id}`;
+    if (noteTutorial(this.tutorial, event) && this.tutorial.wait > 0) this.sfx.playTone?.(660, 990, 0.12, 'triangle', 0.08);
+  }
+
+  // Step into rehearsal without losing the game in progress: set it aside and put it back after.
+  startPractice(lesson = null) {
+    if (!this._saved) this._saved = { props: { ...this }, arena: ARENA, ids: peekEntityId() };
+    this._filed = true; // the run is only paused: don't file it
+    // the room's own scorekeeping is updated in place: rehearsal must not reach it
+    this.roomStats = null; this.script = null; this.disarm = null; this.houseRule = null;
+    this.clearTimer = null; this.fallenBoss = null; this.roomHadEpic = false;
+    this.reset('tutorial');
+    if (lesson) { this.tutorial = makeTutorial([lesson]); this._stageLesson(); }
+  }
+
+  endPractice() {
+    const saved = this._saved;
+    if (!saved) return false;
+    for (const key of Object.keys(this)) if (!(key in saved.props)) delete this[key];
+    Object.assign(this, saved.props);
+    this._saved = null;
+    restoreArena(saved.arena);
+    restoreEntityIds(saved.ids);
+    this.input.clearTransient();
+    this.j.reset();
+    this.onModalChange?.(this.run.pendingModal);
+    return true;
+  }
+
+  // Each lesson starts clean, as its own persona.
+  setLesson(index) {
+    if (!this.tutorial) return;
+    Object.assign(this.tutorial, makeTutorial(this.tutorial.lessons), { lesson: index });
+    this._stageLesson();
+  }
+
+  skipStep() {
+    if (this.tutorial && advanceTutorial(this.tutorial)) this._stageLesson();
+  }
+
+  _stageLesson() {
+    const p = this.player;
+    this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.chain = [];
+    p.personaIndex = this.tutorial.lessons[this.tutorial.lesson].persona;
+    p.ammo = RIG_CLIP; p.reload = 0; p.heat = 0; p.overheated = false; p.pendingSwing = 0; p.shiftCd = 0;
+    for (const per of Object.values(p.cds)) { per.q = 0; per.w = 0; per.e = 0; }
+  }
+
+  _updateTutorial(dt) {
+    const t = this.tutorial;
+    const p = this.player;
+    if (p.overheated) this.note('overheat');
+    for (const e of this.enemies) if (e.isDummy && e.hp < e.maxHp * 0.5) e.hp = e.maxHp;
+    for (const per of Object.values(p.cds)) per.q = Math.min(per.q, 1.2); // no long waits in rehearsal
+    if (t.wait > 0 && (t.wait -= dt) <= 0 && advanceTutorial(t)) this._stageLesson();
+  }
+
+  // A burst of confetti and a title card for the big ones.
+  celebrate(name, col, x = this.player.x, y = this.player.y) {
+    if (this.cheer && this.cheer.name === name && this.cheer.t < 2) return; // repeats don't restart it
+    this.cheer = { name, col, x, y, t: 0 };
+    this.sfx.playTone?.(523, 1046, 0.16, 'square', 0.05);
+    this.sfx.playTone?.(784, 1568, 0.28, 'triangle', 0.06);
+  }
+
   _notifyDiscovery(rawKind) {
+    if (this.tutorial) return; // the rehearsal teaches these itself
     const key = rawKind === 'shatter' ? 'mantle' : rawKind;
+    if (DRAFT_COMBOS[key] && !this.hasComboUnlocked(key)) return; // e.g. a natural jackpot before the card
     if (COMBO_CODEX[key] && this.run && this.run.comboCounts) {
       this.run.comboCounts[key] = (this.run.comboCounts[key] || 0) + 1;
     }
@@ -262,16 +373,12 @@ export class GameSimulation {
       this._openDoors();
       return;
     }
-    if (next === 'scene_1_2') {
-      this.run.sceneIndex = 1;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_1_3') {
-      this.run.sceneIndex = 2;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_1_4' || next === 'boss') {
-      this.run.sceneIndex = 3;
+    const scene = /^scene_\d_(\d)$/.exec(next);
+    if (next === 'boss' || scene) {
+      this.run.sceneIndex = scene ? Number(scene[1]) - 1 : BOSS_SCENE[this.run.act || 1];
+      if (next === 'boss' && this.run.act === 2 && this.prog && this.prog.slots.r && this.player.encore < 50) {
+        this.player.encore = 50;
+      }
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
     } else if (next === 'act2_start') {
@@ -289,29 +396,14 @@ export class GameSimulation {
       this.enterRoom(cfg.roomId, cfg);
       this.stageBanner.sub = 'FULLY HEALED: +1 MAX HEART';
     } else if (next === 'act3_start') {
-      // the finale: one scene, the author
+      // the finale: two rooms, then the author
       this.run.act = 3;
-      this.run.sceneIndex = 3;
+      this.run.sceneIndex = 0;
       this.actCleared = false;
       this.player.hp = this.player.maxHp;
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
       this.stageBanner.sub = 'FULLY HEALED';
-    } else if (next === 'scene_2_2') {
-      this.run.sceneIndex = 1;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_2_3') {
-      this.run.sceneIndex = 2;
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
-    } else if (next === 'scene_2_4') {
-      this.run.sceneIndex = 3;
-      if (this.prog && this.prog.slots.r && this.player.encore < 50) {
-        this.player.encore = 50;
-      }
-      const cfg = getSceneConfig(this.run);
-      this.enterRoom(cfg.roomId, cfg);
     }
   }
 
@@ -331,10 +423,10 @@ export class GameSimulation {
     for (const b of clearPillars()) this.j.spark(b.x + b.w / 2, b.y + b.h / 2, '#c9b6c6', 10, 70, 0.4);
     const b = ARENA.bounds;
     this.exits = this.forkDoors.map((d, i) => ({
-      x: b.x + b.w - 9, y: i === 0 ? 74 : 134, arm: 0.8, relic: d.relicChoice,
+      x: b.x + b.w - 9, y: i === 0 ? 88 : 167, arm: 0.8, relic: d.relicChoice,
       roomId: d.roomId, otherRoomId: d.otherRoomId, title: d.title, tag: d.hazardTag, accent: d.accent
     }));
-    this.stageBanner = { text: 'PICK A HALLWAY', sub: 'ITS SIGN IS YOUR REWARD', timer: 2.2, max: 2.2 };
+    this.stageBanner = { text: 'PICK A HALLWAY', sub: 'TAKE ITS REWARD, THEN FIGHT ITS ROOM', timer: 2.2, max: 2.2 };
     if (this.sfx && this.sfx.spawnPortal) this.sfx.spawnPortal();
   }
 
@@ -354,6 +446,9 @@ export class GameSimulation {
     this.run.sceneIndex = this.forkScene;
     const cfg = getSceneConfig(this.run);
     this.enterRoom(cfg.roomId, cfg);
+    // say what the hallway just handed over
+    // (floated over the player: the room's own banners would overwrite it)
+    if (relic?.def) this.j.floatText(this.player.x, this.player.y - 30, `GOT ${relic.def.name.toUpperCase()}!`, relic.def.accent || '#ffcb47', 2.2, { kind: 'word' });
   }
 
   _takeCard(id, opts) {
@@ -426,25 +521,33 @@ export class GameSimulation {
     if (!this.tip && this.tipQueue.length) this.tip = { id: this.tipQueue.shift(), t: TIP_SECONDS };
   }
 
+  // This run's time per persona and how deep it is. Acts 1 and 2 are six scenes each; act 3 is three.
+  runShare() {
+    const stage = ((this.run.act || 1) - 1) * 6 + (this.run.sceneIndex || 0) + 1;
+    return { times: this.charTime, stage: this.bossVictory ? RUN_STAGES : Math.min(RUN_STAGES, stage), filed: !!this._filed };
+  }
+
   // Write this run's per-persona time and depth into the lifetime record, once.
   fileRunRecord() {
     if (!this.charTime || this._filed || !this.run || this.mode !== 'run') return;
+    this._restoreDrill(); // quitting mid-practice files the run as it stood
     this._filed = true;
-    // acts 1 and 2 are four scenes each; the Playwright is the ninth
-    const stage = ((this.run.act || 1) - 1) * 4 + (this.run.sceneIndex || 0) + 1;
     const run = this.run;
     this.comparison = fileRun(this.charTime, {
-      stage: this.bossVictory ? 9 : Math.min(9, stage), win: !!this.bossVictory, time: this.time,
+      stage: this.runShare().stage, win: !!this.bossVictory, time: this.time,
       peakDps: Math.round(run.peakDps || 0), maxCombo: run.maxCombo || 0, damage: Math.round(run.dmgDealt || 0), kills: run.kills || 0
     });
   }
 
   reset(modeOverride = null) {
+    // leaving rehearsal for another mode: bring the set-aside run back first so it is counted
+    if (this._saved && modeOverride && modeOverride !== 'tutorial') this.endPractice();
     this.fileRunRecord(); // a restart still counts what was played
     this.tip = null;
     this.tipQueue = [];
     this.curse = null;
     if (modeOverride) this.mode = modeOverride;
+    this.tutorial = this.mode === 'tutorial' ? makeTutorial() : null;
     this.charTime = { snip: 0, rig: 0, von: 0 };
     this._filed = false;
     this.comparison = null;
@@ -453,7 +556,9 @@ export class GameSimulation {
     this.barks.reset();
     this.input.clearTransient();
     this.run = makeRunState();
-    this.prog = makeProgression(this.fullKitPref || this.mode !== 'run');
+    const arrival = ARRIVAL_KITS[this.mode];
+    this.prog = makeProgression(this.fullKitPref || (this.mode !== 'run' && !arrival));
+    if (arrival && !this.prog.fullKit) this._giveArrivalKit(arrival);
     this.started = false;
     this.dead = false;
     this.dyingTimer = 0;
@@ -477,13 +582,14 @@ export class GameSimulation {
     this._inSceneSteal = false;
     this.splitSeen = new Set();
     setArena(this.mode === 'misscue' ? 'promptCorner' : (this.mode === 'playwright' ? 'writersStudy' : 'mainHall'));
-    this.player = makePlayer(this.mode === 'misscue' ? 84 : (this.mode === 'boss' ? 74 : 78), 102);
+    this.player = makePlayer(this.mode === 'misscue' ? 103 : (this.mode === 'boss' ? 91 : 96), 125);
     if (!isPersonaUnlocked(this.prog, PERSONA_ORDER[this.player.personaIndex])) {
       const startId = (this.prog.startingPersonas && this.prog.startingPersonas[0]) || 'rig';
       const idx = Math.max(0, PERSONA_ORDER.indexOf(startId));
       this.player.personaIndex = idx;
       this.player.prevPersonaId = PERSONA_ORDER[idx];
     }
+    if (arrival?.extraHeart && !this.prog.fullKit) { this.player.maxHp += 1; this.player.hp = this.player.maxHp; }
     this.player.encore = this.mode === 'sandbox' ? 100 : 0;
     this.enemies = [];
     this.slugs = [];
@@ -496,6 +602,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.chain = [];
     this.web = null;
     this.craters = [];
     this.claps = [];
@@ -505,6 +612,8 @@ export class GameSimulation {
     this.wave2Spawns = [];
     this.wave2Triggered = false;
     this.pendingSpawns = [];
+    this.lateEpics = [];
+    this.drop = null; this.drill = null;
     this.pullerWallCd = 0;
     this.stageBanner = null;
     this.stageTransition = null;
@@ -518,11 +627,23 @@ export class GameSimulation {
     }
   }
 
+  // A boss picked from the mode button starts with about what a run would bring to it
+  _giveArrivalKit({ picks, cast, finisher }) {
+    const prog = this.prog;
+    prog.counter = true;
+    prog.slots.r = !!finisher;
+    if (cast === 3 && prog.hijackPersona) prog.personas[prog.hijackPersona] = true;
+    for (let i = 0; i < picks; i++) {
+      const cards = rollRelicChoices(this.run.relics, true, { maxChoices: 2, prog }).filter((c) => !c.isFallback);
+      if (cards.length) this._takeCard(cards[Math.floor(Math.random() * cards.length)].id);
+    }
+  }
+
   _spawnRoomEnemy(kind, sx, sy) {
     if (kind === 'boss' || kind === 'boss_panning') {
       this.enemies.push(makeLordPanning());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
-      this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 148, -0.35, 12, false);
+      this.traps.push(makeTrap({ x: 210, y: 125, armTimer: 0, life: 18 }));
       return;
     }
     if (kind === 'boss_playwright') {
@@ -531,8 +652,8 @@ export class GameSimulation {
     }
     if (kind === 'boss_misscue') {
       this.enemies.push(makeMissCue());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
-      this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 101, -0.35, 18, false);
+      this.traps.push(makeTrap({ x: 230, y: 141, armTimer: 0, life: 24 }));
       return;
     }
     const pt = pushPointOutOfBlocks(sx, sy, 10, ARENA.bounds, ARENA.pillars);
@@ -554,6 +675,7 @@ export class GameSimulation {
     this.enemies = [];
     this.slugs = [];
     this.exits = [];
+    this.drop = null; this.drill = null;
     this.dpsLog = [];
     this.roses = [];
     this.carvePreview = null;
@@ -562,6 +684,7 @@ export class GameSimulation {
     this.dice = [];
     this.hemlines = [];
     this.tethers = [];
+    this.chain = [];
     this.web = null;
     this.craters = [];
     this.claps = [];
@@ -570,7 +693,7 @@ export class GameSimulation {
     this.toys = (ARENA.toys || []).map((t) => makeToy(t.kind, t.x, t.y));
     this.wave2Spawns = sceneCfg.wave2 ? sceneCfg.wave2.slice() : [];
     this.clearTimer = null;
-    this.fallenBoss = null; this.bossFall = null;
+    this.fallenBoss = null; this.bossFall = null; this.cheer = null; this.roomHadEpic = false;
     this.stageTotal = sceneCfg.isBossScene ? 0 : sceneCfg.spawns.length + (sceneCfg.wave2 || []).length;
     this.wave2Triggered = false;
     this.pendingSpawns = [];
@@ -581,12 +704,12 @@ export class GameSimulation {
     this.splitSeen.clear();
 
     const p = this.player;
-    p.x = sceneCfg.isBossScene ? (sceneCfg.bossId === 'misscue' ? 84 : 74) : 58;
-    p.y = 102;
+    p.x = sceneCfg.isBossScene ? (sceneCfg.bossId === 'misscue' ? 103 : 91) : 70;
+    p.y = 125;
     p.vx = 0; p.vy = 0; p.moveVx = 0; p.moveVy = 0;
     p.dashTimer = 0; p.dashGrace = 0; p.chainDashCount = 0;
     p.ammo = RIG_CLIP; p.reload = 0; p.reloadJam = false; p.wallReloadBonus = false; p.hotRounds = 0;
-    p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.secondWindReady = false; p.decreeLeap = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
+    p.heat = 0; p.overheated = false; p.heatHold = 0; p.whiteHotCoolTimer = 0; p.violetParryLock = false; p.secondWindReady = false; p.decreeLeap = null; p.strings = {}; p.stringFinish = null; p.frenzyArmed = {}; p.frenzyReadyAt = {}; p.frenzyWho = null; p.frenzyTimer = 0; p.frenzy = 0;
     p.disarmed = false; this.disarm = null; this.houseRule = null; p.deck = 0; p.pattern = 0; p.ultHold = 0; p.ultLit = 0; p.ultMult = 1; this.threadPoints = [];
     p.tagT = 0; this.roses = []; this.refundAt = {};
     this.curse = null; p.swapLocked = false;
@@ -601,8 +724,11 @@ export class GameSimulation {
       p.cds[pid].q = 0; p.cds[pid].w = 0; p.cds[pid].e = 0;
     }
 
+    // big foes hold back until you have downed a couple of the others
+    this.lateEpics = [...sceneCfg.spawns, ...this.wave2Spawns].filter(([kind]) => EPIC_NAMES[kind]);
+    this.wave2Spawns = this.wave2Spawns.filter(([kind]) => !EPIC_NAMES[kind]);
     const delayWave1 = this.started && !sceneCfg.isBossScene;
-    for (const [kind, sx, sy] of sceneCfg.spawns) {
+    for (const [kind, sx, sy] of sceneCfg.spawns.filter(([k]) => !EPIC_NAMES[k])) {
       if (delayWave1) {
         this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.25, max: 1.25 });
       } else {
@@ -646,7 +772,70 @@ export class GameSimulation {
     else if (m.healOnClose) this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     const next = m.nextStep;
     this._setPendingModal(null);
-    this._advanceRunStep(next);
+    const combo = relicId.startsWith('combo:') ? relicId.slice(6) : null;
+    if (combo && this.mode === 'run') this._setPendingModal({ kind: 'practice', combo, next });
+    else this._advanceRunStep(next);
+  }
+
+  dismissPractice() {
+    const m = this.run.pendingModal;
+    if (m?.kind !== 'practice') return;
+    this._setPendingModal(null);
+    this._advanceRunStep(m.next);
+  }
+
+  // Try a new combo on dummies in the room you just cleared. Nothing done here counts:
+  // the run's numbers and your own state are set aside and put back.
+  beginDrill(lesson) {
+    const m = this.run.pendingModal;
+    if (m?.kind !== 'practice') return;
+    this._setPendingModal(null);
+    this.drill = {
+      next: m.next, run: this.run, player: this.player, charTime: this.charTime, time: this.time,
+      roomStats: this.roomStats, script: this.script, payoffKinds: this.bossPayoffKinds, combo: this.combo, comboTimer: this.comboTimer
+    };
+    this.run = {
+      ...this.run, comboCounts: Object.create(null), damageBy: Object.create(null), hitTypes: Object.create(null), hitIcons: Object.create(null),
+      byPersona: structuredClone(this.run.byPersona)
+    };
+    this.player = structuredClone(this.player);
+    this.charTime = { ...this.charTime };
+    this.roomStats = null; this.script = null; this.bossPayoffKinds = new Set();
+    // SEWN SHUT wants two that one slam can catch
+    const spots = lesson.id === 'practice:sewn_shut' ? [[248, 126], [282, 142]] : [[220, 164], [302, 112]];
+    for (const [x, y] of spots) {
+      const pt = pushPointOutOfBlocks(x, y, 10, ARENA.bounds, ARENA.pillars);
+      const shoots = lesson.id === 'practice:hemline' && x > 250;
+      this.enemies.push(makeEnemy(shoots ? 'turretDummy' : 'dummy', pt.x, pt.y));
+    }
+    this.tutorial = makeTutorial([lesson]);
+    this._stageLesson();
+  }
+
+  _restoreDrill() {
+    const d = this.drill;
+    if (!d) return null;
+    this.drill = null; this.tutorial = null;
+    this.run = d.run; this.player = d.player; this.charTime = d.charTime; this.time = d.time;
+    this.roomStats = d.roomStats; this.script = d.script; this.bossPayoffKinds = d.payoffKinds;
+    this.combo = d.combo; this.comboTimer = d.comboTimer;
+    this.enemies = []; this.slugs = []; this.needles = []; this.traps = []; this.dice = []; this.chain = []; this.dpsLog = [];
+    return d;
+  }
+
+  endDrill() {
+    const d = this._restoreDrill();
+    if (d) this._advanceRunStep(d.next);
+  }
+
+  // A cleared room leaves its reward on the floor
+  _dropReward(modal) {
+    const b = ARENA.bounds;
+    let x = b.x + b.w / 2;
+    if (Math.abs(this.player.x - x) < 40 && Math.abs(this.player.y - 125) < 40) x += 56; // not underfoot
+    const pt = pushPointOutOfBlocks(x, 125, 10, b, ARENA.pillars);
+    this.drop = { x: pt.x, y: pt.y, arm: 0.6, modal };
+    this.sfx.spawnPortal?.();
   }
 
   chooseIntermission(dealIdx) {
@@ -678,8 +867,8 @@ export class GameSimulation {
     if (this.mode === 'misscue') {
       setArena('promptCorner');
       this.enemies.push(makeMissCue());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 84, -0.35, 18, false);
-      this.traps.push(makeTrap({ x: 184, y: 114, armTimer: 0, life: 24 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 101, -0.35, 18, false);
+      this.traps.push(makeTrap({ x: 230, y: 141, armTimer: 0, life: 24 }));
     } else if (this.mode === 'run') {
       const cfg = getSceneConfig(this.run);
       this.enterRoom(cfg.roomId, cfg);
@@ -689,17 +878,23 @@ export class GameSimulation {
     } else if (this.mode === 'boss') {
       setArena('mainHall');
       this.enemies.push(makeLordPanning());
-      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(132, 120, -0.35, 12, false);
-      this.traps.push(makeTrap({ x: 168, y: 102, armTimer: 0, life: 18 }));
+      if (isPersonaUnlocked(this.prog, 'snip')) this._spawnPin(164, 148, -0.35, 12, false);
+      this.traps.push(makeTrap({ x: 210, y: 125, armTimer: 0, life: 18 }));
+    } else if (this.mode === 'tutorial') {
+      setArena('mainHall');
+      this.enemies.push(makeEnemy('dummy', 223, 159));
+      this.enemies.push(makeEnemy('dummy', 244, 144));
+      this._stageLesson();
+      this.started = true;
     } else if (this.mode === 'sandbox') {
       setArena('mainHall');
-      this.enemies.push(makeEnemy('dummy', 184, 102));
-      this.enemies.push(makeEnemy('dummy', 262, 134));
+      this.enemies.push(makeEnemy('dummy', 230, 125));
+      this.enemies.push(makeEnemy('dummy', 330, 167));
       this.enemies.push(makeEnemy('turretDummy', 260, 68));
-      this.traps.push(makeTrap({ x: 158, y: 120, armTimer: 0, life: 99 }));
-      this._spawnPin(126, 84, -0.35, 99, false);
+      this.traps.push(makeTrap({ x: 197, y: 148, armTimer: 0, life: 99 }));
+      this._spawnPin(157, 101, -0.35, 99, false);
       const sl = makeSlug({
-        x: 122, y: 102, vx: 6, vy: 0, team: 'p', dmg: 6,
+        x: 152, y: 125, vx: 6, vy: 0, team: 'p', dmg: 6,
         col: '#5ee0a8', hanging: true, life: 6
       });
       sl.hangPhase = 'hover';
@@ -709,6 +904,43 @@ export class GameSimulation {
       setArena('mainHall');
       this.spawnWave(1);
     }
+  }
+
+  // SNIP's thrown shears ride the Pin rules (punch them, shoot them, wear them), but they fly:
+  // out to the cursor, a spin there, then home.
+  _throwShears(aim, count, dmg, lanceBonus) {
+    const p = this.player;
+    const inp = this.input;
+    const want = !inp.mouseMoved || inp.touchActive ? SHEARS.range : distBetween(p.x, p.y, inp.mouseX, inp.mouseY);
+    const reach = clampVal(want, SHEARS.minRange, SHEARS.range);
+    const b = ARENA.bounds;
+    for (let i = 0; i < count; i++) {
+      const a = aim + (i - (count - 1) / 2) * 0.42;
+      const n = makeNeedle({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, angle: a, spin: 18, life: 6, dmg: SHEARS.lance });
+      Object.assign(n, {
+        shears: true, phase: 'out', hang: SHEARS.hang, hit: dmg, r: SHEARS.radius, zipUsed: true, lanceBonusDmg: lanceBonus,
+        tx: clampVal(p.x + Math.cos(a) * reach, b.x + 8, b.x + b.w - 8),
+        ty: clampVal(p.y + Math.sin(a) * reach, b.y + 8, b.y + b.h - 8)
+      });
+      this.needles.push(n);
+    }
+  }
+
+  // false once they are back in her hand
+  _flyShears(n, dt) {
+    const p = this.player;
+    if (n.phase === 'hang') {
+      if ((n.hang -= dt) <= 0) { n.phase = 'back'; n.hitCooldown.clear(); }
+      return true;
+    }
+    const tx = n.phase === 'out' ? n.tx : p.x, ty = n.phase === 'out' ? n.ty : p.y;
+    const d = distBetween(n.x, n.y, tx, ty);
+    const step = (n.phase === 'out' ? SHEARS.outSpeed : SHEARS.backSpeed) * dt;
+    if (n.phase === 'back' && d <= step + 8) return false;
+    if (d <= step) { n.x = tx; n.y = ty; n.phase = 'hang'; n.hitCooldown.clear(); return true; }
+    n.dx = (tx - n.x) / d; n.dy = (ty - n.y) / d;
+    n.x += n.dx * step; n.y += n.dy * step;
+    return true;
   }
 
   _spawnPin(x, y, angle, life = 4.5, fromLooseThread = false, dmgOverride = null) {
@@ -734,18 +966,18 @@ export class GameSimulation {
     this.enemies.length = 0;
     const plan = [];
     if (num === 1) {
-      plan.push(['ticketTaker', 226, 68], ['ticketTaker', 236, 138], ['heckler', 274, 102]);
+      plan.push(['ticketTaker', 284, 80], ['ticketTaker', 297, 172], ['heckler', 345, 125]);
     } else if (num === 2) {
-      plan.push(['usher', 238, 102], ['heckler', 272, 68], ['ticketTaker', 252, 146], ['brute', 268, 114]);
+      plan.push(['usher', 299, 125], ['heckler', 342, 80], ['ticketTaker', 317, 183], ['brute', 337, 141]);
     } else {
       const imps = Math.min(4, 2 + Math.floor(num / 2));
       for (let i = 0; i < imps; i++) {
         plan.push(['ticketTaker', 170 + Math.random() * 115, 48 + Math.random() * 115]);
       }
       for (let i = 0; i < Math.min(3, 1 + Math.floor(num / 2)); i++) {
-        plan.push(['heckler', 180 + Math.random() * 110, 48 + Math.random() * 115]);
+        plan.push(['heckler', 225 + Math.random() * 140, 54 + Math.random() * 151]);
       }
-      if (num >= 2) plan.push(['usher', 256, 104]);
+      if (num >= 2) plan.push(['usher', 322, 127]);
     }
 
     for (const [kind, sx, sy] of plan) {
@@ -756,7 +988,7 @@ export class GameSimulation {
 
     if (num > 1) {
       this.sfx.wave();
-      this.j.floatText(160, 56, `WAVE ${num}`, '#ffcb47', 1.0, { kind: 'word' });
+      this.j.floatText(200, 64, `WAVE ${num}`, '#ffcb47', 1.0, { kind: 'word' });
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
     }
   }
@@ -786,6 +1018,7 @@ export class GameSimulation {
     if (p.cds[personaId][slotKey] > 0) { this.sfx.whiff(); return false; }
     p.cds[personaId][slotKey] = PERSONAS[personaId].spells[slotKey].cd;
     p.atkCd = Math.max(p.atkCd, 0.28);
+    noteCast(this, `${personaId}.${slotKey}`);
     return true;
   }
 
@@ -808,6 +1041,7 @@ export class GameSimulation {
   // Hit-only Encore + capped setup cooldown refund (1/persona/0.25s; comped & Scene Steal excluded)
   registerPayoff(kind, setupPersona = null, opts = {}) {
     if (this.enemies.length === 0) return;
+    this.note(`combo:${kind}`);
     const p = this.player;
     const base = ENCORE_REWARDS[kind] || 0;
     const repeat = kind !== 'break' && p.recentPayoffs.includes(kind);
@@ -821,7 +1055,13 @@ export class GameSimulation {
     this.bossPayoffKinds.add(kind);
     this.run.totalPayoffs++;
     this._notifyDiscovery(kind);
-    if (kind !== 'break' && this.onCombo) this.onCombo(kind);
+    const known = !DRAFT_COMBOS[kind] || this.hasComboUnlocked(kind);
+    if (known && CHEERED.includes(kind)) {
+      const at = this.cheerAt && this.cheerAt.at === this.time ? this.cheerAt : (this.lastHit || p);
+      const entry = COMBO_CODEX[kind === 'shatter' ? 'mantle' : kind];
+      this.celebrate(`${entry.name}!`, entry.accent, at.x, at.y);
+    }
+    if (kind !== 'break' && known && this.onCombo) this.onCombo(kind);
     if (!opts.comped && !this._inSceneSteal) {
       this._comboRefund(kind);
       this._comboRelics(kind);
@@ -969,7 +1209,7 @@ export class GameSimulation {
       return;
     }
     const hoverNow = this.slugs.filter((s) => s.team === 'p' && s.hanging && s.hangPhase === 'hover').length;
-    const toSpawn = Math.min(liveSlugs.length, Math.max(0, 6 - hoverNow));
+    const toSpawn = Math.min(liveSlugs.length, Math.max(0, (p.stakeState.cap || 6) - hoverNow));
     const baseAim = aimOverride != null ? aimOverride : p.aim;
     const countTotal = liveSlugs.length + toSpawn;
     let slotIdx = 0;
@@ -982,7 +1222,7 @@ export class GameSimulation {
     for (const s of liveSlugs) {
       s.staked = false;
       if (!s.boosted) {
-        s.dmg = launchAlongAim ? 14 : 12;
+        s.dmg = s.hem ? HEM_DMG : launchAlongAim ? 14 : 12;
         s.life = Math.max(s.life, 3.4);
         if (launchAlongAim) {
           const lv = launchVel(slotIdx++);
@@ -1006,14 +1246,14 @@ export class GameSimulation {
           const lv = launchVel(slotIdx++);
           const bonus = makeSlug({
             x: pt.x, y: pt.y, vx: lv.vx, vy: lv.vy,
-            team: 'p', dmg: 14, col: '#ffcb47', hanging: false, life: 3.4, pierce: 2
+            team: 'p', dmg: s.hem ? HEM_DMG : 14, col: '#ffcb47', hanging: false, life: 3.4, pierce: 2
           });
           bonus.hangPhase = 'accel';
           this.slugs.push(bonus);
         } else {
           const bonus = makeSlug({
             x: pt.x, y: pt.y, vx: Math.cos(ringA) * 8, vy: Math.sin(ringA) * 8,
-            team: 'p', dmg: 12, col: '#5ee0a8', hanging: true, life: 3.4
+            team: 'p', dmg: s.hem ? HEM_DMG : 12, col: '#5ee0a8', hanging: true, life: 3.4
           });
           bonus.hangPhase = 'hover';
           bonus.hangTimer = fromPunch ? 0.16 : 0.75;
@@ -1102,6 +1342,10 @@ export class GameSimulation {
         }
       }
     }
+    // combos first: they take the die or the wire before the plain slam does
+    const sx1 = p.x + Math.cos(dl.aim) * (PERSONAS.von.spells.w.crackLen || 88);
+    const sy1 = p.y + Math.sin(dl.aim) * (PERSONAS.von.spells.w.crackLen || 88);
+    onSlam(this, dl, rad, sx1, sy1);
     this._checkForceCrackDice(p.x, p.y, dl.aim, rad + 12, Math.PI);
     this._triggerForceToys(p.x, p.y, dl.aim, rad + 12, Math.PI);
 
@@ -1114,6 +1358,7 @@ export class GameSimulation {
     const crackBonus = (dl.scorched ? 4 : 0) + (dl.hcLv >= 2 ? 3 : 0);
     const crackPoise = 12 + (dl.hcLv >= 2 ? 6 : 0);
     const crackCol = dl.scorched ? '#ff8a3d' : '#ffcb47';
+    markLaunched(this, this.enemies.filter((e) => radialHitIds.has(e.id) || simPointToSegDist(e.x, e.y, p.x, p.y, x1, y1) <= e.r + halfW));
     for (const e of this.enemies) {
       if (simPointToSegDist(e.x, e.y, p.x, p.y, x1, y1) > e.r + halfW) continue;
       let passPoise = crackPoise;
@@ -1444,8 +1689,9 @@ export class GameSimulation {
     if (landed > 0) { e.comboDmg = (e.comboDmg || 0) + landed; e.comboHits = (e.comboHits || 0) + 1; e.comboAt = this.time; }
     e.hp = e.isDummy ? Math.max(100, e.hp - finalDmg) : e.hp - finalDmg;
     if (!e.isDummy && finalDmg > 0) {
-      this.run.dmgDealt = (this.run.dmgDealt || 0) + finalDmg;
+      this.creditDamage(finalDmg);
     }
+    if (!opts.sewn) shareSewn(this, e, landed);
     const kbMult = e.kbMult ?? 1;
     e.vx += kx * kbMult;
     e.vy += ky * kbMult;
@@ -1702,7 +1948,7 @@ export class GameSimulation {
     this.j.addBurst('counterFlash', p.x, p.y, 0.28, 1);
     this.j.spark(p.x, p.y, '#ffcb47', 14, 102, 0.32);
     this.j.spark(p.x, p.y, '#5ee0a8', 10, 88, 0.28);
-    this.j.floatText(p.x, p.y - 20, reflectedCount >= 2 ? 'COUNTER NOVA!' : 'COUNTER!', '#ffcb47', 0.88, { kind: 'word' });
+    this.j.floatText(p.x, p.y - 20, reflectedCount >= 2 ? 'PARRY NOVA!' : 'PARRY!', '#ffcb47', 0.88, { kind: 'word' });
     this.j.bump(3.8, 0.036);
     this.sfx.counter();
     this.barks.trigger(per.id, 'event', 'counter', this.sfx, { intense: true });
@@ -1736,7 +1982,14 @@ export class GameSimulation {
     return true;
   }
 
-  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null) {
+  // Run totals, plus the share of whoever is on stage (a mine going off after a swap counts for them).
+  creditDamage(amount) {
+    if (this.drill) return;
+    this.run.dmgDealt = (this.run.dmgDealt || 0) + amount;
+    this.run.byPersona[this.getActivePersona().id].dealt += amount;
+  }
+
+  hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null, via = null) {
     const p = this.player;
     if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
     if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
@@ -1786,7 +2039,15 @@ export class GameSimulation {
     if (this.mode !== 'sandbox') {
       const sourceKey = attackerEnemy ? (attackerEnemy.bossId || attackerEnemy.kind) : (projectile ? 'shot' : 'hazard');
       if (this.roomStats) this.roomStats.hits++;
-      this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + Math.min(dmg, p.hp);
+      const lost = Math.min(dmg, p.hp);
+      this.run.damageBy[sourceKey] = (this.run.damageBy[sourceKey] || 0) + lost;
+      this.run.byPersona[this.getActivePersona().id].lost += lost;
+      const foeKey = attackerEnemy && (attackerEnemy.bossId || attackerEnemy.kind);
+      const type = via || (projectile ? shotType(projectile) : (foeKey ? (foeName(foeKey) || String(foeKey).toUpperCase()) : 'HAZARDS'));
+      this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
+      // a likeness for the run stats
+      const { motion, heavy, ghost, bomb, isCurtain, isSoloist } = projectile || {};
+      this.run.hitIcons[type] ||= via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
         this.run.killerKey = sourceKey;
@@ -1837,7 +2098,6 @@ export class GameSimulation {
     }
     if (next === p.personaIndex || p.shiftCd > 0) return;
     if (p.swapLocked) {
-      this.j.floatText(p.x, p.y - 19, 'LOCKED IN', '#ff6cb4', 0.5, { kind: 'word' });
       this.sfx.whiff();
       return;
     }
@@ -1900,7 +2160,7 @@ export class GameSimulation {
       if (thirdId && isPersonaUnlocked(this.prog, thirdId)) this._performSceneSteal(thirdId, p.aim, sprites);
     } else if (p.fractureHeat >= 2) {
       this.barks.trigger(per.id, 'fracture', null, this.sfx, { force: true, glitch: true, intense: true });
-    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && this.mode !== 'playwright' && !(this.mode === 'run' && this.run.sceneIndex === 3)) {
+    } else if (this.mode !== 'boss' && this.mode !== 'misscue' && this.mode !== 'playwright' && !(this.mode === 'run' && getSceneConfig(this.run).isBossScene)) {
       if (Math.random() < 0.52) this.barks.trigger(per.id, 'interrupt', `${oldPer.id}_${per.id}`, this.sfx, { force: true });
       else this.barks.trigger(per.id, 'shiftIn', null, this.sfx, { force: true });
     }
@@ -2029,11 +2289,11 @@ export class GameSimulation {
   }
 
   _checkForceCrackDice(ox, oy, angle, radius, spread) {
-    if (!this.hasComboUnlocked('jackpot')) return;
+    const canForce = this.hasComboUnlocked('jackpot');
     const hrLv = getRelicLevel(this.run.relics, 'high_roller');
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
-      if (die.cracked || !die.set) continue;
+      if (die.cracked || !die.set || !(canForce || die.loaded)) continue;
       if (circleHitsArc(die.x, die.y, die.r + 5, ox, oy, angle, radius + 6, spread)) {
         if (hrLv >= 1 && !die.highRoller) {
           die.highRoller = true;
@@ -2143,9 +2403,6 @@ export class GameSimulation {
       const force = boss.bossId === 'misscue' && others.length > 0 && !(boss.phase === 2 && turn % 2);
       const who = force ? others[Math.floor(Math.random() * others.length)] : null;
       this.curse = { boss, kind: force ? 'typecast' : 'lock', who, t: 0, dur: force ? TYPECAST_SECONDS : NO_SWAP_SECONDS, on: false };
-      this.stageBanner = force
-        ? { text: `TYPECAST: ${PERSONAS[who].name}!`, sub: 'THE PART IS YOURS, LIKE IT OR NOT', timer: 1.6, max: 1.6, col: '#ff6cb4' }
-        : { text: 'NO UNDERSTUDIES!', sub: 'NO SWAPPING FOR A WHILE', timer: 1.6, max: 1.6, col: '#ff6cb4' };
       this.j.addRing(boss.x, boss.y, 46, '#ff6cb4', CURSE_WARN);
       this.sfx.curtainRise();
       return;
@@ -2304,7 +2561,7 @@ export class GameSimulation {
     }
     if (distBetween(s.x, s.y, p.x, p.y) <= BOMB_BLAST + p.r) {
       p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
-      this.hurtPlayer(1, s.x, s.y, null, null);
+      this.hurtPlayer(1, s.x, s.y, null, null, 'BOMB BLASTS');
     }
   }
 
@@ -2391,12 +2648,44 @@ export class GameSimulation {
     return clampVal((p.chargeT - prim.windup) / prim.chargeTime, 0, 1);
   }
 
+  // The back-stroke of a fully charged SNIP cut: swung from wherever she is now, the same way
+  _echoCut() {
+    const p = this.player;
+    const c = p.echoCut;
+    p.echoCut = null;
+    if (this.getActivePersona().id !== 'snip' || p.disarmed) return;
+    p.atkAnimTimer = 0.18;
+    this.j.addSlash(p.x, p.y, c.aim + 0.35, c.rad + 4, c.spread, '#ffffff', 0.22, false, 'snipFinisher', true);
+    // the two cuts cross: a big white-and-pink X where the second one lands
+    const mx = p.x + Math.cos(c.aim) * c.rad * 0.75, my = p.y + Math.sin(c.aim) * c.rad * 0.75;
+    for (const [turn, col] of [[0.8, '#ffffff'], [-0.8, '#ff3d9a']]) {
+      const dx = Math.cos(c.aim + turn) * c.rad * 0.8, dy = Math.sin(c.aim + turn) * c.rad * 0.8;
+      this.j.addBeam(mx - dx, my - dy, mx + dx, my + dy, col, 0.3);
+    }
+    this.j.bump(3, 0.03);
+    this.sfx.slash();
+    for (const e of [...this.enemies]) {
+      const drifted = c.hit.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= c.rad + e.r + 28;
+      if (!drifted && !circleHitsArc(e.x, e.y, e.r, p.x, p.y, c.aim, c.rad + 4, c.spread)) continue;
+      this.damageEnemy(e, c.dmg, Math.cos(c.aim) * c.kb, Math.sin(c.aim) * c.kb, {
+        melee: true, col: '#ff3d9a', crit: true, hitstop: true, poise: 8, dmgClass: 'basic', srcX: p.x, srcY: p.y
+      });
+    }
+    const res = this.fx.applyBladeArc(p.x, p.y, c.aim, c.rad + 4, c.spread, this.slugs, this.run.relics, { enemyShots: true, violet: true });
+    if (res.slicedCount > 0) {
+      this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
+      for (const ns of res.newSlugs) this.slugs.push(ns);
+    }
+  }
+
   doPrimary(aim, released = false, charge = 0) {
     const p = this.player;
     if (p.disarmed) return;
     if (!released && (p.atkCd > 0 || p.ctrWhiff > 0.08 || p.pendingSwing > 0)) return;
     const per = this.getActivePersona();
     if (per.id === 'rig' && p.reload > 0) return;
+    if (per.id !== 'snip') this.note('atk');
+    else if (released) { this.note('atk'); if (charge >= 1) this.note('charged'); }
     if (per.id === 'von' && p.overheated) return;
     // Heavy weapons commit first and hit later; dashing, swapping or being hit cancels.
     if (!released && per.primary.windup) {
@@ -2419,7 +2708,7 @@ export class GameSimulation {
       const full = charge >= 1;
       const rad = per.primary.radii[step] + Math.round(10 * charge) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
-      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 2.2 * charge));
+      const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult * (1 + 1.4 * charge));
       const kb = per.primary.knockback[step] * wk.mult * (1 + 1.2 * charge);
       if (full) {
         p.atkCd = per.primary.finisherCooldown;
@@ -2449,6 +2738,7 @@ export class GameSimulation {
       this.j.addSlash(p.x, p.y, aim, rad, spread, step === 2 ? '#ffcb47' : '#ff3d9a', 0.18, false, step === 2 ? 'snipFinisher' : 'snipLight', step === 1);
       this.sfx.slash();
 
+      const push = full ? 0 : 1; // the second cut does the shoving
       const cutDone = new Set();
       if (released && p.drawCut > 0) {
         p.drawCut = 0;
@@ -2463,7 +2753,7 @@ export class GameSimulation {
         for (const e of [...this.enemies]) {
           if (simPointToSegDist(e.x, e.y, p.dashFromX, p.dashFromY, p.x, p.y) > e.r + 14) continue;
           cutDone.add(e.id);
-          this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5, p.dashDy * kb * 0.5, {
+          this.damageEnemy(e, cutDmg, p.dashDx * kb * 0.5 * push, p.dashDy * kb * 0.5 * push, {
             melee: true, col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 16, tearPage: full,
             dmgClass: 'payoff', payoff: 'carve', srcX: p.dashFromX, srcY: p.dashFromY
           });
@@ -2494,13 +2784,17 @@ export class GameSimulation {
         }
       }
 
+      // whoever the first cut lands on gets the second too
+      if (full) p.echoCut = { t: ECHO_CUT.delay, aim, rad, spread, dmg: Math.round(dmg * ECHO_CUT.damage), kb, hit: new Set(cutDone) };
+
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (cutDone.has(e.id) || !circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
+        p.echoCut?.hit.add(e.id);
         const canCarve = this.hasComboUnlocked('carve') && (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) && e.carveCd <= 0;
         if (canCarve) {
           e.carveCd = 1.0;
-          this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          this.damageEnemy(e, Math.round(24 * (1 + charge)) + dashBonus, Math.cos(aim) * kb * push, Math.sin(aim) * kb * push, {
             melee: true,
             col: '#ff3d9a', crit: true, hitstop: true, bleed: 2, poise: 12,
             dmgClass: 'payoff', payoff: 'carve', suppressNum: true, srcX: p.x, srcY: p.y
@@ -2510,7 +2804,7 @@ export class GameSimulation {
           this.sfx.slice();
           this._spawnPin(e.x + Math.cos(aim) * 18, e.y + Math.sin(aim) * 18, aim, 4.5, false);
         } else {
-          this.damageEnemy(e, dmg, Math.cos(aim) * kb, Math.sin(aim) * kb, {
+          this.damageEnemy(e, dmg, Math.cos(aim) * kb * push, Math.sin(aim) * kb * push, {
             melee: true,
             col: step === 2 ? '#ffcb47' : '#ff3d9a',
             bleed: mantleBonus || (step === 2 ? 1 : 0), dmgClass: 'basic', srcX: p.x, srcY: p.y,
@@ -2544,11 +2838,11 @@ export class GameSimulation {
         for (const ns of res.newSlugs) this.slugs.push(ns);
       }
     } else if (per.id === 'rig') {
-      p.atkCd = per.primary.cooldown;
+      p.atkCd = per.primary.cooldown * (this.inFrenzy('rig') ? RIG_FRENZY_FIRE : 1);
       const isHot = (p.hotRounds || 0) > 0;
       if (isHot) p.hotRounds--;
       const hotMult = isHot ? 1.3 : 1;
-      const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo === 1;
+      const isLast = getRelicLevel(this.run.relics, 'sixth_chamber') >= 1 && !this.inFrenzy('rig') && p.ammo <= LAST_CHAMBER;
       if (p.dashTimer <= 0) { p.vx -= Math.cos(aim) * 18; p.vy -= Math.sin(aim) * 18; }
       p.cardFlip = !p.cardFlip;
       this.j.addSlash(p.x, p.y, aim, per.primary.cardRange, 0.72, '#dfa43a', 0.14, false, 'rigCard', p.cardFlip);
@@ -2576,6 +2870,7 @@ export class GameSimulation {
       rSlug.hangTimer = slugHang;
       rSlug.aimed = true;
       rSlug.chip = true;
+      rSlug.tears = isHot; // hot rounds from a clean reload punch through guards
       if (isLast) {
         this.j.spark(rSlug.x, rSlug.y, '#ffcb47', 6, 48, 0.22);
         this.sfx.boost();
@@ -2587,7 +2882,7 @@ export class GameSimulation {
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const haymaker = step === 2;
       const whLv = getRelicLevel(this.run.relics, 'white_hot');
-      const whiteHot = whLv >= 1 && haymaker && p.heat >= 0.7 && !p.overheated;
+      const whiteHot = whLv >= 1 && haymaker && p.heat >= 0.5 && !p.overheated;
       p.comboStep = step; p.comboStepTimer = per.primary.stepWindow;
       p.atkCd = (haymaker ? per.primary.finisherCooldown : per.primary.cooldown) * (1 - 0.06 * (p.frenzy || 0));
       p.punchAnim = 0.18; p.punchSide = step === 0 ? 0 : 1;
@@ -2675,18 +2970,8 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const epLv = getRelicLevel(this.run.relics, 'extra_pins');
-      const count = (1 + (wk.active ? wk.stacks : 0)) * 2 + 1 + (epLv >= 1 ? 2 : 0) + (sw ? 2 : 0);
-      const stepAng = wk.active ? 0.24 : 0.28;
-      const pinLife = 4.5 + (epLv >= 1 ? 1.5 : 0);
-      const pinDmg = Math.round((4 + bonus + (epLv >= 2 ? 2 : 0)) * wk.mult);
-      for (let i = 0; i < count; i++) {
-        const a = aim + (i - (count - 1) * 0.5) * stepAng;
-        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, pinLife, false, pinDmg);
-        if (n) {
-          if (epLv >= 2) n.lanceBonusDmg = 2;
-          this.j.spark(n.x, n.y, wk.active || sw ? '#ffcb47' : '#ff3d9a', 5, 40, 0.22);
-        }
-      }
+      const count = 1 + (epLv >= 1 ? 1 : 0) + (sw ? 1 : 0) + (wk.active ? 1 : 0);
+      this._throwShears(aim, count, Math.round((SHEARS.damage + bonus + (epLv >= 2 ? 4 : 0)) * wk.mult), epLv >= 2 ? 2 : 0);
       this.sfx.slice();
     } else if (per.id === 'rig') {
       const sdLv = getRelicLevel(this.run.relics, 'stacked_deck');
@@ -2706,7 +2991,7 @@ export class GameSimulation {
           cashTarget = e;
         }
       }
-      if (cashTarget) {
+      if (cashTarget && this.hasComboUnlocked('cash_out')) {
         const ex = cashTarget.x;
         const ey = cashTarget.y;
         const stacks = Math.max(1, cashTarget.bleedStacks || 0);
@@ -2784,7 +3069,7 @@ export class GameSimulation {
     die.set = true;
     die.locked = true;
     die.life = DIE_SET_SECONDS;
-    if (getRelicLevel(this.run.relics, 'loaded_odds') >= 1 && die.face >= 5 && !die.oddsRefunded) {
+    if (getRelicLevel(this.run.relics, 'loaded_odds') >= 1 && die.face >= 4 && !die.oddsRefunded) {
       die.oddsRefunded = true;
       this.player.cds.rig.w = Math.max(0, this.player.cds.rig.w - 2.5);
       this.j.floatText(die.x, die.y - 26, 'ODDS -2.5s!', '#5ee0a8', 0.65, { kind: 'word' });
@@ -2805,7 +3090,7 @@ export class GameSimulation {
 
   // Q with a die already sitting out: stop the roll on the face showing.
   stopDice() {
-    const parked = this.dice.filter((d) => d.parked && !d.cracked);
+    const parked = this.dice.filter((d) => d.parked && !d.cracked && !d.drag);
     if (!parked.length) return false;
     const loLv = getRelicLevel(this.run.relics, 'loaded_odds');
     for (const die of parked) {
@@ -2864,10 +3149,11 @@ export class GameSimulation {
           if (d < bestScore) { bestScore = d; target = e; }
         }
       }
-      // Fixed: never yank enemies outside Garrote range! Leaves taut 1.0s slice wire!
+      // Fixed: never yank enemies outside Garrote range! Leaves taut slice wire!
       const hx = target ? target.x : clampVal(p.x + Math.cos(aim) * 76, ARENA.bounds.x + 12, ARENA.bounds.x + ARENA.bounds.w - 12);
       const hy = target ? target.y : clampVal(p.y + Math.sin(aim) * 76, ARENA.bounds.y + 12, ARENA.bounds.y + ARENA.bounds.h - 12);
-      this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: 1.0, max: 1.0, activeWire: true, sliceIds: new Set() });
+      const wire = this.hasComboUnlocked('clothesline') ? CLOTHESLINE_WIRE : 1.0;
+      this.tethers.push({ x0: p.x, y0: p.y, x1: hx, y1: hy, angle: angleBetween(p.x, p.y, hx, hy), life: wire, max: wire, activeWire: true, sliceIds: new Set() });
       if (getRelicLevel(this.run.relics, 'return_stitch') >= 2) {
         const reelPt = pushPointOutOfBlocks(p.x + Math.cos(aim) * 30, p.y + Math.sin(aim) * 30, 8, ARENA.bounds, ARENA.pillars);
         for (const n of this.needles) {
@@ -2892,6 +3178,7 @@ export class GameSimulation {
         });
         // stop a sword's length apart, whoever does the travelling
         const mover = heavy ? p : target;
+        if (!heavy) markYanked(this, target);
         const anchor = heavy ? target : p;
         const a = angleBetween(anchor.x, anchor.y, mover.x, mover.y);
         const gap = p.r + target.r + 5;
@@ -2959,6 +3246,7 @@ export class GameSimulation {
       const pt = pushPointOutOfBlocks(p.stitchAnchor.x, p.stitchAnchor.y, p.r, ARENA.bounds, ARENA.pillars);
       p.x = pt.x; p.y = pt.y;
       p.stitchAnchor = null;
+      retumble(this);
       p.iframes = Math.max(p.iframes, 0.18);
       const backA = angleBetween(sx, sy, pt.x, pt.y);
       this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, backA, 32, 1.5, '#ff3d9a', 0.2, true);
@@ -2986,15 +3274,10 @@ export class GameSimulation {
       const dDist = per.spells.e.dashDist * (wk.active ? 1.3 : 1) * (sw ? 1.3 : 1);
       const pt = pushPointOutOfBlocks(p.x + Math.cos(aim) * dDist, p.y + Math.sin(aim) * dDist, p.r, ARENA.bounds, ARENA.pillars);
       p.x = pt.x; p.y = pt.y;
-      p.stitchAnchor = { x: sx, y: sy, timer: 1.0, maxTimer: 1.0 };
+      p.stitchAnchor = { x: sx, y: sy, ex: pt.x, ey: pt.y, timer: 1.0, maxTimer: 1.0 };
       p.iframes = Math.max(p.iframes, 0.25);
       this.j.addSlash((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 32, 1.5, wk.active || sw ? '#ffcb47' : '#ff3d9a', 0.24, true);
       this.sfx.slice();
-      const pinUs = sw ? [0.25, 0.55, 0.85] : [0.35, 0.72];
-      for (let i = 0; i < pinUs.length; i++) {
-        const u = pinUs[i];
-        this._spawnPin(sx + (pt.x - sx) * u, sy + (pt.y - sy) * u, aim + (i % 2 === 0 ? 0.6 : -0.6), 4.5, false);
-      }
       for (const e of this.enemies) {
         if (distBetween((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, e.x, e.y) <= 36 + e.r) {
           this.damageEnemy(e, Math.round((per.spells.e.dmg + bonus) * wk.mult), Math.cos(aim) * 90 * wk.mult, Math.sin(aim) * 90 * wk.mult, {
@@ -3008,6 +3291,8 @@ export class GameSimulation {
       this._triggerBladeToys((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
       this.fx.splitLoadedDice((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.dice, this.run.relics);
       this._setDiceInArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI);
+      tumbleDice(this, sx, sy, pt.x, pt.y);
+      sewLaunched(this, sx, sy, pt.x, pt.y);
       const res = this.fx.applyBladeArc((sx + pt.x) * 0.5, (sy + pt.y) * 0.5, aim, 38, Math.PI, this.slugs, this.run.relics);
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
@@ -3022,6 +3307,8 @@ export class GameSimulation {
           candidates.push(s);
         }
       }
+      const hem = hemBullets(this);
+      candidates.push(...hem);
       // Nothing hanging? The house deals two chips to bet.
       const minChips = sw ? 3 : 2;
       for (let i = candidates.length; i < minChips; i++) {
@@ -3040,12 +3327,14 @@ export class GameSimulation {
         s.life = Math.max(s.life, dur + 1.5);
         ids.push(s.id);
       }
-      p.stakeState = { timer: dur, maxTimer: dur, ids, count: ids.length };
+      p.stakeState = { timer: dur, maxTimer: dur, ids, count: ids.length, cap: hem.length ? HEM_CAP : 0 };
       this.j.floatText(p.x, p.y - 20, `STAKED X${ids.length}!`, '#ffcb47', 0.65, { kind: 'word' });
       this.sfx.dice(0);
     } else {
+      if (returnToSender(this, aim)) return;
+      const allIn = canGoAllIn(this, aim, per.spells.e.boomRange);
       let target = null;
-      let bestD = per.spells.e.grabRange;
+      let bestD = allIn ? 0 : per.spells.e.grabRange;
       for (const e of this.enemies) {
         if (e.isBoss) continue;
         const d = distBetween(p.x, p.y, e.x, e.y);
@@ -3078,7 +3367,7 @@ export class GameSimulation {
           x: p.x, y: p.y,
           vx: Math.cos(aim) * sp, vy: Math.sin(aim) * sp,
           angle: aim, phase: 'out', dist: 0, maxDist: (per.spells.e.boomRange || 90) * wk.mult * swMult,
-          hitIds: new Set(), life: 1.2, hang: 0, dmgMult: swMult
+          hitIds: new Set(), life: 1.2, hang: 0, dmgMult: swMult, allIn, scooped: 0
         };
         p.oneHandTimer = 0.6;
         this.j.floatText(p.x, p.y - 19, 'DISMISSED!', '#dfa43a', 0.56, { kind: 'word' });
@@ -3147,10 +3436,26 @@ export class GameSimulation {
     if (!(e.lockTurnTimer > 0)) e.facing = simSteerToward(e.facing, ang, e.turnRate * dt);
   }
 
+  _fighting() {
+    const p = this.player;
+    return p.fightT > 0 && !p.disarmed && this.enemies.length > 0;
+  }
+
+  // One damage-per-second sample for each second of fighting, for the graph on the end screen
+  _sampleDps(dt) {
+    if (this.drill || this.tutorial || !this.started || !this._fighting()) return;
+    const dps = this.getDps(); // also keeps the run's peak
+    this.dpsClock = (this.dpsClock || 0) + dt;
+    if (this.dpsClock < 1) return;
+    this.dpsClock -= 1;
+    (this.run.dpsSeries || (this.run.dpsSeries = [])).push(Math.round(dps));
+  }
+
   step(dt, sprites) {
     const t0 = performance.now();
     if (this.run.pendingModal) { this.lastSimMs = performance.now() - t0; return; }
     this.time += dt;
+    this._sampleDps(dt);
     this.input.tick(dt);
     this.barks.update(dt);
     this.slicePayoffCd = Math.max(0, this.slicePayoffCd - dt);
@@ -3167,6 +3472,14 @@ export class GameSimulation {
 
     if (this.started && !this.dead && !this.bossVictory && this.dyingTimer <= 0 && !this.run.pendingModal) {
       this.charTime[this.getActivePersona().id] += dt;
+      // DPS only counts time you're attacking: not disarmed, not holding fire, with something to hit
+      const p = this.player;
+      const attacking = this.input.isPrimaryHeld() || p.pendingSwing > 0 || p.atkAnimTimer > 0 || p.atkCd > 0 || p.barrageTicks > 0;
+      p.fightT = attacking ? FIGHT_GRACE : Math.max(0, (p.fightT || 0) - dt);
+      if (this._fighting()) {
+        const own = this.run.byPersona[this.getActivePersona().id];
+        own.active = (own.active || 0) + dt;
+      }
     }
 
     if (this.dyingTimer > 0) {
@@ -3188,6 +3501,8 @@ export class GameSimulation {
       this.started = true;
       if (this.mode === 'run') countRun();
     }
+    if (this.cheer && (this.cheer.t += dt) > 3) this.cheer = null;
+    if (this.tutorial) this._updateTutorial(dt);
     this._updateTips(dt);
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
@@ -3276,6 +3591,7 @@ export class GameSimulation {
         }
       }
       if (p.boomerang) {
+        if (bm.allIn) scoop(this, bm);
         this._applyForce(bm.x, bm.y, bm.angle, 18, Math.PI, bm.dmgMult || 1.0);
         this._triggerForceToys(bm.x, bm.y, bm.angle, 20, Math.PI);
         this._checkForceCrackDice(bm.x, bm.y, bm.angle, 20, Math.PI);
@@ -3423,17 +3739,19 @@ export class GameSimulation {
         for (const a of ['atk', 'sp1', 'sp2', 'sp3', 'sp4', 'reload']) this.input.consumeBuffered(a);
       }
       const canDash = p.dashTimer <= 0 && (p.dashCharges > 0 || p.pattern > 0);
-      if (canDash && this.input.consumeBuffered('dash')) this.doDash(moveVec);
-      if (queued('sp1', cd().q)) this.doSpellQ(aim);
+      if (canDash && this.input.consumeBuffered('dash')) { this.doDash(moveVec); this.note('dash'); }
+      if (queued('sp1', cd().q)) { this.doSpellQ(aim); this.note('rmb'); }
       const dieOut = this.getActivePersona().id === 'rig' && this.dice.some((d) => d.parked);
       if (queued('sp2', dieOut ? 0 : cd().w)) this.doSpellW(aim);
       const snapBack = this.getActivePersona().id === 'snip' && p.stitchAnchor && p.stitchAnchor.timer > 0;
       if (queued('sp3', snapBack ? 0 : cd().e)) this.doSpellE(aim);
       if (this.input.consumeBuffered('sp4')) this.doSpellR(aim);
-      if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') this.startReload();
+      if (this.input.consumeBuffered('reload') && this.getActivePersona().id === 'rig') { this.startReload(); this.note('reload'); }
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
+      if (p.echoCut && (p.echoCut.t -= dt) <= 0) this._echoCut();
+      updateStrings(this, dt);
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
         const before = this.chargeLevel();
@@ -3473,7 +3791,6 @@ export class GameSimulation {
         this.j.addAfterimage(p.x, p.y, sprites.getPlayerFrame(curPer.id, 'dash', p.animTime), p.flip, 0.17);
       }
       if (curPer.id === 'snip') {
-        dashThroughLodged(this);
         for (const e of this.enemies) {
           if (!p.rushHitIds.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= p.r + e.r + 4) {
             p.rushHitIds.add(e.id);
@@ -3568,9 +3885,10 @@ export class GameSimulation {
         const cap = qcLv >= 2 ? 2 : 1;
         for (const s of this.slugs) {
           if (s.team !== 'e' || s.isSoloist || s.heavy) continue;
-          if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + 4) {
+          if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + QUICK_CHANGE_REACH) {
             if (inShift || stolenLive < cap) {
               s.team = 'p';
+              s.born = 'p'; // stolen into a chip, not reflected: it's yours to use
               s.hanging = true;
               s.hangPhase = 'hover';
               s.hangTimer = 2.0;
@@ -3640,7 +3958,7 @@ export class GameSimulation {
           for (const e of this.enemies.slice()) {
             if (distBetween(p.x, p.y, e.x, e.y) > STAGE_LEFT_RADIUS + e.r) continue;
             const a = angleBetween(p.x, p.y, e.x, e.y);
-            this.damageEnemy(e, 8, Math.cos(a) * 170, Math.sin(a) * 170, { col: '#f2e5c6', crit: true, thrown: true, dmgClass: 'spell', srcX: p.x, srcY: p.y });
+            this.damageEnemy(e, 12, Math.cos(a) * 170, Math.sin(a) * 170, { col: '#f2e5c6', crit: true, thrown: true, dmgClass: 'spell', srcX: p.x, srcY: p.y });
           }
         }
         this.j.addRing(p.x, p.y, STAGE_LEFT_RADIUS, '#f2e5c6', 0.24);
@@ -3670,8 +3988,10 @@ export class GameSimulation {
     // Update Loaded Dice (collides with pillars; High Roller cracks on first body or bounce!)
     for (let i = this.dice.length - 1; i >= 0; i--) {
       const die = this.dice[i];
+      die.age += dt;
+      if (die.drag) { die.spinTimer -= dt; if (die.spinTimer <= 0) { die.spinTimer = 0.08; die.face = (die.face % 6) + 1; } continue; } // see spellcombos.js
       if (die.life > 0) die.spinTimer -= dt;
-      die.life -= dt;
+      if (!die.parked || die.highRoller) die.life -= dt; // a parked die never expires
       if (die.spinTimer <= 0) {
         die.spinTimer = die.parked ? DIE_FACE_SECONDS : 0.08;
         if (!die.locked) die.face = (die.face % 6) + 1;
@@ -3725,6 +4045,8 @@ export class GameSimulation {
         this.dice.splice(i, 1);
       }
     }
+
+    updateSpellCombos(this, dt);
 
     for (let i = this.hemlines.length - 1; i >= 0; i--) {
       const h = this.hemlines[i];
@@ -3825,11 +4147,10 @@ export class GameSimulation {
           if (distBetween(c.x, c.y, tr.x, tr.y) <= c.rad + 14) {
             const pt = pushPointOutOfBlocks(tr.x + (c.x - tr.x) * 0.65, tr.y + (c.y - tr.y) * 0.65, tr.r, ARENA.bounds, ARENA.pillars);
             tr.x = pt.x; tr.y = pt.y;
-            if (tr.house) { tr.houseWins = true; this.fx.queueTrapDetonation(tr, true, 0.1); }
           }
         }
         for (const s of this.slugs) {
-          if (s.team === 'p' && !s.isShrapnel && !s.boosted && distBetween(c.x, c.y, s.x, s.y) <= c.rad + 14) {
+          if (s.team === 'p' && s.born !== 'e' && !s.isShrapnel && !s.boosted && distBetween(c.x, c.y, s.x, s.y) <= c.rad + 14) {
             const pt = pushPointOutOfBlocks(s.x + (c.x - s.x) * 0.65, s.y + (c.y - s.y) * 0.65, 6, ARENA.bounds, ARENA.pillars);
             s.x = pt.x; s.y = pt.y; s.vx = 0; s.vy = 0;
             s.hangPhase = 'hover'; s.hangTimer = Math.max(s.hangTimer, 1.2);
@@ -3950,8 +4271,10 @@ export class GameSimulation {
       }
 
       n.angle += n.spin * dt;
+      if (n.mode === 'mantle') n.shears = false; // worn: they orbit with the rest
+      else if (n.shears && !this._flyShears(n, dt)) { this.needles.splice(i, 1); continue; }
       if (n.mode === 'mantle') {
-        if (curPer.id !== 'von') n.mode = curPer.id === 'rig' ? 'prism' : 'pin';
+        if (curPer.id !== 'von') n.mode = curPer.id === 'rig' && this.hasComboUnlocked('bank') ? 'prism' : 'pin';
         else {
           n.orbitAngle += 4.2 * dt;
           n.x = p.x + Math.cos(n.orbitAngle) * n.orbitRadius;
@@ -3964,22 +4287,24 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (n.hitCooldown.has(e.id)) continue;
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
+          if (n.shears) { // one cut each way, small ones while they spin; front guards count, so the way home flanks
+            const spinning = n.phase === 'hang';
+            n.hitCooldown.set(e.id, spinning ? 0.3 : 9);
+            this.damageEnemy(e, spinning ? SHEARS.spinDamage : n.hit, spinning ? 0 : (n.dx || 0) * 40, spinning ? 0 : (n.dy || 0) * 40, {
+              col: '#ff3d9a', bleed: spinning ? 0 : 1, dmgClass: 'spell', srcX: n.x - (n.dx || 0) * 10, srcY: n.y - (n.dy || 0) * 10
+            });
+            continue;
+          }
           n.hitCooldown.set(e.id, 0.45);
           this.damageEnemy(e, (e.isBoss || e.isElite) ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
             col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
           });
         }
       }
-      // a boosted shot splits off a Pin instead of being cut by it
-      if (n.mode === 'pin' || n.mode === 'prism') {
-        const rico = tryRicochet(this, n);
-        if (rico === true) this.needles.splice(i, 1);
-        if (rico) continue;
-      }
       if (n.mode === 'prism') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (!s || s.team !== 'p' || s.isShrapnel || s.boosted || s.noBank) continue;
+          if (!s || s.team !== 'p' || s.born === 'e' || s.isShrapnel || s.boosted || s.noBank) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
@@ -3996,9 +4321,9 @@ export class GameSimulation {
       } else if (n.mode === 'pin') {
         for (let k = this.slugs.length - 1; k >= 0; k--) {
           const s = this.slugs[k];
-          if (!s || s.isShrapnel || s.isSoloist || s.ricocheted) continue;
+          if (!s || s.isShrapnel || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
-            if (s.heavy && s.team === 'e') continue; // violet passes straight through a pin
+            if (s.team === 'e') continue; // pins don't turn enemy shots; they only split our own
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
               const rmIdx = this.slugs.indexOf(s);
               if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
@@ -4011,9 +4336,14 @@ export class GameSimulation {
 
     // Update TRAP Chip-Mines (Table Flip fling + Long Fuse thread drag!)
     const tfLv = getRelicLevel(this.run.relics, 'table_flip');
+    const mines = this.traps.filter((m) => m.detonateTimer < 0);
+    for (const old of mines.slice(0, Math.max(0, mines.length - MAX_MINES))) {
+      this.j.spark(old.x, old.y, '#8a7a8a', 5, 36, 0.22);
+      this.traps.splice(this.traps.indexOf(old), 1);
+    }
     for (let i = this.traps.length - 1; i >= 0; i--) {
       const tr = this.traps[i];
-      tr.life -= dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
+      tr.age += dt; tr.life -= dt; tr.armTimer = Math.max(0, tr.armTimer - dt);
       if (tr.threadTimer > 0) {
         tr.threadTimer -= dt;
         if (!tr.threadPulled) tr.threadPulled = new Set();
@@ -4062,6 +4392,7 @@ export class GameSimulation {
           if (tr.detonateTimer < 0) this.fx.queueTrapDetonation(tr, true, 0);
         }
       }
+      if (tr.life <= 0 && tr.detonateTimer < 0) { this.j.spark(tr.x, tr.y, '#8a7a8a', 5, 36, 0.22); this.traps.splice(i, 1); continue; }
       if (tr.detonateTimer >= 0) {
         tr.detonateTimer -= dt;
         if (tr.detonateTimer <= 0) {
@@ -4071,7 +4402,6 @@ export class GameSimulation {
             (kind, setup, opts) => this.registerPayoff(kind, setup, opts),
             this.run.relics, this.slugs
           );
-          onMineBlast(this, tr);
           this.traps.splice(i, 1);
           continue;
         }
@@ -4084,7 +4414,6 @@ export class GameSimulation {
           }
         }
       }
-      if (tr.life <= 0) this.traps.splice(i, 1);
     }
 
     this._disarm(dt);
@@ -4106,8 +4435,6 @@ export class GameSimulation {
       const s = slugSnap[i];
       if (!s || this.slugs.indexOf(s) === -1) continue;
       s.life -= dt;
-      if (s.lodged) { if (s.life <= 0) this.slugs.splice(this.slugs.indexOf(s), 1); continue; }
-      if (shrapnelHitsMine(this, s)) { this.slugs.splice(this.slugs.indexOf(s), 1); continue; }
       if (s.bomb && s.team !== 'e') { this._popBomb(s); continue; }
       if (s.motion) {
         // A homing shot shrugs off the first deflect (stealing it still works).
@@ -4180,7 +4507,7 @@ export class GameSimulation {
               const speed = Math.hypot(proj.vx, proj.vy) || 1;
               const kb = proj.boosted ? 185 : 35;
               // Spacing: a shot on a foe standing right on the rim of RIG's range crits.
-              const edge = (proj.aimed || proj.card) && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND;
+              const edge = (proj.aimed || proj.card) && Math.abs(distBetween(this.player.x, this.player.y, e.x, e.y) - RIG_RANGE) <= RIG_EDGE_BAND + e.r;
               const close = proj.chip && !proj.boosted && proj.hangPhase !== 'hover'
                 && distBetween(this.player.x, this.player.y, e.x, e.y) - e.r <= POINT_BLANK;
               const hitDmg = Math.round((edge ? proj.dmg * RIG_EDGE_MULT : proj.dmg) * (close ? POINT_BLANK_MULT : 1));
@@ -4204,8 +4531,8 @@ export class GameSimulation {
                 }
               }
               const isPayoff = proj.boosted || proj.isShrapnel || proj.countered;
-              if (proj.boosted && !proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('boost', 'rig', { comped: !!proj.comped }); }
-              if (proj.isShrapnel && this.slicePayoffCd <= 0) { this.slicePayoffCd = 0.2; this.registerPayoff('slice', 'rig', { comped: !!proj.comped }); }
+              if (proj.boosted && proj.born !== 'e' && !proj.payoffCredited) { proj.payoffCredited = true; this.registerPayoff('boost', 'rig', { comped: !!proj.comped }); }
+              if (proj.isShrapnel && proj.born !== 'e' && this.slicePayoffCd <= 0) { this.slicePayoffCd = 0.2; this.registerPayoff('slice', 'rig', { comped: !!proj.comped }); }
               let givePoise = proj.boosted ? (!proj.poiseCredited ? 10 : 0) : (proj.isShrapnel ? 4 : 0);
               if (proj.lastRound && !proj.poiseCredited) { givePoise = Math.max(givePoise, 12); proj.poiseCredited = true; }
               else if (proj.boosted && givePoise > 0) proj.poiseCredited = true;
@@ -4215,7 +4542,7 @@ export class GameSimulation {
                 dmgClass: isPayoff ? 'payoff' : (proj.seek || edge || proj.lastRound ? 'spell' : 'basic'),
                 payoff: proj.boosted ? 'boost' : (proj.isShrapnel ? 'slice' : (proj.countered ? 'counter' : null)),
                 poise: givePoise,
-                tearPage: !!proj.lastRound,
+                tearPage: !!(proj.lastRound || proj.tears),
                 srcX: proj.x - proj.vx * 0.05, srcY: proj.y - proj.vy * 0.05,
                 returnId: proj.sender ? proj.id : proj.returnId
               });
@@ -4262,12 +4589,10 @@ export class GameSimulation {
             }
           }
         } else this.j.spark(s.x, s.y, s.col, 3, 38, 0.14);
-        if (lodge(this, s)) continue;
         const rmIdx = this.slugs.indexOf(s);
         if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
         continue;
       }
-      if (!stepRes.hitEntity && s.life <= 0 && lodge(this, s)) continue;
       if (stepRes.hitEntity || s.life <= 0) {
         const rmIdx = this.slugs.indexOf(s);
         if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);
@@ -4390,6 +4715,8 @@ export class GameSimulation {
           if (ltLv >= 1) this._spawnPin(e.x, e.y, e.facing + Math.PI, 4.5, true);
         }
       } else {
+        // nothing holds an epic still
+        if (e.isEpic) { e.stunTimer = 0; e.pinTimer = 0; e.recoverTimer = 0; e.isThrown = false; }
         if (e.pinTimer > 0) {
           // held stationary
         } else if (e.stunTimer > 0) {
@@ -4457,14 +4784,30 @@ export class GameSimulation {
       this.j.floatText(bh.victim.x, bh.victim.y - 18, 'STRIKE!', '#ffcb47', 0.6, { kind: 'word' });
     }
 
+    if (this.drop) {
+      const d = this.drop;
+      d.arm = Math.max(0, d.arm - dt);
+      if (d.arm <= 0 && distBetween(this.player.x, this.player.y, d.x, d.y) <= 13) { this.drop = null; this.sfx.card(); this._setPendingModal(d.modal); }
+    }
+
     // 2-Wave reinforcement trigger + Room-clear progression in Run & Combat modes
     for (const door of this.exits) {
       door.arm = Math.max(0, door.arm - dt);
       if (door.arm <= 0 && distBetween(this.player.x, this.player.y, door.x, door.y) <= 13) { this.takeExit(door); break; }
     }
 
-    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0) {
-      if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
+    if (this.mode === 'run' && !this.run.pendingModal && !this.bossVictory && !this.bossFall?.finish && this.exits.length === 0 && !this.drop && !this.drill) {
+      const late = this.lateEpics || [];
+      const downed = this.stageTotal - this.foesLeft();
+      const quiet = this.enemies.length === 0 && this.pendingSpawns.length === 0 && (this.wave2Triggered || !this.wave2Spawns.length);
+      if (late.length && (downed >= EPIC_AFTER || quiet)) {
+        for (const [kind, sx, sy] of late) {
+          this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.55, max: 1.55 });
+          this.stageBanner = { text: EPIC_NAMES[kind], sub: 'CLEAR IT FOR A HEART', timer: 2, max: 2, col: '#ff6b6b' };
+        }
+        this.lateEpics = [];
+        this.sfx.spawnPortal?.();
+      } else if (!this.wave2Triggered && this.wave2Spawns.length > 0 && this.enemies.length <= 1) {
         this.wave2Triggered = true;
         for (const [kind, sx, sy] of this.wave2Spawns) {
           this.pendingSpawns.push({ kind, x: sx, y: sy, timer: 1.55, max: 1.55 });
@@ -4480,7 +4823,7 @@ export class GameSimulation {
           if (!this.fallenBoss && getPostClearModal(this.run, this.prog)) {
             this.stageBanner = { text: 'ROOM CLEARED', sub: this.mode === 'run' ? `GRADE ${this.gradeRoom()}` : '', timer: 1.1, max: 1.1, col: this.gradeRoom() === 'S' ? '#ff3d9a' : undefined };
           }
-        } else if ((this.clearTimer -= dt) <= 0) {
+        } else if (this.clearTimer !== -Infinity && (this.clearTimer -= dt) <= 0) {
           this.clearTimer = -Infinity; // once per room
           if (this.fallenBoss) {
             const boss = this.fallenBoss;
@@ -4488,6 +4831,12 @@ export class GameSimulation {
             this._startBossFall(boss, true, BOSS_THROES); // it already came apart
           } else {
             this.run.roomsCleared = (this.run.roomsCleared || 0) + 1;
+            // beating an epic foe earns a heart back
+            if (this.roomHadEpic && p.hp < p.maxHp) {
+              p.hp += 1;
+              this.j.floatText(p.x, p.y - 34, '+1 HEART', '#ff6b6b', 1.4, { kind: 'word' });
+            }
+            this.roomHadEpic = false;
             const post = getPostClearModal(this.run, this.prog);
             // an S room earns a third card, or a full Encore bar where the reward is a hallway
             if (post && this.mode === 'run' && this.gradeRoom() === 'S') {
@@ -4497,7 +4846,8 @@ export class GameSimulation {
                 if (extra) { post.choices = [...post.choices, extra]; post.title = `S GRADE! ${post.title}`; }
               } else this.player.encore = this.player.maxEncore;
             }
-            if (post) this._setPendingModal(post);
+            if (post?.kind === 'relic' && this.mode === 'run') this._dropReward(post);
+            else if (post) this._setPendingModal(post);
           }
         }
       }
@@ -4512,7 +4862,7 @@ export class GameSimulation {
   // Foes left in this room (both waves), for the stage progress bar.
   foesLeft() {
     const alive = this.enemies.filter((e) => !e.isDummy && !e.isBoss).length;
-    return alive + this.pendingSpawns.length + (this.wave2Triggered ? 0 : (this.wave2Spawns || []).length);
+    return alive + this.pendingSpawns.length + (this.wave2Triggered ? 0 : (this.wave2Spawns || []).length) + (this.lateEpics || []).length;
   }
 
   // Damage per second over the last 3 seconds of play.
@@ -4582,7 +4932,7 @@ export class GameSimulation {
   _startFrenzy(who) {
     const p = this.player;
     p.frenzyArmed[who] = false;
-    p.frenzyReadyAt[who] = this.time + FRENZY_AGAIN;
+    for (const id of PERSONA_ORDER) p.frenzyReadyAt[id] = this.time + FRENZY_AGAIN;
     p.frenzyWho = who;
     p.frenzyTimer = FRENZY_SECONDS;
     if (who === 'von') { p.frenzy = 6; p.heat = 0; p.overheated = false; }
@@ -4608,6 +4958,7 @@ export class GameSimulation {
     const a = angleBetween(e.x, e.y, p.x, p.y);
     e.telegraph = null;
 
+    if (e.isEpic) { updateEpic(this, e, dt); return; }
     if (e.kind === 'dummy' || e.kind === 'cueDouble') return;
     if (e.kind === 'turretDummy') {
       e.cd -= dt;
@@ -4669,7 +5020,7 @@ export class GameSimulation {
       if (e.fleeing || e.carriedItems.length >= 3) {
         e.fleeing = true;
         const gx = ARENA.bounds.x + ARENA.bounds.w - 6;
-        const gy = 102;
+        const gy = 125;
         this._steerChaser(e, gx, gy, 78, dt);
         if (distBetween(e.x, e.y, gx, gy) <= 10) {
           e.carriedItems.length = 0;
@@ -4681,7 +5032,7 @@ export class GameSimulation {
       let best = null;
       let bestD = Infinity;
       for (const n of this.needles) {
-        if ((n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
+        if (!n.shears && (n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
           const nd = distBetween(e.x, e.y, n.x, n.y);
           if (nd < bestD) { bestD = nd; best = { kind: 'needle', ref: n, mode: n.mode }; }
         }
@@ -4693,7 +5044,7 @@ export class GameSimulation {
         }
       }
       for (const die of this.dice) {
-        if (!die.cracked && die.life < 2.4) {
+        if (!die.cracked && die.age > 6) {
           const dd = distBetween(e.x, e.y, die.x, die.y);
           if (dd < bestD) { bestD = dd; best = { kind: 'die', ref: die }; }
         }
