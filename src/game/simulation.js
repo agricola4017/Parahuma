@@ -6,7 +6,7 @@ import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { findShotIntro, INTRO_SLOW_SECONDS } from './shotintro.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, setPath, setHook, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
@@ -209,7 +209,7 @@ const EPIC_AFTER = 2; // foes downed before a big one walks in
 
 // What a shot is called in the run stats
 const FIRST_WIND = 1.1;
-const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS' };
+const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS', wave: 'WEAVING SHOTS', comma: 'STOP-AND-DART SHOTS', split: 'SPLITTING SHOTS' };
 const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : 'RED SHOTS');
 
 export class GameSimulation {
@@ -2763,6 +2763,40 @@ export class GameSimulation {
     }
   }
 
+  // Mobs change how their shots travel from volley to volley. The first is always straight.
+  _pathMobShot(s, e, k, reach) {
+    const v = e.volleys || 0;
+    if (e.kind === 'turret') {
+      // every other volley braids: neighbours weave opposite ways
+      if (v % 2) setPath(s, 'wave', { amp: k === 0 ? 0 : 85 * Math.sign(k), freq: 5.5 });
+      return;
+    }
+    if (v % 2 === 0) return;
+    if (this.run.act === 2 && v % 4 === 3) { // two fat shots that each burst into three
+      if (Math.abs(k) < 1) { this.slugs.splice(this.slugs.indexOf(s), 1); return; }
+      setPath(s, 'split', { fuse: clampVal((reach * 0.55) / 86, 0.35, 1.2), r: 5 });
+      return;
+    }
+    // the whole fan hooks in from one side, then the other
+    const side = v % 4 === 1 ? 1 : -1;
+    const a = Math.atan2(s.vy, s.vx) + side * 0.6;
+    const speed = Math.hypot(s.vx, s.vy);
+    s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
+    setHook(s, side * 0.6, reach);
+  }
+
+  _burstShot(s) {
+    s.motion = null;
+    s.r = s.heavy ? 4.5 : 3.5;
+    for (const side of [-1, 1]) {
+      const a = s.dir + side * 0.5;
+      const c = makeSlug({ x: s.x, y: s.y, vx: Math.cos(a) * s.speed, vy: Math.sin(a) * s.speed, team: 'e', dmg: s.dmg, col: s.col, heavy: s.heavy, life: 2.4 });
+      c.soft = s.soft;
+      this.slugs.push(c);
+    }
+    this.j.addRing(s.x, s.y, 10, s.col, 0.2);
+  }
+
   _bounceHoming(s) {
     const p = this.player;
     Object.assign(s, s.home, {
@@ -2800,6 +2834,8 @@ export class GameSimulation {
         s.speed = speed = s.dart;
         s.motion = null;
       }
+    } else if (s.motion === 'split') {
+      if (s.age >= s.fuse) this._burstShot(s);
     } else if (s.motion === 'accel') {
       s.speed = speed = Math.min(230, s.speed + 120 * dt);
     } else if (s.motion === 'portal') {
@@ -5463,6 +5499,7 @@ export class GameSimulation {
             const red = e.kind === 'heckler' && k === 0.5 && (e.volleys || 0) % 2 === 0;
             if (!red) Object.assign(shot, { soft: true, col: '#fff6e5' });
             this.slugs.push(shot);
+            this._pathMobShot(shot, e, k, distBetween(e.x, e.y, p.x, p.y));
           }
           e.volleys = (e.volleys || 0) + 1;
           e.slowFirst = false;

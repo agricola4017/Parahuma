@@ -2369,6 +2369,10 @@ export class GameRenderer {
         round(5, PAL.ink); round(4, col);
       } else if (s.motion === 'curve' || s.motion === 'wave' || s.motion === 'comma') {
         round(4, PAL.ink); round(3, col);
+      } else if (s.motion === 'split') {
+        // fat, with the three it will become showing on it
+        round(5, PAL.ink); round(4, col);
+        for (const [dx, dy] of [[0, -3], [-3, 2], [3, 2]]) pxRect(ctx, sx + dx - 1, sy + dy - 1, 2, 2, PAL.ink);
       } else if (s.motion === 'boomerang') {
         const a = sim.time * 16;
         pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, col, 2);

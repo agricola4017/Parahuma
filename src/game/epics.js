@@ -1,7 +1,7 @@
 // Epic foes: halfway between a mob and a boss. One per act, late in the act.
 // No poise and no stagger: you fight them while they keep playing their pattern.
 import { angleBetween, clampVal, distBetween } from '../engine/math.js';
-import { makeSlug } from './entities.js';
+import { makeSlug, setPath } from './entities.js';
 import { ARENA } from './world.js';
 
 export const EPIC_NAMES = { chandelier: 'THE CHANDELIER', trunk: 'THE COSTUME TRUNK', piano: 'THE GRAND PIANO' };
@@ -22,10 +22,11 @@ function note(sim, violet, red, props) {
   const s = makeSlug({ ...props, team: 'e', dmg: 1, col: violet ? VIOLET : red ? RED : WHITE, heavy: violet });
   s.soft = !violet && !red;
   sim.slugs.push(s);
+  return s;
 }
 
 function shot(sim, x, y, a, speed, violet = false, red = false, life = 4.5) {
-  note(sim, violet, red, { x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life });
+  return note(sim, violet, red, { x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life });
 }
 
 // A ring with a hole in it; every fourth shot violet, every eighth red.
@@ -99,7 +100,10 @@ export function updateEpic(sim, e, dt) {
       e.spin += dt * 1.5 * e.turn;
       if (e.stateTimer < e.stateDur - 0.5 && e.shotT <= 0) {
         e.shotT = 0.16;
-        for (let i = 0; i < 4; i++) shot(sim, e.x, e.y, e.spin + (i / 4) * TAU, 58, i === 0, i === 2 && (e.fans++ % 3 === 0));
+        for (let i = 0; i < 4; i++) {
+          const s = shot(sim, e.x, e.y, e.spin + (i / 4) * TAU, 58, i === 0, i === 2 && (e.fans++ % 3 === 0));
+          setPath(s, 'curve', { turn: 0.55 * e.turn, bend: 2.4 });
+        }
       }
       if (e.stateTimer <= 0) rest(e);
       break;
@@ -128,7 +132,10 @@ export function updateEpic(sim, e, dt) {
       if (e.stateTimer < e.stateDur - 0.7 && e.shotT <= 0 && e.fans < 3) {
         e.shotT = 0.42;
         const aim = a + (e.fans - 1) * 0.16;
-        for (let i = -3; i <= 3; i++) shot(sim, e.x, e.y, aim + i * 0.26, 74, i === 0, i === 2);
+        for (let i = -3; i <= 3; i++) {
+          const s = shot(sim, e.x, e.y, aim + i * 0.26, 74, i === 0, i === 2);
+          if (e.fans === 1) setPath(s, 'comma', { brake: 1.1, wait: 1.3, dart: 105 });
+        }
         e.fans++;
       }
       if (e.stateTimer <= 0) rest(e);
@@ -172,7 +179,8 @@ export function updateEpic(sim, e, dt) {
         for (let i = 0; i < 12; i++) {
           if (Math.abs(i - gap) <= 1) continue;
           const y = b.y + 6 + (i / 11) * (b.h - 12);
-          note(sim, i % 3 === 0, i === 7, { x: b.x + b.w - 4, y, vx: -62, vy: 0, life: 6, isCurtain: true });
+          const s = note(sim, i % 3 === 0, i === 7, { x: b.x + b.w - 4, y, vx: -62, vy: 0, life: 6, isCurtain: true });
+          setPath(s, 'wave', { amp: 42, freq: 3 });
         }
         e.fans++;
       }
@@ -186,7 +194,8 @@ export function updateEpic(sim, e, dt) {
         e.spin += 0.55 * e.turn;
         for (let i = 0; i < 24; i++) {
           if (i % 12 < 2) continue; // two gaps, opposite each other
-          shot(sim, e.x, e.y, e.spin + (i / 24) * TAU, 54, i % 6 === 4, i % 12 === 7);
+          const s = shot(sim, e.x, e.y, e.spin + (i / 24) * TAU, 54, i % 6 === 4, i % 12 === 7);
+          setPath(s, 'curve', { turn: (e.fans % 2 ? -0.6 : 0.6) * e.turn, bend: 1.8 });
         }
         e.fans++;
       }
