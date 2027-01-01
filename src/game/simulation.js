@@ -131,7 +131,7 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const SHEARS = { range: 170, spread: 18, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.8, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
+const SHEARS = { range: 170, spread: 18, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.8, feed: 0.4, maxHang: 4.5, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
 const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
 const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
@@ -1004,6 +1004,20 @@ export class GameSimulation {
       });
       this.needles.push(n);
     }
+  }
+
+  // Each RIG round through the Shears keeps them spinning longer, up to SHEARS.maxHang in all.
+  _feedShears(n, s) {
+    if (!n.shears || !s.rigRound || s.fedShears || n.phase === 'back') return;
+    s.fedShears = true;
+    const add = Math.min(SHEARS.feed, SHEARS.maxHang - SHEARS.hang - (n.fed || 0));
+    if (add <= 0) return;
+    n.fed = (n.fed || 0) + add;
+    n.hang += add;
+    n.life += add;
+    n.maxLife += add;
+    this.j.addRing(n.x, n.y, 13, '#5ee0a8', 0.18);
+    this.j.floatText(n.x, n.y - 12, SHEARS.hang + n.fed >= SHEARS.maxHang ? 'MAX SPIN' : '+SPIN', '#5ee0a8', 0.4, { kind: 'word' });
   }
 
   // false once they are back in her hand
@@ -3028,6 +3042,7 @@ export class GameSimulation {
       rSlug.hangTimer = slugHang;
       rSlug.aimed = true;
       rSlug.chip = true;
+      rSlug.rigRound = true;
       rSlug.tears = isHot; // hot rounds from a clean reload punch through guards
       if (isLast) {
         this.j.spark(rSlug.x, rSlug.y, '#ffcb47', 6, 48, 0.22);
@@ -4554,6 +4569,7 @@ export class GameSimulation {
           const s = this.slugs[k];
           if (!s || s.team !== 'p' || s.born === 'e' || s.isShrapnel || s.boosted || s.noBank) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
+            this._feedShears(n, s);
             this.fx.triggerBankShot(
               s, n, this.needles, this.enemies, this.traps,
               (e, d, kx, ky, o) => this.damageEnemy(e, d, kx, ky, o),
@@ -4572,6 +4588,7 @@ export class GameSimulation {
           if (!s || s.isShrapnel || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
           if (distBetween(n.x, n.y, s.x, s.y) <= n.r + s.r) {
             if (s.team === 'e') continue; // pins don't turn enemy shots; they only split our own
+            this._feedShears(n, s);
             if (this.fx.sliceSingleSlug(s, aim, spawnedFromNeedles, this.run.relics)) {
               const rmIdx = this.slugs.indexOf(s);
               if (rmIdx >= 0) this.slugs.splice(rmIdx, 1);

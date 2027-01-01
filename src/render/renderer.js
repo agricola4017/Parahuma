@@ -1564,6 +1564,11 @@ export class GameRenderer {
       } else if (n.shears) {
         if (n.mode === 'prism') pxEllipseRing(ctx, n.x, n.y, 11, 9, PAL.mint, 2, Math.floor(sim.time * 10));
         this._drawShears(ctx, n);
+        if (n.fed) { // time left, once RIG has wound them up
+          const left = Math.max(0, Math.min(1, n.hang / 4.5));
+          pxRect(ctx, Math.round(n.x) - 9, Math.round(n.y) + 12, 18, 4, PAL.ink);
+          pxRect(ctx, Math.round(n.x) - 8, Math.round(n.y) + 13, Math.round(16 * left), 2, PAL.mint);
+        }
       } else if (n.mode === 'prism') {
         const f = sets.pin[Math.floor(sim.time * 8 + n.id) % sets.pin.length];
         pxEllipseRing(ctx, n.x, n.y, 10 + Math.round(Math.sin(sim.time * 7)), 8, PAL.mint, 2, Math.floor(sim.time * 10));
