@@ -6,7 +6,7 @@ import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { findShotIntro, INTRO_SLOW_SECONDS } from './shotintro.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, setPath, setHook, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, setPath, setHook, setBoomerang, setAccel, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
@@ -2766,19 +2766,24 @@ export class GameSimulation {
   // Mobs change how their shots travel from volley to volley. The first is always straight.
   _pathMobShot(s, e, k, reach) {
     const v = e.volleys || 0;
-    if (e.kind === 'turret') {
-      // every other volley braids: neighbours weave opposite ways
-      if (v % 2) setPath(s, 'wave', { amp: k === 0 ? 0 : 85 * Math.sign(k), freq: 5.5 });
+    const turn = v % 4;
+    if (turn === 0) return;
+    if (e.kind === 'turret') { // straight, boomerang, speeding up, braided
+      if (turn === 1) setBoomerang(s, reach);
+      else if (turn === 2) setAccel(s);
+      else setPath(s, 'wave', { amp: k === 0 ? 0 : 85 * Math.sign(k), freq: 5.5 });
       return;
     }
-    if (v % 2 === 0) return;
-    if (this.run.act === 2 && v % 4 === 3) { // two fat shots that each burst into three
+    // Heckler: straight, curving, speeding up, boomerang
+    if (turn === 2) { setAccel(s); return; }
+    if (turn === 3) { setBoomerang(s, reach); return; }
+    if (this.run.act === 2 && v % 8 === 5) { // two fat shots that each burst into three
       if (Math.abs(k) < 1) { this.slugs.splice(this.slugs.indexOf(s), 1); return; }
       setPath(s, 'split', { fuse: clampVal((reach * 0.55) / 86, 0.35, 1.2), r: 5 });
       return;
     }
     // the whole fan hooks in from one side, then the other
-    const side = v % 4 === 1 ? 1 : -1;
+    const side = v % 8 === 1 ? 1 : -1;
     const a = Math.atan2(s.vy, s.vx) + side * 0.6;
     const speed = Math.hypot(s.vx, s.vy);
     s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;

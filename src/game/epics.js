@@ -1,7 +1,7 @@
 // Epic foes: halfway between a mob and a boss. One per act, late in the act.
 // No poise and no stagger: you fight them while they keep playing their pattern.
 import { angleBetween, clampVal, distBetween } from '../engine/math.js';
-import { makeSlug, setPath } from './entities.js';
+import { makeSlug, setAccel, setBoomerang, setPath } from './entities.js';
 import { ARENA } from './world.js';
 
 export const EPIC_NAMES = { chandelier: 'THE CHANDELIER', trunk: 'THE COSTUME TRUNK', piano: 'THE GRAND PIANO' };
@@ -30,11 +30,12 @@ function shot(sim, x, y, a, speed, violet = false, red = false, life = 4.5) {
 }
 
 // A ring with a hole in it; every fourth shot violet, every eighth red.
-function ring(sim, x, y, count, speed, gapAt, gapSize = 0.6) {
+function ring(sim, x, y, count, speed, gapAt, gapSize = 0.6, path = null) {
   for (let i = 0; i < count; i++) {
     const a = (i / count) * TAU;
     if (gapAt != null && Math.abs(Math.atan2(Math.sin(a - gapAt), Math.cos(a - gapAt))) < gapSize) continue;
-    shot(sim, x, y, a, speed, i % 4 === 0, i % 8 === 2);
+    const s = shot(sim, x, y, a, speed, i % 4 === 0, i % 8 === 2);
+    if (path) path(s);
   }
 }
 
@@ -119,7 +120,7 @@ export function updateEpic(sim, e, dt) {
       e.height = 34 * (1 - done);
       if (e.stateTimer <= 0) {
         touch(sim, e, 14);
-        ring(sim, e.x, e.y, 18, 62, angleBetween(e.x, e.y, p.x, p.y) + 0.9);
+        ring(sim, e.x, e.y, 18, 62, angleBetween(e.x, e.y, p.x, p.y) + 0.9, 0.6, setAccel);
         sim.j.addRing(e.x, e.y, 30, '#ffcb47', 0.3);
         sim.j.bump(3, 0.02);
         sim.sfx.mine();
@@ -151,7 +152,7 @@ export function updateEpic(sim, e, dt) {
       if (e.stateTimer <= 0) {
         e.height = 0;
         touch(sim, e, 6);
-        ring(sim, e.x, e.y, 12, 56, null);
+        ring(sim, e.x, e.y, 12, 56, null, 0.6, (s) => setBoomerang(s, 44, 120));
         sim.j.bump(2.6, 0.02);
         rest(e, 0.35);
       }
