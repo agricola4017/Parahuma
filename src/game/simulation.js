@@ -2695,6 +2695,8 @@ export class GameSimulation {
       });
       Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: extra.turn || 0, warp: 0, bend: extra.bend || 0, back: extra.back || 0, bounced: false,
         home: { r: s.r, col: s.col, dmg: s.dmg, pierce: s.pierce, life: s.life } });
+      // a mob's trick shot is white like the rest of its throws
+      if (!e.isBoss && !s.heavy) { s.soft = true; s.col = s.home.col = '#fff6e5'; }
       this.slugs.push(s);
     };
     if (kind === 'curve') { // a pair that bows out and closes in from both sides
@@ -5219,7 +5221,8 @@ export class GameSimulation {
       if (e.cd <= 0.4 && e.state !== 'wind') { e.state = 'wind'; e.stateTimer = 0.4; }
       if (e.cd <= 0) {
         e.state = 'idle'; e.cd = 2.2;
-        this.slugs.push(makeSlug({ x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, team: 'e', dmg: 1, col: '#e8432e', life: 4.0 }));
+        this.slugs.push(makeSlug({ x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, team: 'e', dmg: 1, col: '#fff6e5', life: 4.0 }));
+        this.slugs.at(-1).soft = true;
       }
       return;
     }
@@ -5346,8 +5349,10 @@ export class GameSimulation {
             if (e.openSlots.has(i)) continue;
             this.slugs.push(makeSlug({
               x: b.x + b.w - 8, y: b.y + stepY * (i + 1),
-              vx: -112, vy: 0, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true, heavy: i % 3 === 0
+              vx: -112, vy: 0, team: 'e', dmg: 1, col: '#fff6e5', life: 4.0, isCurtain: true, heavy: i % 3 === 0
             }));
+            // mobs throw paper: white, not red, which is saved for elites and bosses
+            if (i % 3 !== 0) this.slugs.at(-1).soft = true;
           }
           this.sfx.shot();
           this.pullerWallCd = 1.4;
@@ -5436,7 +5441,11 @@ export class GameSimulation {
           const half = e.kind === 'heckler' ? 1.5 : 1;
           for (let k = -half; k <= half; k++) {
             const sa = a + k * 0.22;
-            this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 }));
+            const shot = makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 });
+            // mobs throw white; only every other Heckler fan hides a single red (never beside its violet)
+            const red = e.kind === 'heckler' && k === 0.5 && (e.volleys || 0) % 2 === 0;
+            if (!red) Object.assign(shot, { soft: true, col: '#fff6e5' });
+            this.slugs.push(shot);
           }
           e.volleys = (e.volleys || 0) + 1;
           e.slowFirst = false;

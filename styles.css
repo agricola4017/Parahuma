@@ -622,6 +622,8 @@ kbd {
 .coach > div[hidden] { display: none; }
 .coach > .tip-card { z-index: 1; pointer-events: none; }
 .coach > .shot-card { z-index: 2; flex-direction: column; gap: 3px; padding: 7px 12px; }
+.shot-options { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; font-weight: 800; }
+.shot-options .off { opacity: 0.4; }
 .tut-card.done { border-color: #5ee0a8; }
 .tut-card .tip-title { color: #ffcb47; }
 .tut-card.done .tip-title { color: #5ee0a8; }

@@ -10,24 +10,22 @@ export const INTRO_SLOW_RATE = 0.35;
 
 const toneOf = (s) => (s.heavy || s.isSoloist ? 'violet' : s.bomb ? 'orange' : s.soft ? 'white' : 'red');
 
+// One short entry per answer, ✗ where it does not work. Dodging is not listed: it always works.
 function options(tone, prog) {
-  if (tone === 'red') {
-    return [
-      'Walk sideways out of its path.',
-      '[K:Space] dash away from it. Never through it: a dash does not pass red.',
-      'Nothing can break it or send it back.'
-    ];
-  }
-  const list = ['Walk around it. A dash will not pass through it.'];
-  if (isPersonaUnlocked(prog, 'snip')) list.push('Send it back: as [1:SNIP], hold [K:LMB] until it flashes, then let go as the orb arrives.');
-  if (isCounterUnlocked(prog)) list.push('Send it back: press [K:Shift] to parry it.');
-  if (list.length === 1) list.push('Nothing in your cast can send it back yet.');
+  const violet = tone === 'violet';
+  const list = [
+    violet && isPersonaUnlocked(prog, 'snip') ? 'REFLECT: [1:SNIP] hold [K:LMB]' : 'REFLECT ✗',
+    violet && isCounterUnlocked(prog) ? 'PARRY: [K:Shift]' : 'PARRY ✗',
+    tone === 'white' ? 'DASH: [K:Space] through it' : 'DASH ✗'
+  ];
+  if (tone === 'white') list.push('[K:LMB] breaks it');
   return list;
 }
 
 const CARDS = {
-  red: { title: 'RED TICKET: DODGE IT', accent: '#e8432e', label: 'DODGE' },
-  violet: { title: 'VIOLET ORB: AVOID IT OR SEND IT BACK', accent: '#c77dff', label: 'VIOLET' }
+  red: { title: 'RED TICKET', accent: '#e8432e', label: 'RED' },
+  white: { title: 'WHITE TICKET', accent: '#fff6e5', label: 'WHITE' },
+  violet: { title: 'VIOLET ORB', accent: '#c77dff', label: 'VIOLET' }
 };
 
 export function findShotIntro(sim) {

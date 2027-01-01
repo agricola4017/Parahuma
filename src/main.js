@@ -503,7 +503,11 @@ function bootParaphrenia() {
     const title = makeRichEl('div', 'tip-title', intro.title);
     title.style.color = intro.accent;
     elShot.appendChild(title);
-    for (const line of intro.options) elShot.appendChild(makeRichEl('div', 'tip-text shot-option', line));
+    const row = document.createElement('div');
+    row.className = 'shot-options';
+    for (const line of intro.options) row.appendChild(makeRichEl('span', line.endsWith('✗') ? 'tip-text off' : 'tip-text', line));
+    elShot.appendChild(row);
+    elShot.appendChild(makeRichEl('div', 'tip-text', 'You can always dodge.'));
     const go = makeRichEl('button', 'accent', 'GOT IT  [K:Enter]');
     go.type = 'button';
     go.addEventListener('click', resumeShot);

@@ -29,6 +29,7 @@ const FOES = {
     ['[K:Shift] sends violet tickets back.', 'violet', 'parry'],
     ['Hold [1:SNIP] [K:LMB] to full charge, then cut violet tickets back.', 'violet', 'snip'],
     ['Red tickets can only be dodged.', 'red'],
+    ['White tickets: left click breaks them, or [K:Space] dash through.', 'white'],
     ['Close the distance: it backs away but gets stuck on walls.']
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
