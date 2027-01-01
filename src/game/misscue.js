@@ -125,7 +125,7 @@ export function makeMissCue() {
     y: MC_MARKS[1][1],
     vx: 0,
     vy: 0,
-    r: 10,
+    r: 14,
     hp: 1000,
     maxHp: 1000,
     phase2Hp: 340,

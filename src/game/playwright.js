@@ -56,7 +56,7 @@ export function makePlaywright() {
     victoryTitle: 'THE FINAL CURTAIN!',
     isBoss: true,
     isDummy: false,
-    x, y, vx: 0, vy: 0, r: 10,
+    x, y, vx: 0, vy: 0, r: 14,
     hp: 1300, maxHp: 1300, phase2Hp: 650,
     poise: 130, maxPoise: 130, poiseRegenDelay: 0,
     lastPayoffKind: null, hasDerivative: false,

@@ -33,6 +33,7 @@ const SLASH_PIVOT_X = {
 };
 
 const RND_SCALE = 2;
+const BOSS_SCALE = { panning: 1.3, misscue: 1.4, playwright: 1.35 };
 const RND_HUD_W = WORLD_W * RND_SCALE;
 const RND_HUD_H = (WORLD_H + HUD_BAND) * RND_SCALE;
 const RND_HUD_FONT = 'ui-monospace, Consolas, "Courier New", monospace';
@@ -1026,7 +1027,14 @@ export class GameRenderer {
       return;
     }
     if (e.isBoss) {
+      // bosses stand about twice the player's height, grown from the feet
+      const k = BOSS_SCALE[e.bossId] || BOSS_SCALE.panning;
+      ctx.save();
+      ctx.translate(e.x, e.y + 11);
+      ctx.scale(k, k);
+      ctx.translate(-e.x, -e.y - 11);
       this._drawBoss(ctx, sim, e);
+      ctx.restore();
       return;
     }
 

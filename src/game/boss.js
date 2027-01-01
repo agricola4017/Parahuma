@@ -84,7 +84,7 @@ export function makeLordPanning() {
     y: my(125),
     vx: 0,
     vy: 0,
-    r: 13,
+    r: 17,
     hp: 720,
     maxHp: 720,
     poise: 100,

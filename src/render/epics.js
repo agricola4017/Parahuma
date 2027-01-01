@@ -113,13 +113,21 @@ export function drawEpic(ctx, sim, e) {
   const hover = e.kind === 'chandelier' ? Math.round(Math.sin(t * 2.5) * 2) - 4 : 0;
   const y = ground - Math.round(height) + hover;
   const busy = !!e.state && e.state !== 'idle';
+  // elites stand at least half again the player's height, grown from the floor
+  const k = { chandelier: 1.1, trunk: 1.35, piano: 1.3 }[e.kind] || 1;
+  const floor = ground + 13 - Math.round(height);
+  ctx.save();
+  ctx.translate(x, floor);
+  ctx.scale(k, k);
+  ctx.translate(-x, -floor);
   if (e.kind === 'chandelier') chandelier(ctx, t, x, y, c);
   else if (e.kind === 'trunk') trunk(ctx, t, x, y, c, busy && e.state !== 'hop' && e.state !== 'hop_wind');
   else piano(ctx, t, x, y, c, busy);
+  ctx.restore();
 
   // its own health bar, wide enough to watch
   const w = 48;
-  const top = ground - 38 - Math.round(height * 0.5);
+  const top = ground - Math.round(40 * k) - Math.round(height * 0.5);
   pxRect(ctx, x - w / 2 - 1, top - 1, w + 2, 6, INK);
   pxRect(ctx, x - w / 2, top, w, 4, '#3a1620');
   const now = Math.max(0, Math.round(w * (e.hp / e.maxHp)));
