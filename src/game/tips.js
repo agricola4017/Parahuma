@@ -90,6 +90,14 @@ export function foeName(key) {
   return FOES[key] ? FOES[key].name : null;
 }
 
+// Is the player able to follow this tip? A colour is never an unlock.
+function canUse(need, prog) {
+  if (['red', 'violet', 'white', 'orange'].includes(need)) return true;
+  if (need === 'parry') return isCounterUnlocked(prog);
+  if (need === 'q') return isSlotUnlocked(prog, 'w');
+  return isPersonaUnlocked(prog, need);
+}
+
 export function getRunTips(run, prog) {
   const taken = (run && run.damageBy) || {};
   let worst = null;

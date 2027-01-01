@@ -1,5 +1,5 @@
 import { mx, my } from './world.js';
-import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBoostChoices, rollBridgeChoices, rollRelicChoices } from './relics.js';
+import { DRAFT_SLOTS, RELIC_PAIRS, makeRelicState, rollBoostChoices, rollBridgeChoices, rollFootworkChoices, rollRelicChoices } from './relics.js';
 import {
   PERSONA_LORE,
   makeBonusUnlockRibbon,
