@@ -1,5 +1,4 @@
 import { pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect } from './pixels.js';
-import { STRINGS } from '../game/strings.js';
 
 const DGM_PAL = {
   bg: '#0d0912',
@@ -239,8 +238,8 @@ function DGM_render(g, id, accent) {
       DGM_enemy(g, 53, 14, true);
       break;
     case 'counter':
-      DGM_slug(g, 11, 10, DGM_PAL.plum, false);
-      DGM_arrow(g, 14, 11, 24, 14, DGM_PAL.plum);
+      DGM_slug(g, 11, 10, DGM_PAL.red, false);
+      DGM_arrow(g, 14, 11, 24, 14, DGM_PAL.red);
       DGM_parryRing(g, 31, 14, 8, DGM_PAL.gold);
       DGM_arrow(g, 39, 14, 54, 11, DGM_PAL.rigHi);
       DGM_slug(g, 55, 11, DGM_PAL.rig, true);
@@ -683,64 +682,6 @@ function DGM_render(g, id, accent) {
       pxRect(g, 48, 5, 2, 2, DGM_PAL.red);
       pxRect(g, 52, 4, 2, 2, DGM_PAL.snip);
       break;
-    case 'clothesline':
-      DGM_thread(g, 6, 14, 56, 14, DGM_PAL.snip);
-      DGM_fist(g, 30, 7, DGM_PAL.von);
-      DGM_arrow(g, 30, 10, 30, 14, DGM_PAL.gold);
-      DGM_enemy(g, 16, 19, true);
-      DGM_enemy(g, 46, 9, true);
-      break;
-    case 'snake_eyes':
-      DGM_fist(g, 8, 8, DGM_PAL.von);
-      DGM_die(g, 18, 16, 6);
-      DGM_beam(g, 24, 16, 56, 16, DGM_PAL.gold);
-      DGM_blast(g, 36, 16, 5, DGM_PAL.gold);
-      DGM_blast(g, 51, 16, 5, DGM_PAL.gold);
-      break;
-    case 'return_sender':
-      DGM_thread(g, 6, 8, 20, 14, DGM_PAL.snip);
-      DGM_enemy(g, 22, 15, true);
-      DGM_fist(g, 11, 18, DGM_PAL.von);
-      DGM_arrow(g, 28, 15, 38, 15, DGM_PAL.gold);
-      DGM_enemy(g, 45, 12, true);
-      DGM_enemy(g, 55, 18, true);
-      break;
-    case 'tumbler':
-      DGM_slash(g, 14, 14, 7, DGM_PAL.snip, false);
-      DGM_thread(g, 18, 14, 40, 14, DGM_PAL.snip);
-      DGM_die(g, 44, 14, 6);
-      DGM_enemy(g, 29, 8, true);
-      DGM_enemy(g, 54, 19, true);
-      break;
-    case 'all_in':
-      DGM_fist(g, 10, 14, DGM_PAL.von);
-      DGM_slug(g, 20, 10, DGM_PAL.rig, false);
-      DGM_slug(g, 25, 18, DGM_PAL.rig, false);
-      DGM_arrow(g, 29, 14, 40, 14, DGM_PAL.gold);
-      DGM_blast(g, 50, 14, 9, DGM_PAL.gold);
-      break;
-    case 'sewn_shut':
-      DGM_enemy(g, 14, 16, true);
-      DGM_enemy(g, 34, 10, true);
-      DGM_enemy(g, 52, 17, true);
-      DGM_thread(g, 14, 16, 34, 10, DGM_PAL.snip);
-      DGM_thread(g, 34, 10, 52, 17, DGM_PAL.snip);
-      break;
-    case 'hemline':
-      DGM_thread(g, 8, 14, 46, 14, DGM_PAL.snip);
-      DGM_slug(g, 18, 9, DGM_PAL.red, false);
-      DGM_slug(g, 30, 19, DGM_PAL.red, false);
-      DGM_arrow(g, 40, 14, 48, 14, DGM_PAL.gold);
-      DGM_slug(g, 54, 9, DGM_PAL.gold, true);
-      DGM_slug(g, 54, 19, DGM_PAL.gold, true);
-      break;
-    case 'cats_cradle':
-      DGM_thread(g, 6, 6, 30, 22, DGM_PAL.snip);
-      DGM_thread(g, 30, 22, 46, 5, DGM_PAL.snip);
-      DGM_thread(g, 46, 5, 12, 18, DGM_PAL.parch);
-      DGM_die(g, 22, 13, 6);
-      DGM_blast(g, 47, 16, 10, DGM_PAL.gold);
-      break;
     case 'all_in_punch':
       DGM_fist(g, 11, 14, DGM_PAL.von);
       pxEllipseRing(g, 24, 14, 6, 6, DGM_PAL.gold, 2, 0);
@@ -833,23 +774,6 @@ function DGM_render(g, id, accent) {
   }
 }
 
-// A big combo: one key block per step, a row per persona, then the finisher.
-function DGM_string(g, steps, accent) {
-  const row = { snip: 5, rig: 12, von: 19 };
-  const gap = Math.floor(46 / steps.length);
-  let from = null;
-  steps.forEach((step, i) => {
-    const who = step.split('.')[0];
-    const x = 3 + i * gap;
-    const y = row[who];
-    if (from) pxLine(g, from.x, from.y, x + 2, y + 2, DGM_PAL.wall, 1);
-    from = { x: x + 2, y: y + 2 };
-    pxRect(g, x, y, 5, 5, DGM_PAL.ink);
-    pxRect(g, x + 1, y + 1, 3, 3, DGM_PAL[who]);
-  });
-  DGM_blast(g, 55, 14, 8, accent);
-}
-
 export function drawDiagramCanvas(diagramId, accent = '#ffcb47', w = 64, h = 28) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -863,8 +787,7 @@ export function drawDiagramCanvas(diagramId, accent = '#ffcb47', w = 64, h = 28)
   if (w !== 64 || h !== 28) {
     g.scale(w / 64, h / 28);
   }
-  if (STRINGS[diagramId]) DGM_string(g, STRINGS[diagramId], accent);
-  else DGM_render(g, diagramId, accent);
+  DGM_render(g, diagramId, accent);
   g.restore();
   pxStrokeRect(g, 0, 0, w, h, DGM_PAL.border);
   return c;

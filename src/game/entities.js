@@ -1,8 +1,5 @@
 let _nextEntityId = 1;
 
-export const peekEntityId = () => _nextEntityId;
-export const restoreEntityIds = (next) => { _nextEntityId = next; };
-
 export function resetEntityIds() {
   _nextEntityId = 1;
 }
@@ -52,8 +49,6 @@ export function makePlayer(x, y) {
     dashFromY: 0,
     frenzyArmed: {}, // per persona, re-armed by leaving them, so frenzy takes a real handoff
     frenzyReadyAt: {},
-    strings: {}, // big-combo progress (strings.js)
-    stringFinish: null,
     frenzyWho: null,
     dashRecharge: 0,
     dashTimer: 0,
@@ -68,8 +63,6 @@ export function makePlayer(x, y) {
     dashDx: 1,
     dashDy: 0,
     iframes: 0,
-    parryGuard: 0,
-    dashGuard: 0, // the dash itself: covers blows, white and orange
     flash: 0,
     atkCd: 0,
     comboStep: 0,
@@ -141,11 +134,7 @@ export function makeEnemy(kind, x, y) {
     choreographer: {
       hp: 82, r: 8, speed: 40, cd: 1.2,
       isElite: true, maxPoise: 70, kbMult: 0.5, isChoreographer: true
-    },
-    // epic foes (epics.js): no poise, barely pushed
-    chandelier: { hp: 320, r: 15, speed: 14, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
-    trunk: { hp: 460, r: 15, speed: 16, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 },
-    piano: { hp: 620, r: 17, speed: 10, cd: 1, isElite: true, isEpic: true, kbMult: 0.05 }
+    }
   };
   const d = defs[kind] || defs.imp;
   return {
@@ -160,7 +149,6 @@ export function makeEnemy(kind, x, y) {
     maxPoise: d.maxPoise ?? 0,
     poiseRegenDelay: 0,
     isElite: !!d.isElite,
-    isEpic: !!d.isEpic,
     hasShield: !!d.hasShield,
     shieldUp: !!d.hasShield,
     shieldArc: d.shieldArc ?? 1.05,
@@ -241,8 +229,6 @@ export function makeToy(kind, x, y) {
   };
 }
 
-const ENEMY_SHOT_REACH = 1.25; // shots last long enough to cross the arena
-
 export function makeSlug(opts) {
   return {
     id: nextId(),
@@ -252,13 +238,12 @@ export function makeSlug(opts) {
     vx: opts.vx,
     vy: opts.vy,
     r: opts.r ?? (opts.heavy ? 4.5 : 3.5),
-    heavy: !!opts.heavy, // violet: only a SNIP charged cut or a parry sends it back. Red is only ever dodged
+    heavy: !!opts.heavy, // violet: no slash, punch or steal; dodge it or Shift-parry it
     team: opts.team || 'p',
-    born: opts.born || opts.team || 'p', // 'e' on a player shot means it was reflected: it hurts, but nothing combos off it
     dmg: opts.dmg ?? 6,
     col: opts.col || '#5ee0a8',
-    life: (opts.life ?? 2.8) * (opts.team === 'e' ? ENEMY_SHOT_REACH : 1),
-    maxLife: (opts.life ?? 2.8) * (opts.team === 'e' ? ENEMY_SHOT_REACH : 1),
+    life: opts.life ?? 2.8,
+    maxLife: opts.life ?? 2.8,
     hanging: !!opts.hanging,
     hangPhase: opts.hanging ? 'zip' : 'none',
     hangTimer: opts.hanging ? 0.16 : 0,
@@ -287,35 +272,6 @@ export function makeSlug(opts) {
   };
 }
 
-// Give a shot a path other than straight (see _steerShot). It keeps the heading and speed it was fired with.
-export function setPath(s, motion, extra = {}) {
-  return Object.assign(s, {
-    motion, age: 0, dir: Math.atan2(s.vy, s.vx), speed: Math.hypot(s.vx, s.vy),
-    turn: 0, bend: 0, back: 0, warp: 0, bounced: false
-  }, extra);
-}
-
-// Bends a shot fired `off` radians wide of a spot `reach` away, so that it arcs back through it.
-export function setHook(s, off, reach) {
-  const v = Math.hypot(s.vx, s.vy);
-  const turn = (2 * v * Math.sin(Math.abs(off))) / Math.max(40, reach);
-  return setPath(s, 'curve', { turn: -Math.sign(off) * turn, bend: (2 * Math.abs(off)) / turn });
-}
-
-// Out past a spot `reach` away, stops, and comes back the way it went.
-export function setBoomerang(s, reach, speed = 150) {
-  const back = (2 * (reach + 22)) / speed;
-  const a = Math.atan2(s.vy, s.vx);
-  s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
-  s.life = s.maxLife = back * 2 + 0.4;
-  return setPath(s, 'boomerang', { back });
-}
-
-// Hangs almost still, then picks up speed.
-export function setAccel(s) {
-  return setPath(s, 'accel', { speed: 22 });
-}
-
 export function makeNeedle(opts) {
   return {
     id: nextId(),
@@ -337,6 +293,7 @@ export function makeNeedle(opts) {
     pierce: opts.pierce ?? 2,
     dmg: opts.dmg ?? 4,
     zipUsed: false,
+    ricochetCharges: opts.ricochetCharges ?? 2,
     shieldCharges: 1,
     fromLooseThread: !!opts.fromLooseThread,
     comped: !!opts.comped,
@@ -350,12 +307,6 @@ export function makeNeedle(opts) {
   };
 }
 
-// RIG's mines and dice grow to 3x damage over 8s. Dice wait forever; mines last twice their listed life.
-export const SETUP_RIPE_SECONDS = 8;
-export const setupGrowth = (o) => 1 + 2 * Math.min(1, (o.age || 0) / SETUP_RIPE_SECONDS);
-
-const MINE_LIFE = 2;
-
 export function makeTrap(opts) {
   return {
     id: nextId(),
@@ -366,8 +317,7 @@ export function makeTrap(opts) {
     vy: opts.vy ?? 0,
     lastAngle: Math.atan2(opts.vy ?? 0, opts.vx ?? 1),
     r: 6.5,
-    life: (opts.life ?? 9.5) * MINE_LIFE,
-    age: 0,
+    life: opts.life ?? 9.5,
     armTimer: opts.armTimer ?? 0.25,
     detonateTimer: -1,
     overcharged: false,
@@ -398,7 +348,6 @@ export function makeDie(opts) {
     face: opts.face ?? (1 + Math.floor(Math.random() * 6)),
     spinTimer: 0.08,
     life: opts.life ?? 4.2,
-    age: 0,
     cracked: false,
     isSplit: !!opts.isSplit,
     sharedPayoffKey: opts.sharedPayoffKey ?? null,

@@ -34,7 +34,7 @@ function punish(sim, boss, x, y) {
 }
 
 function banner(sim, text, sub, col, secs) {
-  sim.stageBanner = { text, sub, timer: secs, max: secs, col, pri: 3 };
+  sim.stageBanner = { text, sub, timer: secs, max: secs, col };
 }
 
 function canStart(sim, boss) {
@@ -55,8 +55,7 @@ function newWall(sim, rule) {
   rule.wall = {
     x: dir < 0 ? b.x + b.w - WALL_HALF : b.x + WALL_HALF,
     dir, gy, open: false, shreds: 0, hit: false,
-    warn: WALL_WARN[i], warnMax: WALL_WARN[i], side: 0,
-    slow: !rule.wall && rule.slowFirst // the very first sweep of a fight, to show the trick
+    warn: WALL_WARN[i], warnMax: WALL_WARN[i], side: 0
   };
   sim.sfx.playTone(220, 180, 0.12, 'square', 0.07);
 }
@@ -75,8 +74,6 @@ function start(sim, boss) {
     boss.spellTitle = 'STOP THE PRESSES';
     banner(sim, 'STOP THE PRESSES!', 'CUT THROUGH THE RED PRINT', '#ff3b3b', 2.2);
     rule.left = WALL_COUNT[boss.phase - 1];
-    rule.slowFirst = !boss.pressSeen;
-    boss.pressSeen = true;
     newWall(sim, rule);
   } else {
     boss.spellTitle = 'RETURN TO SENDER';
@@ -85,7 +82,7 @@ function start(sim, boss) {
     rule.time = SEND_TIME[boss.phase - 1];
     rule.shotT = SEND_WARN;
     rule.volley = 0;
-    banner(sim, 'RETURN TO SENDER!', `PARRY OR SNIP-CUT ${rule.need} SHOTS BACK`, '#ff6cb4', 2.2);
+    banner(sim, 'RETURN TO SENDER!', `SEND ${rule.need} SHOTS BACK OR PAY`, '#ff6cb4', 2.2);
   }
   sim.j.addRing(boss.x, boss.y, 46, '#ff6cb4', 0.5);
   sim.sfx.curtainRise();
@@ -125,7 +122,7 @@ function updatePresses(sim, rule, dt) {
     w.side = Math.sign(p.x - w.x) || -w.dir;
     return;
   }
-  w.x += w.dir * WALL_SPEED[rule.phase - 1] * (w.slow ? 0.65 : 1) * dt;
+  w.x += w.dir * WALL_SPEED[rule.phase - 1] * dt;
 
   // RIG shreds it with bullets
   if (!w.open) {
@@ -183,13 +180,15 @@ function sendVolley(sim, rule) {
   const boss = rule.boss;
   const p = sim.player;
   const aim = angleBetween(boss.x, boss.y, p.x, p.y);
+  const violetAt = rule.volley % 2 ? (rule.phase === 2 ? [-1, 1] : [0]) : [];
   rule.volley++;
   for (let i = -1; i <= 1; i++) {
     const a = aim + i * 0.3;
+    const violet = violetAt.includes(i);
     const s = makeSlug({
       x: boss.x + Math.cos(a) * 14, y: boss.y + Math.sin(a) * 14,
       vx: Math.cos(a) * 82, vy: Math.sin(a) * 82,
-      r: 3.6, team: 'e', dmg: 1, col: '#a855f7', life: 5, heavy: true
+      r: 3.6, team: 'e', dmg: 1, col: violet ? '#a855f7' : '#e8432e', life: 5, heavy: violet
     });
     s.sender = true;
     sim.slugs.push(s);
@@ -203,6 +202,17 @@ function updateReturn(sim, rule, dt) {
   if (rule.shotT <= 0) {
     rule.shotT = SEND_EVERY[rule.phase - 1];
     sendVolley(sim, rule);
+  }
+  // RIG has no blade: shooting a red one turns it around
+  for (const s of sim.slugs) {
+    if (!s.sender || s.team !== 'e' || s.heavy) continue;
+    const hit = sim.slugs.find((q) => q.team === 'p' && !q.sender && !q.hanging && q.life > 0 && distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 3);
+    if (!hit || sim.getActivePersona().id !== 'rig') continue;
+    hit.life = 0;
+    s.team = 'p'; s.col = '#5ee0a8'; s.dmg = 10; s.life = 2;
+    s.hitIds.clear();
+    sim.j.spark(s.x, s.y, '#5ee0a8', 6, 50, 0.22);
+    sim.sfx.ricochet(2);
   }
   // anything sent back finds its sender
   for (const s of sim.slugs) {
@@ -218,8 +228,8 @@ function updateReturn(sim, rule, dt) {
     const p = sim.player;
     sim.j.addBeam(boss.x, boss.y, p.x, p.y, '#ff3d9a', 0.35);
     sim.j.floatText(p.x, p.y - 28, 'MISSED YOUR CUE!', '#ff3b3b', 0.9, { kind: 'word' });
-    punish(sim, boss, boss.x, boss.y); // before the rule ends, so the death screen can name it
     endRule(sim);
+    punish(sim, boss, boss.x, boss.y);
   }
 }
 

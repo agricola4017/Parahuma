@@ -1,6 +1,6 @@
-// The Playwright's art: the author, their desk things, and the tells for their attacks.
-import { ARENA, WORLD_W, WORLD_H } from '../game/world.js';
-import { PW_HOME, PW_READ_CUT, PW_BOMB, pwWarning, pwWarnPaths, pwWarnPoint } from '../game/playwright.js';
+// The Playwright's art and stage light: the author, their desk things, the safe ring and the beam walls.
+import { ARENA } from '../game/world.js';
+import { PW_HOME, PW_REVERSE_WARN, PW_WALL_HALF } from '../game/playwright.js';
 import { PAL } from './palette.js';
 import { makeOutlinedSprite, makeWhiteFlashSprite, pxEllipse, pxEllipseRing, pxLine, pxRect, pxTri } from './pixels.js';
 
@@ -122,17 +122,143 @@ export function drawPlaywright(ctx, sim, boss) {
   if (broken) {
     for (let i = 0; i < 3; i++) {
       const g = t * 6 + i * 2.1;
-      pxRect(ctx, x + Math.cos(g) * 14, y - 24 + Math.sin(g) * 4, 2, 2, PAL.brassLight);
+      pwPage(ctx, x + Math.cos(g) * 14, y - 24 + Math.sin(g) * 4, g);
     }
     return;
   }
-  if (boss.antiMelee) pxEllipseRing(ctx, x, y - 6, 30, 26, '#5ee0a8', 3, Math.floor(t * 12));
-  // on guard, a shield ring goes up (no loose pages: they read as shots)
-  if (boss.guarding) {
+  // pages circle them; on guard they close into a shield
+  const up = boss.guarding;
+  const count = up ? 10 : 4;
+  const rad = up ? 21 : 19;
+  for (let i = 0; i < count; i++) {
+    const g = t * (up ? 2.2 : 0.9) + (i / count) * Math.PI * 2;
+    pwPage(ctx, x + Math.cos(g) * rad, y - 6 + Math.sin(g) * rad * 0.8, up ? 0 : g * 2);
+  }
+  if (up) {
     const live = boss.state === 'guard';
     const col = boss.punishCd > 0 ? '#ff3b3b' : PAL.brassLight;
     pxEllipseRing(ctx, x, y - 6, 27, 23, col, live ? 0 : 2, Math.floor(t * 14));
     pxEllipseRing(ctx, x, y - 6, 29, 25, col, 3, Math.floor(t * 10));
+  }
+}
+
+/* ---------------------------------------------------------------- stage light */
+
+function pwLights(ctx, sim, boss) {
+  // Act Break: the house is dark but for two spots
+  if (boss.phase !== 2 || boss.lap) return;
+  const k = boss.state === 'act_break' ? 0.78 : 0.42;
+  const b = ARENA.bounds;
+  const p = sim.player;
+  ctx.save();
+  ctx.fillStyle = `rgba(4,2,12,${k})`;
+  ctx.beginPath();
+  ctx.rect(b.x - 12, b.y - 30, b.w + 24, b.h + 40);
+  ctx.moveTo(p.x + 30, p.y);
+  ctx.arc(p.x, p.y, 30, 0, Math.PI * 2);
+  ctx.moveTo(boss.x + 34, boss.y - 4);
+  ctx.arc(boss.x, boss.y - 4, 34, 0, Math.PI * 2);
+  ctx.fill('evenodd');
+  ctx.restore();
+}
+
+function pwSector(ctx, g, ang) {
+  ctx.moveTo(g.cx + Math.cos(ang - g.half) * g.rOut, g.cy + Math.sin(ang - g.half) * g.rOut);
+  ctx.arc(g.cx, g.cy, g.rOut, ang - g.half, ang + g.half);
+  ctx.arc(g.cx, g.cy, g.rIn, ang + g.half, ang - g.half, true);
+  ctx.closePath();
+}
+
+// Chevrons along the band show which way it will run.
+function pwArrows(ctx, g, dir, col) {
+  const r = (g.rIn + g.rOut) / 2;
+  for (const off of [-0.5, 0, 0.5]) {
+    const a = g.ang + off * g.half;
+    const tip = a + dir * (9 / r);
+    const tx = g.cx + Math.cos(tip) * r;
+    const ty = g.cy + Math.sin(tip) * r;
+    for (const side of [-5, 5]) {
+      pxLine(ctx, g.cx + Math.cos(a) * (r + side), g.cy + Math.sin(a) * (r + side), tx, ty, col, 2);
+    }
+  }
+}
+
+function pwRingZone(ctx, sim, g) {
+  const b = ARENA.bounds;
+  const warning = g.warn > 0;
+  const pulse = Math.floor(sim.time * 8) % 2;
+  ctx.save();
+  ctx.fillStyle = warning ? `rgba(232,50,40,${pulse ? 0.22 : 0.12})` : 'rgba(232,44,34,0.46)';
+  ctx.beginPath();
+  ctx.rect(b.x, b.y, b.w, b.h);
+  pwSector(ctx, g, g.ang);
+  ctx.fill('evenodd');
+  ctx.fillStyle = 'rgba(255,226,140,0.20)';
+  ctx.beginPath();
+  pwSector(ctx, g, g.ang);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = warning && pulse ? '#ffffff' : '#ffcb47';
+  ctx.beginPath();
+  pwSector(ctx, g, g.ang);
+  ctx.stroke();
+  ctx.restore();
+  if (g.reverseWarn > 0) {
+    const flash = Math.floor((PW_REVERSE_WARN - g.reverseWarn) * 8) % 2 === 0;
+    pwArrows(ctx, g, -g.dir, flash ? '#ffffff' : '#ff3b3b');
+  } else {
+    pwArrows(ctx, g, g.dir, warning ? '#ffffff' : '#ffcb47');
+  }
+}
+
+// A span of the wall, leaving out the gap. 'x' walls are upright, 'y' walls lie flat.
+function pwStrip(ctx, w, offset, width, col) {
+  const b = ARENA.bounds;
+  const lo = w.axis === 'x' ? b.y : b.x;
+  const hi = lo + (w.axis === 'x' ? b.h : b.w);
+  for (const [from, to] of [[lo, w.gap - w.gapHalf], [w.gap + w.gapHalf, hi]]) {
+    if (to - from < 1) continue;
+    if (w.axis === 'x') pxRect(ctx, w.pos + offset, from, width, to - from, col);
+    else pxRect(ctx, from, w.pos + offset, to - from, width, col);
+  }
+}
+
+function pwWall(ctx, sim, w) {
+  const b = ARENA.bounds;
+  const upright = w.axis === 'x';
+  const h = PW_WALL_HALF;
+  if (w.warn > 0) {
+    // three flashes, with the gap and its path already marked
+    const third = w.warnMax / 3;
+    const lit = (w.warn % third) > third * 0.4;
+    const reach = upright ? b.w : b.h;
+    for (let d = 8; d < reach; d += 14) {
+      const at = w.pos + w.dir * d;
+      for (const edge of [-w.gapHalf, w.gapHalf]) {
+        if (upright) pxRect(ctx, at, w.gap + edge, 6, 1, '#ffcb47');
+        else pxRect(ctx, w.gap + edge, at, 1, 6, '#ffcb47');
+      }
+    }
+    const inner = w.dir > 0 ? 0 : -h * 2;
+    pwStrip(ctx, w, inner, h * 2, lit ? 'rgba(255,240,200,0.92)' : 'rgba(255,90,60,0.32)');
+    for (const u of [-w.gapHalf - 14, w.gapHalf + 14]) {
+      const c = w.gap + u;
+      const tip = w.pos + w.dir * 22;
+      const back = w.pos + w.dir * 13;
+      const col = lit ? '#ffffff' : '#ff5a4a';
+      if (upright) pxTri(ctx, back, c - 6, back, c + 6, tip, c, col);
+      else pxTri(ctx, c - 6, back, c + 6, back, c, tip, col);
+    }
+    return;
+  }
+  const flick = Math.floor(sim.time * 20) % 2;
+  pwStrip(ctx, w, -h - 4, h * 2 + 8, w.slow ? 'rgba(199,125,255,0.22)' : 'rgba(255,120,60,0.24)');
+  pwStrip(ctx, w, -h, h * 2, w.slow ? '#c9a8ff' : '#ffb347');
+  pwStrip(ctx, w, -2, 4, flick ? '#ffffff' : '#fff3c4');
+  // gold posts frame the way through
+  for (const edge of [-w.gapHalf - 2, w.gapHalf - 1]) {
+    if (upright) pxRect(ctx, w.pos - h - 2, w.gap + edge, h * 2 + 4, 3, '#ffcb47');
+    else pxRect(ctx, w.gap + edge, w.pos - h - 2, 3, h * 2 + 4, '#ffcb47');
   }
 }
 
@@ -142,63 +268,22 @@ export function drawPlaywrightFloor(ctx, sim) {
   if (!boss || boss.bossId !== 'playwright') return;
   const [x, y] = PW_HOME;
   pxEllipseRing(ctx, x, y + 4, 34, 24, '#5a4a6e', 3, 0);
-}
-
-// Before the fire walls and the violet storm: dots run out along the paths the first shots will take,
-// and a ring closes on the author. The shots fly when it lands.
-function drawWarning(ctx, sim, boss) {
-  const scene = pwWarning(boss);
-  if (!scene) return;
-  const fire = scene === 'fire';
-  const col = fire ? '#ff9d2e' : '#a855f7';
-  const hi = fire ? '#ffcb47' : '#e9b8ff';
-  const left = boss.warn / boss.warnMax;
-  const last = boss.warn < 0.5 && Math.floor(sim.time * 14) % 2;
-  const b = ARENA.bounds;
-  const onFloor = (q) => q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h;
-  const reach = Math.min(1, (1 - left) * 3) * 3.6; // the lines are fully drawn a third of the way in
-  const run = Math.floor(sim.time * 12);
-  for (let i = 0; i < pwWarnPaths(boss); i++) {
-    for (let k = 1; k * 0.1 < reach; k++) {
-      const q = pwWarnPoint(boss, i, k * 0.1);
-      if (!onFloor(q)) continue;
-      const lit = (k - run) % 5 === 0;
-      pxRect(ctx, q.x - 1, q.y - 1, fire || lit ? 3 : 2, fire || lit ? 3 : 2, last ? '#ffffff' : lit ? hi : col);
-    }
-    if (!fire) continue;
-    // arrows sweep off each line the way the walls will turn
-    for (const t of [0.8, 1.7, 2.6]) {
-      const q = pwWarnPoint(boss, i, t);
-      const r = Math.hypot(q.x - boss.x, q.y - boss.y);
-      const a = Math.atan2(q.y - boss.y, q.x - boss.x) + boss.way * (10 + (sim.time * 40) % 26) / r;
-      const tip = { x: boss.x + Math.cos(a) * r, y: boss.y + Math.sin(a) * r };
-      if (!onFloor(tip)) continue;
-      const to = a + boss.way * Math.PI / 2;
-      for (const wing of [2.4, -2.4]) pxLine(ctx, tip.x, tip.y, tip.x + Math.cos(to + wing) * 7, tip.y + Math.sin(to + wing) * 7, hi, 2);
-    }
+  for (let i = 0; i < 9; i++) {
+    const g = i * 2.39;
+    const px = x + Math.cos(g) * (50 + (i % 3) * 26);
+    const py = y + Math.sin(g) * (34 + (i % 2) * 24);
+    pxRect(ctx, px, py, 7, 5, '#8c7457');
+    pxRect(ctx, px + 1, py + 1, 5, 1, '#4f3f36');
+    pxRect(ctx, px + 1, py + 3, 4, 1, '#4f3f36');
   }
-  const ring = Math.round(16 + 44 * left);
-  pxEllipseRing(ctx, boss.x, boss.y, ring, ring, last ? '#ffffff' : hi, 0, 0);
 }
 
-// Thin tells only: nothing here covers the floor or hides a shot.
 export function drawPlaywrightLight(ctx, sim) {
   const boss = sim.getBoss();
   if (!boss || boss.bossId !== 'playwright') return;
-  const blink = Math.floor(sim.time * 14) % 2;
-  if (boss.tell) {
-    // the line the next burst will take
-    for (let d = 22; d < 230; d += 9) pxRect(ctx, boss.x + Math.cos(boss.tell.ang) * d, boss.y + Math.sin(boss.tell.ang) * d, 2, 2, blink ? '#ffffff' : '#ff5a4a');
-  }
-  drawWarning(ctx, sim, boss);
-  for (const b of boss.bombs) {
-    // the edge is the blast; the inner ring closes in on it as the fuse burns
-    const k = 1 - b.t / PW_BOMB.fuse;
-    pxEllipseRing(ctx, b.x, b.y, PW_BOMB.r, PW_BOMB.r, '#ff9d2e', 0, 0);
-    pxEllipseRing(ctx, b.x, b.y, Math.max(2, Math.round(PW_BOMB.r * k)), Math.max(2, Math.round(PW_BOMB.r * k)), k > 0.7 && blink ? '#ffffff' : '#ffcb47', 0, 0);
-    pxRect(ctx, b.x - 3, b.y - 3, 6, 6, '#1b1230');
-    pxRect(ctx, b.x - 2, b.y - 2, 4, 4, '#ff9d2e');
-  }
+  pwLights(ctx, sim, boss);
+  if (boss.ring) pwRingZone(ctx, sim, boss.ring);
+  for (const w of boss.walls) pwWall(ctx, sim, w);
   if (boss.burst) pxEllipseRing(ctx, boss.x, boss.y, 16 + Math.floor(sim.time * 30) % 6, 16 + Math.floor(sim.time * 30) % 6, '#ff3b3b', 0, 0);
 }
 
@@ -208,26 +293,23 @@ export function drawPlaywrightCurtain(ctx, sim) {
   if (!f || !f.finish || f.boss.bossId !== 'playwright') return;
   const k = Math.max(0, Math.min(1, (f.t - 2.6) / 2));
   if (k <= 0) return;
-  const h = Math.round(WORLD_H * k * k * (3 - 2 * k));
-  pxRect(ctx, 0, 0, WORLD_W, h, '#57122f');
-  for (let x = 0; x < WORLD_W; x += 16) {
+  const h = Math.round(192 * k * k * (3 - 2 * k));
+  pxRect(ctx, 0, 0, 320, h, '#57122f');
+  for (let x = 0; x < 320; x += 16) {
     pxRect(ctx, x, 0, 5, h, '#3a0a1e');
     pxRect(ctx, x + 9, 0, 2, h, '#7d1d46');
   }
-  pxRect(ctx, 0, h - 4, WORLD_W, 3, '#ffcb47');
-  pxRect(ctx, 0, h - 1, WORLD_W, 1, PAL.ink);
+  pxRect(ctx, 0, h - 4, 320, 3, '#ffcb47');
+  pxRect(ctx, 0, h - 1, 320, 1, PAL.ink);
 }
 
 // Under the boss bar: phase pips and what they are doing.
-export function drawPlaywrightHud(ctx, boss, who, text, note) {
+export function drawPlaywrightHud(ctx, boss, text) {
   for (let i = 0; i < 2; i++) {
     const up = i >= boss.phase - 1 && !boss.lap;
-    pxRect(ctx, 492 + i * 11, 65, 8, 12, up ? PAL.parchmentHi : '#2b2029');
-    if (up) pxLine(ctx, 494 + i * 11, 75, 498 + i * 11, 66, '#4a3577', 1);
+    pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
+    if (up) pxLine(ctx, 414 + i * 11, 69, 418 + i * 11, 60, '#4a3577', 1);
   }
   if (boss.stunTimer > 0) text('BROKEN', PAL.brassLight);
   else if (boss.spellTitle) text(boss.spellTitle, boss.guarding ? '#ff5a4a' : PAL.parchmentHi);
-  // how well they know whoever is on stage
-  const cut = Math.round((boss.read?.[who] || 0) * PW_READ_CUT * 100);
-  if (cut >= 10 && !boss.lap) note(`THEY HAVE READ ${who.toUpperCase()}: -${cut}% - SWAP`, cut >= 35 ? '#ff5a4a' : '#ffcb47');
 }

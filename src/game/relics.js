@@ -1,7 +1,7 @@
 // 3-Persona-Pair Levelled Relics ("House Rules") + Footwork Relics
 // Hard caps: max 1 relic per slot, max Lv.2 per relic (zero single-combo snowballing!)
 
-import { COMBO_CODEX, DRAFT_COMBOS, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked, saveProgression } from './progression.js';
+import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked, saveProgression } from './progression.js';
 
 export const RELIC_PAIRS = ['snip_von', 'rig_von', 'snip_rig'];
 export const DRAFT_SLOTS = ['snip_von', 'rig_von', 'snip_rig', 'soloist', 'spotlight'];
@@ -16,8 +16,7 @@ export const PAIR_META = {
   soloist: { label: 'SOLOIST', colors: ['#ffcb47', '#ff85c0'] },
   spotlight: { label: 'SPOTLIGHT', colors: ['#c77dff', '#7df9ff'] },
   footwork: { label: 'FOOTWORK', colors: ['#5ee0a8', '#f2e5c6'] },
-  bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] },
-  trio: { label: 'ALL THREE', colors: ['#ffcb47', '#ffffff'] }
+  bridge: { label: 'BRIDGE', colors: ['#ffcb47', '#f2e5c6'] }
 };
 
 export const RELICS = {
@@ -30,8 +29,8 @@ export const RELICS = {
     icon: 'needle',
     diagram: 'loose_thread',
     triggerTag: 'CARVE UPGRADE',
-    unlocksCombo: null,
-    requires: { personas: ['snip', 'von'], combos: ['carve'] },
+    unlocksCombo: 'carve',
+    requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
     desc1: 'Carve also throws 3 Pins.',
     desc2: 'Carve throws 5 Pins.'
@@ -46,13 +45,13 @@ export const RELICS = {
     diagram: 'scatter_charge',
     triggerTag: 'MINE BLASTS',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], combos: ['boom'] },
+    requires: { personas: ['rig', 'von'] },
     accent: '#5ee0a8',
     desc1: 'Big mine blasts leave 2 floating bullets.',
     desc2: 'They leave 4.'
   },
   double_take: {
-    sign: 'Ricochet bounces more',
+    sign: 'Ricochet keeps the Pin',
     id: 'double_take',
     pair: 'snip_rig',
     slot: 'snip_rig',
@@ -61,10 +60,10 @@ export const RELICS = {
     diagram: 'double_take',
     triggerTag: 'RICOCHET',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'], combos: ['ricochet'] },
+    requires: { personas: ['snip', 'rig', 'von'] },
     accent: '#ffcb47',
-    desc1: 'Ricochet bounces 2 more times.',
-    desc2: 'And 2 more.'
+    desc1: 'Ricochet leaves its Pin for a second go.',
+    desc2: 'Ricochet fires 5 shots.'
   },
   loose_thread: {
     sign: 'Wall slams drop a Pin',
@@ -74,8 +73,8 @@ export const RELICS = {
     name: 'Loose Thread',
     icon: 'needle',
     diagram: 'loose_thread',
-    triggerTag: 'PINS',
-    unlocksCombo: null,
+    triggerTag: 'CARVE UPGRADE',
+    unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'] },
     accent: '#ff3d9a',
     desc1: 'Foes slammed into walls drop a Pin.',
@@ -104,8 +103,8 @@ export const RELICS = {
     name: 'Return Stitch',
     icon: 'needle',
     diagram: 'return_stitch',
-    triggerTag: 'PINS',
-    unlocksCombo: null,
+    triggerTag: 'CARVE UPGRADE',
+    unlocksCombo: 'carve',
     requires: { personas: ['snip', 'von'], spells: ['snip.w'] },
     accent: '#ff3d9a',
     desc1: '[3:VON] Pin lances stick in walls.',
@@ -123,7 +122,7 @@ export const RELICS = {
     unlocksCombo: 'mantle',
     requires: { personas: ['snip', 'von'] },
     accent: '#dfa43a',
-    desc1: 'Worn Pins that block a hit drop to the floor.',
+    desc1: 'Worn Pins that block a bullet drop to the floor.',
     desc2: 'Instead, they fire back at the shooter.'
   },
   double_booking: {
@@ -142,7 +141,7 @@ export const RELICS = {
     desc2: 'After a bounce: hit 1 more foe, set off mines.'
   },
   weighted_die: {
-    sign: 'Bigger Loaded Blast',
+    sign: 'Loaded dice hop to foes',
     id: 'weighted_die',
     pair: 'rig_von',
     slot: 'rig_von',
@@ -151,10 +150,10 @@ export const RELICS = {
     diagram: 'weighted_die',
     triggerTag: 'LOADED BLAST',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['loaded_blast'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#5ee0a8',
-    desc1: 'Loaded Blast is wider.',
-    desc2: 'And hits harder.'
+    desc1: 'A Loaded Blast die hops to the nearest foe.',
+    desc2: 'Its jackpot blasts much wider.'
   },
   high_roller: {
     sign: 'Punched dice fly far',
@@ -166,7 +165,7 @@ export const RELICS = {
     diagram: 'high_roller',
     triggerTag: 'DICE',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['jackpot'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#dfa43a',
     desc1: 'Punch a [2:RIG] die to launch it far.',
     desc2: 'Launched dice blast wider.'
@@ -196,9 +195,9 @@ export const RELICS = {
     diagram: 'ticker_tape',
     triggerTag: 'CONFETTI',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'], combos: ['confetti'] },
+    requires: { personas: ['snip', 'rig', 'von'] },
     accent: '#ff3d9a',
-    desc1: 'Confetti throws 22 pieces, not 16.',
+    desc1: 'Confetti throws 12 pieces, not 8.',
     desc2: 'Confetti also refills your Dash.'
   },
   split_pot: {
@@ -226,7 +225,7 @@ export const RELICS = {
     diagram: 'powder_keg',
     triggerTag: 'SHRAPNEL BOMB',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig'], combos: ['shrapnel_bomb'] },
+    requires: { personas: ['snip', 'rig'] },
     accent: '#ff3d9a',
     desc1: 'Shrapnel Bomb leaves a fresh mine.',
     desc2: 'It throws 14 pieces, not 10.'
@@ -247,7 +246,7 @@ export const RELICS = {
     desc2: 'Slash the wire again to detonate.'
   },
   quick_change: {
-    sign: 'Swapping leaves a chip',
+    sign: 'Swap through bullets to steal',
     id: 'quick_change',
     pair: 'footwork',
     slot: 'footwork',
@@ -258,8 +257,8 @@ export const RELICS = {
     unlocksCombo: null,
     requires: {},
     accent: '#5ee0a8',
-    desc1: 'Swapping leaves a floating chip.',
-    desc2: 'Dashing leaves one too.'
+    desc1: 'Swap through a bullet to steal it.',
+    desc2: 'Dashing through a bullet steals it too.'
   },
   stage_left: {
     sign: 'Wall-kicks punch nearby',
@@ -311,7 +310,7 @@ export const RELICS = {
     desc2: ''
   },
   lost_property: {
-    sign: 'Bank shots hit harder',
+    sign: 'Pin bounces keep the Pin',
     id: 'lost_property',
     pair: 'bridge',
     slot: 'bridge',
@@ -324,7 +323,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['snip', 'rig'] },
     accent: '#ffcb47',
-    desc1: 'Bank shots hit much harder.',
+    desc1: 'Bouncing shots off a Pin never uses it up.',
     desc2: ''
   },
   standing_room: {
@@ -339,7 +338,7 @@ export const RELICS = {
     diagram: 'standing_room',
     triggerTag: 'HOUSE WINS',
     unlocksCombo: null,
-    requires: { personas: ['rig', 'von'], spells: ['rig.w'], combos: ['house_wins'] },
+    requires: { personas: ['rig', 'von'], spells: ['rig.w'] },
     accent: '#ffcb47',
     desc1: 'House Wins is wider and leaves 6 bullets.',
     desc2: ''
@@ -356,13 +355,13 @@ export const RELICS = {
     diagram: 'curtain_call',
     triggerTag: 'ULTIMATE',
     unlocksCombo: null,
-    requires: { personas: ['snip', 'rig', 'von'], anyCombo: ['ricochet', 'confetti'] },
+    requires: { personas: ['snip', 'rig', 'von'] },
     accent: '#ffcb47',
     desc1: 'Ricochet and Confetti keep [K:R] lit for 6s.',
     desc2: ''
   },
   refund_window: {
-    sign: 'Big blasts reload you',
+    sign: 'Big blasts turn bullets yours',
     id: 'refund_window',
     pair: 'bridge',
     slot: 'bridge',
@@ -373,9 +372,9 @@ export const RELICS = {
     diagram: 'refund_window',
     triggerTag: 'BRIDGE',
     unlocksCombo: null,
-    requires: { personas: ['rig'], combos: ['boom'] },
+    requires: { personas: ['rig'] },
     accent: '#ffcb47',
-    desc1: 'Big mine blasts reload [2:RIG] at once.',
+    desc1: 'Big mine blasts turn 3 enemy bullets into yours.',
     desc2: ''
   },
   paper_cut: {
@@ -409,7 +408,7 @@ export const RELICS = {
     desc2: 'Winnings fly where you punched.'
   },
   sixth_chamber: {
-    sign: 'Last 3 rounds pierce & break guards',
+    sign: 'Last round pierces & breaks guards',
     id: 'sixth_chamber',
     pair: 'soloist',
     slot: 'soloist',
@@ -420,11 +419,11 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'] },
     accent: '#5ee0a8',
-    desc1: 'Your last 3 bullets pierce and break shields.',
-    desc2: 'An edge crit with one of them reloads at once.'
+    desc1: 'Your last bullet pierces and breaks shields.',
+    desc2: 'An edge crit with it reloads at once.'
   },
   loaded_odds: {
-    sign: 'Setting 4-6 refunds Dice CD',
+    sign: 'Setting 5-6 refunds Dice CD',
     id: 'loaded_odds',
     pair: 'soloist',
     slot: 'soloist',
@@ -435,7 +434,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['rig'], spells: ['rig.w'] },
     accent: '#5ee0a8',
-    desc1: 'Stop a die on 4, 5 or 6 to get it back sooner.',
+    desc1: 'Stop a die on 5 or 6 to get it back sooner.',
     desc2: 'Press [K:Q] again to crack it: fires 2 shots.'
   },
   white_hot: {
@@ -450,7 +449,7 @@ export const RELICS = {
     unlocksCombo: null,
     requires: { personas: ['von'] },
     accent: '#dfa43a',
-    desc1: 'Above 50% heat, your 3rd punch breaks shields.',
+    desc1: 'Above 70% heat, your 3rd punch breaks shields.',
     desc2: 'Landing it also pauses heat.'
   },
   final_cut: {
@@ -466,22 +465,22 @@ export const RELICS = {
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
     desc1: 'A full Draw Cut drops 2 Pins and refills Dash.',
-    desc2: 'It also turns violet shots along the way.'
+    desc2: 'It also cuts red bullets along the way.'
   },
   extra_pins: {
-    sign: 'Throw two more Shears',
+    sign: 'Pin Cushion drops +2 Pins',
     id: 'extra_pins',
     pair: 'soloist',
     slot: 'soloist',
-    name: 'Full Set',
+    name: 'Extra Pins',
     icon: 'needle',
     diagram: 'extra_pins',
     triggerTag: 'SNIP ABILITY',
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: '[1:SNIP] [K:RMB] throws five Shears.',
-    desc2: 'All of them hit harder.'
+    desc1: '[1:SNIP] [K:RMB]: 2 more Pins that last longer.',
+    desc2: 'Those Pins hit harder.'
   },
   stacked_deck: {
     sign: 'House Chips arm fast & blast wider',
@@ -545,29 +544,6 @@ export const RELICS = {
   }
 };
 
-// What each relic makes better, shown at the top of its card and hallway sign
-const BUFFS = {
-  knife_fan: '[1:SNIP] CARVE', scatter_charge: 'BOOM', double_take: 'RICOCHET', loose_thread: '[1:SNIP] PINS', coat_check: '[1:SNIP] PINS',
-  return_stitch: '[3:VON] PIN PUNCH', lined_coat: '[3:VON] BLADE SHIELD', double_booking: 'BOOST', weighted_die: 'LOADED BLAST', high_roller: '[2:RIG] DICE',
-  table_flip: '[3:VON] [K:Q] SLAM', ticker_tape: 'CONFETTI', split_pot: '[2:RIG] DICE', powder_keg: 'SHRAPNEL BOMB', long_fuse: '[2:RIG] MINES',
-  quick_change: 'SWAPPING [K:F]', stage_left: 'WALL-KICKS [K:Space]', plus_one: 'PIN LANCES', trapdoor_clause: '[1:SNIP] PINS', lost_property: 'BANK-SHOT',
-  standing_room: 'HOUSE WINS', curtain_call: 'ENCORE [K:R]', refund_window: 'BOOM', paper_cut: 'SLICE', all_in_punch: '[2:RIG] [K:E] BET',
-  sixth_chamber: '[2:RIG] GUN [K:LMB]', loaded_odds: '[2:RIG] DICE [K:Q]', white_hot: '[3:VON] PUNCH [K:LMB]', final_cut: '[1:SNIP] CHARGED CUT [K:LMB]',
-  extra_pins: '[1:SNIP] SHEARS [K:RMB]', stacked_deck: '[2:RIG] MINES [K:RMB]', heavy_crown: '[3:VON] CLAP + SLAM', violet_encore: 'PARRY [K:Shift]',
-  second_wind: 'YOUR SPELLS'
-};
-for (const [id, buffs] of Object.entries(BUFFS)) RELICS[id].buffs = buffs;
-
-// The headline for any reward card: what you are getting, in as few words as possible
-export function cardHeadline(card) {
-  const def = card.def || RELICS[card.id] || {};
-  if (card.isSpell) { const [, pid, slot] = card.id.split(':'); return ['NEW BUTTON', `[${SPELL_NUM[pid]}:${pid.toUpperCase()}] [K:${slot === 'w' ? 'Q' : 'E'}]`]; }
-  if (card.isCombo) return ['NEW COMBO', COMBO_CODEX[card.unlocksCombo].formula];
-  if (card.isFallback) return ['RESTORES', 'HEARTS'];
-  const verb = card.isRecast ? 'SWAPS IN · BUFFS' : card.isUpgrade ? 'UPGRADES' : 'BUFFS';
-  return [verb, def.buffs || def.name];
-}
-
 const RLC_BY_SLOT = {
   snip_von: ['loose_thread', 'coat_check', 'return_stitch', 'lined_coat', 'knife_fan'],
   rig_von: ['double_booking', 'weighted_die', 'high_roller', 'table_flip', 'scatter_charge', 'all_in_punch'],
@@ -593,7 +569,7 @@ function RLC_shuffle(arr) {
   return out;
 }
 
-function RLC_isRelicAllowed(def, prog, state) {
+function RLC_isRelicAllowed(def, prog) {
   if (!def) return false;
   if (!prog || prog.fullKit) return true;
   const req = def.requires;
@@ -604,9 +580,6 @@ function RLC_isRelicAllowed(def, prog, state) {
       if (!isPersonaUnlocked(prog, req.personas[i])) return false;
     }
   }
-  const knows = (key) => getRelicLevel(state, `combo:${key}`) > 0;
-  if (req.combos && !req.combos.every(knows)) return false;
-  if (req.anyCombo && !req.anyCombo.some(knows)) return false;
   for (const spell of req.spells || []) {
     const [pid, slot] = spell.split('.');
     if (!isSlotUnlocked(prog, slot, pid)) return false;
@@ -664,7 +637,6 @@ export function getRelicLevel(state, relicId) {
 }
 
 export function applyRelicChoice(state, relicId, opts = {}) {
-  if (String(relicId).startsWith('combo:')) { state.levels[relicId] = 1; return true; } // combos take no slot
   const def = RELICS[relicId];
   if (!def) return false;
   const slotKey = def.slot || def.pair;
@@ -716,7 +688,7 @@ export function rollBridgeChoices(state, prog = null) {
   const others = [];
   for (let i = 0; i < BRIDGE_IDS.length; i++) {
     const id = BRIDGE_IDS[i];
-    if (!RLC_isRelicAllowed(RELICS[id], prog, state)) continue;
+    if (!RLC_isRelicAllowed(RELICS[id], prog)) continue;
     const sp = RELICS[id].sharedPersona;
     if ((counts[sp] || 0) >= 2) preferred.push(id);
     else others.push(id);
@@ -744,7 +716,7 @@ function RLC_replaceNonBias(choices, card, biasPair, maxChoices = 2) {
 // The new buttons a draft can teach: each persona's Q and E.
 const SPELL_CARDS = {
   snip: {
-    w: ['Silk Garrote', 'impale', 'New: SNIP hooks foes', 'Pull a foe in. Breaks shields. Hold a charge: it lands full.'],
+    w: ['Silk Garrote', 'impale', 'New: SNIP hooks foes', 'Hook a foe and pull them in. Breaks front shields.'],
     e: ['Cross-Stitch', 'unlock_e', 'New: SNIP dashes through', 'Dash through a foe, then snap back.']
   },
   rig: {
@@ -787,39 +759,14 @@ export function learnSpell(prog, cardId) {
   return true;
 }
 
-// A combo not yet learned this run, or null. With a full cast and no three-persona
-// combo yet (the ones that light R), it is one of those.
-export function rollComboCard(state, prog) {
-  if (!prog || prog.fullKit) return null;
-  const knows = (key) => getRelicLevel(state, `combo:${key}`) > 0;
-  let open = Object.keys(DRAFT_COMBOS).filter((key) => {
-    const need = DRAFT_COMBOS[key];
-    return !knows(key) && (!need.after || knows(need.after))
-      && COMBO_CODEX[key].personas.every((id) => isPersonaUnlocked(prog, id))
-      && (need.spells || []).every((spell) => { const [pid, slot] = spell.split('.'); return isSlotUnlocked(prog, slot, pid); });
-  });
-  if (!['ricochet', 'confetti', 'shrapnel_bomb', 'cats_cradle', 'loaded_blast', 'house_wins'].some(knows)) {
-    const trio = open.filter((key) => COMBO_CODEX[key].personas.length === 3);
-    if (trio.length) open = trio;
-  }
-  if (!open.length) return null;
-  const key = open[Math.floor(Math.random() * open.length)];
-  const entry = COMBO_CODEX[key];
-  const pair = entry.personas.length === 3 ? 'trio' : RELIC_PAIRS.find((p) => RLC_PAIR_PERSONAS[p].every((id) => entry.personas.includes(id)));
-  const id = `combo:${key}`;
-  const def = { id, name: entry.name, diagram: entry.diagram, accent: entry.accent, sign: `New combo: ${entry.name}`, triggerTag: 'NEW COMBO', desc1: entry.how };
-  return { id, pair, slot: 'combo', level: 1, isUpgrade: false, isCombo: true, unlocksCombo: key, def };
-}
-
-// One stronger relic, plus whatever new things there are to learn: a spell, a combo.
+// While there are spells to learn, a draft is one new button against one stronger one.
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const picks = rollRelicOnly(state, preferUpgrade, opts);
-  if (opts.noSpells) return picks;
-  const fresh = [rollSpellCard(opts.prog, opts.favour), rollComboCard(state, opts.prog)].filter(Boolean);
-  if (!fresh.length) return picks;
+  const spell = opts.noSpells ? null : rollSpellCard(opts.prog, opts.favour);
+  if (!spell) return picks;
   const real = picks.filter((c) => !c.isFallback);
   const keep = real.length ? real[Math.floor(Math.random() * real.length)] : picks[0];
-  return [keep, ...fresh];
+  return [keep, spell];
 }
 
 function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
@@ -833,11 +780,11 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
   const allowRecast = !!(opts && opts.allowRecast);
   const prog = opts && opts.prog ? opts.prog : null;
   const choices = [];
-  const allowedPool = (slotKey) => RLC_BY_SLOT[slotKey].filter((id) => RLC_isRelicAllowed(RELICS[id], prog, state));
+  const allowedPool = (slotKey) => RLC_BY_SLOT[slotKey].filter((id) => RLC_isRelicAllowed(RELICS[id], prog));
   const openSlots = DRAFT_SLOTS.filter((slotKey) => !state.slots[slotKey] && allowedPool(slotKey).length > 0);
   const upgradeable = DRAFT_SLOTS
     .map((slotKey) => state.slots[slotKey])
-    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog, state));
+    .filter((entry) => entry && entry.level < ((RELICS[entry.id] && RELICS[entry.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[entry.id], prog));
 
   // Special Scene 1-2 Q-unlock roll: Card 1 = Lv.2 upgrade of equipped rig_von relic, Card 2 = Recast into a newly unlocked Q relic
   if (openSlots.length === 0 && allowRecast && preferQRecast && upgradeable.length > 0) {
@@ -911,7 +858,7 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
             : pool[Math.floor(Math.random() * pool.length)];
           RLC_replaceNonBias(choices, RLC_makeCard(pickId, biasPair, 1), null, maxChoices);
         }
-      } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog, state)) {
+      } else if (cur.level < ((RELICS[cur.id] && RELICS[cur.id].maxLevel) || 2) && RLC_isRelicAllowed(RELICS[cur.id], prog)) {
         RLC_replaceNonBias(choices, RLC_makeCard(cur.id, biasPair, cur.level + 1, { isUpgrade: true }), null, maxChoices);
       }
     }
@@ -972,21 +919,6 @@ function rollRelicOnly(state, preferUpgrade = false, opts = {}) {
   }
 
   return unique;
-}
-
-// Hallway rewards are plain boosts: one button or your footwork. Combos and spells come from the cards.
-export function rollBoostChoices(state, prog = null) {
-  const offers = (slotKey, ids) => {
-    const cur = state.slots[slotKey];
-    if (cur) return cur.level < 2 && RELICS[cur.id] ? [RLC_makeCard(cur.id, slotKey, 2, { isUpgrade: true })] : [];
-    return RLC_shuffle(ids.filter((id) => RLC_isRelicAllowed(RELICS[id], prog, state))).map((id) => RLC_makeCard(id, slotKey, 1));
-  };
-  const solo = offers('soloist', RLC_BY_SLOT.soloist);
-  const feet = offers('footwork', FOOTWORK_IDS);
-  // one of each where possible
-  const picks = [solo[0], feet[0], solo[1], feet[1]].filter(Boolean).slice(0, 2);
-  while (picks.length < 2) picks.push(RLC_makeHealFallback('soloist', 'Restore +2 Hearts and +50 Encore.'));
-  return picks;
 }
 
 export function rollFootworkChoices(state) {

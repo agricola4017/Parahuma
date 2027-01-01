@@ -1,5 +1,5 @@
 import { angleBetween, distBetween } from '../engine/math.js';
-import { ARENA, mx, my } from './world.js';
+import { ARENA } from './world.js';
 import { makeEnemy, makeSlug } from './entities.js';
 
 const BOSS_TURN_RATE = (240 * Math.PI) / 180;
@@ -80,8 +80,8 @@ export function makeLordPanning() {
     spellTitle: null,
     isBoss: true,
     isDummy: false,
-    x: mx(297),
-    y: my(125),
+    x: 236,
+    y: 102,
     vx: 0,
     vy: 0,
     r: 13,
@@ -110,8 +110,8 @@ export function makeLordPanning() {
     invulnTimer: 0,
     exposedTimer: 0,
     telegraph: null,
-    tx: mx(297),
-    ty: my(125),
+    tx: 236,
+    ty: 102,
     attackHit: false,
     stunTimer: 0,
     flash: 0,
@@ -120,8 +120,8 @@ export function makeLordPanning() {
     bleedTick: 0.65,
     splatCd: 0,
     pinTimer: 0,
-    pinX: mx(297),
-    pinY: my(125),
+    pinX: 236,
+    pinY: 102,
     impaledByLance: false,
     isThrown: false,
     thrownTimer: 0,
@@ -199,10 +199,10 @@ export function spawnBossUnderstudies(sim, maxCount = 2) {
     if (sim.enemies[i].kind === 'understudy') alive++;
   }
   const spots = [
-    [mx(195), my(72)],
-    [mx(195), my(177)],
-    [mx(322), my(75)],
-    [mx(322), my(175)]
+    [156, 62],
+    [156, 142],
+    [256, 64],
+    [256, 140]
   ];
   let idx = 0;
   while (alive < maxCount && idx < spots.length) {
@@ -317,12 +317,7 @@ export function updateLordPanning(boss, sim, dt) {
     }
     boss.stateTimer -= dt;
     if (boss.stateTimer <= 0) {
-      if (boss.only) { // rehearsal drills one attack
-        const step = { review: 0, monologue: 1, swat: 2, lunge: 2 }[boss.only];
-        if (step === undefined) { boss.stateTimer = 0.5; return; }
-        boss.cycleStep = step;
-      }
-      if (boss.phase === 2 && !boss.only) spawnBossUnderstudies(sim, 2);
+      if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       if (boss.cycleStep === 0) {
         boss.state = 'review_wind';
         boss.stateTimer = boss.phase === 1 ? 0.6 : 0.55;
@@ -459,7 +454,7 @@ export function updateLordPanning(boss, sim, dt) {
     };
     if (boss.stateTimer <= 0) {
       sim.j.addBeam(boss.x, boss.y, los.x, los.y, los.blocked ? '#5ee0a8' : '#e8432e', 0.28);
-      if (!los.blocked) sim.hurtPlayer(2, boss.x, boss.y, boss, null, null, 'beam');
+      if (!los.blocked) sim.hurtPlayer(2, boss.x, boss.y, boss, null);
       else sim.j.floatText(p.x, p.y - 18, 'LOS BLOCKED!', '#5ee0a8', 0.65, { kind: 'word' });
       if (boss.phase === 2) spawnBossUnderstudies(sim, 2);
       boss.state = 'reading';

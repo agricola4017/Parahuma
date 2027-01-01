@@ -15,7 +15,7 @@ export const PERSONAS = {
       name: 'Shear Slash',
       style: 'Heavy: tap for a quick cut, hold to charge a huge one that tears guards. Dash to cancel.',
       windup: 0.12,
-      chargeTime: 0.45,
+      chargeTime: 0.55,
       cooldown: 0.42,
       finisherCooldown: 0.65,
       damages: [12, 12, 20],
@@ -25,9 +25,9 @@ export const PERSONAS = {
       stepWindow: 0.95
     },
     spells: {
-      q: { name: 'Thrown Shears', short: 'SHEARS', cd: 4.0 },
-      w: { name: 'Silk Garrote', short: 'YANK', cd: 4.0, range: 170, dmg: 16 },
-      e: { name: 'Cross-Stitch', short: 'STITCH', cd: 5.0, dashDist: 58, dmg: 22 },
+      q: { name: 'Pin Cushion', short: 'PIN', cd: 4.0, count: 3 },
+      w: { name: 'Silk Garrote', short: 'YANK', cd: 5.0, range: 112, dmg: 5 },
+      e: { name: 'Cross-Stitch', short: 'STITCH', cd: 6.5, dashDist: 58, dmg: 10 },
       r: { name: 'Cut to Pattern', short: 'PATTERN!', encoreCost: 100 }
     }
   },
@@ -68,18 +68,18 @@ export const PERSONAS = {
     dash: { name: 'Brimstone Rush', speed: 165, duration: 0.16, forceDash: true, ramDmg: 6 },
     primary: {
       name: 'Haunted Fist',
-      style: 'Spam and set up: jab, jab, HAYMAKER. Hotter fists hit harder. The haymaker launches and dazes, ready for a partner.',
+      style: 'Spam and set up: jab, jab, HAYMAKER. The haymaker launches and dazes, ready for a partner.',
       cooldown: 0.11,
       finisherCooldown: 0.22,
-      damages: [5, 5, 13],
+      damages: [3, 3, 7],
       radii: [25, 25, 31],
       halfSpreads: [1.1, 1.1, 1.3],
       knockback: [22, 26, 200],
       stepWindow: 0.55
     },
     spells: {
-      q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 10 },
-      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 12, leapDist: 52, crackLen: 88 },
+      q: { name: 'Clap & Crush', short: 'CLAP', cd: 3.5, radius: 52, dmg: 7 },
+      w: { name: 'Royal Decree', short: 'SLAM', cd: 5.0, radius: 54, dmg: 9, leapDist: 52, crackLen: 88 },
       e: { name: 'Dismissed', short: 'DISMISS', cd: 6.0, grabRange: 50, throwSpeed: 280, boomRange: 90 },
       r: { name: 'Sovereign Barrage', short: 'FURY!', encoreCost: 100, ticks: 14, dmg: 6 }
     }

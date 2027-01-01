@@ -1,7 +1,7 @@
 import { angleBetween, circleHitsArc, distBetween } from '../engine/math.js';
 import { pushPointOutOfBlocks } from '../engine/physics.js';
 import { ARENA } from './world.js';
-import { makeDie, makeSlug, makeTrap, setupGrowth } from './entities.js';
+import { makeDie, makeSlug, makeTrap } from './entities.js';
 import { getRelicLevel } from './relics.js';
 
 export const MAX_SLICE_DEPTH = 2;
@@ -31,7 +31,7 @@ export class InteractionSystem {
   }
 
   // FORCE arc (e.g., VON fist punch, Clap & Crush, or Brimstone Rush) interacting with SLUGs, TRAPs, and BLADEs
-  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, needles = [], dmgMult = 1, turns = true) {
+  applyForceArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, traps, needles = [], dmgMult = 1) {
     let boosted = 0;
     let triggered = 0;
     let impaled = 0;
@@ -39,8 +39,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || (s.team === 'p' && s.born === 'e')) continue;
-      if (s.team === 'e') continue; // fists never turn or break an enemy shot (white breaks elsewhere)
+      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
@@ -195,7 +194,7 @@ export class InteractionSystem {
   }
 
   // BLADE arc (e.g., SNIP slash or Cross-Stitch) slicing SLUGs into bleed shrapnel fans!
-  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null, { enemyShots = true, violet = false, paper = false } = {}) {
+  applyBladeArc(ox, oy, arcAngle, arcRadius, halfSpread, slugs, relics = null, { enemyShots = true, violet = false } = {}) {
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const newSlugs = [];
     const removeIds = new Set();
@@ -203,19 +202,9 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
-      // a charged cut counts as reflecting a bomb: it goes off
-      if (s.bomb && s.team === 'e' && enemyShots) {
-        if (circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) s.team = 'p';
-        continue;
-      }
-      // white shots break to a left-click cut, tap or charged, and to nothing else
-      if (s.soft && s.team === 'e') {
-        if (paper && circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 6, halfSpread + 0.15)) { removeIds.add(s.id); this.j.spark(s.x, s.y, '#fff6e5', 4, 40, 0.18); }
-        continue;
-      }
-      // of theirs, only violet can be turned, and only by a charged swing. Red is only ever dodged
-      if (s.team === 'e' ? !(enemyShots && violet && s.heavy) : s.heavy) continue;
+      if (s.isShrapnel || s.lodged || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist) continue;
+      // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
+      if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
       // A fresh homing shot can't be cut: the blade only knocks it away, and the sim loops it back.
       if (s.motion === 'homing' && !s.bounced && s.team === 'e') { s.team = 'p'; this.sfx.slice(); continue; }
@@ -244,7 +233,6 @@ export class InteractionSystem {
           pierce: 1,
           isShrapnel: true,
           comped: !!s.comped,
-          born: s.born,
           seekBleed
         }));
         if (s.sender) newSlugs[newSlugs.length - 1].returnId = s.id;
@@ -262,9 +250,8 @@ export class InteractionSystem {
   }
 
   // Hovering blade needle touches a slug
-  sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null, violet = false) {
-    if (slug.team === 'e' && !(violet && slug.heavy)) return false; // red and white are never cut here
-    if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH || (slug.team === 'p' && slug.born === 'e')) return false;
+  sliceSingleSlug(slug, dirAngle, outNewSlugs, relics = null) {
+    if (slug.isShrapnel || slug.sliced >= MAX_SLICE_DEPTH) return false;
     const pcLv = getRelicLevel(relics, 'paper_cut');
     const isSuper = slug.boosted || slug.sliced >= 1;
     const seekBleed = pcLv >= 1 && slug.team === 'p';
@@ -287,7 +274,6 @@ export class InteractionSystem {
         pierce: 1,
         isShrapnel: true,
         comped: !!slug.comped,
-        born: slug.born,
         seekBleed
       }));
       if (slug.sender) outNewSlugs[outNewSlugs.length - 1].returnId = slug.id;
@@ -306,22 +292,18 @@ export class InteractionSystem {
   }
 
   detonateTrap(trap, enemies, allTraps, onDamageEnemy, onPayoff = null, relics = null, slugs = null) {
-    // until BOOM is learned a punched mine is just an ordinary blast
-    const over = trap.overcharged && (!this.can || this.can('boom'));
     const sdLv = getRelicLevel(relics, 'stacked_deck');
-    const grown = setupGrowth(trap);
-    const ripe = grown >= 2; // left 4s or more: it goes through armour like a combo
-    const dmg = Math.round(((over ? 24 : 14) + (sdLv >= 2 ? 4 : 0)) * grown);
-    const radius = (over ? TRAP_BLAST_RADIUS : 26) + (sdLv >= 1 ? 10 : 0);
-    const kb = over ? 195 : 110;
-    const col = over ? '#ffcb47' : '#e8432e';
+    const dmg = (trap.overcharged ? 18 : 9) + (sdLv >= 2 ? 4 : 0);
+    const radius = (trap.overcharged ? TRAP_BLAST_RADIUS : 26) + (sdLv >= 1 ? 10 : 0);
+    const kb = trap.overcharged ? 195 : 110;
+    const col = trap.overcharged ? '#ffcb47' : '#e8432e';
 
     this.j.addRing(trap.x, trap.y, radius, col, 0.28);
-    this.j.addBurst('mineExplosion', trap.x, trap.y, over ? 0.38 : 0.3, over ? 1.15 : 0.85);
-    this.j.spark(trap.x, trap.y, col, over ? 16 : 9, over ? 105 : 65, 0.34);
+    this.j.addBurst('mineExplosion', trap.x, trap.y, trap.overcharged ? 0.38 : 0.3, trap.overcharged ? 1.15 : 0.85);
+    this.j.spark(trap.x, trap.y, col, trap.overcharged ? 16 : 9, trap.overcharged ? 105 : 65, 0.34);
     this.j.spark(trap.x, trap.y, '#f2e5c6', 6, 75, 0.24);
-    this.j.floatText(trap.x, trap.y - 12, over ? 'BOOM!' : String(dmg), col, 0.72, { kind: over ? 'word' : 'num' });
-    this.j.bump(over ? 4.4 : 2.2, over ? 0.055 : 0.02);
+    this.j.floatText(trap.x, trap.y - 12, trap.overcharged ? 'BOOM!' : '9', col, 0.72, { kind: trap.overcharged ? 'word' : 'num' });
+    this.j.bump(trap.overcharged ? 4.4 : 2.2, trap.overcharged ? 0.055 : 0.02);
     this.sfx.mine();
 
     let hitAny = false;
@@ -333,22 +315,49 @@ export class InteractionSystem {
         const a = angleBetween(trap.x, trap.y, e.x, e.y);
         onDamageEnemy(e, dmg, Math.cos(a) * kb, Math.sin(a) * kb, {
           col,
-          crit: over,
-          thrown: over,
-          stun: over ? 0.45 : 0.2,
-          dmgClass: over || ripe ? 'payoff' : 'spell',
-          payoff: over ? 'boom' : null,
-          poise: over ? 20 : 0,
-          tearPage: true, // any mine tears a boss's guard
+          crit: trap.overcharged,
+          thrown: trap.overcharged,
+          stun: trap.overcharged ? 0.45 : 0.2,
+          dmgClass: trap.overcharged ? 'payoff' : 'spell',
+          payoff: trap.overcharged ? 'boom' : null,
+          poise: trap.overcharged ? 20 : 0,
+          tearPage: trap.overcharged,
           srcX: trap.x,
           srcY: trap.y
         });
       }
     }
-    if (over && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
+    if (trap.overcharged && hitAny && onPayoff) onPayoff('boom', 'rig', { comped: !!trap.comped });
 
-    // Refund Window bridge relic: a big blast reloads RIG at once
-    if (over && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window')) relics.refundAmmo = true;
+    // Refund Window bridge relic: overcharged blasts convert up to 3 enemy bullets into hovering slugs
+    if (trap.overcharged && !trap.fromBridge && INT_bridgeReady(relics, 'refund_window') && slugs) {
+      let converted = 0;
+      for (let i = 0; i < slugs.length && converted < 3; i++) {
+        const s = slugs[i];
+        if (s.life <= 0 || s.team !== 'e' || s.isSoloist || s.heavy) continue;
+        if (distBetween(trap.x, trap.y, s.x, s.y) > 52) continue;
+        s.team = 'p';
+        s.hanging = true;
+        s.hangPhase = 'hover';
+        s.hangTimer = 2.0;
+        s.life = 3.4;
+        s.maxLife = 3.4;
+        s.vx = 0;
+        s.vy = 0;
+        s.col = '#5ee0a8';
+        s.dmg = 6;
+        s.comped = true;
+        s.fromBridge = true;
+        s.isCurtain = false;
+        if (s.hitIds) s.hitIds.clear();
+        this.j.spark(s.x, s.y, '#ffcb47', 4, 42, 0.2);
+        converted++;
+      }
+      if (converted > 0) {
+        relics.bridgeCd = 1.5;
+        this.j.floatText(trap.x, trap.y - 20, 'REFUND!', '#ffcb47', 0.62, { kind: 'word' });
+      }
+    }
 
     // Scatter Charge relic: a big blast leaves bullets hanging, ready to punch
     const scLv = getRelicLevel(relics, 'scatter_charge');
@@ -446,6 +455,7 @@ export class InteractionSystem {
           n.mode = 'prism';
           n.life = Math.max(n.life, 5.5);
           n.maxLife = 5.5;
+          n.ricochetCharges = 2;
           prismCount++;
         }
       } else {
@@ -474,41 +484,43 @@ export class InteractionSystem {
   // and snaps straight into a Chip-Mine (BANK-BOOM!) or enemy (BANK-SHOT!)
   triggerBankShot(slug, hitNeedle, allNeedles, enemies, traps, onDamageEnemy, onPayoff = null, relics = null) {
     const hopRange = 165;
-    const heavier = getRelicLevel(relics, 'lost_property') >= 1;
+    const keepPins = getRelicLevel(relics, 'lost_property') >= 1;
     const visited = new Set([hitNeedle.id]);
     const chain = [hitNeedle];
+    const spendPrism = (n) => {
+      if (keepPins) return; // Lost Property relic
+      n.ricochetCharges = Math.max(0, (n.ricochetCharges ?? 2) - 1);
+      if (n.ricochetCharges <= 0) n.life = 0;
+    };
+    spendPrism(hitNeedle);
 
     let cur = hitNeedle;
     for (let hop = 0; hop < 2; hop++) {
       let best = null;
       let bestD = hopRange;
       for (const n of allNeedles) {
-        if (n.mode !== 'prism' || visited.has(n.id) || n.life <= 0) continue;
+        if (n.mode !== 'prism' || visited.has(n.id) || (n.ricochetCharges ?? 1) <= 0 || n.life <= 0) continue;
         const d = distBetween(cur.x, cur.y, n.x, n.y);
         if (d < bestD) { bestD = d; best = n; }
       }
       if (!best) break;
       visited.add(best.id);
+      spendPrism(best);
       chain.push(best);
       cur = best;
     }
 
-    // the catch: a burst on the first Pin, then a fat lightning line through the chain
-    this.j.addBurst('shatterBurst', hitNeedle.x, hitNeedle.y, 0.3, 0.9);
-    this.j.addRing(hitNeedle.x, hitNeedle.y, 18, '#f2e5c6', 0.3);
-    this.j.addBeam(slug.x, slug.y, chain[0].x, chain[0].y, '#5ee0a8', 0.3, 6);
+    this.j.addBeam(slug.x, slug.y, chain[0].x, chain[0].y, '#5ee0a8', 0.16);
     for (let i = 0; i < chain.length - 1; i++) {
-      this.j.addBeam(chain[i].x, chain[i].y, chain[i + 1].x, chain[i + 1].y, '#5ee0a8', 0.38, 7);
-      this.j.addRing(chain[i + 1].x, chain[i + 1].y, 14, '#a6ffe0', 0.28);
-      this.j.spark(chain[i + 1].x, chain[i + 1].y, '#a6ffe0', 7, 80, 0.3);
+      this.j.addBeam(chain[i].x, chain[i].y, chain[i + 1].x, chain[i + 1].y, '#5ee0a8', 0.24);
+      this.j.spark(chain[i + 1].x, chain[i + 1].y, '#a6ffe0', 4, 48, 0.2);
     }
 
     const extraHops = chain.length - 1;
     const end = chain[chain.length - 1];
     const isComped = !!(slug.comped || hitNeedle.comped);
-    this.j.spark(hitNeedle.x, hitNeedle.y, '#5ee0a8', 12, 96, 0.3);
+    this.j.spark(hitNeedle.x, hitNeedle.y, '#5ee0a8', 6, 56, 0.22);
     this.sfx.ricochet(extraHops);
-    this.sfx.playTone(220, 70, 0.14, 'sawtooth', 0.07); // a thud under the ping
 
     let bestTrap = null;
     let bestTrapD = 105;
@@ -518,11 +530,11 @@ export class InteractionSystem {
       if (d < bestTrapD) { bestTrapD = d; bestTrap = tr; }
     }
     if (bestTrap) {
-      this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.4, 9);
+      this.j.addBeam(end.x, end.y, bestTrap.x, bestTrap.y, '#ffcb47', 0.26);
       this.j.floatText(bestTrap.x, bestTrap.y - 14, extraHops > 0 ? `BANK X${chain.length} BOOM!` : 'BANK-BOOM!', '#ffcb47', 0.72, { kind: 'word' });
       this.queueTrapDetonation(bestTrap, true, 0);
       if (onPayoff) onPayoff('bank', 'snip', { comped: isComped });
-      this.j.bump(5, 0.032);
+      this.j.bump(2.6, 0.024);
       return;
     }
 
@@ -533,12 +545,9 @@ export class InteractionSystem {
       if (d < bestEnemyD) { bestEnemyD = d; bestEnemy = e; }
     }
     if (bestEnemy) {
-      const dmg = 18 + extraHops * 6 + (heavier ? 8 : 0); // Lost Property
+      const dmg = 12 + extraHops * 4;
       const a = angleBetween(end.x, end.y, bestEnemy.x, bestEnemy.y);
-      this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.4, 9);
-      this.j.addRing(bestEnemy.x, bestEnemy.y, 24, '#ffcb47', 0.32);
-      this.j.addBurst('mineExplosion', bestEnemy.x, bestEnemy.y, 0.3, 0.8);
-      this.j.spark(bestEnemy.x, bestEnemy.y, '#ffcb47', 14, 120, 0.34);
+      this.j.addBeam(end.x, end.y, bestEnemy.x, bestEnemy.y, '#ffcb47', 0.24);
       onDamageEnemy(bestEnemy, dmg, Math.cos(a) * 95, Math.sin(a) * 95, {
         col: '#5ee0a8',
         crit: true,
@@ -551,7 +560,7 @@ export class InteractionSystem {
       });
       if (onPayoff) onPayoff('bank', 'snip', { comped: isComped });
       this.j.floatText(bestEnemy.x, bestEnemy.y - 19, extraHops > 0 ? `BANK X${chain.length}!` : 'BANK-SHOT!', '#5ee0a8', 0.68, { kind: 'word' });
-      this.j.bump(5, 0.032);
+      this.j.bump(2.4, 0.024);
       return;
     }
 
@@ -597,9 +606,7 @@ export class InteractionSystem {
     die.cracked = true;
     const roll = forcedJackpot ? 6 : die.face;
     const baseA = die.lastAngle ?? 0;
-    const grown = setupGrowth(die);
-    const dmg = Math.round((die.loaded ? 30 : (die.isSplit ? 14 : 22)) * grown);
-    const chip = Math.round(6 * grown);
+    const dmg = die.loaded ? 24 : (die.isSplit ? 10 : 16);
     const bigRoll = die.highRoller && getRelicLevel(relics, 'high_roller') >= 2;
     const wideLoad = die.loaded && getRelicLevel(relics, 'weighted_die') >= 2;
     const blast = (die.loaded ? (wideLoad ? 84 : 60) : 42) + (bigRoll ? 20 : 0);
@@ -638,11 +645,12 @@ export class InteractionSystem {
         const a = baseA + side * 0.55;
         slugs.push(makeSlug({
           x: die.x, y: die.y, vx: Math.cos(a) * 155, vy: Math.sin(a) * 155,
-          team: 'p', dmg: chip, col: '#5ee0a8', hanging: true, life: 3.4, comped: !!die.comped
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.4, comped: !!die.comped
         }));
       }
       if (!die.noMine) {
         const gold = makeTrap({ x: die.x, y: die.y, life: 8.5, armTimer: 0.25, comped: !!die.comped });
+        gold.house = true; // HOUSE WINS: see combos.js
         traps.push(gold);
       }
       return true;
@@ -653,7 +661,7 @@ export class InteractionSystem {
         const a = baseA + i * 0.45;
         slugs.push(makeSlug({
           x: die.x, y: die.y, vx: Math.cos(a) * 165, vy: Math.sin(a) * 165,
-          team: 'p', dmg: chip, col: '#5ee0a8', hanging: true, life: 3.2, comped: !!die.comped
+          team: 'p', dmg: 6, col: '#5ee0a8', hanging: true, life: 3.2, comped: !!die.comped
         }));
       }
       this.j.floatText(die.x, die.y - 12, `ROLL ${roll}: +3`, '#5ee0a8', 0.68, { kind: 'word' });

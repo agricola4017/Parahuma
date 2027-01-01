@@ -1,24 +1,17 @@
-// canvas below the floor, so the ability bar never covers the arena
-export const HUD_BAND = 20;
-export const WORLD_W = 500;
-export const WORLD_H = 300;
+export const WORLD_W = 320;
+export const WORLD_H = 192;
 
-// Layouts are written for the old 376x186 floor; these put a point in the same spot on this one.
-export const mx = (x) => Math.round(12 + (x - 12) * (WORLD_W - 24) / 376);
-export const my = (y) => Math.round(44 + (y - 44) * (WORLD_H - 54) / 186);
-
-// the floor starts below the top HUD panels, so nothing can walk under them
-const BASE_BOUNDS = { x: 12, y: 44, w: WORLD_W - 24, h: WORLD_H - 54 };
-const BASE_CARPET = { y: my(105), h: 50 };
+const BASE_BOUNDS = { x: 12, y: 30, w: WORLD_W - 24, h: WORLD_H - 40 };
+const BASE_CARPET = { y: 82, h: 40 };
 const BASE_PEDESTALS = [
-  { x: 24, y: 54, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
-  { x: WORLD_W - 38, y: 54, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
+  { x: 24, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false },
+  { x: WORLD_W - 38, y: 40, w: 14, h: 14, kind: 'pedestal', sprite: 'pedestal', blocksLOS: false }
 ];
 const BASE_BRAZIERS = [
-  { x: 31, y: 57 },
-  { x: WORLD_W - 31, y: 57 },
-  { x: 24, y: WORLD_H - 40 },
-  { x: WORLD_W - 24, y: WORLD_H - 40 }
+  { x: 31, y: 43 },
+  { x: WORLD_W - 31, y: 43 },
+  { x: 24, y: 152 },
+  { x: WORLD_W - 24, y: 152 }
 ];
 
 function makePillar(x, y) {
@@ -33,16 +26,16 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(157, 66),
-      makePillar(246, 164),
+      makePillar(126, 50),
+      makePillar(196, 132),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [190, 67],
-      [223, 172],
-      [312, 77],
-      [312, 180]
+      [152, 58],
+      [178, 138],
+      [248, 66],
+      [248, 144]
     ],
     toys: []
   },
@@ -53,18 +46,18 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(144, 68),
-      makePillar(256, 68),
-      makePillar(144, 156),
-      makePillar(256, 156),
+      makePillar(116, 52),
+      makePillar(204, 52),
+      makePillar(116, 126),
+      makePillar(204, 126),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [175, 72],
-      [236, 72],
-      [175, 169],
-      [236, 169]
+      [140, 62],
+      [188, 62],
+      [140, 136],
+      [188, 136]
     ],
     toys: []
   },
@@ -76,18 +69,18 @@ export const ROOMS = {
     carpet: BASE_CARPET,
     // 4 spaced 16x22 blocks with >= 36px navigable gaps so chasers never jam
     pillars: [
-      makePillar(119, 104),
-      makePillar(190, 66),
-      makePillar(190, 156),
-      makePillar(281, 104),
+      makePillar(96, 86),
+      makePillar(152, 50),
+      makePillar(152, 126),
+      makePillar(224, 86),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [152, 117],
-      [220, 69],
-      [220, 169],
-      [312, 117]
+      [122, 96],
+      [176, 60],
+      [176, 136],
+      [248, 96]
     ],
     toys: []
   },
@@ -98,17 +91,17 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(119, 156),
-      makePillar(190, 66),
-      makePillar(261, 156),
+      makePillar(96, 126),
+      makePillar(152, 48),
+      makePillar(208, 126),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [152, 167],
-      [223, 67],
-      [294, 167],
-      [314, 88]
+      [122, 134],
+      [178, 58],
+      [234, 134],
+      [250, 74]
     ],
     toys: []
   },
@@ -119,20 +112,20 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(129, 104),
-      makePillar(251, 104),
+      makePillar(104, 86),
+      makePillar(200, 86),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [162, 114],
-      [284, 114],
-      [317, 69],
-      [317, 177]
+      [130, 94],
+      [226, 94],
+      [252, 60],
+      [252, 142]
     ],
     toys: [
-      { kind: 'flashPot', x: 200, y: 64 },
-      { kind: 'flashPot', x: 200, y: 185 }
+      { kind: 'flashPot', x: 160, y: 56 },
+      { kind: 'flashPot', x: 160, y: 148 }
     ]
   },
   flyGallery: {
@@ -142,22 +135,22 @@ export const ROOMS = {
     bounds: BASE_BOUNDS,
     carpet: BASE_CARPET,
     pillars: [
-      makePillar(119, 66),
-      makePillar(261, 66),
-      makePillar(190, 164),
+      makePillar(96, 50),
+      makePillar(208, 50),
+      makePillar(152, 132),
       ...BASE_PEDESTALS
     ],
     braziers: BASE_BRAZIERS,
     perches: [
-      [157, 69],
-      [299, 69],
-      [228, 177],
-      [312, 135]
+      [126, 60],
+      [238, 60],
+      [182, 142],
+      [248, 110]
     ],
     toys: [
-      { kind: 'sandbag', x: 159, y: 135 },
-      { kind: 'sandbag', x: 241, y: 135 },
-      { kind: 'sandbag', x: 200, y: 72 }
+      { kind: 'sandbag', x: 128, y: 110 },
+      { kind: 'sandbag', x: 192, y: 110 },
+      { kind: 'sandbag', x: 160, y: 62 }
     ]
   },
   promptCorner: {
@@ -171,10 +164,10 @@ export const ROOMS = {
     perches: [],
     toys: [],
     marks: [
-      [103, 78],
-      [297, 78],
-      [297, 177],
-      [103, 177]
+      [84, 62],
+      [236, 62],
+      [236, 142],
+      [84, 142]
     ]
   },
   // the Playwright's stage: nothing to hide behind, nothing in the way of a gap
@@ -191,13 +184,6 @@ export const ROOMS = {
   }
 };
 
-// spread each room's furniture over the floor (braziers and pedestals already follow the walls)
-for (const room of Object.values(ROOMS)) {
-  for (const b of room.pillars) if (b.kind === 'pillar') { b.x = mx(b.x + b.w / 2) - b.w / 2; b.y = my(b.y + b.h / 2) - b.h / 2; }
-  room.perches = room.perches.map(([x, y]) => [mx(x), my(y)]);
-  for (const t of room.toys) { t.x = mx(t.x); t.y = my(t.y); }
-}
-
 export let ARENA = ROOMS.mainHall;
 
 export function setArena(roomId) {
@@ -205,22 +191,9 @@ export function setArena(roomId) {
   return ARENA;
 }
 
-export function restoreArena(arena) {
-  ARENA = arena;
-}
-
 // Drops the standing pillars from the current room (the shared ROOMS layout is left alone)
 export function clearPillars() {
   const gone = ARENA.pillars.filter((b) => b.kind === 'pillar');
   ARENA = { ...ARENA, pillars: ARENA.pillars.filter((b) => b.kind !== 'pillar') };
   return gone;
-}
-
-// Cover the Playwright raises mid-fight. It blocks shots from both sides.
-export function raiseBlocks(spots) {
-  ARENA = { ...ARENA, pillars: [...ARENA.pillars.filter((b) => !b.raised), ...spots.map(([x, y]) => ({ ...makePillar(x - 8, y - 11), raised: true }))] };
-}
-
-export function dropBlocks() {
-  if (ARENA.pillars.some((b) => b.raised)) ARENA = { ...ARENA, pillars: ARENA.pillars.filter((b) => !b.raised) };
 }

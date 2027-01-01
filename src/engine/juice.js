@@ -51,8 +51,7 @@ export class JuiceSystem {
     if (kind === 'num' && opts.targetId != null && opts.amount != null) {
       for (let i = this.floats.length - 1; i >= 0; i--) {
         const f = this.floats[i];
-        if (f.kind === 'num' && f.targetId === opts.targetId) {
-          f.age = 0;
+        if (f.kind === 'num' && f.targetId === opts.targetId && f.age <= 0.25) {
           f.amount += opts.amount;
           f.crit = f.crit || isCrit;
           f.text = f.crit ? `${f.amount}!` : `${f.amount}`;
@@ -66,14 +65,12 @@ export class JuiceSystem {
       }
     }
 
-    // One word on screen at a time, and a fresh combo name isn't talked over (numbers never evict words)
-    const cap = kind === 'num' ? 6 : 1;
-    const wordy = (k) => k !== 'num';
-    if (kind === 'word' && this.floats.some((f) => f.kind === 'combo' && f.age < 0.8)) return;
+    // Separate caps: max 6 numbers and max 2 payoff words (numbers never evict words!)
+    const cap = kind === 'num' ? 6 : 2;
     let count = 0;
     let oldestIdx = -1;
     for (let i = 0; i < this.floats.length; i++) {
-      if (kind === 'num' ? this.floats[i].kind === 'num' : wordy(this.floats[i].kind)) {
+      if (this.floats[i].kind === kind) {
         if (oldestIdx === -1) oldestIdx = i;
         count++;
       }
@@ -113,9 +110,9 @@ export class JuiceSystem {
     this.rings.push({ x, y, maxR, col, life, max: life });
   }
 
-  addBeam(x0, y0, x1, y1, col = '#5ee0a8', life = 0.2, w = 3) {
+  addBeam(x0, y0, x1, y1, col = '#5ee0a8', life = 0.2) {
     if (this.beams.length >= 12) this.beams.shift();
-    this.beams.push({ x0, y0, x1, y1, col, life, max: life, w });
+    this.beams.push({ x0, y0, x1, y1, col, life, max: life });
   }
 
   addSplatMark(x, y, nx, ny) {

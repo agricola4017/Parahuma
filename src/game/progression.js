@@ -9,8 +9,7 @@ export const PERSONA_LORE = {
     name: 'SNIP',
     dept: 'Wardrobe',
     theme: 'CHARGED BLADES',
-    how: 'Hold [K:LMB] to charge. A full charge cuts twice, breaks guards and turns violet shots back.',
-    bio: 'Forty years in Wardrobe. Never once took a bow.',
+    bio: 'Cut every costume in this house for forty years and never once took a bow. The shears are patient: hold a swing and it gathers weight until it tears straight through a guard.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
     quote: 'TERRIBLE REVIEW. MOVE OVER.',
@@ -20,10 +19,10 @@ export const PERSONA_LORE = {
     qDesc: 'Pulls enemies closer, breaks front shields, and leaves a bullet-slicing wire.',
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
-    lmbDesc: 'Hold to charge: a full charge cuts twice and turns violet bullets.',
-    rmbQName: '[1:SNIP] [K:RMB] Thrown Shears',
+    lmbDesc: 'Hold to charge: a full cut turns red and violet bullets.',
+    rmbQName: '[1:SNIP] [K:RMB] Pin Cushion',
     rmbQDiagram: 'impale',
-    rmbQDesc: 'Fly to your cursor and boomerang back. Punch or shoot them.'
+    rmbQDesc: 'Pins to punch or shoot.'
   },
   rig: {
     id: 'rig',
@@ -31,21 +30,20 @@ export const PERSONA_LORE = {
     name: 'RIG',
     dept: 'Box Office',
     theme: 'EIGHT ROUNDS, COUNTED TWICE',
-    how: '8 rounds, [K:X] reloads. Edge-of-range shots crit and pierce shields.',
-    bio: 'Ran the box office. And the card game behind it.',
+    bio: 'Ran the box office, and the card game behind it. Eight in the chamber; deal the slugs, or snap a reload off the wall.',
     accent: '#5ee0a8',
     token: '[2:RIG]',
     quote: 'TERRIBLE ODDS. MOVE OVER.',
     introRole: 'Box Office ([2:RIG])',
     qName: '[2:RIG] [K:Q] Loaded Dice',
     qDiagram: 'jackpot',
-    qDesc: 'A die that waits forever, growing stronger. [K:Q] sets the roll, [K:Q] again cracks it.',
+    qDesc: 'Lands a die at your cursor. [K:Q] sets the roll; only a set die goes off.',
     lmbName: '[2:RIG] [K:LMB] Revolver & Card',
     lmbDiagram: 'boost',
     lmbDesc: 'Deal slugs, then punch or slice.',
     rmbQName: '[2:RIG] [K:RMB] House Chips',
     rmbQDiagram: 'boom',
-    rmbQDesc: 'Mines hit harder the longer they sit. Punch them to blow up.'
+    rmbQDesc: 'Mines land at your cursor. Punch them to blow up.'
   },
   von: {
     id: 'von',
@@ -53,8 +51,7 @@ export const PERSONA_LORE = {
     name: 'VON',
     dept: 'Royal Box',
     theme: 'RUNNING HOT',
-    how: 'Fast punches build heat. Ease off before you overheat.',
-    bio: 'Minor royalty. Haunted gauntlets, mortal arms.',
+    bio: 'Minor royalty with the best seat in the house and no patience for a second act. The gauntlets are haunted and never tire. The arms wearing them do: swing too long and they overheat.',
     accent: '#dfa43a',
     token: '[3:VON]',
     quote: 'TERRIBLE FORM. MOVE OVER.',
@@ -64,15 +61,14 @@ export const PERSONA_LORE = {
     qDesc: 'Leaps to your cursor and slams a seismic crack that launches props and vents Heat.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
-    lmbDesc: 'Punches your own bullets, Shears, Pins and mines.',
+    lmbDesc: 'Punches bullets, Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush',
     rmbQDiagram: 'boom',
     rmbQDesc: 'Clap sweeps foes into a Clash.'
   }
 };
 
-export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse', 'ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins',
-  'clothesline', 'snake_eyes', 'return_sender', 'tumbler', 'all_in', 'sewn_shut', 'hemline', 'cats_cradle'];
+export const COMBO_ORDER = ['boost', 'boom', 'counter', 'jackpot', 'impale', 'slice', 'bank', 'cash_out', 'mantle', 'carve', 'cut_fuse', 'ricochet', 'confetti', 'shrapnel_bomb', 'loaded_blast', 'house_wins'];
 
 export const COMBO_CODEX = {
   boost: {
@@ -103,14 +99,14 @@ export const COMBO_CODEX = {
   },
   counter: {
     id: 'counter',
-    name: 'PARRY',
+    name: 'COUNTER',
     tier: 'core',
     personas: ['snip', 'rig', 'von'],
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
     how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
-    effect: 'Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
-    spiel: 'Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -134,7 +130,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'von'],
     formula: '[1:SNIP] [K:RMB] ▶ [3:VON] [K:LMB]',
     diagram: 'impale',
-    how: 'Throw Shears with [1:SNIP] [K:RMB], then punch them with [3:VON] [K:LMB].',
+    how: 'Drop Pins with [1:SNIP] [K:RMB], then punch them with [3:VON] [K:LMB].',
     effect: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
     spiel: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
     accent: '#ff3d9a',
@@ -147,9 +143,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig'],
     formula: 'BULLET ▶ [1:SNIP] [K:LMB]',
     diagram: 'slice',
-    how: 'Slash hovering [2:RIG] slugs with [1:SNIP] [K:LMB], or violet shots with a full charge.',
-    effect: 'Splits shots into a bleeding fan. Turns violet back.',
-    spiel: 'Splits shots into a bleeding fan. Turns violet back.',
+    how: 'Slash hovering [2:RIG] slugs with [1:SNIP] [K:LMB], or enemy bullets with a full charge.',
+    effect: 'Reverses enemy fire and splits shots into a bleeding fan.',
+    spiel: 'Reverses enemy fire and splits shots into a bleeding fan.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -160,7 +156,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig'],
     formula: '[1:SNIP] [K:RMB] ▶ [2:RIG] [K:LMB]',
     diagram: 'bank',
-    how: 'Throw Shears with [1:SNIP] [K:RMB], switch to [2:RIG], and shoot them with [K:LMB].',
+    how: 'Drop Pins with [1:SNIP] [K:RMB], switch to [2:RIG], and shoot them with [K:LMB].',
     effect: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     spiel: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     accent: '#5ee0a8',
@@ -186,9 +182,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'von'],
     formula: '[1:SNIP] [K:RMB] ▶ SWAP TO [3:VON]',
     diagram: 'mantle',
-    how: 'Stand near [1:SNIP] [K:RMB] Shears or Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
-    effect: 'Blocks melee hits and explodes via Shatter on your next punch.',
-    spiel: 'Blocks melee hits and explodes via Shatter on your next punch.',
+    how: 'Stand near [1:SNIP] [K:RMB] Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
+    effect: 'Blocks enemy shots and explodes via Shatter on your next punch.',
+    spiel: 'Blocks enemy shots and explodes via Shatter on your next punch.',
     accent: '#ff3d9a',
     relicIds: ['coat_check', 'lined_coat']
   },
@@ -200,8 +196,8 @@ export const COMBO_CODEX = {
     formula: '[3:VON] [K:LMB]×3 ▶ [1:SNIP] [K:LMB]',
     diagram: 'carve',
     how: 'Daze a foe ([3:VON] [K:LMB] three times, or [3:VON] [K:RMB]), or pin, throw or stack 2+ Bleed, then press [1:SNIP] [K:LMB] within 44px.',
-    effect: '[1:SNIP] [K:LMB] on a stunned, pinned, thrown, or 2+ Bleed foe deals 24 damage, 12 poise, and drops a fresh Pin.',
-    spiel: '[1:SNIP] [K:LMB] on a stunned, pinned, thrown, or 2+ Bleed foe deals 24 damage, 12 poise, and drops a fresh Pin.',
+    effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
+    spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -210,11 +206,11 @@ export const COMBO_CODEX = {
     name: 'RICOCHET',
     tier: 'core',
     personas: ['snip', 'rig', 'von'],
-    formula: '[1:SNIP] [K:RMB] ▶ [2:RIG] [K:Q] ▶ [3:VON] [K:RMB] ▶ [3:VON] [K:Q]',
-    diagram: 'ricochet',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'A shot bounces between foes five times, 22 a hit.',
-    spiel: 'A shot bounces between foes five times, 22 a hit.',
+    formula: '[1:SNIP] [K:RMB] ▶ BOOST into the Pin',
+    diagram: 'bank',
+    how: 'Drop Pins, then punch a [2:RIG] bullet so the boosted shot hits one.',
+    effect: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
+    spiel: 'One boosted shot leaves the Pin as three, aimed at the nearest foes.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -223,11 +219,11 @@ export const COMBO_CODEX = {
     name: 'CONFETTI',
     tier: 'core',
     personas: ['snip', 'rig', 'von'],
-    formula: '[2:RIG] [K:Q] ▶ [3:VON] [K:Q] ▶ [1:SNIP] [K:RMB] ▶ [1:SNIP] [K:E]',
-    diagram: 'confetti',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'The foe at your cursor bursts into seeking, bleeding scraps.',
-    spiel: 'The foe at your cursor bursts into seeking, bleeding scraps.',
+    formula: 'BOOST ▶ [1:SNIP] [K:Space]',
+    diagram: 'slice',
+    how: 'A boosted shot sticks where it ends. Dash through it as [1:SNIP].',
+    effect: 'It bursts into eight seeking, bleeding pieces.',
+    spiel: 'It bursts into eight seeking, bleeding pieces.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -235,12 +231,12 @@ export const COMBO_CODEX = {
     id: 'shrapnel_bomb',
     name: 'SHRAPNEL BOMB',
     tier: 'core',
-    personas: ['snip', 'rig', 'von'],
-    formula: '[2:RIG] [K:RMB] ▶ [1:SNIP] [K:Q] ▶ [1:SNIP] [K:E] ▶ [3:VON] [K:RMB]',
-    diagram: 'shrapnel_bomb',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'Your mines are gathered into one huge blast.',
-    spiel: 'Your mines are gathered into one huge blast.',
+    personas: ['snip', 'rig'],
+    formula: '[2:RIG] [K:RMB] ▶ SLICE into the mine',
+    diagram: 'cut_fuse',
+    how: 'Drop a mine, then slash a [2:RIG] bullet so the pieces fly into it.',
+    effect: 'The blast throws ten more pieces in every direction.',
+    spiel: 'The blast throws ten more pieces in every direction.',
     accent: '#ff3d9a',
     relicIds: []
   },
@@ -248,12 +244,12 @@ export const COMBO_CODEX = {
     id: 'loaded_blast',
     name: 'LOADED BLAST',
     tier: 'core',
-    personas: ['snip', 'rig', 'von'],
-    formula: '[1:SNIP] [K:Q] ▶ [2:RIG] [K:Q] ▶ [2:RIG] [K:RMB] ▶ [3:VON] [K:Q] ▶ [3:VON] [K:E]',
-    diagram: 'loaded_blast',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'A double-size dice explosion at your cursor.',
-    spiel: 'A double-size dice explosion at your cursor.',
+    personas: ['rig', 'von'],
+    formula: '[2:RIG] [K:Q] ▶ BOOM beside the die',
+    diagram: 'jackpot',
+    how: 'Set off a mine next to a die. Then punch the loaded die.',
+    effect: 'The die is a sure jackpot, with a wider, harder blast.',
+    spiel: 'The die is a sure jackpot, with a wider, harder blast.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -261,12 +257,12 @@ export const COMBO_CODEX = {
     id: 'house_wins',
     name: 'HOUSE WINS',
     tier: 'core',
-    personas: ['snip', 'rig', 'von'],
-    formula: '[1:SNIP] [K:Q] ▶ [1:SNIP] [K:E] ▶ [2:RIG] [K:RMB] ▶ [2:RIG] [K:Q] ▶ [3:VON] [K:Q] ▶ [3:VON] [K:RMB]',
-    diagram: 'house_wins',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'The biggest hit in the game.',
-    spiel: 'The biggest hit in the game.',
+    personas: ['rig', 'von'],
+    formula: 'JACKPOT ▶ [3:VON] [K:RMB]',
+    diagram: 'boom',
+    how: 'A jackpot leaves a gold mine. Clap on it.',
+    effect: 'A huge blast that wipes the bullets around it.',
+    spiel: 'A huge blast that wipes the bullets around it.',
     accent: '#ffcb47',
     relicIds: []
   },
@@ -282,130 +278,7 @@ export const COMBO_CODEX = {
     spiel: 'Slides the armed mine forward trailing an enemy-snaring silk thread.',
     accent: '#ff3d9a',
     relicIds: ['long_fuse']
-  },
-  clothesline: {
-    id: 'clothesline',
-    name: 'CLOTHESLINE',
-    tier: 'core',
-    personas: ['snip', 'von'],
-    formula: '[1:SNIP] [K:Q] ▶ [3:VON] [K:Q]',
-    diagram: 'clothesline',
-    how: 'Leave a wire with [1:SNIP] [K:Q], then slam it with [3:VON] [K:Q].',
-    effect: 'The wire snaps and lashes everything along it.',
-    spiel: 'The wire snaps and lashes everything along it.',
-    accent: '#ff3d9a',
-    relicIds: []
-  },
-  snake_eyes: {
-    id: 'snake_eyes',
-    name: 'SNAKE EYES',
-    tier: 'core',
-    personas: ['rig', 'von'],
-    formula: '[2:RIG] [K:Q] ▶ [3:VON] [K:Q]',
-    diagram: 'snake_eyes',
-    how: 'Throw a die with [2:RIG] [K:Q], then slam it with [3:VON] [K:Q].',
-    effect: 'The die rolls a 6 and the blast runs down the crack.',
-    spiel: 'The die rolls a 6 and the blast runs down the crack.',
-    accent: '#5ee0a8',
-    relicIds: []
-  },
-  return_sender: {
-    id: 'return_sender',
-    name: 'RETURN TO SENDER',
-    tier: 'core',
-    personas: ['snip', 'von'],
-    formula: '[1:SNIP] [K:Q] ▶ [3:VON] [K:E]',
-    diagram: 'return_sender',
-    how: 'Yank a small foe with [1:SNIP] [K:Q], then throw it with [3:VON] [K:E].',
-    effect: 'It flies back through the group, hitting all in its way.',
-    spiel: 'It flies back through the group, hitting all in its way.',
-    accent: '#ffcb47',
-    relicIds: []
-  },
-  tumbler: {
-    id: 'tumbler',
-    name: 'TUMBLER',
-    tier: 'core',
-    personas: ['snip', 'rig'],
-    formula: '[2:RIG] [K:Q] ▶ [1:SNIP] [K:E]',
-    diagram: 'tumbler',
-    how: 'Throw a die with [2:RIG] [K:Q], then stitch through it with [1:SNIP] [K:E].',
-    effect: 'The die drags behind you and hits each foe it passes.',
-    spiel: 'The die drags behind you and hits each foe it passes.',
-    accent: '#5ee0a8',
-    relicIds: []
-  },
-  all_in: {
-    id: 'all_in',
-    name: 'ALL IN',
-    tier: 'core',
-    personas: ['rig', 'von'],
-    formula: '[2:RIG] [K:E] ▶ [3:VON] [K:E]',
-    diagram: 'all_in',
-    how: 'Bet with [2:RIG] [K:E], then throw the gauntlet through your bullets with [3:VON] [K:E].',
-    effect: 'The gauntlet scoops them up and bursts them where it lands.',
-    spiel: 'The gauntlet scoops them up and bursts them where it lands.',
-    accent: '#ffcb47',
-    relicIds: []
-  },
-  sewn_shut: {
-    id: 'sewn_shut',
-    name: 'SEWN SHUT',
-    tier: 'core',
-    personas: ['snip', 'von'],
-    formula: '[3:VON] [K:Q] ▶ [1:SNIP] [K:E]',
-    diagram: 'sewn_shut',
-    how: 'Slam foes with [3:VON] [K:Q], then stitch through two or more with [1:SNIP] [K:E].',
-    effect: 'They are sewn together: damage to one hits all.',
-    spiel: 'They are sewn together: damage to one hits all.',
-    accent: '#ff3d9a',
-    relicIds: []
-  },
-  hemline: {
-    id: 'hemline',
-    name: 'HEMLINE',
-    tier: 'core',
-    personas: ['snip', 'rig'],
-    formula: '[1:SNIP] [K:E] ▶ [2:RIG] [K:E]',
-    diagram: 'hemline',
-    how: 'Stitch with [1:SNIP] [K:E], then bet with [2:RIG] [K:E] before the snap-back.',
-    effect: 'Four chips along the stitch line join your bet.',
-    spiel: 'Four chips along the stitch line join your bet.',
-    accent: '#ffcb47',
-    relicIds: []
-  },
-  cats_cradle: {
-    id: 'cats_cradle',
-    name: "CAT'S CRADLE",
-    tier: 'core',
-    personas: ['snip', 'rig', 'von'],
-    formula: '[2:RIG] [K:Q] ▶ [1:SNIP] [K:Q] ▶ [1:SNIP] [K:E] ▶ [3:VON] [K:Q]',
-    diagram: 'cats_cradle',
-    how: 'Cast these in order, a foe nearby, within 2.5s of each other.',
-    effect: 'A huge blast at your cursor.',
-    spiel: 'A huge blast at your cursor.',
-    accent: '#ffffff',
-    relicIds: []
   }
-};
-
-// Everyone gets SLICE, IMPALE and BOOST (one per pair). These are learned from relic picks, each run.
-export const DRAFT_COMBOS = {
-  carve: {}, bank: {}, cash_out: {}, boom: {},
-  ricochet: { spells: ['snip.q', 'rig.w', 'von.q', 'von.w'] },
-  confetti: { spells: ['rig.w', 'von.w', 'snip.q', 'snip.e'] },
-  shrapnel_bomb: { spells: ['rig.q', 'snip.w', 'snip.e', 'von.q'] },
-  jackpot: { spells: ['rig.w'] },
-  loaded_blast: { spells: ['snip.w', 'rig.w', 'rig.q', 'von.w', 'von.e'] },
-  house_wins: { spells: ['snip.w', 'snip.e', 'rig.q', 'rig.w', 'von.w', 'von.q'] },
-  clothesline: { spells: ['snip.w', 'von.w'] },
-  snake_eyes: { spells: ['rig.w', 'von.w'] },
-  return_sender: { spells: ['snip.w', 'von.e'] },
-  tumbler: { spells: ['rig.w', 'snip.e'] },
-  all_in: { spells: ['rig.e', 'von.e'] },
-  sewn_shut: { spells: ['von.w', 'snip.e'] },
-  hemline: { spells: ['snip.e', 'rig.e'] },
-  cats_cradle: { spells: ['rig.w', 'snip.w', 'snip.e', 'von.w'] }
 };
 
 const PRG_STORE_KEY = 'paraphrenia_prog_v1';
@@ -633,21 +506,11 @@ export function makeOpeningIntroModal(prog = null) {
     title: 'PARAPHRENIA — OPENING NIGHT',
     sub: 'ACT I · THE UNDERSTUDY',
     cast: prog && prog.fullKit ? PRG_ALL_PERSONAS.slice() : startIds.slice(0, 2),
-    story: 'You are the Understudy, an empty actor. Tonight, they moved into your head.',
-    goal: locked ? `Beat the Critic to fill seat ${locked.num}.` : 'Beat the Critic.',
-    controls: [
-      ['[K:LMB]', 'attack'],
-      ['[K:RMB] [K:Q] [K:E] [K:R]', 'abilities'],
-      ['[K:Shift]', 'parry'],
-      ['[K:Space]', 'dash, wall-kick'],
-      ['[K:F]', 'swap'],
-      ['[K:Esc]', 'pause']
+    lines: [
+      'You are the Understudy, an empty actor onstage. Tonight these have moved into your head.',
+      locked ? `Seat ${locked.num} is still empty. Survive the Critic to fill it.` : 'All three seats are taken. Survive the Critic.'
     ],
-    unlocks: prog && prog.fullKit ? [] : [
-      ['[K:Shift] parry', 'after room 1'],
-      ['[K:Q] [K:E] and combos', 'from relics'],
-      ['[K:R]', 'after boss 1']
-    ],
+    tip: `Attack with [K:LMB], cast with [K:RMB]. Press [K:F] to shift, [K:Space] near walls to Wall-Kick, and [K:Esc] to pause.`,
     cta: '[Space / Enter] STEP ONTO STAGE'
   };
 }
@@ -660,14 +523,14 @@ export function unlockCounterMilestone(prog) {
   return {
     kind: 'unlock',
     compact: true,
-    title: 'NEW SKILL — PARRY',
-    sub: 'Parry right before impact to stun attackers and reflect violet shots.',
+    title: 'NEW SKILL — TIMING COUNTER',
+    sub: 'Deflect shots and stun attackers right before impact.',
     items: [
       {
-        name: 'Parry [K:Shift]',
+        name: 'Timing Counter [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: '360° parry on all personas! Stops melee & Soloist orbs, reflects violet shots, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
+        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
       }
     ],
     nextStep: 'scene_1_2'
@@ -713,7 +576,7 @@ export function makeBonusUnlockRibbon(prog, unlockType) {
     return {
       unlockType: 'counter',
       badge: 'BONUS UNLOCK',
-      name: 'Parry [K:Shift]',
+      name: 'Timing Counter [K:Shift]',
       desc: 'Tap just before a hit. Violet orbs work too, at a long cooldown.',
       diagram: 'counter',
       accent: '#5ee0a8'

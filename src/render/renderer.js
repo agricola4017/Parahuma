@@ -1,13 +1,8 @@
-import { cardHeadline } from '../game/relics.js';
 import { circleHitsArc, distBetween } from '../engine/math.js';
-import { BOSS_SCENE } from '../game/run.js';
-import { stringHint } from '../game/strings.js';
-import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, COUNTER_COOLDOWN, VIOLET_COUNTER_COOLDOWN, CURSE_WARN, DASH_COOLDOWN, DASH_REACH, REFLECT_CAP, REFLECT_FLOOR } from '../game/simulation.js';
-import { SETUP_RIPE_SECONDS } from '../game/entities.js';
+import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, CURSE_WARN } from '../game/simulation.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
-import { ARENA, HUD_BAND, WORLD_H, WORLD_W } from '../game/world.js';
+import { ARENA, WORLD_H, WORLD_W } from '../game/world.js';
 import { COMBO_CODEX, isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from '../game/progression.js';
 import { getRelicLevel } from '../game/relics.js';
 import { PERSONAS, PERSONA_ORDER } from '../game/personas.js';
@@ -34,7 +29,7 @@ const SLASH_PIVOT_X = {
 
 const RND_SCALE = 2;
 const RND_HUD_W = WORLD_W * RND_SCALE;
-const RND_HUD_H = (WORLD_H + HUD_BAND) * RND_SCALE;
+const RND_HUD_H = WORLD_H * RND_SCALE;
 const RND_HUD_FONT = 'ui-monospace, Consolas, "Courier New", monospace';
 
 function rndHudText(ctx, str, x, y, fill = '#f2e5c6', size = 10, align = 'left', outline = '#0b0710') {
@@ -63,7 +58,7 @@ function rndHudTextWidth(ctx, str, size = 10) {
 
 // The same "2Q" keycap as the menus, for the canvas HUD. Returns its width.
 function rndKeyCapWidth(ctx, num, key) {
-  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' || key === 'LMB' ? 11 + rndHudTextWidth(ctx, key[0], 11) : rndHudTextWidth(ctx, key, 11)) + 9;
+  return rndHudTextWidth(ctx, num, 11) + (key === 'RMB' || key === 'LMB' ? 9 : rndHudTextWidth(ctx, key, 11)) + 9;
 }
 
 function rndKeyCap(ctx, x, y, num, key, col) {
@@ -74,15 +69,14 @@ function rndKeyCap(ctx, x, y, num, key, col) {
   rndHudText(ctx, num, x + 4, y + 2, col, 11, 'left', null);
   const kx = x + 5 + rndHudTextWidth(ctx, num, 11);
   if (key === 'RMB' || key === 'LMB') {
-    // a mouse with the pressed button lit white, then L or R so the two never look alike
+    // a mouse with rounded shoulders and its right button filled
     pxRect(ctx, kx + 2, y + 2, 5, 1, col); pxRect(ctx, kx + 2, y + 13, 5, 1, col);
     pxRect(ctx, kx, y + 4, 1, 8, col); pxRect(ctx, kx + 8, y + 4, 1, 8, col);
     pxRect(ctx, kx + 1, y + 3, 1, 1, col); pxRect(ctx, kx + 7, y + 3, 1, 1, col);
     pxRect(ctx, kx + 1, y + 12, 1, 1, col); pxRect(ctx, kx + 7, y + 12, 1, 1, col);
-    if (key === 'RMB') { pxRect(ctx, kx + 4, y + 3, 3, 5, '#ffffff'); pxRect(ctx, kx + 7, y + 4, 1, 4, '#ffffff'); }
-    else { pxRect(ctx, kx + 2, y + 3, 3, 5, '#ffffff'); pxRect(ctx, kx + 1, y + 4, 1, 4, '#ffffff'); }
+    if (key === 'RMB') { pxRect(ctx, kx + 4, y + 3, 3, 5, col); pxRect(ctx, kx + 7, y + 4, 1, 4, col); }
+    else { pxRect(ctx, kx + 2, y + 3, 3, 5, col); pxRect(ctx, kx + 1, y + 4, 1, 4, col); }
     pxRect(ctx, kx + 1, y + 7, 7, 1, col);
-    rndHudText(ctx, key[0], kx + 11, y + 2, col, 11, 'left', null);
   } else {
     rndHudText(ctx, key, kx, y + 2, col, 11, 'left', null);
   }
@@ -164,7 +158,6 @@ export class GameRenderer {
 
     this._drawArena(ctx, sim.time);
     this._drawExits(ctx, sim);
-    this._drawDrop(ctx, sim);
     this._drawEffectsUnder(ctx, sim, juice);
     drawPlaywrightFloor(ctx, sim);
     this._drawToysUnder(ctx, sim);
@@ -196,8 +189,14 @@ export class GameRenderer {
       y: sim.player.y + 8,
       draw: () => {
         this._drawNeedles(ctx, sim, 'mantleBack');
+        const lunge = sim.player.lungeFx;
+        ctx.save();
+        if (lunge) { // glide from the start of a lunge instead of popping to the end
+          const k = lunge.t / lunge.max;
+          ctx.translate(Math.round(lunge.dx * k), Math.round(lunge.dy * k));
+        }
         this._drawPlayer(ctx, sim);
-        this._drawVonFlames(ctx, sim);
+        ctx.restore();
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
@@ -239,83 +238,16 @@ export class GameRenderer {
     // Unshaken native 640x384 floats & HUD drawn AFTER ctx.restore()!
     ctx.restore();
     ctx.imageSmoothingEnabled = false;
-    pxRect(ctx, 0, WORLD_H * RND_SCALE, RND_HUD_W, HUD_BAND * RND_SCALE, PAL.ink);
-    pxRect(ctx, 0, WORLD_H * RND_SCALE, RND_HUD_W, 2, '#3a2335');
     this._drawComboDamage(ctx, sim);
-    this._drawFloatsHiRes(ctx, juice, sim);
+    this._drawFloatsHiRes(ctx, juice);
     this._drawHitFlash(ctx, sim);
     if (!sim.dead && !(sim.run && sim.run.pendingModal)) this._drawPrompts(ctx, sim);
     this._drawHud(ctx, sim);
     this._drawStatus(ctx, sim);
-    this._drawCheer(ctx, sim);
-    this._drawShotsOnTop(ctx, sim);
-    if (sim.shotIntro && !paused) this._drawShotIntro(ctx, sim);
-  }
-
-  // Everything dims except you and the shot being explained, with its path drawn to where it is headed.
-  _drawShotIntro(ctx, sim) {
-    const { shot: s, accent, label } = sim.shotIntro;
-    const p = sim.player;
-    const pulse = Math.floor(performance.now() / 260) % 2;
-    ctx.save();
-    ctx.scale(RND_SCALE, RND_SCALE);
-    ctx.fillStyle = 'rgba(6, 3, 10, 0.68)';
-    ctx.beginPath();
-    ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.moveTo(s.x + 17, s.y);
-    ctx.arc(s.x, s.y, 17, 0, Math.PI * 2);
-    ctx.moveTo(p.x + 18, p.y - 4);
-    ctx.arc(p.x, p.y - 4, 18, 0, Math.PI * 2);
-    ctx.fill('evenodd');
-    const d = Math.hypot(s.vx, s.vy) || 1;
-    const reach = Math.hypot(p.x - s.x, p.y - s.y);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1;
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(s.x, s.y);
-    ctx.lineTo(s.x + (s.vx / d) * reach, s.y + (s.vy / d) * reach);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, pulse ? 13 : 10, 0, Math.PI * 2);
-    ctx.stroke();
-    this._drawEnemyShot(ctx, sim, s);
-    ctx.font = 'bold 9px monospace';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#0e0912';
-    const ly = s.y < 34 ? s.y + 27 : s.y - 19;
-    ctx.strokeText(label, s.x, ly);
-    ctx.fillStyle = accent;
-    ctx.fillText(label, s.x, ly);
-    ctx.restore();
   }
 
   // Frenzy and locked swaps change how you should play right now, so they get said loudly:
   // a banner with its clock, a tint on the screen edge, and a frame on the persona tabs.
-  _drawCheer(ctx, sim) {
-    const c = sim.cheer;
-    if (!c || c.t > 1.3 || sim.dead || (sim.run && sim.run.pendingModal)) return;
-    const cols = [c.col, '#ffcb47', '#ffffff', '#5ee0a8', '#ff3d9a'];
-    ctx.save();
-    // paper confetti out of the spot it happened
-    ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - c.t) * 2.5));
-    for (let i = 0; i < 46; i++) {
-      const a = i * 2.39996;
-      const v = 60 + ((i * 53) % 130);
-      const x = c.x * RND_SCALE + Math.cos(a) * v * c.t;
-      const y = c.y * RND_SCALE + Math.sin(a) * v * c.t - 90 * c.t + 170 * c.t * c.t;
-      const flip = Math.floor(c.t * 14 + i) % 2;
-      pxRect(ctx, x, y, flip ? 5 : 2, flip ? 2 : 5, cols[i % cols.length]);
-    }
-    // its name, small, by your character
-    const p = sim.player;
-    rndHudText(ctx, c.name, p.x * RND_SCALE, p.y * RND_SCALE - 66 - Math.min(8, c.t * 30), c.t < 0.2 ? '#ffffff' : c.col, 12, 'center', PAL.ink);
-    ctx.restore();
-  }
-
   _drawStatus(ctx, sim) {
     const p = sim.player;
     if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
@@ -342,21 +274,17 @@ export class GameRenderer {
       const c = sim.curse;
       const left = c?.on ? Math.max(0, 1 - (c.t - CURSE_WARN) / c.dur) : 1;
       rows.push({ label: c?.kind === 'typecast' ? 'TYPECAST: NO SWAP' : 'NO SWAP', col: '#ff6cb4', frac: left, lock: true });
-      pxStrokeRect(ctx, RND_HUD_W / 2 - 108, 4, 218, 48, pulse > 0.5 ? '#ff6cb4' : '#ffffff');
-      pxStrokeRect(ctx, RND_HUD_W / 2 - 107, 5, 216, 46, '#ff6cb4');
+      pxStrokeRect(ctx, 212, 4, 218, 48, pulse > 0.5 ? '#ff6cb4' : '#ffffff');
+      pxStrokeRect(ctx, 213, 5, 216, 46, '#ff6cb4');
     }
-    else if (sim.curse) { // the warning, in the same place as the lock it turns into
-      const c = sim.curse;
-      rows.push({ label: c.kind === 'typecast' ? `TYPECAST: ${PERSONAS[c.who].name} NEXT` : 'NO SWAP COMING', col: '#ff6cb4', frac: c.t / CURSE_WARN, lock: true });
-    }
-    let y = sim.stageBanner?.text ? 146 : 92; // never on top of a stage banner
+    let y = 100;
     for (const row of rows) {
       const tw = rndHudTextWidth(ctx, row.label, 16);
       const w = Math.max(120, tw + (row.lock ? 44 : 24));
-      const x = Math.round(RND_HUD_W / 2 - w / 2);
+      const x = Math.round(320 - w / 2);
       pxRect(ctx, x, y, w, 28, PAL.ink);
       pxStrokeRect(ctx, x, y, w, 28, row.col);
-      rndHudText(ctx, row.label, RND_HUD_W / 2 + (row.lock ? 8 : 0), y + 4, pulse > 0.75 ? '#ffffff' : row.col, 16, 'center', null);
+      rndHudText(ctx, row.label, row.lock ? 328 : 320, y + 4, pulse > 0.75 ? '#ffffff' : row.col, 16, 'center', null);
       if (row.lock) drawPadlock(ctx, x + 8, y + 5, row.col);
       pxRect(ctx, x + 4, y + 22, Math.round((w - 8) * Math.max(0, Math.min(1, row.frac))), 3, row.col);
       y += 32;
@@ -426,15 +354,6 @@ export class GameRenderer {
         if (isNext) {
           pxRect(ctx, mx - 1, my - 1, 3, 3, '#63d8f2');
           pxEllipseRing(ctx, mx, my, 9 + Math.round(Math.sin(sim.time * 10)), 7, PAL.brassLight, 2, Math.floor(sim.time * 12));
-          const armed = sim.traps.some((t) => Math.hypot(t.x - mx, t.y - my) < 16);
-          if (isPersonaUnlocked(sim.prog, 'rig') && !(bossUnder.offBookCd > 0) && !armed) {
-            ctx.save();
-            ctx.globalAlpha = 0.55;
-            pxEllipseRing(ctx, mx, my - 13, 5, 4, '#5ee0a8');
-            pxRect(ctx, mx - 1, my - 14, 3, 3, '#5ee0a8');
-            pxRect(ctx, mx, my - 20, 1, 3, '#5ee0a8');
-            ctx.restore();
-          }
         }
       }
     }
@@ -775,19 +694,6 @@ export class GameRenderer {
       ctx.fill();
       ctx.strokeStyle = tg.flash ? '#ffffff' : PAL.vermilion;
       ctx.stroke();
-      if (tg.first) {
-        ctx.setLineDash([3, 4]);
-        for (let k = -1.5; k <= 1.5; k++) {
-          const a = tg.angle + k * 0.22;
-          ctx.beginPath();
-          ctx.moveTo(tg.x, tg.y);
-          ctx.lineTo(tg.x + Math.cos(a) * 130, tg.y + Math.sin(a) * 130);
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
-        pxRect(ctx, tg.x - 2, tg.y - 27, 4, 9, '#ffcb47');
-        pxRect(ctx, tg.x - 2, tg.y - 16, 4, 3, '#ffcb47');
-      }
     } else if (tg.kind === 'ring') {
       pxEllipseRing(ctx, tg.x, tg.y, tg.r * (0.35 + tg.progress * 0.65), tg.r * (0.35 + tg.progress * 0.65), tg.flash ? '#ffffff' : PAL.vermilion);
     } else if (tg.kind === 'beam') {
@@ -866,21 +772,13 @@ export class GameRenderer {
       pxEllipseRing(ctx, tg.x2, tg.y2, 8, 6, tg.flash ? '#ffffff' : PAL.brassLight);
     } else if (tg.kind === 'strike') {
       const col = tg.flash ? '#ffffff' : '#ff3d9a';
-      const disc = (r, alpha) => {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(tg.x, tg.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      };
-      disc(tg.r, 0.22);
-      disc(Math.max(2, tg.r * tg.progress), tg.flash ? 0.75 : 0.5);
+      ctx.save();
+      ctx.globalAlpha = 0.18 + 0.2 * tg.progress;
+      pxEllipse(ctx, tg.x, tg.y, Math.round(tg.r * tg.progress), Math.round(tg.r * tg.progress), col);
+      ctx.restore();
       pxEllipseRing(ctx, tg.x, tg.y, tg.r, tg.r, col);
-      pxEllipseRing(ctx, tg.x, tg.y, tg.r - 1, tg.r - 1, col);
-      pxLine(ctx, tg.x - 6, tg.y - 5, tg.x + 6, tg.y + 5, '#ffffff', 2);
-      pxLine(ctx, tg.x + 6, tg.y - 5, tg.x - 6, tg.y + 5, '#ffffff', 2);
+      pxLine(ctx, tg.x - 6, tg.y - 5, tg.x + 6, tg.y + 5, col, 2);
+      pxLine(ctx, tg.x + 6, tg.y - 5, tg.x - 6, tg.y + 5, col, 2);
     } else if (tg.kind === 'cuelines') {
       const next = tg.lines.findIndex((l) => !l.done);
       tg.lines.forEach((l, i) => {
@@ -993,15 +891,8 @@ export class GameRenderer {
       pxRect(ctx, left0, Math.round(y) + 19, Math.max(1, Math.round(w * (left / full))), 2, col);
     };
     const snip = '#ff3d9a'; const rig = '#5ee0a8'; const von = '#dfa43a';
-    const can = (key) => sim.hasComboUnlocked(key);
-    // Q and E follow-ups, first so they win the spot
-    for (const e of sim.enemies) {
-      if (can('return_sender') && !e.isBoss && e.yankedUntil > sim.time) show(e, 'E', '3', von, e.yankedUntil - sim.time);
-    }
-    const loose = sim.enemies.filter((e) => e.launchedUntil > sim.time);
-    if (loose.length >= 2 && can('sewn_shut') && sim.player.cds.snip.e <= 1) show(loose[0], 'E', '1', snip, loose[0].launchedUntil - sim.time);
     for (const die of sim.dice) {
-      if (!die.parked || die.drag) continue;
+      if (!die.parked) continue;
       const [word, col] = die.face >= 5 ? ['JACKPOT', '#ffcb47'] : die.face >= 3 ? ['3 CHIPS', rig] : ['MINE', '#dfa43a'];
       if (die.set) pxEllipseRing(ctx, die.x * RND_SCALE, die.y * RND_SCALE, 17, 17, '#ffcb47');
       const x = die.x * RND_SCALE; const y = die.y * RND_SCALE + 24;
@@ -1039,18 +930,8 @@ export class GameRenderer {
       pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, low ? (Math.floor(sim.time * 10) % 2 ? '#ffffff' : '#e8432e') : '#5ee0a8');
     };
     for (const s of sim.slugs) if (s.team === 'p' && s.hanging && s.hangPhase === 'hover') bar(s, Math.min(s.hangTimer, s.life), 6);
-    // mines and dice grow: the bar fills, gold when full. A mine about to run out blinks red.
-    const charge = (obj, dy) => {
-      const k = Math.min(1, obj.age / SETUP_RIPE_SECONDS);
-      const x = Math.round(obj.x) - 5;
-      const y = Math.round(obj.y) + dy;
-      pxRect(ctx, x - 1, y - 1, 12, 4, PAL.ink);
-      const dying = obj.tag === 'TRAP' && obj.life < 4 && Math.floor(sim.time * 8) % 2;
-      pxRect(ctx, x, y, Math.max(1, Math.round(10 * k)), 2, dying ? '#e8432e' : k >= 1 ? '#ffcb47' : k >= 0.5 ? '#f2e5c6' : '#5ee0a8');
-      if (k >= 1 && Math.floor(sim.time * 4) % 2) pxEllipseRing(ctx, obj.x, obj.y, 9, 7, '#ffcb47');
-    };
-    for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) charge(tr, 9);
-    for (const die of sim.dice) if (die.parked) charge(die, 10);
+    for (const tr of sim.traps) if (tr.detonateTimer < 0 && !(tr.flight > 0)) bar(tr, tr.life, 9);
+    for (const die of sim.dice) if (die.parked) bar(die, die.life, 10);
     for (const n of sim.needles) if (n.mode === 'pin' || n.mode === 'prism') bar(n, n.life, 8);
   }
 
@@ -1077,11 +958,6 @@ export class GameRenderer {
     }
     if (e.isBoss) {
       this._drawBoss(ctx, sim, e);
-      return;
-    }
-
-    if (e.isEpic) {
-      drawEpic(ctx, sim, e);
       return;
     }
 
@@ -1259,6 +1135,21 @@ export class GameRenderer {
       const broken = boss.stunTimer > 0 || boss.exposedTimer > 0;
       const flash = boss.flash > 0;
       if (!boss.isDouble) {
+        if (boss.state === 'monte' && (boss.phase === 1 || boss.stateTimer > 0.55)) { // later she lets the light die: remember who had it
+          // Dramatic overhead golden spotlight cone distinguishing the real Miss Cue
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,224,150,0.16)';
+          ctx.beginPath();
+          ctx.moveTo(bx - 7, ARENA.bounds.y);
+          ctx.lineTo(bx + 7, ARENA.bounds.y);
+          ctx.lineTo(bx + 20, boss.y + 11);
+          ctx.lineTo(bx - 20, boss.y + 11);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+          pxEllipse(ctx, boss.x, boss.y + 11, 19, 8, 'rgba(255,224,150,0.34)');
+          pxEllipseRing(ctx, boss.x, boss.y + 11, 19, 8, '#ffe08a');
+        }
         pxEllipse(ctx, boss.x, boss.y + 12, 12, 4, 'rgba(6,3,12,0.58)');
         pxEllipseRing(ctx, boss.x, boss.y + 12, 10 + (Math.floor(sim.time * 6) % 2), 3, '#5fd6f2', 2, Math.floor(sim.time * 10));
       }
@@ -1561,18 +1452,12 @@ export class GameRenderer {
         ctx.rotate(n.orbitAngle + Math.PI / 2);
         ctx.drawImage(f, -Math.round(f.width / 2), -Math.round(f.height / 2));
         ctx.restore();
-      } else if (n.shears) {
-        if (n.mode === 'prism') pxEllipseRing(ctx, n.x, n.y, 11, 9, PAL.mint, 2, Math.floor(sim.time * 10));
-        this._drawShears(ctx, n);
-        if (n.fed) { // time left, once RIG has wound them up
-          const left = Math.max(0, Math.min(1, n.hang / 4.5));
-          pxRect(ctx, Math.round(n.x) - 9, Math.round(n.y) + 12, 18, 4, PAL.ink);
-          pxRect(ctx, Math.round(n.x) - 8, Math.round(n.y) + 13, Math.round(16 * left), 2, PAL.mint);
-        }
       } else if (n.mode === 'prism') {
         const f = sets.pin[Math.floor(sim.time * 8 + n.id) % sets.pin.length];
         pxEllipseRing(ctx, n.x, n.y, 10 + Math.round(Math.sin(sim.time * 7)), 8, PAL.mint, 2, Math.floor(sim.time * 10));
         ctx.drawImage(f, Math.round(n.x - f.width / 2), Math.round(n.y - f.height / 2));
+        const ch = n.ricochetCharges ?? 2;
+        for (let k = 0; k < ch; k++) pxRect(ctx, n.x - 3 + k * 4, n.y + 9, 2, 2, PAL.mintHi);
       } else {
         const f = sets.pin[Math.floor(sim.time * 10 + n.id) % sets.pin.length];
         if (!n.zipUsed) {
@@ -1583,76 +1468,12 @@ export class GameRenderer {
     }
   }
 
-  // An open pair of tailor's shears, turning
-  _drawShears(ctx, n) {
-    ctx.save();
-    ctx.translate(Math.round(n.x), Math.round(n.y));
-    ctx.rotate(n.angle);
-    for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.rotate(side * 0.42);
-      pxRect(ctx, -1, -2, 12, 4, PAL.ink);
-      pxRect(ctx, 0, -1, 10, 2, PAL.parchmentHi);
-      pxRect(ctx, -6, -1, 6, 2, '#ff3d9a');
-      const hy = side * 1;
-      pxRect(ctx, -11, hy - 4, 7, 7, PAL.ink);
-      pxRect(ctx, -10, hy - 3, 5, 5, '#ff3d9a');
-      pxRect(ctx, -9, hy - 2, 3, 3, PAL.ink);
-      ctx.restore();
-    }
-    pxRect(ctx, -1, -1, 2, 2, '#ffcb47');
-    ctx.restore();
-  }
-
-  // A small pill over the spell strip: which combo, how far in, what to press and how long you have
-  _drawStringHint(ctx, sim, h, on) {
-    const who = PERSONA_ORDER.indexOf(h.persona);
-    const slot = ['q', 'w', 'e'].indexOf(h.slot);
-    const label = ['RMB', 'Q', 'E'][slot];
-    const num = String(who + 1);
-    const wait = sim.player.cds[h.persona][h.slot];
-    if (who === sim.player.personaIndex) pxStrokeRect(ctx, RND_HUD_W / 2 - 236 + slot * 118, RND_HUD_H - 33, 118, 29, on);
-    const pips = h.len * 7;
-    const nameW = rndHudTextWidth(ctx, h.name, 9);
-    const keyW = rndKeyCapWidth(ctx, num, label);
-    const w = nameW + pips + keyW + 28 + (wait > 0 ? 30 : 0);
-    const x = Math.round(RND_HUD_W / 2 - w / 2);
-    const y = RND_HUD_H - 56;
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    pxRect(ctx, x, y, w, 21, PAL.ink);
-    rndHudText(ctx, h.name, x + 6, y + 5, '#c9b6c6', 9, 'left', null);
-    for (let i = 0; i < h.len; i++) pxRect(ctx, x + nameW + 12 + i * 7, y + 8, 5, 5, i < h.i ? '#ffcb47' : '#4a3548');
-    const kx = x + nameW + pips + 18;
-    rndKeyCap(ctx, kx, y + 2, num, label, wait > 0 ? '#6b576d' : ['#ff3d9a', '#5ee0a8', '#dfa43a'][who]);
-    if (wait > 0) rndHudText(ctx, `${wait.toFixed(1)}s`, kx + keyW + 5, y + 5, '#9c8899', 9, 'left', null);
-    pxRect(ctx, x, y + 19, Math.round(w * Math.max(0, h.frac)), 2, h.frac < 0.35 ? '#e8432e' : '#ffcb47');
-    ctx.restore();
-  }
-
   _drawGauntlet(ctx, frame, x, y, aimAngle) {
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.rotate(aimAngle);
     if (Math.cos(aimAngle) < 0) ctx.scale(1, -1);
     ctx.drawImage(frame, -Math.round(frame.width / 2), -Math.round(frame.height / 2));
-    ctx.restore();
-  }
-
-  // The cleared room's reward, waiting to be walked over
-  _drawDrop(ctx, sim) {
-    const d = sim.drop;
-    if (!d) return;
-    const x = Math.round(d.x);
-    const y = Math.round(d.y + Math.sin(sim.time * 4) * 2);
-    pxEllipse(ctx, x, d.y + 9, 9, 3, 'rgba(6,3,12,0.55)');
-    pxEllipseRing(ctx, x, y, 13 + (Math.floor(sim.time * 6) % 2), 13, '#ffcb47', 3, Math.floor(sim.time * 10));
-    pxRect(ctx, x - 7, y - 8, 14, 16, PAL.ink);
-    pxRect(ctx, x - 5, y - 6, 10, 12, '#ffcb47');
-    for (let i = 0; i < 3; i++) pxRect(ctx, x - 3, y - 3 + i * 3, 6, 1, PAL.ink);
-    ctx.save();
-    ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
-    rndHudText(ctx, 'REWARD', x * RND_SCALE, (y - 22) * RND_SCALE, '#ffcb47', 11, 'center', PAL.ink);
     ctx.restore();
   }
 
@@ -1679,30 +1500,25 @@ export class GameRenderer {
       ctx.save();
       ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
       const w = 262;
-      const h = 88;
+      const h = 72;
       const sx = Math.round(x0 * RND_SCALE - w - 8);
       const sy = Math.round(d.y * RND_SCALE - h / 2);
       pxRect(ctx, sx, sy, w, h, 'rgba(14,9,18,0.94)');
       pxStrokeRect(ctx, sx, sy, w, h, d.accent);
-      // reward first (yours on entering), then the room you have to fight
       if (def) {
-        const [verb, what] = cardHeadline(relic);
-        const plain = what.replace(/\[\d:(\w+)\]/g, '$1').replace(/\[K:(\w+)\]/g, '$1');
-        rndHudText(ctx, `GET NOW · ${verb} ${plain}`, sx + 7, sy + 5, '#ffffff', 10);
         const key = def.diagram || relic.id;
         if (!icons.has(key)) icons.set(key, drawDiagramCanvas(key, def.accent || d.accent));
-        ctx.drawImage(icons.get(key), sx + 6, sy + 36);
-        rndHudText(ctx, def.name, sx + 7, sy + 18, def.accent || '#ffcb47', 13);
+        ctx.drawImage(icons.get(key), sx + 6, sy + 22);
+        rndHudText(ctx, def.name, sx + 7, sy + 5, def.accent || '#ffcb47', 13);
         const lines = [''];
         for (const word of String(def.sign || '').split(' ')) {
           const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
           if (lines[lines.length - 1] && rndHudTextWidth(ctx, next, 11) > w - 82) lines.push(word);
           else lines[lines.length - 1] = next;
         }
-        lines.slice(0, 2).forEach((line, i) => rndHudText(ctx, line, sx + 76, sy + 37 + i * 14, '#fff6e5', 11));
+        lines.slice(0, 2).forEach((line, i) => rndHudText(ctx, line, sx + 76, sy + 23 + i * 14, '#fff6e5', 11));
       }
-      pxRect(ctx, sx + 6, sy + h - 20, w - 12, 1, '#6b4c24');
-      rndHudText(ctx, `THEN FIGHT: ${d.title} · ${d.tag}`, sx + 7, sy + h - 15, d.accent, 9);
+      rndHudText(ctx, `${d.title} · ${d.tag}`, sx + 7, sy + h - 15, d.accent, 9);
       ctx.restore();
     }
   }
@@ -1722,6 +1538,7 @@ export class GameRenderer {
     if (p.secondWindReady) buffs.push(['SECOND WIND', 1, '#7df9ff']);
     if (sim.getActivePersona().id === 'rig' && p.hotRounds > 0) buffs.push([`HOT x${p.hotRounds}`, Math.min(1, p.hotRounds / 3), '#ffcb47']);
     if (sim.inFrenzy()) buffs.push(['FRENZY', p.frenzyTimer / FRENZY_SECONDS, '#f0b64a']);
+    if (sim.curse?.on) buffs.push([sim.curse.kind === 'typecast' ? 'TYPECAST' : 'NO SWAP', 1 - (sim.curse.t - 1) / sim.curse.dur, '#ff6cb4']);
     if (sim.disarm && p.disarmed) buffs.push(['DISARMED', 1 - (sim.disarm.t - 1.1) / sim.disarm.dur, '#c77dff']);
     if (p.stakeState) buffs.push(['STAKE', p.stakeState.timer / p.stakeState.maxTimer, '#ffcb47']);
     if (p.stitchAnchor && p.stitchAnchor.timer > 0) buffs.push(['SNAP BACK', p.stitchAnchor.timer / p.stitchAnchor.maxTimer, '#ff6cb4']);
@@ -1744,34 +1561,15 @@ export class GameRenderer {
     const p = sim.player;
     if (sim.dead || sim.dyingTimer > 0 || (sim.run && sim.run.pendingModal)) return;
     const per = sim.getActivePersona();
-    // where a held dash would land, while you are steering
-    const mv = sim.input.getMoveVector();
-    if (mv.len > 0.1 && p.dashCharges > 0 && !(p.dashTimer > 0)) {
-      const far = per.dash.speed * per.dash.duration * DASH_REACH;
-      const b = ARENA.bounds;
-      const x = Math.max(b.x + p.r, Math.min(b.x + b.w - p.r, p.x + (mv.x / mv.len) * far));
-      const y = Math.max(b.y + p.r, Math.min(b.y + b.h - p.r, p.y + (mv.y / mv.len) * far));
-      ctx.globalAlpha = 0.35;
-      pxEllipseRing(ctx, x, y + 3, 6, 3, per.accent);
-      ctx.globalAlpha = 1;
-    }
     if (per.id === 'rig') {
       ctx.globalAlpha = 0.5;
       for (let i = 0; i < 90; i++) {
         const a = (i / 90) * Math.PI * 2 + sim.time * 0.15;
         pxRect(ctx, p.x + Math.cos(a) * RIG_RANGE, p.y + Math.sin(a) * RIG_RANGE, 2, 1, per.accent);
       }
-      // the crit band around the rim
-      ctx.globalAlpha = 0.18;
-      for (const off of [-RIG_EDGE_BAND - 6, RIG_EDGE_BAND + 6]) {
-        for (let i = 0; i < 60; i++) {
-          const a = (i / 60) * Math.PI * 2 + sim.time * 0.15;
-          pxRect(ctx, p.x + Math.cos(a) * (RIG_RANGE + off), p.y + Math.sin(a) * (RIG_RANGE + off), 1, 1, per.accent);
-        }
-      }
       // a foe sitting on the rim takes a crit: bracket it
       for (const e of sim.enemies) {
-        if (e.hidden || Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - RIG_RANGE) > RIG_EDGE_BAND + e.r) continue;
+        if (e.hidden || Math.abs(Math.hypot(e.x - p.x, e.y - p.y) - RIG_RANGE) > RIG_EDGE_BAND) continue;
         ctx.globalAlpha = 1;
         const r = Math.round(e.r) + 4;
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -1802,11 +1600,11 @@ export class GameRenderer {
       const prog = p.reload > 0 ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 1;
       const hot = p.hotRounds || 0;
       const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
-      const sixthReady = p.ammo <= 3 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
-      for (let i = 0; i < sim.rigClip(); i++) {
-        const a = -Math.PI / 2 + (i / sim.rigClip()) * Math.PI * 2;
-        const loaded = p.reload > 0 ? i < Math.floor(prog * sim.rigClip()) : sim.inFrenzy() || i < p.ammo;
-        const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i < p.ammo) || (i < p.ammo && i >= p.ammo - hot));
+      const sixthReady = p.ammo === 1 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
+      for (let i = 0; i < RIG_CLIP; i++) {
+        const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
+        const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;
+        const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i === 0) || (i < p.ammo && i >= p.ammo - hot));
         const col = !loaded ? '#3a2b38' : (gold ? '#ffcb47' : (low ? '#ffffff' : per.accent));
         pxRect(ctx, cx + Math.cos(a) * 5.5 - 1, cy + Math.sin(a) * 5.5 - 1, 3, 3, col);
       }
@@ -1856,41 +1654,45 @@ export class GameRenderer {
         const hx = Math.round(p.x - 12);
         const hy = Math.round(p.y - 34);
         const blink = Math.floor(sim.time * 8) % 2;
-        const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.5 && !p.overheated;
+        const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.7 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
           ? '#fff0d2'
-          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > sim.heatMax() - 0.15 && blink ? '#ffffff' : sim.vonFlame()[0])));
+          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47')));
         pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
-        pxRect(ctx, hx, hy, Math.round(24 * Math.min(1, p.heat / sim.heatMax())), 4, col);
-        if (p.overheated) pxRect(ctx, hx + Math.round(24 * sim.heatReady() / sim.heatMax()), hy - 1, 1, 6, '#f2e5c6');
-        else pxText(ctx, `X${sim.vonRamp().toFixed(1)}`, hx + 27, hy - 1, col);
+        pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
+        if (p.overheated) pxRect(ctx, hx + Math.round(24 * HEAT_READY), hy - 1, 1, 6, '#f2e5c6');
       }
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const hay = step === 2;
       arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);
     }
-  }
-
-  _drawVonFlames(ctx, sim) {
-    const p = sim.player;
-    if (sim.dead || sim.getActivePersona().id !== 'von') return;
-    // his fists catch fire as the ramp climbs: amber, then orange, then blue
-    const heat = sim.inFrenzy('von') ? 1 : Math.min(1, p.heat);
-    if (heat >= 0.15 && !p.overheated && !(sim.dyingTimer > 0)) {
-      const [outer, core] = sim.vonFlame();
-      const tall = 6 + Math.round(heat * 13);
-      for (const side of [-1, 1]) {
-        const fx = p.x + side * 11; // his two fists sit either side of him
-        const fy = p.y + 3;
-        for (let i = 0; i < tall; i++) {
-          const u = i / tall;
-          const w = Math.max(1, Math.round((1 - u) * (3 + heat * 6)));
-          const sway = Math.round(Math.sin(sim.time * 22 + i * 0.9 + side) * u * 2);
-          pxRect(ctx, fx - Math.floor(w / 2) + sway, fy - i, w, 1, u < 0.45 && w > 2 ? core : outer);
-          if (w > 3 && u < 0.3) pxRect(ctx, fx + sway, fy - i, 1, 1, '#ffffff');
+    // SNIP: whenever something is primed for CARVE, show the lunge reach and who is just outside it.
+    if (per.id === 'snip' && sim.hasComboUnlocked('carve')) {
+      const primed = sim.enemies.filter((e) => e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2);
+      if (primed.length) {
+        arc(64, 1.25, '#ff6cb4', 0.6);
+        for (const e of primed) {
+          if (sim.carvePreview && sim.carvePreview.e === e) continue;
+          ctx.globalAlpha = 0.45;
+          rndCornerBrackets(ctx, e.x, e.y, e.r + 5, '#ff6cb4', false);
+          ctx.globalAlpha = 1;
         }
       }
+    }
+    const c = sim.carvePreview;
+    if (c && sim.enemies.includes(c.e)) {
+      const e = c.e;
+      const r = e.r + 5 + (Math.floor(sim.time * 8) % 2);
+      rndCornerBrackets(ctx, e.x, e.y, r, '#ff3d9a', true);
+      if (c.d > 30) {
+        pxLine(ctx, p.x, p.y, c.x, c.y, '#ff3d9a', 1);
+        pxEllipseRing(ctx, c.x, c.y + 6, 7, 3, '#ff3d9a');
+      }
+      ctx.save();
+      ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
+      rndKeyCap(ctx, Math.round(e.x * RND_SCALE - 11), Math.round((e.y - r - 11) * RND_SCALE), '1', 'LMB', '#ff6cb4');
+      ctx.restore();
     }
   }
 
@@ -2232,24 +2034,6 @@ export class GameRenderer {
     for (const s of sim.slugs) {
       if (s.team === 'e') continue; // Drawn LAST in _drawEnemyBullets!
 
-      if (s.born === 'e' && !s.card && !s.isShrapnel) {
-        const x = Math.round(s.x);
-        const y = Math.round(s.y);
-        const r = s.boosted ? 6 : 5;
-        const v = Math.hypot(s.vx, s.vy);
-        if (v > 20) {
-          for (let t = 3; t >= 1; t--) {
-            ctx.globalAlpha = 0.6 * (1 - t / 4);
-            pxRect(ctx, x - (s.vx / v) * t * 5 - 2, y - (s.vy / v) * t * 5 - 2, 4, 4, '#4db8ff');
-          }
-          ctx.globalAlpha = 1;
-        }
-        pxEllipse(ctx, x, y, r, r, PAL.ink);
-        pxEllipse(ctx, x, y, r - 1, r - 1, '#4db8ff');
-        pxEllipse(ctx, x, y, r - 3, r - 3, '#ffffff');
-        continue;
-      }
-
       if (s.hanging && s.hangPhase === 'hover') {
         if (s.staked) {
           pxEllipseRing(ctx, s.x, s.y, 7, 7, Math.floor(sim.time * 14) % 2 === 0 ? (PAL.payoffGold || PAL.brassLight) : PAL.mintHi);
@@ -2278,120 +2062,94 @@ export class GameRenderer {
     }
   }
 
-  // Enemy shots once more, over damage numbers, banners and HUD, so text never hides one
-  _drawShotsOnTop(ctx, sim) {
-    if (sim.dead || sim.dyingTimer > 0 || sim.bossVictory || (sim.run && sim.run.pendingModal) || sim.stageTransition?.timer > 0) return;
-    ctx.save();
-    ctx.scale(RND_SCALE, RND_SCALE);
-    this._drawEnemyBullets(ctx, sim);
-    ctx.restore();
-  }
-
   // Exclusive high-contrast enemy bullet look drawn LAST!
   _drawEnemyBullets(ctx, sim) {
-    for (const s of sim.slugs) if (s.team === 'e') this._drawEnemyShot(ctx, sim, s);
-  }
-
-  // A small picture of what hit you, for the run stats
-  portrait(sim, icon) {
-    const canvas = document.createElement('canvas');
-    const big = icon.foe && (icon.foe.isBoss || icon.foe.isEpic);
-    canvas.width = canvas.height = icon.shot ? 24 : (big ? 48 : 32);
-    canvas.className = 'hit-icon';
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    // drawn at the origin, standing still, at full health
-    if (icon.shot) this._drawEnemyShot(ctx, { time: 0, player: { x: 0, y: 0 } }, { ...icon.shot, x: 0, y: 0, vx: 60, vy: 0, dir: 0, turn: 0, age: 0, back: 1, warp: 0, id: 0 });
-    else this._drawSingleEnemy(ctx, sim, { ...icon.foe, x: 0, y: 0, flash: 0, hp: icon.foe.maxHp, ghostHp: 0, height: 0, state: 'idle', stunTimer: 0, exposedTimer: 0, invulnTimer: 0, hidden: false });
-    return canvas;
-  }
-
-  _drawEnemyShot(ctx, sim, s) {
+    for (let i = 0; i < sim.slugs.length; i++) {
+      const s = sim.slugs[i];
+      if (s.team !== 'e') continue;
       const sx = Math.round(s.x);
       const sy = Math.round(s.y);
-      // COLOUR says what you can do, everywhere in the game: violet parry, white break,
-      // orange never hit (it blows up), red is an ordinary shot.
-      // SHAPE says how it moves: square straight, dot bends, hollow box rides the edge, bar comes back.
-      const violet = s.heavy || s.isSoloist;
-      const col = violet ? '#a855f7' : s.bomb ? '#ff9d2e' : s.soft ? '#fff6e5' : PAL.vermilion;
-      const v = Math.hypot(s.vx, s.vy);
-      if (s.motion === 'portal' && s.warp > 0) {
-        const k = s.warp / 0.8;
-        pxEllipseRing(ctx, sx, sy, 11, 13, col, 3, Math.floor(sim.time * 30));
-        pxEllipseRing(ctx, sx, sy, Math.round(3 + 14 * k), Math.round(3 + 16 * k), '#ffffff', 2, -Math.floor(sim.time * 24));
-        ctx.globalAlpha = 0.45;
-        pxLine(ctx, sx, sy, sim.player.x, sim.player.y, col, 1);
-        ctx.globalAlpha = 1;
-      } else if (s.motion === 'portal') {
-        pxEllipseRing(ctx, sx, sy, 8, 8, col, 2, Math.floor(sim.time * 24));
-      } else if (s.motion && v > 1) {
-        // a trail: longer the faster it goes; bent for curves
-        const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
-        for (let t = 1; t <= n; t++) {
-          const back = s.dir - (s.motion === 'curve' ? s.turn * t * 0.06 : 0);
-          const sign = s.motion === 'boomerang' && s.age > s.back ? -1 : 1;
-          ctx.globalAlpha = 0.6 * (1 - t / (n + 1));
-          pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, col);
+      // Trick shots carry a tell for how they will move.
+      if (s.motion) {
+        const tint = s.heavy ? '#c77dff' : '#ff8a5c';
+        const v = Math.hypot(s.vx, s.vy);
+        if (s.motion === 'portal' && s.warp > 0) {
+          const k = s.warp / 0.8;
+          pxEllipseRing(ctx, sx, sy, 11, 13, '#ff8a5c', 3, Math.floor(sim.time * 30));
+          pxEllipseRing(ctx, sx, sy, Math.round(3 + 14 * k), Math.round(3 + 16 * k), '#ffffff', 2, -Math.floor(sim.time * 24));
+          ctx.globalAlpha = 0.45;
+          pxLine(ctx, sx, sy, sim.player.x, sim.player.y, '#ff8a5c', 1);
+          ctx.globalAlpha = 1;
+        } else if (s.motion === 'portal') {
+          pxEllipseRing(ctx, sx, sy, 8, 8, tint, 2, Math.floor(sim.time * 24));
+        } else if (v > 1) {
+          // a trail: longer the faster it goes; bent for curves
+          const n = s.motion === 'accel' ? Math.round(2 + v / 28) : 4;
+          for (let t = 1; t <= n; t++) {
+            const back = s.dir - (s.motion === 'curve' ? s.turn * t * 0.06 : 0);
+            const sign = s.motion === 'boomerang' && s.age > s.back ? -1 : 1;
+            ctx.globalAlpha = 0.75 * (1 - t / (n + 1));
+            pxRect(ctx, sx - Math.cos(back) * t * 4 * sign - 1, sy - Math.sin(back) * t * 4 * sign - 1, 3, 3, tint);
+          }
+          ctx.globalAlpha = 1;
         }
-        ctx.globalAlpha = 1;
-      }
-      if (s.motion === 'homing' && s.age < 2.6) {
-        // a lock-on reticle while it is still steering
-        rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), col, false);
-        // second pass: an outer flashing lock, this one can be killed
-        if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
+        if (s.motion === 'homing' && s.age < 2.6) {
+          // a lock-on reticle while it is still steering
+          rndCornerBrackets(ctx, sx, sy, 7 + (Math.floor(sim.time * 8) % 2), tint, false);
+          // second pass: an outer flashing lock, this one can be killed
+          if (s.bounced && Math.floor(sim.time * 10) % 2) rndCornerBrackets(ctx, sx, sy, 11, '#f2e5c6', false);
+        }
+        if (s.motion === 'boomerang') {
+          const a = sim.time * 16;
+          pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, tint, 2);
+        }
       }
       if (s.ghost) {
-        // comet: goes through pillars
+        // pale comet: goes through pillars
         const a = Math.atan2(s.vy, s.vx);
         for (let t = 5; t >= 1; t--) {
           ctx.globalAlpha = 0.7 * (1 - t / 6);
-          pxRect(ctx, sx - Math.cos(a) * t * 3 - 2, sy - Math.sin(a) * t * 3 - 2, 4, 4, col);
+          pxRect(ctx, sx - Math.cos(a) * t * 3 - 2, sy - Math.sin(a) * t * 3 - 2, 4, 4, '#bdf4ff');
         }
         ctx.globalAlpha = 1;
-        pxEllipseRing(ctx, sx, sy, 5, 5, col, 1, 0);
+        pxEllipseRing(ctx, sx, sy, 5, 5, '#bdf4ff', 1, 0);
+        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#ffffff');
+        continue;
       }
-      const round = (rad, c) => {
-        for (let row = -rad; row <= rad; row++) { const w = Math.round(Math.sqrt(rad * rad + rad - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, c); }
-      };
-      if (s.bomb && !s.fromPattern) {
-        // big round bomb with a sparking fuse and a warning ring
+      if (s.bomb) {
+        // round orange bomb with a sparking fuse and a warning ring
         const blink = Math.floor(sim.time * 8) % 2;
-        round(5, PAL.ink); round(4, col);
+        for (let row = -5; row <= 5; row++) { const w = Math.round(Math.sqrt(30 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, PAL.ink); }
+        for (let row = -4; row <= 4; row++) { const w = Math.round(Math.sqrt(18 - row * row)); pxRect(ctx, sx - w, sy + row, w * 2 + 1, 1, '#ff9d2e'); }
         pxRect(ctx, sx - 1, sy - 1, 3, 3, blink ? '#ffffff' : '#7a2a0a');
         pxLine(ctx, sx + 3, sy - 4, sx + 6, sy - 8, '#f2e5c6', 1);
         pxRect(ctx, sx + 5, sy - 10, 3, 3, blink ? '#ffcb47' : '#ffffff');
-        pxEllipseRing(ctx, sx, sy, 8, 8, col, 3, Math.floor(sim.time * 16));
-        return;
+        pxEllipseRing(ctx, sx, sy, 8, 8, '#ff9d2e', 3, Math.floor(sim.time * 16));
+        continue;
       }
-      if (s.bomb) {
-        round(5, PAL.ink); round(4, col);
-      } else if (s.motion === 'curve' || s.motion === 'wave' || s.motion === 'comma') {
-        round(4, PAL.ink); round(3, col);
-      } else if (s.motion === 'split') {
-        // fat, with the three it will become showing on it
-        round(5, PAL.ink); round(4, col);
-        for (const [dx, dy] of [[0, -3], [-3, 2], [3, 2]]) pxRect(ctx, sx + dx - 1, sy + dy - 1, 2, 2, PAL.ink);
-      } else if (s.motion === 'boomerang') {
-        const a = sim.time * 16;
-        pxLine(ctx, sx - Math.cos(a) * 8, sy - Math.sin(a) * 8, sx + Math.cos(a) * 8, sy + Math.sin(a) * 8, col, 2);
-        round(2, col);
+      if (s.heavy) {
+        // Violet spiked diamond: no slash or punch. Different shape as well as colour.
+        const spin = Math.floor(sim.time * 10 + s.id) % 2;
+        for (let row = -5; row <= 5; row++) pxRect(ctx, sx - (5 - Math.abs(row)) - 1, sy + row, (5 - Math.abs(row)) * 2 + 3, 1, PAL.ink);
+        for (let row = -4; row <= 4; row++) pxRect(ctx, sx - (4 - Math.abs(row)), sy + row, (4 - Math.abs(row)) * 2 + 1, 1, '#a855f7');
+        pxRect(ctx, sx - 1, sy - 1, 3, 3, '#1a0726');
+        const spikes = spin ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-4, -4], [4, -4], [-4, 4], [4, 4]];
+        for (const [dx, dy] of spikes) pxRect(ctx, sx + dx, sy + dy, 1, 1, '#e9b8ff');
+      } else if (s.isSoloist) {
+        // Gleaming parry orb — counter to shatter Curtain Call!
+        pxRect(ctx, sx - 5, sy - 5, 10, 10, PAL.ink);
+        pxRect(ctx, sx - 3, sy - 3, 6, 6, Math.floor(sim.time * 18) % 2 === 0 ? PAL.brassLight : PAL.mintHi);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
+      } else if (s.isCurtain) {
+        pxRect(ctx, sx - 3, sy - 3, 6, 6, PAL.ink);
+        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
       } else {
         pxRect(ctx, sx - 4, sy - 4, 8, 8, PAL.ink);
-        pxRect(ctx, sx - 3, sy - 3, 6, 6, col);
+        pxRect(ctx, sx - 2, sy - 2, 4, 4, PAL.vermilion);
+        pxRect(ctx, sx - 1, sy - 1, 2, 2, '#ffffff');
       }
-      pxRect(ctx, sx - 1, sy - 1, 2, 2, s.soft ? '#9c93b4' : '#ffffff');
-      if (s.bomb && s.fromPattern) {
-        // a lit fuse, so orange reads without the colour
-        pxLine(ctx, sx + 2, sy - 3, sx + 4, sy - 6, '#f2e5c6', 1);
-        pxRect(ctx, sx + 3, sy - 8, 3, 3, Math.floor(sim.time * 10 + s.id) % 2 ? '#ffffff' : '#ffcb47');
-      }
-      if (violet) {
-        // violet also sparks, so it reads without the colour
-        const spikes = Math.floor(sim.time * 10 + s.id) % 2 ? [[0, -7], [0, 7], [-7, 0], [7, 0]] : [[-5, -5], [5, -5], [-5, 5], [5, 5]];
-        for (const [dx, dy] of spikes) pxRect(ctx, sx + dx, sy + dy, 2, 2, '#e9b8ff');
-      }
+    }
   }
 
   // Nearest-3 combo-ready brackets using real strike-arc checks
@@ -2534,8 +2292,6 @@ export class GameRenderer {
         ctx.translate(Math.round(sl.x), Math.round(sl.y));
         ctx.rotate(sl.angle);
         if (sl.flipY) ctx.scale(1, -1);
-        // the fist art is painted orange: turn it blue when VON is running that hot
-        if (sl.col === '#3b8cff') ctx.filter = 'hue-rotate(195deg) saturate(1.4)';
         ctx.drawImage(f, -ox, -Math.round(f.height / 2));
         ctx.restore();
       } else {
@@ -2572,10 +2328,8 @@ export class GameRenderer {
 
     for (const bm of juice.beams) {
       ctx.globalAlpha = Math.max(0.15, bm.life / bm.max);
-      // a heavy beam starts fat and thins as it fades
-      const w = bm.w > 3 ? Math.max(3, Math.round(bm.w * (bm.life / bm.max))) : 3;
-      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, bm.col, w);
-      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, PAL.parchmentHi, w > 3 ? 2 : 1);
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, bm.col, 3);
+      pxLine(ctx, bm.x0, bm.y0, bm.x1, bm.y1, PAL.parchmentHi, 1);
     }
     ctx.globalAlpha = 1;
 
@@ -2601,11 +2355,8 @@ export class GameRenderer {
     ctx.globalAlpha = 1;
   }
 
-  _drawFloatsHiRes(ctx, juice, sim) {
-    // a foe showing its combo total doesn't also show single hits
-    const tallied = new Set(sim.comboTimer > 0 ? sim.enemies.filter((e) => e.comboHits > 1).map((e) => e.id) : []);
+  _drawFloatsHiRes(ctx, juice) {
     for (const fl of juice.floats) {
-      if (fl.kind === 'num' && tallied.has(fl.targetId)) continue;
       ctx.globalAlpha = Math.min(1, (fl.life / fl.max) * 2);
       const isWord = fl.kind === 'word';
       const size = fl.kind === 'combo' ? 22 : (isWord ? 12 : 11);
@@ -2724,12 +2475,12 @@ export class GameRenderer {
 
     // Comic Quote Bark Banner (hi-res speech bubble)
     const bark = sim.barks.current;
-    if (bark && bark.text && !sim.isBusy()) {
+    if (bark && bark.text) {
       const jx = bark.glitch ? Math.round(Math.sin(sim.time * 60) * 2) : 0;
       const jy = bark.glitch ? Math.round(Math.cos(sim.time * 52) * 1.4) : 0;
       const bw = rndHudTextWidth(ctx, bark.text, 10) + 18;
       const bx = 8 + jx;
-      const by = RND_HUD_H - 56 + jy;
+      const by = 64 + jy;
       pxRect(ctx, bx + 18, by - 6, 8, 6, bark.accent);
       pxRect(ctx, bx + 20, by - 4, 4, 6, PAL.hudBg);
       pxRect(ctx, bx, by, bw, 20, PAL.hudBg);
@@ -2737,16 +2488,15 @@ export class GameRenderer {
       rndHudText(ctx, bark.text, bx + 9, by + 5, bark.glitch ? PAL.parchmentHi : bark.accent, 10, 'left', null);
     }
 
-    const HX = RND_HUD_W / 2 - 320; // the top-centre HUD was laid out around x=320
     // Top-center: Persona Shift tabs (1:SNIP, 2:RIG, 3:VON) + 3x cooldown ticks + Scene progress
-    pxRect(ctx, HX + 214, 6, 214, 44, PAL.ink);
-    pxRect(ctx, HX + 216, 8, 210, 40, PAL.hudBg);
-    pxRect(ctx, HX + 216, 8, 210, 2, PAL.brass);
+    pxRect(ctx, 214, 6, 214, 44, PAL.ink);
+    pxRect(ctx, 216, 8, 210, 40, PAL.hudBg);
+    pxRect(ctx, 216, 8, 210, 2, PAL.brass);
     PERSONA_ORDER.forEach((key, idx) => {
       const tab = PERSONAS[key];
       const unlocked = isPersonaUnlocked(sim.prog, key);
       const act = unlocked && idx === p.personaIndex;
-      const tx = HX + 222 + idx * 68;
+      const tx = 222 + idx * 68;
       if (!unlocked) {
         pxRect(ctx, tx, 13, 62, 15, '#19121c');
         pxStrokeRect(ctx, tx, 13, 62, 15, '#342737');
@@ -2773,13 +2523,13 @@ export class GameRenderer {
     if (sim.mode === 'run' && sim.stageTotal > 0 && !sim.getBoss() && !sim.fallenBoss && !sim.dead && !(sim.exits || []).length) {
       const left = sim.foesLeft();
       const done = Math.max(0, Math.min(1, 1 - left / sim.stageTotal));
-      const w = 150;
-      const x = 490;
-      pxRect(ctx, x - 2, 67, w + 4, 11, PAL.ink);
-      pxRect(ctx, x, 69, w, 7, '#2b2029');
-      pxRect(ctx, x, 69, Math.round(w * done), 7, left === 0 ? PAL.mint : PAL.brassLight);
-      for (let i = 1; i < sim.stageTotal; i++) pxRect(ctx, x + Math.round((w * i) / sim.stageTotal), 69, 1, 7, PAL.ink);
-      rndHudText(ctx, left === 0 ? 'CLEAR' : `${left} LEFT`, x + w + 8, 67, '#f2e5c6', 10);
+      const w = 240;
+      const x = 320 - w / 2;
+      pxRect(ctx, x - 2, 58, w + 4, 11, PAL.ink);
+      pxRect(ctx, x, 60, w, 7, '#2b2029');
+      pxRect(ctx, x, 60, Math.round(w * done), 7, left === 0 ? PAL.mint : PAL.brassLight);
+      for (let i = 1; i < sim.stageTotal; i++) pxRect(ctx, x + Math.round((w * i) / sim.stageTotal), 60, 1, 7, PAL.ink);
+      rndHudText(ctx, left === 0 ? 'CLEAR' : `${left} LEFT`, x + w + 8, 58, '#f2e5c6', 10);
     }
     // Tonight's script, with the keys for it
     const sc = sim.script;
@@ -2790,13 +2540,13 @@ export class GameRenderer {
       const text = done ? `SCRIPT: ${entry.name}  NAILED!` : `SCRIPT: ${entry.name} ${sc.have}/${sc.need}`;
       const tw = rndHudTextWidth(ctx, text, 10);
       const capsW = done ? 0 : caps.reduce((w, m) => w + rndKeyCapWidth(ctx, m[1], m[2]) + 6, 8);
-      let x = Math.max(8, Math.round(270 - (tw + capsW) / 2));
-      pxRect(ctx, x - 6, 62, tw + capsW + 12, 21, PAL.ink);
-      rndHudText(ctx, text, x, 67, done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
+      let x = Math.round(320 - (tw + capsW) / 2);
+      pxRect(ctx, x - 6, 74, tw + capsW + 12, 21, PAL.ink);
+      rndHudText(ctx, text, x, 79, done ? '#ffcb47' : '#f2e5c6', 10, 'left', null);
       x += tw + 8;
       if (!done) for (const m of caps) {
         const col = ['#ff3d9a', '#5ee0a8', '#dfa43a'][m[1] - 1];
-        x += rndKeyCap(ctx, x, 64, m[1], m[2], col) + 6;
+        x += rndKeyCap(ctx, x, 76, m[1], m[2], col) + 6;
       }
     }
 
@@ -2805,29 +2555,30 @@ export class GameRenderer {
       const rank = p.phraseRank || 0;
       const letter = ['D', 'C', 'B', 'A', 'S'][rank];
       const col = ['#c9b6c6', '#5ee0a8', '#7df9ff', '#ffcb47', '#ff3d9a'][rank];
-      const bx = RND_HUD_W - 54; const by = 180;
+      const bx = 586; const by = 78;
       pxRect(ctx, bx, by, 46, 46, PAL.ink);
       pxStrokeRect(ctx, bx, by, 46, 46, rank >= 4 && Math.floor(sim.time * 8) % 2 ? '#ffffff' : col);
       rndHudText(ctx, letter, bx + 23, by + 6, col, 28, 'center', null);
       pxRect(ctx, bx + 4, by + 40, Math.round(38 * (p.phraseTimer / 2.5)), 3, col);
+      const names = p.phraseChain.slice(-3).map((k) => (k === 'shatter' ? 'MANTLE' : k.replace('_', ' ').toUpperCase()));
+      names.forEach((n, i) => rndHudText(ctx, n, bx + 46, by + 50 + i * 11, i === names.length - 1 ? col : '#9c8899', 9, 'right', PAL.ink));
     }
     if (p.tagT > 0) rndHudText(ctx, 'TAG IN READY', p.x * RND_SCALE, p.y * RND_SCALE + 30, '#7df9ff', 9, 'center', PAL.ink);
     const statusTxt = sim.combo > 1 ? `${sim.combo} HIT COMBO` : sim.getRoomLabel();
     const showScenePips = sim.mode === 'run' && sim.run;
     if (showScenePips) {
-      rndHudText(ctx, statusTxt, HX + 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
+      rndHudText(ctx, statusTxt, 300, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
       const curIdx = sim.run.sceneIndex ?? 0;
       const pulse = Math.floor(sim.time * 10) % 2 === 0;
-      const bossAt = BOSS_SCENE[sim.run.act || 1];
-      for (let i = 0; i <= bossAt; i++) {
-        const px = HX + 418 - (bossAt + 1) * 11 + i * 11;
+      for (let i = 0; i < 4; i++) {
+        const px = 374 + i * 11;
         const py = 36;
         if (i < curIdx) {
           pxRect(ctx, px, py, 7, 7, PAL.brass);
         } else if (i === curIdx) {
           pxRect(ctx, px, py, 7, 7, pulse ? '#ffffff' : (PAL.payoffGold || PAL.brassLight));
-          if (i === bossAt) pxRect(ctx, px + 2, py + 2, 3, 3, PAL.vermilion);
-        } else if (i === bossAt) {
+          if (i === 3) pxRect(ctx, px + 2, py + 2, 3, 3, PAL.vermilion);
+        } else if (i === 3) {
           pxRect(ctx, px, py, 7, 7, PAL.vermilion);
           pxRect(ctx, px + 2, py + 2, 3, 3, PAL.brassLight);
         } else {
@@ -2835,53 +2586,53 @@ export class GameRenderer {
         }
       }
     } else {
-      rndHudText(ctx, statusTxt, HX + 321, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
+      rndHudText(ctx, statusTxt, 321, 35, sim.combo > 1 ? PAL.brassLight : PAL.parchment, 9, 'center', null);
     }
 
     // Boss Bar (hi-res centered below top-center tabs: x=186..454, y=54..80)
     const boss = sim.getBoss();
     if (boss && !sim.bossVictory) {
-      pxRect(ctx, HX + 186, 60, 268, 24, PAL.ink);
-      pxRect(ctx, HX + 188, 62, 264, 20, PAL.hudBg);
-      pxStrokeRect(ctx, HX + 187, 61, 266, 22, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brass);
+      pxRect(ctx, 186, 54, 268, 24, PAL.ink);
+      pxRect(ctx, 188, 56, 264, 20, PAL.hudBg);
+      pxStrokeRect(ctx, 187, 55, 266, 22, boss.bossId === 'misscue' ? '#63d8f2' : PAL.brass);
       const hpPct = Math.max(0, Math.min(1, boss.hp / boss.maxHp));
-      pxRect(ctx, HX + 192, 65, 212, 8, '#2b161b');
-      if (hpPct > 0) pxRect(ctx, HX + 192, 65, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
+      pxRect(ctx, 192, 59, 212, 8, '#2b161b');
+      if (hpPct > 0) pxRect(ctx, 192, 59, Math.max(2, Math.round(212 * hpPct)), 8, PAL.vermilion);
       if (boss.ghostHp > boss.hp) {
         const from = Math.round(212 * hpPct);
         const to = Math.round(212 * Math.min(1, boss.ghostHp / boss.maxHp));
-        pxRect(ctx, HX + 192 + from, 65, to - from, 8, '#ffffff');
-        rndHudText(ctx, String(Math.round(boss.ghostHp - boss.hp)), HX + 192 + Math.min(196, to + 3), 64, '#ffffff', 10);
+        pxRect(ctx, 192 + from, 59, to - from, 8, '#ffffff');
+        rndHudText(ctx, String(Math.round(boss.ghostHp - boss.hp)), 192 + Math.min(196, to + 3), 58, '#ffffff', 10);
       }
-      pxRect(ctx, HX + 298, 65, 2, 8, PAL.ink);
+      pxRect(ctx, 192 + 106, 59, 2, 8, PAL.ink);
 
       const poPct = Math.max(0, Math.min(1, boss.poise / boss.maxPoise));
-      pxRect(ctx, HX + 192, 75, 212, 4, '#241e18');
-      pxRect(ctx, HX + 192, 75, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
+      pxRect(ctx, 192, 69, 212, 4, '#241e18');
+      pxRect(ctx, 192, 69, Math.round(212 * poPct), 4, boss.stunTimer > 0 ? '#ffffff' : PAL.brassLight);
 
       if (boss.bossId === 'playwright') {
-        drawPlaywrightHud(ctx, boss, sim.getActivePersona().id, (str, col) => rndHudText(ctx, str, HX + 462, 68, col, 10, 'left', PAL.ink), (str, col) => rndHudText(ctx, str, HX + 462, 77, col, 10, 'left', PAL.ink));
+        drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, 320, 81, col, 10, 'center', PAL.ink));
       } else if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;
-          pxRect(ctx, HX + 412 + i * 11, 65, 8, 12, up ? PAL.brassLight : '#2b2029');
-          if (up) pxRect(ctx, HX + 414 + i * 11, 67, 4, 4, PAL.mintHi);
+          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.brassLight : '#2b2029');
+          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 4, PAL.mintHi);
         }
-        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', HX + 462, 68, PAL.brassLight, 10, 'left', PAL.ink);
-        else if (boss.exposedTimer > 0) rndHudText(ctx, 'OFF BOOK', HX + 462, 68, PAL.mintHi, 10, 'left', PAL.ink);
-        else if (boss.spellTitle) rndHudText(ctx, boss.spellTitle, HX + 462, 68, PAL.vermilion, 10, 'left', PAL.ink);
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'OFF BOOK', 320, 81, PAL.mintHi, 10, 'center', PAL.ink);
+        else if (boss.spellTitle) rndHudText(ctx, boss.spellTitle, 320, 81, PAL.vermilion, 10, 'center', PAL.ink);
       } else {
         const count = boss.phase === 1 ? 3 : 2;
         for (let i = 0; i < count; i++) {
           const up = boss.phase === 1 ? i < boss.pages : (boss.plates[i] && boss.plates[i].downTimer <= 0);
-          pxRect(ctx, HX + 412 + i * 11, 65, 8, 12, up ? PAL.parchmentHi : '#2b2029');
-          if (up) pxRect(ctx, HX + 414 + i * 11, 67, 4, 2, PAL.vermilion);
+          pxRect(ctx, 412 + i * 11, 59, 8, 12, up ? PAL.parchmentHi : '#2b2029');
+          if (up) pxRect(ctx, 414 + i * 11, 61, 4, 2, PAL.vermilion);
         }
-        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', HX + 462, 68, PAL.brassLight, 10, 'left', PAL.ink);
-        else if (boss.exposedTimer > 0) rndHudText(ctx, 'EXPOSED', HX + 462, 68, PAL.magenta, 10, 'left', PAL.ink);
+        if (boss.stunTimer > 0) rndHudText(ctx, 'BROKEN', 320, 81, PAL.brassLight, 10, 'center', PAL.ink);
+        else if (boss.exposedTimer > 0) rndHudText(ctx, 'EXPOSED', 320, 81, PAL.magenta, 10, 'center', PAL.ink);
         else if (boss.phase === 2 && boss.lastPayoffKind) {
           const banned = String(boss.lastPayoffKind).toUpperCase().replace(/[^A-Z0-9]/g, '');
-          if (banned) rndHudText(ctx, `NO: ${banned}`, HX + 462, 68, PAL.brassDark, 10, 'left', PAL.ink);
+          if (banned) rndHudText(ctx, `NO: ${banned}`, 320, 81, PAL.brassDark, 10, 'center', PAL.ink);
         }
       }
     }
@@ -2904,11 +2655,11 @@ export class GameRenderer {
     rndHudText(ctx, 'DASH [SPC]', RND_HUD_W - 170, 31, PAL.parchmentHi, 10, 'left', null);
     const dashFull = p.dashCharges > 0;
     pxRect(ctx, RND_HUD_W - 58, 31, 45, 10, PAL.ink);
-    pxRect(ctx, RND_HUD_W - 57, 32, dashFull ? 43 : Math.round(43 * Math.min(1, p.dashRecharge / DASH_COOLDOWN)), 8, dashFull ? PAL.mint : '#6e5c70');
+    pxRect(ctx, RND_HUD_W - 57, 32, dashFull ? 43 : Math.round(43 * Math.min(1, p.dashRecharge / 1.1)), 8, dashFull ? PAL.mint : '#6e5c70');
     if (dashFull) pxRect(ctx, RND_HUD_W - 57, 32, 43, 2, '#d9fff0');
 
     // Status tags underneath top-right box (Momentum / Mantle / Prisms / Scene Steal)
-    let tagY = 92;
+    let tagY = 55;
     if (p.wallKickBoostTimer > 0 && p.wallKickStacks > 0) {
       const stacks = p.wallKickStacks;
       const mult = stacks >= 2 ? '1.6' : '1.3';
@@ -2965,32 +2716,11 @@ export class GameRenderer {
       tagY += 14;
     }
 
-    // fills as reflected shots do damage; the fuller it is, the less the next one does
-    if (p.reflected > 0) {
-      const k = Math.min(1, p.reflected / REFLECT_CAP);
-      const cut = Math.round((1 - REFLECT_FLOOR) * k * 100);
-      const col = k > 0.66 ? PAL.vermilion : (PAL.payoffGold || PAL.brassLight);
-      pxRect(ctx, RND_HUD_W - 116, tagY, 108, 18, PAL.hudBg);
-      rndHudText(ctx, `REFLECT -${cut}%`, RND_HUD_W - 62, tagY + 2, col, 9, 'center', PAL.ink);
-      pxRect(ctx, RND_HUD_W - 112, tagY + 13, 100, 3, '#2b2029');
-      pxRect(ctx, RND_HUD_W - 112, tagY + 13, Math.round(100 * k), 3, col);
-      tagY += 22;
-    }
-
     if (sim.run && sim.run.criticCurse) {
       pxRect(ctx, RND_HUD_W - 60, tagY, 52, 14, '#2d0b10');
       pxStrokeRect(ctx, RND_HUD_W - 60, tagY, 52, 14, PAL.vermilion);
       rndHudText(ctx, 'CURSED', RND_HUD_W - 34, tagY + 2, '#ff8f7d', 9, 'center', PAL.ink);
       tagY += 16;
-    }
-
-    // Next step of a string you're in the middle of: a gold frame on the key (or the tab to swap to)
-    const hint = stringHint(sim);
-    const hintOn = Math.floor(sim.time * 8) % 2 ? '#ffcb47' : '#ffffff';
-    if (hint && PERSONA_ORDER.indexOf(hint.persona) !== p.personaIndex) {
-      const tx = RND_HUD_W / 2 - 320 + 222 + PERSONA_ORDER.indexOf(hint.persona) * 68;
-      pxStrokeRect(ctx, tx - 2, 11, 66, 19, hintOn);
-      pxStrokeRect(ctx, tx - 3, 10, 68, 21, '#ffcb47');
     }
 
     // Bottom-center RMB / Q / E / R Spell Strip (native 640x384, crisp & legible!)
@@ -3001,7 +2731,7 @@ export class GameRenderer {
     for (let i = 0; i < slotKeys.length; i++) {
       const sk = slotKeys[i];
       const sp = per.spells[sk];
-      const sx = RND_HUD_W / 2 - 234 + i * 118;
+      const sx = 86 + i * 118;
       const sy = RND_HUD_H - 31;
       const sw = 114;
       const sh = 25;
@@ -3044,35 +2774,16 @@ export class GameRenderer {
       rndHudText(ctx, txt, tx + cw + 6, sy + 7, ready ? '#fff6e5' : '#9c8899', 10, 'left', null);
     }
 
-    // PARRY and DASH, left of the strip and smaller than the spells: same wipe and countdown
-    {
-      const small = (sx, key, name, left, max, col) => {
-        const sy = RND_HUD_H - 28; const sw = 70; const sh = 19;
-        const ready = left <= 0;
-        pxRect(ctx, sx, sy, sw, sh, PAL.hudBg);
-        if (!ready) pxRect(ctx, sx + 1, sy + sh - 1 - Math.max(2, Math.round((sh - 2) * Math.min(1, left / max))), sw - 2, Math.max(2, Math.round((sh - 2) * Math.min(1, left / max))), 'rgba(6,4,10,0.8)');
-        pxStrokeRect(ctx, sx, sy, sw, sh, ready ? col : PAL.wallTrim);
-        rndHudText(ctx, key, sx + 6, sy + 5, ready ? col : '#8d7f93', 8, 'left', null);
-        rndHudText(ctx, ready ? name : `${left.toFixed(1)}s`, sx + sw - 5, sy + 4, ready ? '#fff6e5' : '#9c8899', 9, 'right', null);
-      };
-      const edge = RND_HUD_W / 2 - 234;
-      small(edge - 74, 'SPC', 'DASH', p.dashCharges > 0 ? 0 : Math.max(0, DASH_COOLDOWN - p.dashRecharge), DASH_COOLDOWN, PAL.mint);
-      // a violet parry leaves it locked for longer, and the box turns violet to say why
-      if (isCounterUnlocked(sim.prog)) small(edge - 148, 'SHIFT', 'PARRY', p.ctrCd, p.violetParryLock ? VIOLET_COUNTER_COOLDOWN : COUNTER_COOLDOWN, p.violetParryLock ? '#c77dff' : PAL.mint);
-    }
-
-    if (hint) this._drawStringHint(ctx, sim, hint, hintOn);
-
     // RIG's reload button, at the end of the strip: click it or press X.
     let reloadBtn = null;
     if (per.id === 'rig') {
-      const bx = RND_HUD_W - 80; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
+      const bx = 560; const by = RND_HUD_H - 31; const bw = 76; const bh = 25;
       const busy = p.reload > 0;
       const prog = busy ? Math.max(0, Math.min(1, 1 - p.reload / RIG_RELOAD)) : 0;
       const [lo, hi] = sim.rigActiveReloadWindow();
       const inWin = busy && !p.reloadJam && prog >= lo && prog <= hi;
       const empty = p.ammo <= 1;
-      const full = p.ammo >= sim.rigClip();
+      const full = p.ammo >= RIG_CLIP;
       pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
       if (busy) {
         if (!p.reloadJam) {
@@ -3085,7 +2796,7 @@ export class GameRenderer {
       const col = inWin ? (Math.floor(sim.time * 16) % 2 ? '#ffffff' : '#ffcb47') : (busy ? (p.reloadJam ? '#e8432e' : '#ffcb47') : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent));
       pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
       rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
-      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${sim.rigClip()}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
       rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
       reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
     }
@@ -3101,7 +2812,7 @@ export class GameRenderer {
         const bw = textW + 36;
         const bh = bSub ? 46 : 30;
         const bx = Math.round(RND_HUD_W / 2 - bw / 2);
-        const by = (sim.exits || []).length ? 62 : 92; // above the hallway signs
+        const by = 88;
         ctx.globalAlpha = Math.min(1, sim.stageBanner.timer * 3);
         pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
         pxStrokeRect(ctx, bx, by, bw, bh, bCol);
@@ -3118,15 +2829,6 @@ export class GameRenderer {
       }
     }
 
-    if (sim.mode === 'rehearse' && sim.rehearsal) {
-      const r = sim.rehearsal;
-      const text = `PRACTISING ${r.label || 'IT'} - HITS ${r.hits} - [ENTER] NEW RUN`;
-      const w = rndHudTextWidth(ctx, text, 11) + 20;
-      pxRect(ctx, RND_HUD_W / 2 - w / 2, RND_HUD_H - 58, w, 22, PAL.ink);
-      pxStrokeRect(ctx, RND_HUD_W / 2 - w / 2, RND_HUD_H - 58, w, 22, PAL.brassLight);
-      rndHudText(ctx, text, RND_HUD_W / 2, RND_HUD_H - 52, PAL.brassLight, 11, 'center', null);
-    }
-
     // Start control hint strip
     if (!sim.started && !sim.dead && !sim.bossVictory) {
       const hintParts = ['WASD Move', 'LMB Attack'];
@@ -3140,9 +2842,9 @@ export class GameRenderer {
       const hint = hintParts.join(' · ');
       const hintW = rndHudTextWidth(ctx, hint, 10) + 24;
       const hintX = Math.round(RND_HUD_W / 2 - hintW / 2);
-      pxRect(ctx, hintX, RND_HUD_H - 58, hintW, 22, PAL.ink);
-      pxStrokeRect(ctx, hintX, RND_HUD_H - 58, hintW, 22, PAL.brass);
-      rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 52, PAL.brassLight, 10, 'center', null);
+      pxRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.ink);
+      pxStrokeRect(ctx, hintX, RND_HUD_H - 60, hintW, 22, PAL.brass);
+      rndHudText(ctx, hint, RND_HUD_W / 2, RND_HUD_H - 54, PAL.brassLight, 10, 'center', null);
     }
 
     // Hi-res Wave Spawn countdown labels above active trapdoors
