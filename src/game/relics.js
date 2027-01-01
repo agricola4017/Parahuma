@@ -469,19 +469,19 @@ export const RELICS = {
     desc2: 'It also cuts red bullets along the way.'
   },
   extra_pins: {
-    sign: 'Throw a second pair of Shears',
+    sign: 'Pin Cushion drops +2 Pins',
     id: 'extra_pins',
     pair: 'soloist',
     slot: 'soloist',
-    name: 'Second Pair',
+    name: 'Extra Pins',
     icon: 'needle',
     diagram: 'extra_pins',
     triggerTag: 'SNIP ABILITY',
     unlocksCombo: null,
     requires: { personas: ['snip'] },
     accent: '#ff3d9a',
-    desc1: '[1:SNIP] [K:RMB] throws two pairs of Shears.',
-    desc2: 'Both pairs hit harder.'
+    desc1: '[1:SNIP] [K:RMB]: 2 more Pins that last longer.',
+    desc2: 'Those Pins hit harder.'
   },
   stacked_deck: {
     sign: 'House Chips arm fast & blast wider',
@@ -553,7 +553,7 @@ const BUFFS = {
   quick_change: 'SWAPPING [K:F]', stage_left: 'WALL-KICKS [K:Space]', plus_one: 'PIN LANCES', trapdoor_clause: '[1:SNIP] PINS', lost_property: 'BANK-SHOT',
   standing_room: 'HOUSE WINS', curtain_call: 'ENCORE [K:R]', refund_window: 'BOOM', paper_cut: 'SLICE', all_in_punch: '[2:RIG] [K:E] BET',
   sixth_chamber: '[2:RIG] GUN [K:LMB]', loaded_odds: '[2:RIG] DICE [K:Q]', white_hot: '[3:VON] PUNCH [K:LMB]', final_cut: '[1:SNIP] CHARGED CUT [K:LMB]',
-  extra_pins: '[1:SNIP] SHEARS [K:RMB]', stacked_deck: '[2:RIG] MINES [K:RMB]', heavy_crown: '[3:VON] CLAP + SLAM', violet_encore: 'PARRY [K:Shift]',
+  extra_pins: '[1:SNIP] PINS [K:RMB]', stacked_deck: '[2:RIG] MINES [K:RMB]', heavy_crown: '[3:VON] CLAP + SLAM', violet_encore: 'PARRY [K:Shift]',
   second_wind: 'YOUR SPELLS'
 };
 for (const [id, buffs] of Object.entries(BUFFS)) RELICS[id].buffs = buffs;
@@ -604,7 +604,7 @@ function RLC_isRelicAllowed(def, prog, state) {
       if (!isPersonaUnlocked(prog, req.personas[i])) return false;
     }
   }
-  const knows = (key) => getRelicLevel(state, `combo:${key}`) > 0;
+  const knows = () => true; // combos are free; only the spells they use are gated
   if (req.combos && !req.combos.every(knows)) return false;
   if (req.anyCombo && !req.anyCombo.some(knows)) return false;
   for (const spell of req.spells || []) {
@@ -811,11 +811,11 @@ export function rollComboCard(state, prog) {
   return { id, pair, slot: 'combo', level: 1, isUpgrade: false, isCombo: true, unlocksCombo: key, def };
 }
 
-// One stronger relic, plus whatever new things there are to learn: a spell, a combo.
+// One stronger relic, plus a new spell when there is one to learn.
 export function rollRelicChoices(state, preferUpgrade = false, opts = {}) {
   const picks = rollRelicOnly(state, preferUpgrade, opts);
   if (opts.noSpells) return picks;
-  const fresh = [rollSpellCard(opts.prog, opts.favour), rollComboCard(state, opts.prog)].filter(Boolean);
+  const fresh = [rollSpellCard(opts.prog, opts.favour)].filter(Boolean);
   if (!fresh.length) return picks;
   const real = picks.filter((c) => !c.isFallback);
   const keep = real.length ? real[Math.floor(Math.random() * real.length)] : picks[0];

@@ -9,7 +9,7 @@ export const PERSONA_LORE = {
     name: 'SNIP',
     dept: 'Wardrobe',
     theme: 'CHARGED BLADES',
-    how: 'Hold [K:LMB] to charge. A full charge cuts twice, breaks guards and turns shots back.',
+    how: 'Hold [K:LMB] to charge. A full charge breaks guards and sends violet shots back.',
     bio: 'Forty years in Wardrobe. Never once took a bow.',
     accent: '#ff3d9a',
     token: '[1:SNIP]',
@@ -21,7 +21,7 @@ export const PERSONA_LORE = {
     lmbName: '[1:SNIP] [K:LMB] Shear Slash',
     lmbDiagram: 'slice',
     lmbDesc: 'Hold to charge: a full charge cuts twice and turns red and violet bullets.',
-    rmbQName: '[1:SNIP] [K:RMB] Thrown Shears',
+    rmbQName: '[1:SNIP] [K:RMB] Pin Cushion',
     rmbQDiagram: 'impale',
     rmbQDesc: 'Fly to your cursor and boomerang back. Punch or shoot them.'
   },
@@ -64,7 +64,7 @@ export const PERSONA_LORE = {
     qDesc: 'Leaps to your cursor and slams a seismic crack that launches props and vents Heat.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
-    lmbDesc: 'Punches bullets, Shears, Pins and mines.',
+    lmbDesc: 'Punches white shots, Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush',
     rmbQDiagram: 'boom',
     rmbQDesc: 'Clap sweeps foes into a Clash.'
@@ -108,9 +108,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig', 'von'],
     formula: '[K:Shift] PARRY',
     diagram: 'counter',
-    how: 'Tap [K:Shift] right before ANY melee swing or bullet hits you (360° guard on all personas).',
-    effect: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
-    spiel: 'Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    how: 'Tap [K:Shift] right before a hit (all personas). Lets through every shot except RED.',
+    effect: 'Stops melee and Soloist orbs, slips white, violet and orange shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
+    spiel: 'Stops melee and Soloist orbs, slips white, violet and orange shots, breaks boss armor, restores 1 Dash & cuts all cooldowns by 1.5s.',
     accent: '#5ee0a8',
     relicIds: []
   },
@@ -134,7 +134,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'von'],
     formula: '[1:SNIP] [K:RMB] ▶ [3:VON] [K:LMB]',
     diagram: 'impale',
-    how: 'Throw Shears with [1:SNIP] [K:RMB], then punch them with [3:VON] [K:LMB].',
+    how: 'Plant Pins with [1:SNIP] [K:RMB], then punch them with [3:VON] [K:LMB].',
     effect: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
     spiel: 'Fires harpoon lances that interrupt channels and pin enemies to walls.',
     accent: '#ff3d9a',
@@ -160,7 +160,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'rig'],
     formula: '[1:SNIP] [K:RMB] ▶ [2:RIG] [K:LMB]',
     diagram: 'bank',
-    how: 'Throw Shears with [1:SNIP] [K:RMB], switch to [2:RIG], and shoot them with [K:LMB].',
+    how: 'Plant Pins with [1:SNIP] [K:RMB], switch to [2:RIG], and shoot them with [K:LMB].',
     effect: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     spiel: 'Ricochets shots through prisms to flank shields and hit around pillars.',
     accent: '#5ee0a8',
@@ -186,7 +186,7 @@ export const COMBO_CODEX = {
     personas: ['snip', 'von'],
     formula: '[1:SNIP] [K:RMB] ▶ SWAP TO [3:VON]',
     diagram: 'mantle',
-    how: 'Stand near [1:SNIP] [K:RMB] Shears or Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
+    how: 'Stand near [1:SNIP] [K:RMB] Pins and shift to [3:VON] with [K:F] to wear orbiting blades.',
     effect: 'Blocks enemy shots and explodes via Shatter on your next punch.',
     spiel: 'Blocks enemy shots and explodes via Shatter on your next punch.',
     accent: '#ff3d9a',
@@ -661,13 +661,13 @@ export function unlockCounterMilestone(prog) {
     kind: 'unlock',
     compact: true,
     title: 'NEW SKILL — PARRY',
-    sub: 'Parry right before impact to reflect shots and stun attackers.',
+    sub: 'Parry right before impact: shots pass through (not red) and attackers are stunned.',
     items: [
       {
         name: 'Parry [K:Shift]',
         diagram: 'counter',
         accent: '#5ee0a8',
-        desc: '360° parry on all personas! Unlike [K:LMB], stops melee & Soloist orbs, reflects nearby bullets (14!), violet ones too, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
+        desc: '360° parry on all personas! Stops melee and Soloist orbs, slips white, violet and orange shots, breaks boss armor, restores 1 Dash & cuts cooldowns by 1.5s.'
       }
     ],
     nextStep: 'scene_1_2'

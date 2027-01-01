@@ -39,7 +39,7 @@ export class InteractionSystem {
 
     for (let i = 0; i < slugs.length; i++) {
       const s = slugs[i];
-      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || (s.team === 'p' && s.born === 'e')) continue;
+      if (s.isShrapnel || s.boosted || s.isSoloist || s.heavy || s.team === 'e' || (s.team === 'p' && s.born === 'e')) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 4, halfSpread)) continue;
       if (s.staked) boostedStaked = true;
       this.hyperBoostSlug(s, arcAngle, dmgMult, true);
@@ -204,7 +204,10 @@ export class InteractionSystem {
       const s = slugs[i];
       if (s.isShrapnel || s.sliced >= MAX_SLICE_DEPTH || s.isSoloist || (s.team === 'p' && s.born === 'e')) continue;
       // a tap only cuts our own rounds; turning theirs takes a charged swing, violet included
-      if (s.team === 'e' ? (!enemyShots || (s.heavy && !violet)) : s.heavy) continue;
+      if (s.soft && s.team === 'e') continue; // white breaks (see _breakSoft), it is never turned
+      if (s.bomb && s.team === 'e') continue; // left clicks set orange off (see _leftClick)
+      // of theirs, only violet can be turned, and only by a charged swing
+      if (s.team === 'e' ? !(enemyShots && violet && s.heavy) : s.heavy) continue;
       if (!circleHitsArc(s.x, s.y, s.r + 3, ox, oy, arcAngle, arcRadius + 3, halfSpread)) continue;
       // A fresh homing shot can't be cut: the blade only knocks it away, and the sim loops it back.
       if (s.motion === 'homing' && !s.bounced && s.team === 'e') { s.team = 'p'; this.sfx.slice(); continue; }
@@ -340,7 +343,7 @@ export class InteractionSystem {
       let converted = 0;
       for (let i = 0; i < slugs.length && converted < 3; i++) {
         const s = slugs[i];
-        if (s.life <= 0 || s.team !== 'e' || s.isSoloist || s.heavy) continue;
+        if (s.life <= 0 || s.team !== 'e' || s.isSoloist || s.heavy || s.red || s.bomb) continue;
         if (distBetween(trap.x, trap.y, s.x, s.y) > 52) continue;
         s.team = 'p';
         s.hanging = true;

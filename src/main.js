@@ -5,6 +5,7 @@ import { FIXED_DT, PhysicsEngine } from './engine/physics.js';
 import { PERSONAS, PERSONA_ORDER } from './game/personas.js';
 import {
   COMBO_CODEX,
+  DRAFT_COMBOS,
   COMBO_ORDER,
   PERSONA_LORE,
   getSuggestedCombos,
@@ -474,10 +475,10 @@ function bootParaphrenia() {
     const step = currentStep(t);
     const count = step && step.times > 1 ? `  ${t.count}/${step.times}` : '';
     elTut.appendChild(makeRichEl('div', 'tip-title', t.finished ? 'REHEARSAL COMPLETE' : `${lesson.practice ? `PRACTICE: ${lesson.title}` : `STEP ${t.step + 1} OF ${lesson.steps.length}`}${count}${t.wait > 0 ? '  ✓ NICE' : ''}`));
-    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? (lesson.practice ? 'You have it.' : 'More combos come from relics during a run. Come back any time with the Tutorial button.') : step.text));
+    elTut.appendChild(makeRichEl('div', 'tip-text', t.finished ? (lesson.practice ? 'You have it.' : 'Every combo works from the start. Practise any of them from the Playbill [C].') : step.text));
     const actions = row('tut-row');
     if (!t.finished && !lesson.practice) button(actions, 'Skip step', '', () => sim.skipStep());
-    button(actions, back || (t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', sim.drill ? () => sim.endDrill() : leaveTutorial);
+    button(actions, back || (lesson.practice ? 'DONE' : t.finished ? 'START THE RUN' : 'Skip tutorial'), t.finished ? 'accent' : '', sim.drill ? () => sim.endDrill() : leaveTutorial);
     elTut.classList.toggle('done', t.wait > 0 || t.finished);
   }
 
@@ -1061,6 +1062,28 @@ function bootParaphrenia() {
     return true;
   }
 
+  // The whole shot language, four lines.
+  function makeShotLegend() {
+    const box = document.createElement('div');
+    box.className = 'shot-legend';
+    box.style.gridColumn = '1 / -1';
+    for (const [name, col, text] of [
+      ['RED', '#e8432e', 'only moving dodges it'],
+      ['WHITE', '#fff6e5', 'any left click breaks it'],
+      ['VIOLET', '#c77dff', 'SNIP charged cut sends it back'],
+      ['ORANGE', '#ff9d2e', 'big; left click blows it up']
+    ]) {
+      const row = document.createElement('div');
+      const dot = document.createElement('b');
+      dot.style.color = col;
+      dot.textContent = `● ${name} `;
+      row.append(dot, document.createTextNode(text));
+      box.appendChild(row);
+    }
+    box.appendChild(makeRichEl('div', 'shot-legend-note', '[K:Space] dash and [K:Shift] parry get through everything except RED.'));
+    return box;
+  }
+
   function showCodexModal(filter = activeCodexFilter) {
     activeCodexFilter = filter;
     modalOpen = true;
@@ -1160,7 +1183,9 @@ function bootParaphrenia() {
       const unlocked = sim.hasComboUnlocked(id);
 
       const card = document.createElement('div');
-      card.className = 'codex-card' + (discovered ? '' : ' undiscovered');
+      // every combo works from the start, so it is explained as soon as its cast is here
+      const known = discovered || hasPersonas;
+      card.className = 'codex-card' + (known ? '' : ' undiscovered');
       if (discovered && entry.accent) card.style.borderColor = entry.accent;
 
       const head = document.createElement('div');
@@ -1168,7 +1193,7 @@ function bootParaphrenia() {
       const title = document.createElement('div');
       title.className = 'codex-card-title';
       if (discovered && entry.accent) title.style.color = entry.accent;
-      title.textContent = discovered ? entry.name : '???';
+      title.textContent = known ? entry.name : '???';
       head.appendChild(title);
 
       const tools = document.createElement('div');
@@ -1191,26 +1216,41 @@ function bootParaphrenia() {
       });
       tools.appendChild(cpopBtn);
 
+      if (hasPersonas && (DRAFT_COMBOS[id] || ['slice', 'impale', 'boost'].includes(id))) {
+        const practise = document.createElement('button');
+        practise.type = 'button';
+        practise.className = 'cpop-btn';
+        practise.textContent = 'PRACTISE';
+        practise.addEventListener('click', () => {
+          returnToPause = false;
+          closeModal();
+          sim.startPractice(comboLesson(id, entry.name, entry.how));
+          syncRelicBar();
+          canvas.focus({ preventScroll: true });
+        });
+        tools.appendChild(practise);
+      }
+
       const status = document.createElement('span');
       status.className = 'mcard-tag' + (discovered ? ' unlock' : '');
       if (discovered) status.textContent = entry.tier === 'core' ? 'CORE · FOUND' : 'RELIC · FOUND';
       else if (!hasPersonas) status.textContent = 'LOCKED';
       else if (entry.tier === 'relic' && !unlocked) status.textContent = 'NEEDS RELIC';
-      else status.textContent = 'UNDISCOVERED';
+      else status.textContent = 'NOT DONE YET';
       tools.appendChild(status);
       head.appendChild(tools);
       card.appendChild(head);
 
       const body = document.createElement('div');
       body.className = 'codex-card-body';
-      const diag = drawDiagramCanvas(entry.diagram || id, discovered ? entry.accent : '#554457');
+      const diag = drawDiagramCanvas(entry.diagram || id, known ? entry.accent : '#554457');
       diag.className = 'codex-diagram';
       body.appendChild(diag);
 
       const info = document.createElement('div');
       info.className = 'codex-info';
 
-      if (discovered) {
+      if (known) {
         info.appendChild(makeRichEl('div', 'codex-card-formula', entry.formula || ''));
         const how = document.createElement('div');
         how.className = 'codex-line';
@@ -1256,6 +1296,7 @@ function bootParaphrenia() {
     });
 
     scroller.appendChild(grid);
+    elModalCards.appendChild(makeShotLegend());
     elModalCards.appendChild(scroller);
 
     const closeBtn = document.createElement('button');
@@ -1348,6 +1389,7 @@ function bootParaphrenia() {
       cast.className = 'profile-row';
       PERSONA_ORDER.filter((pid) => (modal.cast || []).includes(pid)).forEach((pid) => cast.appendChild(makeProfileCard(pid)));
       wrap.appendChild(cast);
+      wrap.appendChild(makeShotLegend());
 
       wrap.appendChild(makeRichEl('div', 'intro-story', modal.story));
       wrap.appendChild(makeRichEl('div', 'intro-goal', modal.goal));

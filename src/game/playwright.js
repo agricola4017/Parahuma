@@ -1,12 +1,11 @@
 // THE PLAYWRIGHT: the author who wrote SNIP, RIG and VON. The last boss.
 // A bullet fight in set scenes, one idea each. Shots are colour coded: WHITE breaks to a
 // attack (cut your own path), VIOLET is parried or walked around, ORANGE blows up if you hit it.
-// They have read your characters: one of them hitting alone does less and less, so swap.
 // GUARD: they raise a shield and you hold your attacks, or the script punishes you.
 // Act Break at half health; at zero they fall and you get a victory lap.
 import { angleBetween, distBetween } from '../engine/math.js';
 import { ARENA, raiseBlocks, dropBlocks, mx, my } from './world.js';
-import { makeSlug } from './entities.js';
+import { makeSlug, setAccel, setBoomerang, setHook } from './entities.js';
 
 export const PW_HOME = [mx(200), my(130)];
 // Bombs lobbed during FIRE WALLS: a circle fills on the floor, then it goes off.
@@ -15,30 +14,28 @@ export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 75 }; // lea
 // The walls ripple: every shot sways `sway` px either side of its lane as it flies out. They all sway
 // alike, so the lanes between two walls bend but never narrow.
 const PW_WALL = { speed: 72, sway: 9, freq: 5.5 };
-const PW_STORM = { count: 72, speed: [98, 110], turn: 0.75 };
+const PW_STORM = { count: 56, speed: [90, 102], turn: 0.75 };
 // Seconds of warning before the first shot of these scenes; [first meeting, after that]. The paths the
 // opening shots will take are drawn on the floor meanwhile (see pwWarnPoint).
 const PW_WARN = { fire: [2.8, 2.0], redacted: [3.0, 2.2] };
 // the first time you meet a scene its opening is slowed, so the rule can be read before it bites
 const PW_FIRST = { speed: 0.7, turn: 0.55, secs: 2.5 };
 const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
-export const PW_READ_CAP = 140; // damage by one character before they are fully read
-export const PW_READ_CUT = 0.5; // damage lost when fully read
-const PW_READ_FORGET = 6; // seconds for a benched character to be forgotten
-export const PW_GUARD_CHUNK = 210; // damage taken between two guards
+export const PW_GUARD_CHUNK = 340; // damage taken between two guards
 export const PW_SHOUT = 0.75; // shield rising: hits bounce, no punishment yet
 export const PW_GUARD_TIME = [3.6, 4.2];
 export const PW_LAP = 8;
 export const PW_ACT_BREAK = 2.8;
 // Every few scenes the author loses the thread: nothing fires and everything lands in full.
-export const PW_STAGGER = { after: 3, secs: 5 };
+export const PW_STAGGER = { after: 3, secs: 5 }; // counts set scenes only
+const PW_PLAIN = { chase: 9, volley: 8 }; // seconds of ordinary fighting
 // Cover, raised for the scenes that need it.
 export const PW_SHELVES = [[122, 84], [278, 84], [122, 178], [278, 178]].map(([x, y]) => [mx(x), my(y)]);
 const PW_GUARD_SHELVES = [[118, 130], [282, 130]].map(([x, y]) => [mx(x), my(y)]);
 
 const PW_CYCLE = [
-  ['blank', 'redacted', 'fire', 'fourthwall', 'cover'],
-  ['fire', 'blank', 'fourthwall', 'redacted', 'cover']
+  ['chase', 'blank', 'volley', 'redacted', 'chase', 'fire', 'volley', 'fourthwall', 'chase', 'cover', 'volley'],
+  ['chase', 'fire', 'volley', 'blank', 'chase', 'fourthwall', 'volley', 'redacted', 'chase', 'cover', 'volley']
 ];
 const PW_LINES = ['HOLD YOUR CUE!', 'NOT IN THE SCRIPT!', 'SILENCE. I AM WRITING.', 'NOT ONE MORE LINE!'];
 const RED = '#e8432e';
@@ -67,8 +64,8 @@ export function makePlaywright() {
     danmakuActive: true, // bullet fight: the player's hit circle is the small one
     spellTitle: null,
     state: 'intro', stateTimer: 2.2, sub: 0, subTimer: 0,
-    cycleStep: 0, spin: 0, scenes: 0, winded: false,
-    met: {}, first: false, warn: 0, warnMax: 0, tell: null, burst: null, read: {}, bombs: [], antiMelee: false,
+    cycleStep: 0, spin: 0, scenes: 0, winded: false, orbit: 1,
+    met: {}, first: false, warn: 0, warnMax: 0, tell: null, burst: null, bombs: [], antiMelee: false,
     guarding: false, guardCount: 0, lastHp: 1300, sinceGuard: 0, punishCd: 0, blockedAt: -9,
     punishes: 0, lap: false, lapT: 0,
     seen: {},
@@ -79,14 +76,6 @@ export function makePlaywright() {
     hitByBowling: new Set(), kbMult: 0, carveCd: 0, volleyTimer: 0, volleyHits: 0,
     cardMarkedTimer: 0, lockTurnTimer: 0
   };
-}
-
-// The share of a hit that gets through, and learn the character who dealt it.
-export function playwrightRead(boss, sim, dmg, id) {
-  const known = boss.read[id] || 0;
-  boss.read[id] = Math.min(1, known + dmg / PW_READ_CAP);
-  if (known < 0.9 && boss.read[id] >= 0.9) sim.j.floatText(boss.x, boss.y - 30, 'I HAVE READ THIS ONE!', '#ff3b3b', 1.1, { kind: 'word' });
-  return Math.max(1, Math.round(dmg * (1 - PW_READ_CUT * known)));
 }
 
 function pwBanner(sim, text, sub, col = '#ffcb47', secs = 2, pri = 2) {
@@ -101,7 +90,7 @@ function pwTeach(boss, sim, key, text, sub, col) {
 }
 
 // One shot. `kind` is how it moves (see _steerShot). `tone` is 'orange', 'white', 'violet' or 'red'.
-function pwShot(sim, x, y, angle, speed, tone = 'orange', r = 3.2, dmg = 1, kind = null, extra = null) {
+function pwShot(sim, x, y, angle, speed, tone = 'red', r = 3.2, dmg = 1, kind = null, extra = null) {
   const off = extra?.at ? 0 : 14;
   const violet = tone === 'violet';
   const s = makeSlug({
@@ -111,6 +100,8 @@ function pwShot(sim, x, y, angle, speed, tone = 'orange', r = 3.2, dmg = 1, kind
   });
   s.soft = tone === 'white';
   s.bomb = tone === 'orange';
+  s.red = tone === 'red';
+  if (s.bomb) s.r = 8; // oranges are few and big
   s.fromPattern = true;
   s.life = s.maxLife = extra?.life || 6;
   if (kind) Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: 0, bend: 0, back: 0, warp: 0, bounced: false });
@@ -121,9 +112,9 @@ function pwShot(sim, x, y, angle, speed, tone = 'orange', r = 3.2, dmg = 1, kind
 
 // An even ring. `tone(i)` picks each shot's colour.
 // White is the way through, so there is never much of it: `of` slots, `wide` of them white.
-const pwGap = (of, wide) => (i) => (i % of < wide ? 'white' : 'orange');
+const pwGap = (of, wide) => (i) => (i % of < wide ? 'white' : 'red');
 
-function pwRingShots(sim, boss, count, offset, speed, tone = () => 'orange', dmg = 1) {
+function pwRingShots(sim, boss, count, offset, speed, tone = () => 'red', dmg = 1) {
   for (let i = 0; i < count; i++) pwShot(sim, boss.x, boss.y, offset + (i / count) * Math.PI * 2, speed, tone(i), 3.2, dmg);
   sim.sfx.shot();
 }
@@ -347,16 +338,20 @@ function pwBegin(boss, sim, name) {
   boss.antiMelee = false;
   boss.state = name;
   boss.lastPattern = name;
-  boss.scenes++;
+  if (!PW_PLAIN[name]) boss.scenes++;
   boss.sub = 0;
   boss.subTimer = 0.6;
   boss.first = !boss.met[name];
   boss.met[name] = true;
   boss.warn = boss.warnMax = PW_WARN[name] ? PW_WARN[name][boss.first ? 0 : 1] : 0;
-  if (name === 'blank') {
-    boss.sub = two ? 7 : 5;
+  if (PW_PLAIN[name]) {
+    boss.stateTimer = PW_PLAIN[name];
+    boss.subTimer = 0.9;
+    boss.orbit = Math.random() < 0.5 ? -1 : 1;
+  } else if (name === 'blank') {
+    boss.sub = two ? 5 : 4;
     boss.spellTitle = 'THE BLANK PAGE';
-    pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'FIND THE WHITE GAP. NEVER HIT ORANGE', WHITE);
+    pwTeach(boss, sim, 'blank', 'THE BLANK PAGE', 'BREAK THE WHITE STRETCH. RED CANNOT BE DASHED', WHITE);
   } else if (name === 'cover') {
     boss.sub = two ? 7 : 5;
     boss.volley = 0;
@@ -369,13 +364,13 @@ function pwBegin(boss, sim, name) {
   } else if (name === 'redacted') {
     // a violet storm, swirling out in pairs: one parry and one dash will not cover it. SNIP's charged
     // cut will.
-    boss.sub = two ? 7 : 5;
+    boss.sub = two ? 4 : 3;
     boss.half = false;
     boss.subTimer = 0;
     boss.spellTitle = 'VIOLET STORM - SNIP';
     pwBanner(sim, 'VIOLET STORM', 'BACK AWAY. SNIP [1]: HOLD CLICK TO REFLECT YOUR WAY OUT', '#c77dff', boss.warn);
   } else if (name === 'fire') {
-    boss.stateTimer = two ? 9 : 8;
+    boss.stateTimer = two ? 8 : 7;
     boss.way = Math.random() < 0.5 ? -1 : 1;
     boss.turned = false;
     boss.subTimer = 0;
@@ -402,17 +397,53 @@ function pwUpdatePattern(boss, sim, dt) {
   const two = boss.phase === 2;
   if (pwUpdateWarning(boss, sim, dt)) return;
   boss.subTimer -= dt;
-  if (boss.state === 'blank') {
+  if (boss.state === 'chase') {
+    // they get up and come after you, throwing a short aimed fan now and then
+    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 0.8); return; }
+    const p = sim.player;
+    if (distBetween(boss.x, boss.y, p.x, p.y) > 70) {
+      const a = angleBetween(boss.x, boss.y, p.x, p.y);
+      boss.x += Math.cos(a) * (two ? 48 : 40) * dt; boss.y += Math.sin(a) * (two ? 48 : 40) * dt;
+    }
+    if (boss.subTimer > 0) return;
+    boss.subTimer = two ? 1.25 : 1.5;
+    boss.sub++;
+    const aim = pwAim(boss, sim);
+    if (boss.sub % 4 === 2) pwShot(sim, boss.x, boss.y, aim + 0.5, 50, 'orange');
+    for (let i = -2; i <= 2; i++) {
+      const s = pwShot(sim, boss.x, boss.y, aim + i * 0.22, 84, i === 0 && boss.sub % 2 ? 'violet' : 'white');
+      if (boss.sub % 3 === 0) setAccel(s);
+    }
+    sim.sfx.shot();
+  } else if (boss.state === 'volley') {
+    // strolling across the stage, one readable shape at a time
+    if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 0.8); return; }
+    const to = PW_HOME[0] + boss.orbit * mx(90) * 0.6;
+    boss.x += pwClamp(to - boss.x, -30 * dt, 30 * dt);
+    if (Math.abs(to - boss.x) < 2) boss.orbit = -boss.orbit;
+    if (boss.subTimer > 0) return;
+    boss.subTimer = two ? 1.2 : 1.45;
+    const aim = pwAim(boss, sim);
+    const reach = distBetween(boss.x, boss.y, sim.player.x, sim.player.y);
+    const kind = boss.sub++ % 3;
+    for (let i = -1; i <= 1; i++) {
+      if (kind === 0) {
+        for (const side of [-1, 1]) if (i === 0) setHook(pwShot(sim, boss.x, boss.y, aim + side * 0.6, 86, 'white'), side * 0.6, reach);
+      } else if (kind === 1) setBoomerang(pwShot(sim, boss.x, boss.y, aim + i * 0.3, 150, i ? 'white' : 'violet'), reach);
+      else setAccel(pwShot(sim, boss.x, boss.y, aim + i * 0.5, 84, i ? 'white' : 'orange'));
+    }
+    sim.sfx.shot();
+  } else if (boss.state === 'blank') {
     // rings too tight to slip through: find the white stretch and break it. Violet you parry or avoid.
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
     boss.sub--;
     const slow = boss.first;
     boss.first = false;
-    boss.subTimer = slow ? 3 : two ? 0.85 : 1.05;
+    boss.subTimer = slow ? 3 : two ? 1.15 : 1.4;
     boss.spin += 0.55;
-    const n = 44;
-    pwRingShots(sim, boss, n, boss.spin, (two ? 62 : 54) * (slow ? PW_FIRST.speed : 1), (i) => (i % (n / 2) < 7 ? 'white' : (i % (n / 2) >= 14 && i % (n / 2) < 17 ? 'red' : 'orange')));
+    const n = 40;
+    pwRingShots(sim, boss, n, boss.spin, (two ? 62 : 54) * (slow ? PW_FIRST.speed : 1), (i) => (i % (n / 2) < 7 ? 'white' : 'red'));
   } else if (boss.state === 'redacted') {
     if (boss.subTimer > 0) return;
     if (boss.sub <= 0) { pwRest(boss, 1.2); return; }
@@ -422,7 +453,7 @@ function pwUpdatePattern(boss, sim, dt) {
     sim.sfx.shot();
     boss.spin += 0.06;
     boss.half = !boss.half;
-    boss.subTimer = boss.half ? 0.34 : (boss.first ? 2.2 : two ? 0.95 : 1.1);
+    boss.subTimer = boss.half ? 0.34 : (boss.first ? 2.2 : two ? 1.3 : 1.55);
     if (!boss.half) { boss.sub--; boss.first = false; }
   } else if (boss.state === 'fire') {
     if ((boss.stateTimer -= dt) <= 0) { pwRest(boss, 1.4); return; }
@@ -448,7 +479,7 @@ function pwUpdatePattern(boss, sim, dt) {
     const walls = pwWalls(boss);
     for (let i = 0; i < walls; i++) {
       if ((boss.sub + i * PW_WALL_GAP.stagger) % PW_WALL_GAP.of < PW_WALL_GAP.skip) continue;
-      pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, PW_WALL.speed, 'orange', 3.4, 1, 'wave', { amp: PW_WALL.sway * PW_WALL.freq, freq: PW_WALL.freq });
+      pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, PW_WALL.speed, 'red', 3.4, 1, 'wave', { amp: PW_WALL.sway * PW_WALL.freq, freq: PW_WALL.freq });
     }
     boss.spin += (two ? 0.083 : 0.09) * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     if (boss.sub % 3 === 0) sim.sfx.shot();
@@ -485,7 +516,7 @@ function pwUpdatePattern(boss, sim, dt) {
     boss.subTimer = 0.06;
     boss.spin += 0.1 * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     boss.sub++;
-    for (let i = 0; i < 2; i++) pwShot(sim, boss.x, boss.y, boss.spin + i * Math.PI, 60, 'orange', 3.4);
+    for (let i = 0; i < 2; i++) pwShot(sim, boss.x, boss.y, boss.spin + i * Math.PI, 60, 'red', 3.4);
     if (boss.sub % 3 === 0) sim.sfx.shot();
 
   }
@@ -527,7 +558,12 @@ function pwShove(boss, sim) {
 
 export function updatePlaywright(boss, sim, dt) {
   boss.vx = 0; boss.vy = 0;
-  [boss.x, boss.y] = PW_HOME;
+  if (!PW_PLAIN[boss.state]) {
+    // walk back to the desk before the next scene
+    const back = distBetween(boss.x, boss.y, PW_HOME[0], PW_HOME[1]);
+    if (back < 90 * dt || boss.state !== 'rest') [boss.x, boss.y] = PW_HOME;
+    else { boss.x += (PW_HOME[0] - boss.x) / back * 90 * dt; boss.y += (PW_HOME[1] - boss.y) / back * 90 * dt; }
+  }
   boss.facing = angleBetween(boss.x, boss.y, sim.player.x, sim.player.y);
   if (boss.lap) { pwUpdateLap(boss, sim, dt); return; }
   pwShove(boss, sim);
@@ -536,10 +572,6 @@ export function updatePlaywright(boss, sim, dt) {
   boss.invulnTimer = Math.max(0, boss.invulnTimer - dt);
   boss.sinceGuard += Math.max(0, boss.lastHp - boss.hp);
   boss.lastHp = boss.hp;
-
-  // whoever is off stage is slowly forgotten
-  const on = sim.getActivePersona().id;
-  for (const id in boss.read) if (id !== on) boss.read[id] = Math.max(0, boss.read[id] - dt / PW_READ_FORGET);
 
   pwUpdateBurst(boss, sim, dt);
   pwUpdateBombs(boss, sim, dt);
@@ -572,12 +604,6 @@ export function updatePlaywright(boss, sim, dt) {
     return;
   }
   if (boss.state === 'intro') {
-    // the shot colours, spelled out before the first one is fired
-    if (!boss.seen.primer && !boss.only) {
-      boss.seen.primer = true;
-      sim._setPendingModal({ kind: 'primer' });
-      return;
-    }
     if (!boss.seen.intro) {
       boss.seen.intro = true;
       pwBanner(sim, 'THE PLAYWRIGHT', 'CURTAIN UP', '#c77dff', 2);

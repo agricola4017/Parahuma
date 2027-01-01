@@ -8,8 +8,8 @@ export const LESSONS = [
     id: 'snip', title: 'SNIP', persona: 0,
     steps: [
       { want: 'atk:snip', times: 3, text: 'Snip is your blade. Slash a dummy with [K:LMB] three times.' },
-      { want: 'charged:snip', text: 'Hold [K:LMB] until it flashes, then let go. A full charge cuts twice, breaks guards and turns enemy bullets.' },
-      { want: 'rmb:snip', text: 'Throw your Shears with [K:RMB]. They come back, and partners can use them.' },
+      { want: 'charged:snip', text: 'Hold [K:LMB] until it flashes, then let go. A full charge breaks guards and sends violet bullets back.' },
+      { want: 'rmb:snip', text: 'Plant Pins with [K:RMB]. Partners can use them.' },
       { want: 'dash:snip', text: 'Dash with [K:Space]. Snip cuts whatever they dash through.' }
     ]
   },
@@ -33,7 +33,7 @@ export const LESSONS = [
     id: 'combos', title: 'COMBOS', persona: 1,
     steps: [
       { want: 'combo:slice', text: 'SLICE: as [2:RIG] leave a round hanging, swap with [K:1], and slash it into a dummy.' },
-      { want: 'combo:impale', text: 'IMPALE: as [1:SNIP] throw Shears with [K:RMB], swap with [K:3], and punch them at a dummy.' },
+      { want: 'combo:impale', text: 'IMPALE: as [1:SNIP] plant Pins with [K:RMB], swap with [K:3], and punch them at a dummy.' },
       { want: 'combo:boost', text: 'BOOST: as [2:RIG] fire a round, swap with [K:3], and punch it into a dummy.' }
     ]
   }

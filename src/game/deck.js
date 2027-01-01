@@ -9,7 +9,6 @@ export const DECK_CARDS = 12;
 const DEAL_EVERY = 0.11;
 const CARD_SPEED = 300;
 const CARD_DMG = 6;
-const TURNED_DMG = 8;
 const CARD_COL = '#f2e5c6';
 export const HANDS = [
   { pot: 10, name: 'ROYAL FLUSH!', mult: 2.4 },
@@ -69,7 +68,7 @@ export function updateDeck(sim, dt) {
 
   for (let i = sim.slugs.length - 1; i >= 0; i--) {
     const s = sim.slugs[i];
-    if (s.team !== 'e' || s.isSoloist || s.warp > 0) continue;
+    if (s.team !== 'e' || s.isSoloist || s.red || s.heavy || s.warp > 0) continue;
     if (distBetween(p.x, p.y, s.x, s.y) > DECK_RADIUS + s.r + 3) continue;
     sim.j.spark(s.x, s.y, CARD_COL, 5, 60, 0.2);
     sim.sfx.card();
@@ -77,13 +76,7 @@ export function updateDeck(sim, dt) {
     p.deckPot++;
     const now = handFor(p.deckPot);
     if (now !== before) sim.j.floatText(p.x, p.y - 30, now.name, '#ffcb47', 0.7, { kind: 'word' });
-    if (s.bomb) { sim.slugs.splice(i, 1); continue; } // shuffled away before it can go off
-    const a = angleBetween(s.x, s.y, mx, my);
-    s.team = 'p';
-    s.vx = Math.cos(a) * CARD_SPEED; s.vy = Math.sin(a) * CARD_SPEED;
-    s.dmg = TURNED_DMG; s.col = CARD_COL; s.life = 1.6; s.heavy = false; s.motion = null; s.warp = 0;
-    s.hanging = false; s.hangPhase = 'none'; s.isCurtain = false; s.card = true; s.ult = true;
-    s.hitIds.clear();
+    sim.slugs.splice(i, 1); // the cards eat white and orange
   }
 
   p.deckDeal -= dt;

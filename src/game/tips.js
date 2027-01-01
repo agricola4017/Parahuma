@@ -6,8 +6,8 @@ import { isCounterUnlocked, isPersonaUnlocked, isSlotUnlocked } from './progress
 const FOES = {
   usher: { name: 'BRASS USHER', why: 'The front rope shield blocks everything, and it turns to face you.', tips: [
     ['Break the shield from any side: drop a mine ([2:RIG] [K:RMB]), then punch it ([3:VON] [K:LMB]).', 'rig', 'von'],
-    ['Go through the shield: throw Shears ([1:SNIP] [K:RMB]), then punch them into a lance ([3:VON] [K:LMB]).', 'snip', 'von'],
-    ['Stand a few steps back so your Shears ([1:SNIP] [K:RMB]) spin on it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
+    ['Go through the shield: plant Pins ([1:SNIP] [K:RMB]), then punch them into a lance ([3:VON] [K:LMB]).', 'snip', 'von'],
+    ['Stand a few steps back so your Pins ([1:SNIP] [K:RMB]) sit by it, then cast [2:RIG] [K:RMB]: Cash Out breaks the shield.', 'snip', 'rig'],
     ['Rip the guard away with [1:SNIP] [K:Q] Garrote, then hit while it is open.', 'snip', 'q'],
     ['It turns slowly. [K:Space] dash past and hit its back.'],
     ['Let the swing miss, then hit it with SNIP or VON while the gold arrow is up: PUNISH goes through the shield.'],
@@ -26,15 +26,13 @@ const FOES = {
     ['Punch them into each other with [3:VON] [K:LMB].', 'von']
   ] },
   heckler: { name: 'HECKLER', why: 'A fan of tickets from range.', tips: [
-    ['Violet orbs: step around, [K:Shift] parry, or a full-charge [1:SNIP] cut.'],
-    ['Hold [1:SNIP] [K:LMB] to full charge, then cut the tickets back.', 'snip'],
-    ['Punch a ticket with [3:VON] [K:LMB] to send it back as a rail shot.', 'von'],
-    ['[K:Shift] reflects red tickets near you.', 'parry'],
+    ['White tickets: any left click breaks them.'],
+    ['Violet tickets: [K:Space] dash through, or send back with a full-charge [1:SNIP] [K:LMB].', 'snip'],
     ['Close the distance: it backs away but gets stuck on walls.']
   ] },
   prompter: { name: 'SPOTLIGHT PROMPTER', why: 'A long charged beam that needs a clear line to you.', tips: [
     ['Stand behind a pillar while it charges. Blocked long enough, it gives up and moves.'],
-    ['Interrupt it with an Impale: Shears ([1:SNIP] [K:RMB]), then punch ([3:VON] [K:LMB]).', 'snip', 'von']
+    ['Interrupt it with an Impale: Pins ([1:SNIP] [K:RMB]), then punch ([3:VON] [K:LMB]).', 'snip', 'von']
   ] },
   choreographer: { name: 'FIGHT CHOREOGRAPHER', why: 'A three-hit flurry, and it sidesteps your first Boost or Impale.', tips: [
     ['Walk out of the circle after the first hit. Do not trade.'],
@@ -69,18 +67,19 @@ const FOES = {
     ['CUE LINES fire in the order drawn: step aside after the first ones.'],
     ['[K:Shift] as she lands ON YOUR MARK to stagger her.', 'parry']
   ] },
-  playwright: { name: 'THE PLAYWRIGHT', why: 'Their stage light cannot be blocked, and their guard punishes attacks.', tips: [
-    ['When the shield is up, stop attacking. Dodge until the page turns.'],
-    ['Safe ring: stand in the gold and run with it. White arrows flash before it turns back.'],
-    ['Beam walls flash three times. Get to the gap before the wall moves; a dash will not save you.'],
-    ['Violet: step around it, or cut it with a full-charge [1:SNIP] swing.']
+  playwright: { name: 'THE PLAYWRIGHT', why: 'Set scenes between plain fights. White breaks, orange blows up.', tips: [
+    ['White shots break to a left click. When there is no gap, click through one.'],
+    ['Orange blows up if you cut or punch it. RIG can shoot past it safely.'],
+    ['Violet Storm: [1:SNIP] holds [K:LMB] and cuts a way out.', 'snip'],
+    ['Fourth Wall: only [2:RIG] can hurt them.', 'rig'],
+    ['Shelves stop shots. Stand behind one when the red line points at you.'],
+    ['When the shield is up, stop attacking. Walk round with the violet arms.']
   ] },
   shot: { name: 'ENEMY FIRE', why: 'Bullets are your biggest problem.', tips: [
-    ['Violet spiked orbs: move, [K:Space] dash, or a full-charge [1:SNIP] cut.'],
-    ['[K:Shift] reflects bullets around you. A violet one leaves it cooling for longer.', 'parry'],
-    ['A full-charge [1:SNIP] [K:LMB] cuts bullets back, violet too.', 'snip'],
-    ['Punch bullets with [3:VON] [K:LMB] to send them back.', 'von'],
-    ['Hold [K:Space] dashes for the walls, not for moving around.']
+    ['RED: only moving out of the way works.'],
+    ['WHITE: any left click breaks it.'],
+    ['VIOLET: a full-charge [1:SNIP] [K:LMB] sends it back.', 'snip'],
+    ['[K:Space] dash or [K:Shift] parry gets through everything but red.']
   ] },
   hazard: { name: 'STAGE HAZARD', why: 'The room itself is hitting you.', tips: [
     ['Watch the floor warnings before you commit to a combo.']

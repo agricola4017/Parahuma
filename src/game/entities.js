@@ -285,6 +285,35 @@ export function makeSlug(opts) {
   };
 }
 
+// Give a shot a path other than straight (see _steerShot). It keeps the heading and speed it was fired with.
+export function setPath(s, motion, extra = {}) {
+  return Object.assign(s, {
+    motion, age: 0, dir: Math.atan2(s.vy, s.vx), speed: Math.hypot(s.vx, s.vy),
+    turn: 0, bend: 0, back: 0, warp: 0, bounced: false
+  }, extra);
+}
+
+// Bends a shot fired `off` radians wide of a spot `reach` away, so that it arcs back through it.
+export function setHook(s, off, reach) {
+  const v = Math.hypot(s.vx, s.vy);
+  const turn = (2 * v * Math.sin(Math.abs(off))) / Math.max(40, reach);
+  return setPath(s, 'curve', { turn: -Math.sign(off) * turn, bend: (2 * Math.abs(off)) / turn });
+}
+
+// Out past a spot `reach` away, stops, and comes back the way it went.
+export function setBoomerang(s, reach, speed = 150) {
+  const back = (2 * (reach + 22)) / speed;
+  const a = Math.atan2(s.vy, s.vx);
+  s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
+  s.life = s.maxLife = back * 2 + 0.4;
+  return setPath(s, 'boomerang', { back });
+}
+
+// Hangs almost still, then picks up speed.
+export function setAccel(s) {
+  return setPath(s, 'accel', { speed: 22 });
+}
+
 export function makeNeedle(opts) {
   return {
     id: nextId(),

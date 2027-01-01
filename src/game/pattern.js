@@ -109,7 +109,7 @@ export function snapPattern(sim, loop = null) {
   const turned = [];
   for (let i = sim.slugs.length - 1; i >= 0; i--) {
     const s = sim.slugs[i];
-    if (s.team !== 'e' || s.isSoloist) continue;
+    if (s.team !== 'e' || !s.heavy || s.isSoloist) continue;
     const line = lines.find(([a, c]) => segDist(s.x, s.y, a, c) <= s.r + REACH);
     if (line && sim.fx.sliceSingleSlug(s, angleBetween(p.x, p.y, s.x, s.y), turned, sim.run.relics)) sim.slugs.splice(i, 1);
   }

@@ -5,7 +5,7 @@ import { updateEpic, EPIC_NAMES } from './epics.js';
 import { advanceTutorial, makeTutorial, noteTutorial } from './tutorial.js';
 import { countRun, countWin, fileRun, loadSeenTips, saveSeenTips } from './record.js';
 import { PERSONAS, PERSONA_ORDER } from './personas.js';
-import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
+import { makeDie, makeEnemy, makeNeedle, makePlayer, makeSlug, setPath, setHook, setBoomerang, setAccel, makeToy, makeTrap, resetEntityIds, peekEntityId, restoreEntityIds } from './entities.js';
 import { InteractionSystem } from './interactions.js';
 import { BarkDirector } from './barks.js';
 import {
@@ -119,8 +119,6 @@ const HEAT_COOL = 0.75; // per second
 export const HEAT_READY = 0.25; // once overheated, locked until it cools to this
 // Frenzy: earned by swapping in and hitting a foe a partner just worked over.
 // VON punches faster without heating, RIG's clip never empties, SNIP charges twice as fast.
-const SHEARS = { range: 120, minRange: 30, outSpeed: 260, backSpeed: 300, hang: 1.1, radius: 8, damage: 12, spinDamage: 4, lance: 4 };
-const ECHO_CUT = { delay: 0.18, damage: 0.5 }; // SNIP's full charge cuts twice
 const FRENZY_AGAIN = 30; // seconds before anyone can earn it again
 const SNIP_FRENZY_CHARGE = 2;
 const RIG_FRENZY_FIRE = 0.4; // shot cooldown in Frenzy: hold to spray at 2.5x the fire rate
@@ -196,8 +194,8 @@ const ARRIVAL_KITS = {
 const EPIC_AFTER = 2; // foes downed before a big one walks in
 
 // What a shot is called in the run stats
-const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS' };
-const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : 'RED SHOTS');
+const SHOT_TYPES = { curve: 'CURVING SHOTS', ghost: 'GHOST SHOTS', homing: 'HOMING SHOTS', bomb: 'BOMB BLASTS', boomerang: 'BOOMERANGS', accel: 'SPEEDING SHOTS', portal: 'PORTAL SHOTS', wave: 'WEAVING SHOTS', comma: 'STOP-AND-DART SHOTS', split: 'SPLITTING SHOTS' };
+const shotType = (shot) => SHOT_TYPES[shot.motion] || (shot.heavy ? 'VIOLET SHOTS' : shot.red ? 'RED SHOTS' : 'WHITE SHOTS');
 
 export class GameSimulation {
   constructor(physics, juice, sfx, input) {
@@ -257,7 +255,7 @@ export class GameSimulation {
   hasComboUnlocked(comboKey) {
     if (!this.prog || this.prog.fullKit) return true;
     const entry = COMBO_CODEX[comboKey];
-    if (DRAFT_COMBOS[comboKey]) return getRelicLevel(this.run.relics, `combo:${comboKey}`) > 0;
+    if (DRAFT_COMBOS[comboKey]) return true; // every named combo works from the start
     if (!entry || !entry.relicIds || entry.relicIds.length === 0) return true;
     for (let i = 0; i < entry.relicIds.length; i++) {
       if (getRelicLevel(this.run.relics, entry.relicIds[i]) >= 1) return true;
@@ -280,7 +278,12 @@ export class GameSimulation {
     this.roomStats = null; this.script = null; this.disarm = null; this.houseRule = null;
     this.clearTimer = null; this.fallenBoss = null; this.roomHadEpic = false;
     this.reset('tutorial');
-    if (lesson) { this.tutorial = makeTutorial([lesson]); this._stageLesson(); }
+    if (lesson) {
+      this.tutorial = makeTutorial([lesson]);
+      this._stageLesson();
+      // HEMLINE needs something shooting back
+      if (lesson.id === 'practice:hemline') this.enemies.push(makeEnemy('turretDummy', mx(302), my(112)));
+    }
   }
 
   endPractice() {
@@ -906,43 +909,6 @@ export class GameSimulation {
     }
   }
 
-  // SNIP's thrown shears ride the Pin rules (punch them, shoot them, wear them), but they fly:
-  // out to the cursor, a spin there, then home.
-  _throwShears(aim, count, dmg, lanceBonus) {
-    const p = this.player;
-    const inp = this.input;
-    const want = !inp.mouseMoved || inp.touchActive ? SHEARS.range : distBetween(p.x, p.y, inp.mouseX, inp.mouseY);
-    const reach = clampVal(want, SHEARS.minRange, SHEARS.range);
-    const b = ARENA.bounds;
-    for (let i = 0; i < count; i++) {
-      const a = aim + (i - (count - 1) / 2) * 0.42;
-      const n = makeNeedle({ x: p.x + Math.cos(a) * 8, y: p.y + Math.sin(a) * 8, angle: a, spin: 18, life: 6, dmg: SHEARS.lance });
-      Object.assign(n, {
-        shears: true, phase: 'out', hang: SHEARS.hang, hit: dmg, r: SHEARS.radius, zipUsed: true, lanceBonusDmg: lanceBonus,
-        tx: clampVal(p.x + Math.cos(a) * reach, b.x + 8, b.x + b.w - 8),
-        ty: clampVal(p.y + Math.sin(a) * reach, b.y + 8, b.y + b.h - 8)
-      });
-      this.needles.push(n);
-    }
-  }
-
-  // false once they are back in her hand
-  _flyShears(n, dt) {
-    const p = this.player;
-    if (n.phase === 'hang') {
-      if ((n.hang -= dt) <= 0) { n.phase = 'back'; n.hitCooldown.clear(); }
-      return true;
-    }
-    const tx = n.phase === 'out' ? n.tx : p.x, ty = n.phase === 'out' ? n.ty : p.y;
-    const d = distBetween(n.x, n.y, tx, ty);
-    const step = (n.phase === 'out' ? SHEARS.outSpeed : SHEARS.backSpeed) * dt;
-    if (n.phase === 'back' && d <= step + 8) return false;
-    if (d <= step) { n.x = tx; n.y = ty; n.phase = 'hang'; n.hitCooldown.clear(); return true; }
-    n.dx = (tx - n.x) / d; n.dy = (ty - n.y) / d;
-    n.x += n.dx * step; n.y += n.dy * step;
-    return true;
-  }
-
   _spawnPin(x, y, angle, life = 4.5, fromLooseThread = false, dmgOverride = null) {
     const ltLv = getRelicLevel(this.run.relics, 'loose_thread');
     if (fromLooseThread) {
@@ -1188,6 +1154,36 @@ export class GameSimulation {
       return { mult, stacks, active: true };
     }
     return { mult: 1.0, stacks: 0, active: false };
+  }
+
+  // Shot colours. VIOLET (heavy), ORANGE (bomb) and RED are asked for by name; anything else is WHITE.
+  _tone() {
+    for (const s of this.slugs) {
+      if (s.team !== 'e' || s.heavy || s.bomb || s.red || s.isSoloist || s.soft) continue;
+      s.soft = true; s.col = '#fff6e5';
+      if (s.home) s.home.col = s.col;
+    }
+  }
+
+  // A left click breaks white and sets orange off where it is.
+  _leftClick(hit) {
+    this._tone();
+    for (const q of this.slugs) if (q.bomb && q.team === 'e' && hit(q)) q.team = 'p';
+    this._breakSoft(hit);
+  }
+
+  // White enemy shots are paper: a left click tears them, and nothing else does. Returns how many went.
+  _breakSoft(hit) {
+    let n = 0;
+    for (let i = this.slugs.length - 1; i >= 0; i--) {
+      const q = this.slugs[i];
+      if (!q.soft || q.team !== 'e' || !hit(q)) continue;
+      this.slugs.splice(i, 1);
+      this.j.spark(q.x, q.y, '#fff6e5', 4, 40, 0.18);
+      n++;
+    }
+    if (n) this.sfx.slice();
+    return n;
   }
 
   _applyForce(ox, oy, angle, radius, spread, dmgMult = 1) {
@@ -1551,6 +1547,14 @@ export class GameSimulation {
     if (e.hp <= 0 && !e.isDummy) return;
     if (e.isBoss && e.invulnTimer > 0) return;
     if (e.guarding) { playwrightGuardHit(e, this, opts); return; }
+    if (e.antiMelee && this.getActivePersona().id !== 'rig') {
+      if (!(e.wallAt > this.time - 0.4)) {
+        e.wallAt = this.time;
+        this.j.floatText(e.x, e.y - 18, 'ONLY RIG!', '#5ee0a8', 0.6, { kind: 'word' });
+        this.sfx.whiff();
+      }
+      return;
+    }
     if (this.getActivePersona().id !== 'von') e.partnerHitAt = this.time;
     if (!opts.silent) {
       const who = this.getActivePersona().id;
@@ -1879,6 +1883,7 @@ export class GameSimulation {
     p.ctrActive = 0; p.ctrWhiff = 0; p.ctrCd = 0.1; p.ctrSuccessFlash = 0.35;
     p.ctrMissedCue = false;
     p.iframes = Math.max(p.iframes, 0.35);
+    p.guardT = 0.35;
     // Reward: +1 Dash charge & -1.5s off ALL personas' spell cooldowns!
     p.dashCharges = 1;
     for (let i = 0; i < PERSONA_ORDER.length; i++) {
@@ -1892,7 +1897,7 @@ export class GameSimulation {
     this.run.counters = (this.run.counters || 0) + 1;
     this.registerPayoff('counter', null);
 
-    // 360° 52px Counter-Nova: reflect EVERY enemy bullet nearby for 14 damage!
+    // A parry lets shots pass. Only Miss Cue's gold orb is sent back.
     const reflectedIds = new Set();
     let reflectedCount = 0;
     let turnedViolet = false;
@@ -1913,18 +1918,10 @@ export class GameSimulation {
       s.hitIds.clear();
       reflectedCount++;
     };
-    if (projectile) reflectSlug(projectile, sourceX, sourceY);
-    for (let i = 0; i < this.slugs.length; i++) {
-      const s = this.slugs[i];
-      if (s.team !== 'e' || reflectedIds.has(s.id)) continue;
-      if (distBetween(p.x, p.y, s.x, s.y) <= 52) {
-        reflectSlug(s, sourceX, sourceY);
-      }
-    }
+    if (projectile?.isSoloist) reflectSlug(projectile, sourceX, sourceY);
+    turnedViolet = !!projectile?.heavy && !projectile.isSoloist;
 
     if (turnedViolet) {
-      p.ctrCd = VIOLET_COUNTER_COOLDOWN;
-      p.violetParryLock = true;
       if (getRelicLevel(this.run.relics, 'violet_encore') >= 1) {
         if (isSlotUnlocked(this.prog, 'r')) p.encore = clampVal(p.encore + 25, 0, p.maxEncore);
         for (const e of this.enemies) {
@@ -1992,9 +1989,10 @@ export class GameSimulation {
   hurtPlayer(dmg, sx, sy, attackerEnemy = null, projectile = null, via = null) {
     const p = this.player;
     if (this.dead || this.dyingTimer > 0 || this.bossVictory || this.bossFall?.finish || this.getBoss()?.lap) return false;
-    if (this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
+    const red = !!projectile?.red;
+    if (!red && this.tryTriggerCounter(sx, sy, attackerEnemy, projectile)) return false;
 
-    if (((projectile && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
+    if (((projectile && !red && !projectile.boosted && !projectile.heavy) || (attackerEnemy && attackerEnemy.isChoreographer)) && this.getActivePersona().id === 'von') {
       const lcLv = getRelicLevel(this.run.relics, 'lined_coat');
       for (let i = 0; i < this.needles.length; i++) {
         const n = this.needles[i];
@@ -2027,7 +2025,8 @@ export class GameSimulation {
       }
     }
 
-    if (p.iframes > 0) return false;
+    // a dash or parry window lets everything by except red; the breather after a hit covers red too
+    if (p.iframes > 0 && !(red && p.guardT > 0 && !(p.hurtT > 0))) return false;
     p.pendingSwing = 0; p.frenzy = 0;
     if (p.stakeState) {
       const stakedIds = new Set(p.stakeState.ids || []);
@@ -2046,8 +2045,8 @@ export class GameSimulation {
       const type = via || (projectile ? shotType(projectile) : (foeKey ? (foeName(foeKey) || String(foeKey).toUpperCase()) : 'HAZARDS'));
       this.run.hitTypes[type] = (this.run.hitTypes[type] || 0) + lost;
       // a likeness for the run stats
-      const { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } = projectile || {};
-      const likeness = via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, soft, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
+      const { motion, heavy, ghost, bomb, soft, red, isCurtain, isSoloist } = projectile || {};
+      const likeness = via ? { shot: { bomb: true } } : projectile ? { shot: { motion, heavy, ghost, bomb, soft, red, isCurtain, isSoloist } } : attackerEnemy ? { foe: { ...attackerEnemy } } : null;
       this.run.hitIcons[type] ||= likeness;
       p.hp = Math.max(0, p.hp - dmg);
       if (p.hp <= 0) {
@@ -2065,6 +2064,7 @@ export class GameSimulation {
         return true;
       }
     }
+    p.hurtT = 0.72;
     p.iframes = 0.72; p.flash = 0.18; p.hurtPortraitTimer = 0.45; this.combo = 0;
     for (const e of this.enemies) { e.comboDmg = 0; e.comboHits = 0; }
     p.hitFx = 0.45; p.hitDmg = dmg;
@@ -2185,6 +2185,7 @@ export class GameSimulation {
       p.dashFromX = p.x; p.dashFromY = p.y;
     } else p.pendingSwing = 0;
     p.iframes = Math.max(p.iframes, per.dash.duration + 0.07);
+    p.guardT = per.dash.duration + 0.07;
     p.rushHitIds.clear();
 
     const dx = moveVec.len > 0.1 ? moveVec.x : Math.cos(p.aim);
@@ -2395,7 +2396,7 @@ export class GameSimulation {
       if (this.stageTransition || !this.started || this.disarm || this.houseRule) return;
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
       // the Playwright has rules of their own; nothing else gets layered on top
-      if (!boss || boss.bossId === 'playwright' || boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return;
+      if (!boss || boss.bossId === 'playwright' || boss.bossId === 'misscue' || boss.hidden || boss.invulnTimer > 0 || boss.stunTimer > 0 || boss.exposedTimer > 0) return;
       boss.curseCd = (boss.curseCd ?? CURSE_FIRST) - dt;
       if (boss.curseCd > 0) return;
       // Panning only locks; Miss Cue casts you, and in her second half does either
@@ -2435,7 +2436,7 @@ export class GameSimulation {
       p.disarmed = false;
       if (this.stageTransition || !this.started || this.curse || this.houseRule) return; // one meddling at a time
       const boss = this.enemies.find((e) => e.isBoss && e.hp > 0);
-      if (!boss || boss.bossId === 'playwright' || boss.invulnTimer > 0 ||boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
+      if (!boss || boss.bossId === 'playwright' || boss.bossId === 'misscue' || boss.invulnTimer > 0 ||boss.stunTimer > 0 || boss.exposedTimer > 0 || /^(phase2_intro|spiral|lunge|strike|lines|monte|curtain|half)/.test(boss.state)) return;
       boss.disarmCd = (boss.disarmCd ?? DISARM_FIRST) - dt;
       if (boss.disarmCd > 0) return;
       const dur = DISARM_SECONDS + (boss.phase === 2 ? 1.5 : 0);
@@ -2485,7 +2486,7 @@ export class GameSimulation {
   _trickShots(dt) {
     if (this.stageTransition || this.disarm || this.houseRule) return;
     for (const e of this.enemies) {
-      if (e.bossId === 'playwright') continue;
+      if (e.bossId === 'playwright' || e.bossId === 'misscue') continue;
       const boss = e.isBoss;
       if (!boss &&!(e.kind === 'heckler' && this.run.act === 2)) continue;
       if (e.stunTimer > 0 || e.exposedTimer > 0 || e.state === 'phase2_intro' || e.state === 'curtain' || e.state === 'curtain_wind' || e.state === 'half_wind' || e.state === 'half_fire') continue;
@@ -2502,7 +2503,7 @@ export class GameSimulation {
         this.run[seen] = true;
         this.stageBanner = kind === 'ghost'
           ? { text: 'GHOST SHOT!', sub: 'PILLARS WILL NOT SAVE YOU', timer: 2.2, max: 2.2, col: '#bdf4ff' }
-          : { text: 'ORANGE BOMB!', sub: 'REFLECT IT UP CLOSE AND IT BLOWS UP ON YOU', timer: 2.2, max: 2.2, col: '#ff9d2e' };
+          : { text: 'ORANGE BOMB!', sub: 'LEFT CLICK SETS IT OFF. DASH OR PARRY THROUGH', timer: 2.2, max: 2.2, col: '#ff9d2e' };
       }
     }
   }
@@ -2518,6 +2519,8 @@ export class GameSimulation {
       });
       Object.assign(s, { motion: kind, age: 0, dir: angle, speed, turn: extra.turn || 0, warp: 0, bend: extra.bend || 0, back: extra.back || 0, bounced: false,
         home: { r: s.r, col: s.col, dmg: s.dmg, pierce: s.pierce, life: s.life } });
+      // a mob's trick shot is white like the rest of its throws
+      if (!e.isBoss && !s.heavy) { s.soft = true; s.col = s.home.col = '#fff6e5'; }
       this.slugs.push(s);
     };
     if (kind === 'curve') { // a pair that bows out and closes in from both sides
@@ -2541,7 +2544,7 @@ export class GameSimulation {
       for (const s of this.slugs.slice(-3)) s.ghost = true;
     } else if (kind === 'bomb') { // slow and fat: dodge it, or turn it from range
       for (const off of [-0.35, 0.35]) shot(aim + off, 62, { life: 4.6 });
-      for (const s of this.slugs.slice(-2)) { s.bomb = true; s.r = 5; s.home.r = 5; }
+      for (const s of this.slugs.slice(-2)) { s.bomb = true; s.r = 8; s.home.r = 8; }
     }
     this.sfx.shot();
   }
@@ -2564,6 +2567,45 @@ export class GameSimulation {
       p.iframes = 0; p.ctrActive = 0; // the parry that set it off does not shield you
       this.hurtPlayer(1, s.x, s.y, null, null, 'BOMB BLASTS');
     }
+  }
+
+  // Mobs change how their shots travel from volley to volley. The first is always straight.
+  _pathMobShot(s, e, k, reach) {
+    const v = e.volleys || 0;
+    const turn = v % 4;
+    if (turn === 0) return;
+    if (e.kind === 'turret') { // straight, boomerang, speeding up, braided
+      if (turn === 1) setBoomerang(s, reach);
+      else if (turn === 2) setAccel(s);
+      else setPath(s, 'wave', { amp: k === 0 ? 0 : 85 * Math.sign(k), freq: 5.5 });
+      return;
+    }
+    // Heckler: straight, curving, speeding up, boomerang
+    if (turn === 2) { setAccel(s); return; }
+    if (turn === 3) { setBoomerang(s, reach); return; }
+    if (this.run.act === 2 && v % 8 === 5) { // two fat shots that each burst into three
+      if (Math.abs(k) < 1) { this.slugs.splice(this.slugs.indexOf(s), 1); return; }
+      setPath(s, 'split', { fuse: clampVal((reach * 0.55) / 86, 0.35, 1.2), r: 5 });
+      return;
+    }
+    // the whole fan hooks in from one side, then the other
+    const side = v % 8 === 1 ? 1 : -1;
+    const a = Math.atan2(s.vy, s.vx) + side * 0.6;
+    const speed = Math.hypot(s.vx, s.vy);
+    s.vx = Math.cos(a) * speed; s.vy = Math.sin(a) * speed;
+    setHook(s, side * 0.6, reach);
+  }
+
+  _burstShot(s) {
+    s.motion = null;
+    s.r = s.heavy ? 4.5 : 3.5;
+    for (const side of [-1, 1]) {
+      const a = s.dir + side * 0.5;
+      const c = makeSlug({ x: s.x, y: s.y, vx: Math.cos(a) * s.speed, vy: Math.sin(a) * s.speed, team: 'e', dmg: s.dmg, col: s.col, heavy: s.heavy, life: 2.4 });
+      c.soft = s.soft;
+      this.slugs.push(c);
+    }
+    this.j.addRing(s.x, s.y, 10, s.col, 0.2);
   }
 
   _bounceHoming(s) {
@@ -2590,6 +2632,21 @@ export class GameSimulation {
       if (s.age < 2.6 && !(s.bounced && s.age < 0.25)) s.dir = simSteerToward(s.dir, angleBetween(s.x, s.y, p.x, p.y), (s.bounced ? 3.6 : 1.7) * dt);
     } else if (s.motion === 'boomerang') {
       speed = s.speed * Math.max(-1.15, 1 - s.age / s.back); // slows, stops, comes back
+    } else if (s.motion === 'wave') {
+      const side = s.amp * Math.cos(s.age * s.freq);
+      s.vx = Math.cos(s.dir) * speed - Math.sin(s.dir) * side;
+      s.vy = Math.sin(s.dir) * speed + Math.cos(s.dir) * side;
+      return;
+    } else if (s.motion === 'comma') {
+      // brakes to a stop, hangs there, then darts at where you are
+      speed = s.speed * Math.max(0, 1 - s.age / s.brake);
+      if (s.age >= s.wait) {
+        s.dir = angleBetween(s.x, s.y, p.x, p.y);
+        s.speed = speed = s.dart;
+        s.motion = null;
+      }
+    } else if (s.motion === 'split') {
+      if (s.age >= s.fuse) this._burstShot(s);
     } else if (s.motion === 'accel') {
       s.speed = speed = Math.min(230, s.speed + 120 * dt);
     } else if (s.motion === 'portal') {
@@ -2647,36 +2704,6 @@ export class GameSimulation {
     const prim = this.getActivePersona().primary;
     if (!(p.pendingSwing > 0) || !prim.chargeTime) return 0;
     return clampVal((p.chargeT - prim.windup) / prim.chargeTime, 0, 1);
-  }
-
-  // The back-stroke of a fully charged SNIP cut: swung from wherever she is now, the same way
-  _echoCut() {
-    const p = this.player;
-    const c = p.echoCut;
-    p.echoCut = null;
-    if (this.getActivePersona().id !== 'snip' || p.disarmed) return;
-    p.atkAnimTimer = 0.18;
-    this.j.addSlash(p.x, p.y, c.aim + 0.35, c.rad + 4, c.spread, '#ffffff', 0.22, false, 'snipFinisher', true);
-    // the two cuts cross: a big white-and-pink X where the second one lands
-    const mx = p.x + Math.cos(c.aim) * c.rad * 0.75, my = p.y + Math.sin(c.aim) * c.rad * 0.75;
-    for (const [turn, col] of [[0.8, '#ffffff'], [-0.8, '#ff3d9a']]) {
-      const dx = Math.cos(c.aim + turn) * c.rad * 0.8, dy = Math.sin(c.aim + turn) * c.rad * 0.8;
-      this.j.addBeam(mx - dx, my - dy, mx + dx, my + dy, col, 0.3);
-    }
-    this.j.bump(3, 0.03);
-    this.sfx.slash();
-    for (const e of [...this.enemies]) {
-      const drifted = c.hit.has(e.id) && distBetween(p.x, p.y, e.x, e.y) <= c.rad + e.r + 28;
-      if (!drifted && !circleHitsArc(e.x, e.y, e.r, p.x, p.y, c.aim, c.rad + 4, c.spread)) continue;
-      this.damageEnemy(e, c.dmg, Math.cos(c.aim) * c.kb, Math.sin(c.aim) * c.kb, {
-        melee: true, col: '#ff3d9a', crit: true, hitstop: true, poise: 8, dmgClass: 'basic', srcX: p.x, srcY: p.y
-      });
-    }
-    const res = this.fx.applyBladeArc(p.x, p.y, c.aim, c.rad + 4, c.spread, this.slugs, this.run.relics, { enemyShots: true, violet: true });
-    if (res.slicedCount > 0) {
-      this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
-      for (const ns of res.newSlugs) this.slugs.push(ns);
-    }
   }
 
   doPrimary(aim, released = false, charge = 0) {
@@ -2771,7 +2798,7 @@ export class GameSimulation {
             const drawCutSlugs = [];
             for (let si = this.slugs.length - 1; si >= 0; si--) {
               const sl = this.slugs[si];
-              if (sl.team !== 'e' || sl.isShrapnel || sl.isSoloist) continue; // a full-charge cut: violet too
+              if (sl.team !== 'e' || !sl.heavy || sl.isShrapnel || sl.isSoloist) continue; // a full-charge cut: violet only
               if (simPointToSegDist(sl.x, sl.y, p.dashFromX, p.dashFromY, p.x, p.y) > sl.r + 14) continue;
               if (sl.motion === 'homing' && !sl.bounced) {
                 sl.team = 'p';
@@ -2786,12 +2813,10 @@ export class GameSimulation {
       }
 
       // whoever the first cut lands on gets the second too
-      if (full) p.echoCut = { t: ECHO_CUT.delay, aim, rad, spread, dmg: Math.round(dmg * ECHO_CUT.damage), kb, hit: new Set(cutDone) };
 
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
         if (cutDone.has(e.id) || !circleHitsArc(e.x, e.y, e.r, p.x, p.y, aim, rad, spread)) continue;
-        p.echoCut?.hit.add(e.id);
         const canCarve = this.hasComboUnlocked('carve') && (e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2) && e.carveCd <= 0;
         if (canCarve) {
           e.carveCd = 1.0;
@@ -2833,6 +2858,7 @@ export class GameSimulation {
       }
       this.fx.splitLoadedDice(p.x, p.y, aim, rad, spread, this.dice, this.run.relics);
       this._setDiceInArc(p.x, p.y, aim, rad, spread);
+      this._leftClick((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
       const res = this.fx.applyBladeArc(p.x, p.y, aim, rad, spread, this.slugs, this.run.relics, { enemyShots: full, violet: full });
       if (res.slicedCount > 0) {
         this.slugs = this.slugs.filter((s) => !res.removeIds.has(s.id));
@@ -2869,6 +2895,7 @@ export class GameSimulation {
         pierce: isLast ? 3 : 1, r: isLast ? 4.2 : 3.5, lastRound: isLast
       });
       rSlug.hangTimer = slugHang;
+      rSlug.paper = true;
       rSlug.aimed = true;
       rSlug.chip = true;
       rSlug.tears = isHot; // hot rounds from a clean reload punch through guards
@@ -2899,6 +2926,7 @@ export class GameSimulation {
       let landed = false;
       const rad = per.primary.radii[step] + (mantleCount > 0 ? 4 : 0) + (wk.active ? 5 : 0);
       const spread = per.primary.halfSpreads[step];
+      this._leftClick((q) => circleHitsArc(q.x, q.y, q.r + 3, p.x, p.y, aim, rad + 8, spread + 0.15));
       const dmg = Math.round((per.primary.damages[step] + dashBonus) * wk.mult);
       const kb = per.primary.knockback[step] * wk.mult * (whiteHot ? 2.0 : 1);
 
@@ -2971,8 +2999,18 @@ export class GameSimulation {
 
     if (per.id === 'snip') {
       const epLv = getRelicLevel(this.run.relics, 'extra_pins');
-      const count = 1 + (epLv >= 1 ? 1 : 0) + (sw ? 1 : 0) + (wk.active ? 1 : 0);
-      this._throwShears(aim, count, Math.round((SHEARS.damage + bonus + (epLv >= 2 ? 4 : 0)) * wk.mult), epLv >= 2 ? 2 : 0);
+      const count = (1 + (wk.active ? wk.stacks : 0)) * 2 + 1 + (epLv >= 1 ? 2 : 0) + (sw ? 2 : 0);
+      const stepAng = wk.active ? 0.24 : 0.28;
+      const pinLife = 4.5 + (epLv >= 1 ? 1.5 : 0);
+      const pinDmg = Math.round((4 + bonus + (epLv >= 2 ? 2 : 0)) * wk.mult);
+      for (let i = 0; i < count; i++) {
+        const a = aim + (i - (count - 1) * 0.5) * stepAng;
+        const n = this._spawnPin(p.x + Math.cos(a) * 44, p.y + Math.sin(a) * 44, a, pinLife, false, pinDmg);
+        if (n) {
+          if (epLv >= 2) n.lanceBonusDmg = 2;
+          this.j.spark(n.x, n.y, wk.active || sw ? '#ffcb47' : '#ff3d9a', 5, 40, 0.22);
+        }
+      }
       this.sfx.slice();
     } else if (per.id === 'rig') {
       const sdLv = getRelicLevel(this.run.relics, 'stacked_deck');
@@ -3510,7 +3548,7 @@ export class GameSimulation {
     // First violet orb of the run: say what it means
     if (!this.run.heavySeen && this.slugs.some((s) => s.heavy && s.team === 'e')) {
       this.run.heavySeen = true;
-      const ways = [isCounterUnlocked(this.prog) && 'PARRY IT', 'DODGE IT', isPersonaUnlocked(this.prog, 'snip') && 'SNIP A CHARGED CUT'].filter(Boolean);
+      const ways = ['DASH THROUGH IT', isCounterUnlocked(this.prog) && 'PARRY', isPersonaUnlocked(this.prog, 'snip') && 'SEND IT BACK WITH A SNIP CHARGED CUT'].filter(Boolean);
       this.stageBanner = { text: 'VIOLET ORB!', sub: ways.length > 1 ? `${ways.slice(0, -1).join(', ')} OR ${ways.at(-1)}` : ways[0], timer: 2.2, max: 2.2, pri: 2 };
     }
     if (this.dead || this.bossVictory) { this.lastSimMs = performance.now() - t0; return; }
@@ -3648,6 +3686,8 @@ export class GameSimulation {
     }
     p.punchAnim = Math.max(0, p.punchAnim - dt);
     p.iframes = Math.max(0, p.iframes - dt);
+    p.guardT = Math.max(0, (p.guardT || 0) - dt);
+    p.hurtT = Math.max(0, (p.hurtT || 0) - dt);
     p.flash = Math.max(0, p.flash - dt);
     const prevCtrActive = p.ctrActive;
     p.whiteHotCoolTimer = Math.max(0, (p.whiteHotCoolTimer || 0) - dt);
@@ -3754,7 +3794,6 @@ export class GameSimulation {
       this.carvePreview = this.getActivePersona().id === 'snip' ? this.findCarveTarget(aim) : null;
       if (p.lungeFx && (p.lungeFx.t -= dt) <= 0) p.lungeFx = null;
       if (p.drawCut > 0) p.drawCut = p.pendingSwing > 0 ? p.drawCut - dt : 0;
-      if (p.echoCut && (p.echoCut.t -= dt) <= 0) this._echoCut();
       updateStrings(this, dt);
       if (p.pendingSwing > 0) {
         const prim = this.getActivePersona().primary;
@@ -3889,7 +3928,7 @@ export class GameSimulation {
         for (const s of this.slugs) if (s.stolen) stolenLive++;
         const cap = qcLv >= 2 ? 2 : 1;
         for (const s of this.slugs) {
-          if (s.team !== 'e' || s.isSoloist || s.heavy) continue;
+          if (s.team !== 'e' || s.isSoloist || s.heavy || s.red || s.bomb) continue;
           if (distBetween(p.x, p.y, s.x, s.y) <= p.r + s.r + QUICK_CHANGE_REACH) {
             if (inShift || stolenLive < cap) {
               s.team = 'p';
@@ -4288,8 +4327,6 @@ export class GameSimulation {
       }
 
       n.angle += n.spin * dt;
-      if (n.mode === 'mantle') n.shears = false; // worn: they orbit with the rest
-      else if (n.shears && !this._flyShears(n, dt)) { this.needles.splice(i, 1); continue; }
       if (n.mode === 'mantle') {
         if (curPer.id !== 'von') n.mode = curPer.id === 'rig' && this.hasComboUnlocked('bank') ? 'prism' : 'pin';
         else {
@@ -4304,14 +4341,6 @@ export class GameSimulation {
       for (const e of this.enemies) {
         if (n.hitCooldown.has(e.id)) continue;
         if (distBetween(n.x, n.y, e.x, e.y) <= n.r + e.r) {
-          if (n.shears) { // one cut each way, small ones while they spin; front guards count, so the way home flanks
-            const spinning = n.phase === 'hang';
-            n.hitCooldown.set(e.id, spinning ? 0.3 : 9);
-            this.damageEnemy(e, spinning ? SHEARS.spinDamage : n.hit, spinning ? 0 : (n.dx || 0) * 40, spinning ? 0 : (n.dy || 0) * 40, {
-              col: '#ff3d9a', bleed: spinning ? 0 : 1, dmgClass: 'spell', srcX: n.x - (n.dx || 0) * 10, srcY: n.y - (n.dy || 0) * 10
-            });
-            continue;
-          }
           n.hitCooldown.set(e.id, 0.45);
           this.damageEnemy(e, (e.isBoss || e.isElite) ? 1 : (n.mode === 'mantle' ? 3 : 4), 0, 0, {
             col: n.mode === 'prism' ? '#5ee0a8' : '#ff3d9a', bleed: 1, silent: true, dmgClass: 'basic', ignorePaper: true
@@ -4436,6 +4465,14 @@ export class GameSimulation {
     this._disarm(dt);
     this._castCurse(dt, sprites);
     updateHouseRule(this, dt);
+    // RIG's left-click rounds tear the white shots they meet, in flight or hanging
+    this._tone();
+    for (const s of this.slugs) { // a round that meets an orange is spent setting it off
+      if (!s.paper || s.team !== 'p') continue;
+      const bomb = this.slugs.find((q) => q.bomb && q.team === 'e' && distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 2);
+      if (bomb) { bomb.team = 'p'; s.life = 0; }
+    }
+    this._breakSoft((q) => this.slugs.some((s) => s.paper && s.team === 'p' && distBetween(q.x, q.y, s.x, s.y) <= q.r + s.r + 4));
     updateDeck(this, dt);
     updatePattern(this, dt);
     // An ultimate can't charge the next one, and R then cools down.
@@ -4983,7 +5020,8 @@ export class GameSimulation {
       if (e.cd <= 0.4 && e.state !== 'wind') { e.state = 'wind'; e.stateTimer = 0.4; }
       if (e.cd <= 0) {
         e.state = 'idle'; e.cd = 2.2;
-        this.slugs.push(makeSlug({ x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, team: 'e', dmg: 1, col: '#e8432e', life: 4.0 }));
+        this.slugs.push(makeSlug({ x: e.x + Math.cos(a) * 9, y: e.y + Math.sin(a) * 9, vx: Math.cos(a) * 66, vy: Math.sin(a) * 66, team: 'e', dmg: 1, col: '#fff6e5', life: 4.0 }));
+        this.slugs.at(-1).soft = true;
       }
       return;
     }
@@ -5050,7 +5088,7 @@ export class GameSimulation {
       let best = null;
       let bestD = Infinity;
       for (const n of this.needles) {
-        if (!n.shears && (n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
+        if ((n.mode === 'pin' || n.mode === 'prism') && (n.maxLife - n.life) > 1.0) {
           const nd = distBetween(e.x, e.y, n.x, n.y);
           if (nd < bestD) { bestD = nd; best = { kind: 'needle', ref: n, mode: n.mode }; }
         }
@@ -5110,8 +5148,10 @@ export class GameSimulation {
             if (e.openSlots.has(i)) continue;
             this.slugs.push(makeSlug({
               x: b.x + b.w - 8, y: b.y + stepY * (i + 1),
-              vx: -112, vy: 0, team: 'e', dmg: 1, col: '#e8432e', life: 4.0, isCurtain: true, heavy: i % 3 === 0
+              vx: -112, vy: 0, team: 'e', dmg: 1, col: '#fff6e5', life: 4.0, isCurtain: true, heavy: i % 3 === 0
             }));
+            // mobs throw paper: white, not red, which is saved for elites and bosses
+            if (i % 3 !== 0) this.slugs.at(-1).soft = true;
           }
           this.sfx.shot();
           this.pullerWallCd = 1.4;
@@ -5199,7 +5239,12 @@ export class GameSimulation {
           const half = e.kind === 'heckler' ? 1.5 : 1;
           for (let k = -half; k <= half; k++) {
             const sa = a + k * 0.22;
-            this.slugs.push(makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 }));
+            const shot = makeSlug({ x: e.x, y: e.y, vx: Math.cos(sa) * 86, vy: Math.sin(sa) * 86, team: 'e', dmg: 1, col: '#e8432e', life: 3.1 });
+            // mobs throw white; only every other Heckler fan hides a single red (never beside its violet)
+            const red = e.kind === 'heckler' && k === 0.5 && (e.volleys || 0) % 2 === 0;
+            if (!red) Object.assign(shot, { soft: true, col: '#fff6e5' });
+            this.slugs.push(shot);
+            this._pathMobShot(shot, e, k, distBetween(e.x, e.y, p.x, p.y));
           }
           e.volleys = (e.volleys || 0) + 1;
           if (e.kind === 'heckler' && e.volleys % 2 === 0) {
