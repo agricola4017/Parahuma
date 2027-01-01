@@ -1,7 +1,7 @@
 // canvas below the floor, so the ability bar never covers the arena
 export const HUD_BAND = 20;
-export const WORLD_W = 500;
-export const WORLD_H = 300;
+export const WORLD_W = 420;
+export const WORLD_H = 252;
 
 // Layouts are written for the old 376x186 floor; these put a point in the same spot on this one.
 export const mx = (x) => Math.round(12 + (x - 12) * (WORLD_W - 24) / 376);

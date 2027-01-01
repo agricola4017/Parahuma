@@ -78,7 +78,7 @@ button.on {
 }
 .stage {
   position: relative;
-  width: min(100%, max(320px, calc((100vh - 110px) * 1000 / 640)));
+  width: min(100%, max(320px, calc((100vh - 110px) * 840 / 544)));
   margin: 0 auto;
   border-radius: 0;
   overflow: hidden;
@@ -89,7 +89,7 @@ button.on {
 #game {
   width: 100%;
   height: auto;
-  aspect-ratio: 1000 / 640;
+  aspect-ratio: 840 / 544;
   display: block;
   image-rendering: -moz-crisp-edges;
   image-rendering: pixelated;
