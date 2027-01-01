@@ -21,7 +21,8 @@ import { drawPrologue, PROLOGUE_BEATS, PROLOGUE_W, PROLOGUE_H } from './render/p
 import { FIRST_TIPS } from './game/tips.js';
 import { ALL_SLOTS, PAIR_META, RELICS, cardHeadline } from './game/relics.js';
 import { GameSimulation } from './game/simulation.js';
-import { getRunTips } from './game/tips.js';
+import { describeBlow, getRunTips } from './game/tips.js';
+import { TUNES } from './game/tunes.js';
 import { comboLesson, currentStep, markRehearsed, rehearsed } from './game/tutorial.js';
 import { RUN_STAGES } from './game/run.js';
 import { HUD_BAND, WORLD_H, WORLD_W } from './game/world.js';
@@ -211,7 +212,7 @@ function bootParaphrenia() {
 
   function syncLegendAndButtons() {
     const per = sim.getActivePersona();
-    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat' };
+    const labels = { run: 'Mode: Run', tutorial: 'Mode: Rehearsal', misscue: 'Mode: Miss Cue', boss: 'Mode: Panning', playwright: 'Mode: Playwright', sandbox: 'Mode: Sandbox', combat: 'Mode: Combat', rehearse: 'Mode: Practice' };
     btnMode.textContent = labels[sim.mode] || 'Mode: Run';
     btnMode.classList.toggle('accent', sim.mode === 'misscue' || sim.mode === 'run' || sim.mode === 'boss' || sim.mode === 'playwright');
     const fullKit = !!(sim.prog && sim.prog.fullKit);
@@ -607,7 +608,7 @@ function bootParaphrenia() {
     resetPanelClasses();
     elModal.classList.remove('show');
     input.clearTransient();
-    if (!sim.run.pendingModal && discoveryQueue.length > 0) {
+    if (!sim.run.pendingModal && discoveryQueue.length > 0 && sim.isCalm()) {
       openNextDiscovery();
       return;
     }
@@ -735,7 +736,7 @@ function bootParaphrenia() {
   function queueDiscovery(entry) {
     if (!entry) return;
     discoveryQueue.push(entry);
-    if (!modalOpen) openNextDiscovery();
+    if (!modalOpen && sim.isCalm()) openNextDiscovery();
   }
 
   function showPauseModal() {
@@ -880,6 +881,11 @@ function bootParaphrenia() {
 
     section('ALL-TIME');
     wrap.appendChild(makeCastRecord());
+
+    if (run.tunes?.length) {
+      section('TUNE-UPS');
+      for (const t of TUNES.filter((x) => run.tunes.includes(x.id))) wrap.appendChild(makeRichEl('div', 'mcard-desc', `${t.name}: ${t.desc}`));
+    }
 
     section('RUN STATS');
     const stats = document.createElement('div');
@@ -1069,7 +1075,7 @@ function bootParaphrenia() {
     box.style.gridColumn = '1 / -1';
     for (const [name, col, text] of [
       ['RED', '#e8432e', 'only moving dodges it'],
-      ['WHITE', '#fff6e5', 'any left click breaks it'],
+      ['WHITE', '#fff6e5', 'any left click breaks it; VON sends it back'],
       ['VIOLET', '#c77dff', 'SNIP charged cut sends it back'],
       ['ORANGE', '#ff9d2e', 'big; left click blows it up']
     ]) {
@@ -1551,6 +1557,44 @@ function bootParaphrenia() {
       contBtn.addEventListener('click', goNext);
       activePickHandlers.push(goNext);
       elModalActions.appendChild(contBtn);
+    } else if (modal.kind === 'tune') {
+      modalUnlockAt = performance.now() + 300;
+      if (elModalPanel) elModalPanel.classList.add('intermission-panel');
+      elModalTitle.textContent = 'TUNE UP';
+      elModalSub.textContent = `Sharpen your left click. Pick ${modal.left} more.`;
+      modal.options.forEach((t, idx) => {
+        const per = Object.values(PERSONAS).find((q) => q.id === t.who);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mcard deal-card';
+        btn.style.borderColor = per.accent;
+        const head = document.createElement('div');
+        head.className = 'mcard-head';
+        const nm = document.createElement('div');
+        nm.className = 'mcard-name';
+        nm.textContent = t.name;
+        const pill = document.createElement('span');
+        pill.className = 'mcard-pill';
+        pill.style.color = per.accent;
+        pill.textContent = t.who.toUpperCase();
+        head.appendChild(nm);
+        head.appendChild(pill);
+        btn.appendChild(head);
+        btn.appendChild(makeRichEl('div', 'mcard-desc', t.desc));
+        const key = document.createElement('div');
+        key.className = 'mcard-key';
+        key.textContent = `[${idx + 1}]`;
+        btn.appendChild(key);
+        const pick = () => {
+          if (performance.now() < modalUnlockAt) return;
+          sim.chooseTune(idx);
+          syncLegendAndButtons();
+          syncRelicBar();
+        };
+        btn.addEventListener('click', pick);
+        activePickHandlers.push(pick);
+        elModalCards.appendChild(btn);
+      });
     } else if (modal.kind === 'intermission') {
       modalUnlockAt = performance.now() + 300;
       if (elModalPanel) elModalPanel.classList.add('intermission-panel');
@@ -1668,13 +1712,20 @@ function bootParaphrenia() {
 
       // The one thing to learn from this death.
       const coach = modal.victory ? null : getRunTips(run, sim.prog);
+      const blow = modal.victory ? null : describeBlow(run.deathBlow, sim.prog);
       if (!modal.victory) {
         const killer = el('end-killer');
         el('end-eyebrow', 'FELLED BY', killer);
-        el('end-killer-name', (run.killedBy || 'ENEMY FIRE').toUpperCase(), killer);
-        if (coach && coach.tips.length > 0) {
-          el('end-hearts', '♥'.repeat(Math.min(8, Math.max(1, Math.round(coach.hearts)))), killer);
-          el('end-tip', coach.tips[0], killer);
+        if (blow) {
+          el('end-killer-name', blow.attack, killer);
+          const who = el('end-hearts', '', killer);
+          who.style.cssText = 'display:flex;gap:8px;justify-content:center;align-items:center;';
+          if (run.deathBlow.icon) who.appendChild(renderer.portrait(sim, run.deathBlow.icon));
+          who.appendChild(document.createTextNode(` ${blow.foe}`));
+          blow.tips.forEach((tip) => el('end-tip', tip, killer));
+        } else {
+          el('end-killer-name', (run.killedBy || 'ENEMY FIRE').toUpperCase(), killer);
+          if (coach && coach.tips.length > 0) el('end-tip', coach.tips[0], killer);
         }
       }
 
@@ -1780,9 +1831,28 @@ function bootParaphrenia() {
       });
       activePickHandlers.push(() => retry.click());
       elModalActions.appendChild(retry);
+
+      if (blow) {
+        const drill = document.createElement('button');
+        drill.type = 'button';
+        drill.style.cssText = 'padding:10px 20px;font-size:12.5px;';
+        drill.textContent = `[2] PRACTISE ${blow.attack || 'THIS'}`;
+        drill.addEventListener('click', () => {
+          discoveryQueue = [];
+          returnToPause = false;
+          const death = run.deathBlow;
+          closeModal();
+          sim.startAttackPractice({ ...death, label: blow.attack || blow.foe });
+          syncLegendAndButtons();
+          syncRelicBar();
+        });
+        activePickHandlers.push(() => drill.click());
+        elModalActions.appendChild(drill);
+      }
     }
 
-    if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock'].includes(modal.kind)) {
+
+    if (['relic', 'footwork', 'bridge', 'fork', 'intermission', 'unlock', 'tune'].includes(modal.kind)) {
       const peek = document.createElement('button');
       peek.type = 'button';
       peek.style.cssText = 'padding:8px 16px;font-size:12px;';
@@ -1834,6 +1904,14 @@ function bootParaphrenia() {
 
   // Intercept modal keys cleanly so gameplay actions never leak while paused!
   window.addEventListener('keydown', (e) => {
+    // Enter leaves an attack practice
+    if (!modalOpen && sim.mode === 'rehearse' && e.code === 'Enter') {
+      e.preventDefault();
+      sim.reset('run');
+      syncLegendAndButtons();
+      syncRelicBar();
+      return;
+    }
     if (!modalOpen) return;
     if (loadoutOpen) {
       if (['Escape', 'KeyI', 'KeyC', 'Space', 'Enter', 'Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
@@ -2020,6 +2098,7 @@ function bootParaphrenia() {
     } else if (!endNow) {
       lastEndState = false;
     }
+    if (!endNow && !modalOpen && discoveryQueue.length > 0 && sim.isCalm()) openNextDiscovery();
 
     if (sim.player.personaIndex !== lastPersonaIdx) {
       lastPersonaIdx = sim.player.personaIndex;

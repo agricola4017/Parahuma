@@ -35,6 +35,7 @@ export function makeRunState() {
     unpickedForkRoom: null,
     pendingForkBonus: null,
     pendingModal: null,
+    tunes: [],
     criticCurse: false,
     intermissionPicked: null,
     relics: makeRelicState(),

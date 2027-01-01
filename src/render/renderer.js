@@ -3,7 +3,7 @@ import { circleHitsArc, distBetween } from '../engine/math.js';
 import { BOSS_SCENE } from '../game/run.js';
 import { stringHint } from '../game/strings.js';
 import { drawEpic } from './epics.js';
-import { WEB_SHOOT, FRENZY_SECONDS, HEAT_READY, POINT_BLANK, RIG_CLIP, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, COUNTER_COOLDOWN, VIOLET_COUNTER_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
+import { WEB_SHOOT, FRENZY_SECONDS, POINT_BLANK, RIG_RANGE, RIG_EDGE_BAND, RIG_RELOAD, BOSS_THROES, BOSS_CURTAIN, ULT_COOLDOWN, COUNTER_COOLDOWN, VIOLET_COUNTER_COOLDOWN, CURSE_WARN, DASH_COOLDOWN } from '../game/simulation.js';
 import { SETUP_RIPE_SECONDS } from '../game/entities.js';
 import { getBossLOSPoint } from '../game/boss.js';
 import { drawDiagramCanvas } from './diagrams.js';
@@ -137,6 +137,9 @@ function drawPadlock(ctx, x, y, col) {
   pxRect(ctx, x + 4, y + 8, 1, 2, PAL.ink);
 }
 
+const FLAME_BLUE = '#3b8cff';
+const flameColors = (heat) => (heat >= 0.66 ? [FLAME_BLUE, '#aee6ff'] : heat >= 0.35 ? ['#ff6a2a', '#ffcb47'] : ['#dfa43a', '#ffe3a0']);
+
 export class GameRenderer {
   constructor(canvas, sprites) {
     this.canvas = canvas;
@@ -197,14 +200,8 @@ export class GameRenderer {
       y: sim.player.y + 8,
       draw: () => {
         this._drawNeedles(ctx, sim, 'mantleBack');
-        const lunge = sim.player.lungeFx;
-        ctx.save();
-        if (lunge) { // glide from the start of a lunge instead of popping to the end
-          const k = lunge.t / lunge.max;
-          ctx.translate(Math.round(lunge.dx * k), Math.round(lunge.dy * k));
-        }
         this._drawPlayer(ctx, sim);
-        ctx.restore();
+        this._drawHeatFlames(ctx, sim);
         this._drawNeedles(ctx, sim, 'mantleFront');
       }
     });
@@ -265,11 +262,6 @@ export class GameRenderer {
     if (!c || c.t > 1.3 || sim.dead || (sim.run && sim.run.pendingModal)) return;
     const cols = [c.col, '#ffcb47', '#ffffff', '#5ee0a8', '#ff3d9a'];
     ctx.save();
-    if (c.t < 0.12) { // a single soft flash
-      ctx.globalAlpha = 0.18 * (1 - c.t / 0.12);
-      ctx.fillStyle = c.col;
-      ctx.fillRect(0, 0, RND_HUD_W, RND_HUD_H);
-    }
     // paper confetti out of the spot it happened
     ctx.globalAlpha = Math.max(0, Math.min(1, (1.3 - c.t) * 2.5));
     for (let i = 0; i < 46; i++) {
@@ -280,20 +272,9 @@ export class GameRenderer {
       const flip = Math.floor(c.t * 14 + i) % 2;
       pxRect(ctx, x, y, flip ? 5 : 2, flip ? 2 : 5, cols[i % cols.length]);
     }
-    // the title card pops in low, clear of the fight
-    const size = c.t < 0.12 ? 34 - Math.round(c.t * 66) : 26;
-    const tw = rndHudTextWidth(ctx, c.name, size);
-    const x = Math.round(RND_HUD_W / 2 - tw / 2) - 16;
-    pxRect(ctx, x, RND_HUD_H - 96, tw + 32, 40, PAL.ink);
-    pxStrokeRect(ctx, x, RND_HUD_H - 96, tw + 32, 40, c.col);
-    pxRect(ctx, x, RND_HUD_H - 93, tw + 32, 2, c.col);
-    pxRect(ctx, x, RND_HUD_H - 61, tw + 32, 2, c.col);
-    for (const sx of [x - 14, x + tw + 36]) { // a sparkle either side
-      const r = 6 + (Math.floor(c.t * 12) % 2) * 3;
-      pxRect(ctx, sx, RND_HUD_H - 76 - r, 2, r * 2, c.col);
-      pxRect(ctx, sx - r + 1, RND_HUD_H - 77, r * 2, 2, c.col);
-    }
-    rndHudText(ctx, c.name, RND_HUD_W / 2, RND_HUD_H - 76 - Math.round(size / 2), Math.floor(c.t * 10) % 2 ? '#ffffff' : c.col, size, 'center', null);
+    // its name, small, by your character
+    const p = sim.player;
+    rndHudText(ctx, c.name, p.x * RND_SCALE, p.y * RND_SCALE - 66 - Math.min(8, c.t * 30), c.t < 0.2 ? '#ffffff' : c.col, 12, 'center', PAL.ink);
     ctx.restore();
   }
 
@@ -1753,9 +1734,9 @@ export class GameRenderer {
       const hot = p.hotRounds || 0;
       const low = p.reload <= 0 && p.ammo <= 2 && Math.floor(sim.time * 8) % 2 === 0;
       const sixthReady = p.ammo <= 3 && getRelicLevel(sim.run.relics, 'sixth_chamber') >= 1;
-      for (let i = 0; i < RIG_CLIP; i++) {
-        const a = -Math.PI / 2 + (i / RIG_CLIP) * Math.PI * 2;
-        const loaded = p.reload > 0 ? i < Math.floor(prog * RIG_CLIP) : sim.inFrenzy() || i < p.ammo;
+      for (let i = 0; i < sim.rigClip(); i++) {
+        const a = -Math.PI / 2 + (i / sim.rigClip()) * Math.PI * 2;
+        const loaded = p.reload > 0 ? i < Math.floor(prog * sim.rigClip()) : sim.inFrenzy() || i < p.ammo;
         const gold = p.reload <= 0 && (sim.inFrenzy() || (sixthReady && i < p.ammo) || (i < p.ammo && i >= p.ammo - hot));
         const col = !loaded ? '#3a2b38' : (gold ? '#ffcb47' : (low ? '#ffffff' : per.accent));
         pxRect(ctx, cx + Math.cos(a) * 5.5 - 1, cy + Math.sin(a) * 5.5 - 1, 3, 3, col);
@@ -1809,43 +1790,42 @@ export class GameRenderer {
         const whiteHotOn = getRelicLevel(sim.run.relics, 'white_hot') >= 1 && p.heat >= 0.5 && !p.overheated;
         const col = p.whiteHotCoolTimer > 0
           ? '#fff0d2'
-          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > 0.7 ? (blink ? '#ff5a3c' : '#e8432e') : '#ffcb47')));
+          : (p.overheated ? (blink ? '#e8432e' : '#8a2a1e') : (whiteHotOn ? (blink ? '#fff0d2' : '#ffcb47') : (p.heat > sim.heatMax() - 0.15 && blink ? '#ffffff' : flameColors(sim.heatLevel('von'))[0])));
         pxRect(ctx, hx - 1, hy - 1, 26, 6, PAL.ink);
         pxRect(ctx, hx, hy, 24, 4, '#3a2b38');
-        pxRect(ctx, hx, hy, Math.round(24 * p.heat), 4, col);
-        if (p.overheated) pxRect(ctx, hx + Math.round(24 * HEAT_READY), hy - 1, 1, 6, '#f2e5c6');
+        pxRect(ctx, hx, hy, Math.round(24 * Math.min(1, p.heat / sim.heatMax())), 4, col);
+        if (p.overheated) pxRect(ctx, hx + Math.round(24 * sim.heatReady() / sim.heatMax()), hy - 1, 1, 6, '#f2e5c6');
       }
       const step = p.comboStepTimer > 0 ? (p.comboStep + 1) % 3 : 0;
       const hay = step === 2;
       arc(per.primary.radii[step], per.primary.halfSpreads[step], hay ? '#ffcb47' : per.accent, hay ? 0.95 : 0.45);
     }
-    // SNIP: whenever something is primed for CARVE, show the lunge reach and who is just outside it.
-    if (per.id === 'snip' && sim.hasComboUnlocked('carve')) {
-      const primed = sim.enemies.filter((e) => e.isThrown || e.pinTimer > 0 || e.stunTimer > 0.15 || e.bleedStacks >= 2);
-      if (primed.length) {
-        arc(64, 1.25, '#ff6cb4', 0.6);
-        for (const e of primed) {
-          if (sim.carvePreview && sim.carvePreview.e === e) continue;
-          ctx.globalAlpha = 0.45;
-          rndCornerBrackets(ctx, e.x, e.y, e.r + 5, '#ff6cb4', false);
-          ctx.globalAlpha = 1;
-        }
+
+  }
+
+  // Running hot shows on the hands, amber then orange then blue: VON's heat, SNIP's charge, RIG's hot rounds.
+  _drawHeatFlames(ctx, sim) {
+    const p = sim.player;
+    if (sim.dead || sim.dyingTimer > 0) return;
+    const id = sim.getActivePersona().id;
+    const heat = sim.heatLevel(id);
+    if (heat < 0.15) return;
+    const [outer, core] = flameColors(heat);
+    const spent = id === 'von' && p.overheated; // burnt out: still blue, a little lower
+    const tall = spent ? 13 : 6 + Math.round(heat * 13);
+    // VON burns on both fists; the other two on the hand that holds the weapon
+    const hands = id === 'von'
+      ? [[p.x - 11, p.y + 3], [p.x + 11, p.y + 3]]
+      : [[p.x + Math.cos(p.aim) * 12, p.y + 2 + Math.sin(p.aim) * 9]];
+    hands.forEach(([fx, fy], h) => {
+      for (let i = 0; i < tall; i++) {
+        const u = i / tall;
+        const w = Math.max(1, Math.round((1 - u) * (3 + heat * (id === 'von' ? 6 : 4))));
+        const sway = Math.round(Math.sin(sim.time * 22 + i * 0.9 + h * 2) * u * 2);
+        pxRect(ctx, Math.round(fx) - Math.floor(w / 2) + sway, Math.round(fy) - i, w, 1, u < 0.45 && w > 2 ? core : outer);
+        if (!spent && w > 3 && u < 0.3) pxRect(ctx, Math.round(fx) + sway, Math.round(fy) - i, 1, 1, '#ffffff');
       }
-    }
-    const c = sim.carvePreview;
-    if (c && sim.enemies.includes(c.e)) {
-      const e = c.e;
-      const r = e.r + 5 + (Math.floor(sim.time * 8) % 2);
-      rndCornerBrackets(ctx, e.x, e.y, r, '#ff3d9a', true);
-      if (c.d > 30) {
-        pxLine(ctx, p.x, p.y, c.x, c.y, '#ff3d9a', 1);
-        pxEllipseRing(ctx, c.x, c.y + 6, 7, 3, '#ff3d9a');
-      }
-      ctx.save();
-      ctx.scale(1 / RND_SCALE, 1 / RND_SCALE);
-      rndKeyCap(ctx, Math.round(e.x * RND_SCALE - 11), Math.round((e.y - r - 11) * RND_SCALE), '1', 'LMB', '#ff6cb4');
-      ctx.restore();
-    }
+    });
   }
 
   _drawPlayer(ctx, sim) {
@@ -2479,6 +2459,7 @@ export class GameRenderer {
         ctx.translate(Math.round(sl.x), Math.round(sl.y));
         ctx.rotate(sl.angle);
         if (sl.flipY) ctx.scale(1, -1);
+        if (sl.col === FLAME_BLUE) ctx.filter = 'hue-rotate(195deg) saturate(1.4)';
         ctx.drawImage(f, -ox, -Math.round(f.height / 2));
         ctx.restore();
       } else {
@@ -3005,7 +2986,7 @@ export class GameRenderer {
       const [lo, hi] = sim.rigActiveReloadWindow();
       const inWin = busy && !p.reloadJam && prog >= lo && prog <= hi;
       const empty = p.ammo <= 1;
-      const full = p.ammo >= RIG_CLIP;
+      const full = p.ammo >= sim.rigClip();
       pxRect(ctx, bx, by, bw, bh, PAL.hudBg);
       if (busy) {
         if (!p.reloadJam) {
@@ -3018,7 +2999,7 @@ export class GameRenderer {
       const col = inWin ? (Math.floor(sim.time * 16) % 2 ? '#ffffff' : '#ffcb47') : (busy ? (p.reloadJam ? '#e8432e' : '#ffcb47') : full ? '#8d7f93' : (empty && Math.floor(sim.time * 8) % 2 ? '#ffffff' : per.accent));
       pxStrokeRect(ctx, bx, by, bw, bh, full && !busy ? PAL.wallTrim : col);
       rndHudText(ctx, 'X', bx + 9, by + 7, col, 10, 'left', null);
-      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${RIG_CLIP}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
+      rndHudText(ctx, inWin ? 'ACTIVE!' : busy ? (p.reloadJam ? 'JAM!' : '...') : sim.inFrenzy() ? 'FREE' : `${p.ammo}/${sim.rigClip()}`, bx + 22, by + 3, inWin ? '#ffcb47' : '#fff6e5', 10, 'left', null);
       rndHudText(ctx, 'RELOAD', bx + 22, by + 13, col, 8, 'left', null);
       reloadBtn = { x: bx, y: by, w: bw, h: bh, act: 'reload' };
     }
@@ -3049,6 +3030,15 @@ export class GameRenderer {
         }
         ctx.globalAlpha = 1;
       }
+    }
+
+    if (sim.mode === 'rehearse' && sim.rehearsal) {
+      const r = sim.rehearsal;
+      const text = `PRACTISING ${r.label || 'IT'} - HITS ${r.hits} - [ENTER] NEW RUN`;
+      const w = rndHudTextWidth(ctx, text, 11) + 20;
+      pxRect(ctx, RND_HUD_W / 2 - w / 2, RND_HUD_H - 58, w, 22, PAL.ink);
+      pxStrokeRect(ctx, RND_HUD_W / 2 - w / 2, RND_HUD_H - 58, w, 22, PAL.brassLight);
+      rndHudText(ctx, text, RND_HUD_W / 2, RND_HUD_H - 52, PAL.brassLight, 11, 'center', null);
     }
 
     // Start control hint strip

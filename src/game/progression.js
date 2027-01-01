@@ -64,7 +64,7 @@ export const PERSONA_LORE = {
     qDesc: 'Leaps to your cursor and slams a seismic crack that launches props and vents Heat.',
     lmbName: '[3:VON] [K:LMB] Haunted Fist',
     lmbDiagram: 'boost',
-    lmbDesc: 'Punches white shots, Pins and mines.',
+    lmbDesc: 'Punches white shots back, and hits Pins and mines.',
     rmbQName: '[3:VON] [K:RMB] Clap & Crush',
     rmbQDiagram: 'boom',
     rmbQDesc: 'Clap sweeps foes into a Clash.'
@@ -199,9 +199,9 @@ export const COMBO_CODEX = {
     personas: ['snip', 'von'],
     formula: '[3:VON] [K:LMB]×3 ▶ [1:SNIP] [K:LMB]',
     diagram: 'carve',
-    how: 'Daze a foe ([3:VON] [K:LMB] three times, or [3:VON] [K:RMB]), or pin, throw or stack 2+ Bleed, then press [1:SNIP] [K:LMB] within 44px.',
-    effect: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
-    spiel: '[1:SNIP] [K:LMB] auto-lunges up to 44px toward stunned, pinned, thrown, or 2+ Bleed foes for 24 damage, 12 poise, and drops a fresh Pin.',
+    how: 'Daze a foe ([3:VON] [K:LMB] three times, or [3:VON] [K:RMB]), or pin, throw or stack 2+ Bleed, then hit it with [1:SNIP] [K:LMB].',
+    effect: '[1:SNIP] [K:LMB] on a stunned, pinned, thrown, or 2+ Bleed foe deals 24 damage, 12 poise, and drops a fresh Pin.',
+    spiel: '[1:SNIP] [K:LMB] on a stunned, pinned, thrown, or 2+ Bleed foe deals 24 damage, 12 poise, and drops a fresh Pin.',
     accent: '#ff3d9a',
     relicIds: []
   },
