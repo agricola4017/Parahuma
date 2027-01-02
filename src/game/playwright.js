@@ -13,11 +13,12 @@ export const PW_BOMB = { r: 24, fuse: 1.3, every: [1.3, 1.0], lead: 75 }; // lea
 // FIRE WALLS: each arm drops `skip` shots in every `of`, a narrow slot to squeeze through
 // The walls ripple: every shot sways `sway` px either side of its lane as it flies out. They all sway
 // alike, so the lanes between two walls bend but never narrow.
-const PW_WALL = { speed: 72, sway: 9, freq: 5.5 };
+const PW_WALL = { speed: 72, sway: 14, freq: 5.5 };
+const PW_WALL_HOLD = 0.9; // the walls fire straight down the drawn lines this long before they turn
 const PW_STORM = { count: 56, speed: [90, 102], turn: 0.75 };
 // Seconds of warning before the first shot of these scenes; [first meeting, after that]. The paths the
 // opening shots will take are drawn on the floor meanwhile (see pwWarnPoint).
-const PW_WARN = { fire: [2.8, 2.0], redacted: [3.0, 2.2] };
+const PW_WARN = { fire: [4.2, 3.4], redacted: [4.2, 3.4] };
 // the first time you meet a scene its opening is slowed, so the rule can be read before it bites
 const PW_FIRST = { speed: 0.7, turn: 0.55, secs: 2.5 };
 const PW_WALL_GAP = { of: 20, skip: 2, stagger: 7 };
@@ -347,6 +348,12 @@ function pwBegin(boss, sim, name) {
   boss.first = !boss.met[name];
   boss.met[name] = true;
   boss.warn = boss.warnMax = PW_WARN[name] ? PW_WARN[name][boss.first ? 0 : 1] : 0;
+  if (boss.warn) {
+    // the stage is wiped so the lines can be read and walked to
+    for (const s of sim.slugs) if (s.team === 'e') sim.j.spark(s.x, s.y, '#9c8899', 2, 30, 0.18);
+    sim.slugs = sim.slugs.filter((s) => s.team !== 'e');
+    boss.bombs = [];
+  }
   if (PW_PLAIN[name]) {
     boss.stateTimer = PW_PLAIN[name];
     boss.subTimer = 0.9;
@@ -400,6 +407,7 @@ function pwBegin(boss, sim, name) {
     boss.turned = false;
     boss.subTimer = 0;
     boss.bombIn = boss.first ? 3 : 1.6;
+    boss.hold = PW_WALL_HOLD;
     boss.opening = boss.first ? PW_FIRST.secs : 0;
     boss.spin = pwAim(boss, sim) + Math.PI / 3; // never start on top of the player
     boss.spellTitle = 'FIRE WALLS';
@@ -563,6 +571,7 @@ function pwUpdatePattern(boss, sim, dt) {
       if ((boss.sub + i * PW_WALL_GAP.stagger) % PW_WALL_GAP.of < PW_WALL_GAP.skip) continue;
       pwShot(sim, boss.x, boss.y, boss.spin + (i / walls) * Math.PI * 2, PW_WALL.speed, 'red', 3.4, 1, 'wave', { amp: PW_WALL.sway * PW_WALL.freq, freq: PW_WALL.freq });
     }
+    if ((boss.hold -= boss.subTimer) > 0) return;
     boss.spin += (two ? 0.083 : 0.09) * boss.way * ((boss.opening -= boss.subTimer) > 0 ? PW_FIRST.turn : 1);
     if (boss.sub % 3 === 0) sim.sfx.shot();
   } else if (boss.state === 'cover') {

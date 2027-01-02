@@ -20,6 +20,7 @@ import { drawComboReady } from './combos.js';
 import {
   drawPlaywright, drawPlaywrightCurtain, drawPlaywrightFloor, drawPlaywrightHud, drawPlaywrightLight
 } from './playwright.js';
+import { pwWarning } from '../game/playwright.js';
 import {
   drawHeartPx, pxEllipse, pxEllipseRing, pxLine, pxRect, pxStrokeRect, pxText, pxTextWidth, pxTri
 } from './pixels.js';
@@ -2787,6 +2788,8 @@ export class GameRenderer {
 
       if (boss.bossId === 'playwright') {
         drawPlaywrightHud(ctx, boss, (str, col) => rndHudText(ctx, str, (RND_HUD_W / 2), 81, col, 10, 'center', PAL.ink));
+        // 3, 2, 1 over their head before the fire walls and the violet storm
+        if (pwWarning(boss)) rndHudText(ctx, String(Math.ceil(boss.warn)), boss.x * RND_SCALE, boss.y * RND_SCALE - 118, boss.state === 'fire' ? '#ffcb47' : '#e9b8ff', 30, 'center', PAL.ink);
       } else if (boss.bossId === 'misscue') {
         for (let i = 0; i < boss.maxCards; i++) {
           const up = i < boss.cards;

@@ -163,7 +163,8 @@ function drawWarning(ctx, sim, boss) {
       const q = pwWarnPoint(boss, i, k * 0.1);
       if (!onFloor(q)) continue;
       const lit = (k - run) % 5 === 0;
-      pxRect(ctx, q.x - 1, q.y - 1, fire || lit ? 3 : 2, fire || lit ? 3 : 2, last ? '#ffffff' : lit ? hi : col);
+      const size = lit ? 5 : fire ? 4 : 3;
+      pxRect(ctx, q.x - (size >> 1), q.y - (size >> 1), size, size, last ? '#ffffff' : lit ? hi : col);
     }
     if (!fire) continue;
     // arrows sweep off each line the way the walls will turn
